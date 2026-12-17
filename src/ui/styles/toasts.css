@@ -1,4 +1,4 @@
-/* ───────────────────────── Event toasts, warnings & Golden Prompt ───────────────────────── */
+/* ─────────── Boot notices (corrupt save / debug pill); in-game notices live in notice.css ─────────── */
 .event-layer {
   position: fixed;
   inset: 0;
@@ -8,10 +8,6 @@
 }
 .event-layer [hidden] {
   display: none;
-}
-/* In-game toasts stay inside the playfield column (never across the Upgrades / Squawk panes). */
-.app > .event-layer {
-  position: absolute;
 }
 
 .toast-stack {
@@ -70,8 +66,7 @@
   flex: none;
 }
 
-.warning-pill,
-.golden-pill {
+.warning-pill {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -85,55 +80,4 @@
   box-shadow:
     inset 0 0 0 1px var(--sense-border),
     var(--elev-3);
-}
-.warning-pill.is-incident {
-  color: var(--incident);
-  background: var(--incident-bg);
-  box-shadow:
-    inset 0 0 0 1px var(--danger-border),
-    var(--elev-3);
-}
-.golden-pill {
-  color: var(--flow);
-  box-shadow:
-    inset 0 0 0 1px var(--sense-border),
-    var(--flow-glow);
-}
-
-/* Drifting Golden Prompt sticky note: positioned via CSSOM --gx / --gy (0..1) inside safe play area. */
-.golden-note {
-  position: absolute;
-  left: calc(var(--space-4) + var(--gx, 0.5) * (100% - 12rem));
-  top: calc(var(--header-row1-h) + var(--header-row2-h) + var(--desk-h) + var(--gy, 0.25) * 32%);
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  color: var(--flow-ink);
-  background: var(--flow);
-  box-shadow:
-    inset 0 1px 0 var(--cmd-highlight),
-    var(--elev-4);
-  animation: golden-drift var(--dur-ambient) var(--ease-in-out) infinite alternate;
-}
-.golden-note .icon {
-  color: inherit;
-}
-.golden-time {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  opacity: 0.85;
-}
-@keyframes golden-drift {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(calc(-6px * var(--motion-scale)));
-  }
 }

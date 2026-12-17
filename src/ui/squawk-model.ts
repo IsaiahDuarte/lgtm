@@ -116,15 +116,15 @@ export function channelLabel(channelId: SquawkChannelId): string {
   return character ? displayName(character) : channelId;
 }
 
-/** Title with glyph: `# eng` or `Dana Okafor`. */
-export function channelTitle(channelId: SquawkChannelId): string {
-  return dmCharacter(channelId) ? channelLabel(channelId) : `# ${channelId}`;
-}
-
 /** Ordered channel ids: public channels, then DMs present in state. */
 export function channelIds(squawk: SquawkState): readonly SquawkChannelId[] {
   const dms = CHARACTER_IDS.map(dmChannelId).filter((id) => squawk.channels[id] !== undefined);
   return [...PUBLIC_CHANNELS, ...dms];
+}
+
+/** Keeps the open Squawk channel valid (falls back to `#general` after slot switch/reset). */
+export function clampActiveChannel(squawk: SquawkState, active: SquawkChannelId): SquawkChannelId {
+  return squawk.channels[active] !== undefined ? active : "general";
 }
 
 function pluralMention(count: number): string {
@@ -153,15 +153,24 @@ export function channelEntries(squawk: SquawkState): readonly ChannelEntry[] {
   });
 }
 
+/**
+ * Channels that earn a one-tap tab: `#general` always, other public channels once they hold a message
+ * (or are the open one), then every DM that exists. Quiet channels stay out of the way.
+ */
+export function visibleChannelEntries(
+  squawk: SquawkState,
+  active: SquawkChannelId,
+): readonly ChannelEntry[] {
+  return channelEntries(squawk).filter((entry) => {
+    if (entry.character !== null || entry.id === "general" || entry.id === active) return true;
+    const channel = squawk.channels[entry.id];
+    return (channel?.messages.length ?? 0) > 0 || (channel?.unreadCount ?? 0) > 0;
+  });
+}
+
 /** Total unread messages across every channel (tab/header badge). */
 export function unreadTotal(squawk: SquawkState): number {
   return Object.values(squawk.channels).reduce((sum, channel) => sum + channel.unreadCount, 0);
-}
-
-/** Pane-head meta next to the channel title: `5 unread` across all channels, or nothing. */
-export function headerMetaText(totalUnread: number): string {
-  const badge = formatBadge(totalUnread);
-  return badge ? `${badge} unread` : "";
 }
 
 /** Squawk workspace name: Bluefin Insurance through Act 2, Sprout after the Act 3 job hop. */
@@ -248,22 +257,6 @@ export function typingText(roster: Readonly<Record<CharacterId, CharacterStatus>
   if (names.length === 1) return `${names[0] ?? ""} is typing…`;
   if (names.length === 2) return `${names[0] ?? ""} and ${names[1] ?? ""} are typing…`;
   return "Several people are typing…";
-}
-
-/** The banner to show in full plus how many peek cards sit behind it (urgent stacks only). */
-export function selectTopBanner(banners: readonly SquawkBanner[]): {
-  readonly top: SquawkBanner | null;
-  readonly peeks: number;
-} {
-  const urgent = banners.filter((banner) => banner.priority === "urgent");
-  const top = urgent.at(-1) ?? banners.at(-1) ?? null;
-  const peeks = top?.priority === "urgent" ? Math.min(2, banners.length - 1) : 0;
-  return { top, peeks };
-}
-
-/** Corner caption of a banner: `+47` for stacked counts, else `now`. */
-export function bannerCountText(count: number): string {
-  return count > 1 ? `+${String(count)}` : "now";
 }
 
 /** Meta channel label for banners: `#general`, or `DM`. */

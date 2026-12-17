@@ -97,6 +97,7 @@ async function assertZeroHorizontalOverflow(page: Page): Promise<void> {
     const doc = document.documentElement;
     const layout = document.querySelector(".layout");
     const app = document.querySelector(".app");
+    const side = document.querySelector(".side");
     return {
       docScroll: doc.scrollWidth,
       docClient: doc.clientWidth,
@@ -104,11 +105,14 @@ async function assertZeroHorizontalOverflow(page: Page): Promise<void> {
       layoutClient: layout ? layout.clientWidth : 0,
       appScroll: app ? app.scrollWidth : 0,
       appClient: app ? app.clientWidth : 0,
+      sideScroll: side ? side.scrollWidth : 0,
+      sideClient: side ? side.clientWidth : 0,
     };
   });
   expect(metrics.docScroll).toBeLessThanOrEqual(metrics.docClient);
   expect(metrics.layoutScroll).toBeLessThanOrEqual(metrics.layoutClient);
   expect(metrics.appScroll).toBeLessThanOrEqual(metrics.appClient);
+  expect(metrics.sideScroll).toBeLessThanOrEqual(metrics.sideClient);
 }
 
 /** The primary is ≥ 56px tall and Review sits beside it, both inside the bottom of the viewport. */

@@ -1,90 +1,100 @@
 /*
- * LGTM layout: phone single column (360px → 700px) and the ≥ 64rem three-pane Zed/Linear split
- * (Game │ Upgrades │ Squawk) separated by continuous 1px hairlines. Mobile panels become bottom sheets.
+ * LGTM layout, two calm shapes:
+ *  - Phone (< 64rem): ONE view at a time above a native 3-tab bottom bar (Code · Upgrades · Squawk).
+ *    The Code workspace and the full-height side view share one grid cell; the side view simply
+ *    covers it (no half-sheet floating over the tab bar).
+ *  - Desktop (≥ 64rem): two spacious columns: the Game workspace │ a tabbed side panel (Upgrades /
+ *    Squawk), split by one hairline. The bottom bar is hidden.
+ * The workspace itself is 4 calm zones: header · notice slot · editor (ticket + PR strip + code) · dock.
  */
 
 .layout {
-  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "main"
+    "nav";
+  height: 100dvh;
   background: var(--bg-sunken);
+  overflow: hidden;
 }
 
-/* Phone frame: header · desk · editor (~50%) · pipeline · thumb zone · tabs. */
+/* Game workspace: header · notice slot · editor (~fills) · Clicker Dock. */
 .app {
   container: app / inline-size;
   position: relative;
+  grid-area: main;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
-  height: 100dvh;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "hdr"
+    "notice"
+    "editor"
+    "thumb";
+  width: 100%;
   max-width: var(--main-col-max);
+  min-height: 0;
   margin: 0 auto;
   background: var(--bg-app);
   overflow: hidden;
 }
-
-/* The thumb bar contributes two grid rows (thumb zone + tabs) without an extra box. */
-.thumb-bar {
-  display: contents;
+/* Named areas so a hidden notice slot never shifts the editor / dock into the wrong row. */
+.app > .hdr {
+  grid-area: hdr;
+}
+.app > .notice-slot {
+  grid-area: notice;
+}
+.app > .editor {
+  grid-area: editor;
+}
+.thumb {
+  grid-area: thumb;
+  position: relative;
+  z-index: var(--z-thumb);
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
 }
 
-/* Panels are hidden on phones until summoned from the tab bar as a bottom sheet. */
+/* Phone: the side view takes the whole main cell (above the workspace) while Upgrades/Squawk is open. */
+.side {
+  position: relative;
+  z-index: var(--z-sheet);
+  grid-area: main;
+  display: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100%;
+  max-width: var(--main-col-max);
+  min-width: 0;
+  min-height: 0;
+  margin: 0 auto;
+  background: var(--bg-app);
+  overflow: hidden;
+}
+.layout:not([data-view="code"]) .side {
+  display: grid;
+}
 .panel {
   display: none;
+  min-width: 0;
+  min-height: 0;
 }
 .panel[data-open="true"] {
-  position: fixed;
-  inset: auto 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)) 0;
-  z-index: var(--z-sheet);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  width: min(100%, var(--main-col-max));
-  height: min(78dvh, calc(100dvh - var(--header-row1-h) - var(--header-row2-h) - var(--tabbar-h)));
-  margin: 0 auto;
-  background: var(--bg-app);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow:
-    inset 0 0 0 1px var(--border),
-    var(--elev-4);
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 .panel-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
 }
 .panel-body.is-single {
   grid-template-rows: minmax(0, 1fr);
-}
-
-.pane-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--header-row1-h);
-  padding: 0 var(--space-1) 0 var(--space-4);
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
-  white-space: nowrap;
-}
-.pane-head h2,
-.pane-head h3 {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
-  letter-spacing: var(--tracking-tight);
-}
-.pane-head .meta {
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-.pane-head .bal-amount {
-  font-size: var(--fs-lg);
-}
-.pane-close {
-  margin-left: auto;
 }
 
 /* Smallest phones (360px): tighten gutters before anything truncates. */
@@ -99,50 +109,35 @@
 
 /* Small tablets / foldables (≥ 700px): still one column, centred, with a hairline frame. */
 @media (min-width: 43.75rem) and (max-width: 63.99rem) {
-  .app {
+  .app,
+  .side {
     box-shadow:
       1px 0 0 var(--border-subtle),
       -1px 0 0 var(--border-subtle);
   }
 }
 
-/* Desktop / landscape tablet: three flat panes, tabs hidden, panels always visible. */
+/* Desktop / landscape tablet: two spacious columns, Game │ tabbed side panel. */
 @media (min-width: 64rem) {
   .layout {
-    display: grid;
-    /* The game column leads (full TypeScript lines read cleanly); Upgrades and Squawk stay in view. */
-    grid-template-columns: minmax(0, 1.6fr) minmax(17rem, 1fr) minmax(15rem, 0.85fr);
-    height: 100dvh;
-    overflow: hidden;
+    grid-template-columns: minmax(0, 1.35fr) minmax(22rem, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "main side";
   }
   .layout > .app {
     max-width: none;
     margin: 0;
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
     border-right: 1px solid var(--border-subtle);
+  }
+  .layout .side,
+  .layout:not([data-view="code"]) .side {
+    grid-area: side;
+    display: grid;
+    max-width: none;
+    margin: 0;
+    box-shadow: none;
   }
   .layout .tabs {
-    display: none;
-  }
-  .panel,
-  .panel[data-open="true"] {
-    position: static;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    width: auto;
-    height: auto;
-    min-height: 0;
-    min-width: 0;
-    margin: 0;
-    background: var(--bg-app);
-    border-radius: 0;
-    box-shadow: none;
-    border-right: 1px solid var(--border-subtle);
-  }
-  .panel:last-child {
-    border-right: 0;
-  }
-  .layout .pane-close {
     display: none;
   }
   .model-chip {

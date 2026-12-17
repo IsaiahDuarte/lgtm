@@ -129,7 +129,7 @@ describe("describeQueueItem", () => {
   it("summarises the commit, its ticket and where its PR is", () => {
     const model = describeQueueItem(item, [makePr(TICKET)]);
     expect(model.title).toBe("a3f9c1e +1 −1");
-    expect(model.meta).toBe("#1 Make the button blue · PR #7 in review");
+    expect(model.meta).toBe("#1 Make the button blue · PR #1 in review");
     expect(model.stage).toBe("review");
   });
 

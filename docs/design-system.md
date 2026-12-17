@@ -81,10 +81,9 @@ Components read **semantic** tokens only.
 | Currencies | `--cur-usd`, `--cur-tokens`, `--cur-xp`, `--cur-lessons`, `--cur-resume` | Each currency also has a glyph: `$`, ◆ token icon, `XP`, book icon, briefcase icon. |
 | Editor | `--syn-{text,keyword,function,type,string,number,comment,punct,property,line-no,line-no-active}`, `--diff-{add-bg,add-sign,del-bg,del-fg,del-sign}`, `--sense-{bg,bar,heat}` | A One-Dark-like palette (lilac keywords, blue functions, teal types, green strings, tan numbers, rose properties), every colour ≥ 4.5:1 on the editor and on the add-line wash. Deleted lines are struck through as well as tinted. |
 | Dock waiting state | `--cmd-{bg,bg-top,bg-hover,bg-pressed,border,highlight,fg,hint}` | The dock primary goes dark glass in **both** themes while waiting (streaming, refilling, shipping) and fills with indigo. `--cmd-fg` is ≥ 7:1. |
-| Desk strip | `--desk-{bg,glow,line,line-strong,fill,top}`, `--laptop-screen`, `--mug`, `--coffee`, `--plant`, `--sky-{day,dusk,night}-{top,bottom}`, `--star`, `--window-light`, `--preview-{bg,chrome,fg,line,accent}` | Low-glare line art. The product preview is a small dark-framed card on the right. |
 | Pipeline | `--stage-{ci,review,merge,prod}`, `--test-{pass,fail,pending}` | Stage colour only tints the 12px stage icon; the stage is named by icon + label + position. |
 | Squawk | `--sq-brand` (parrot yellow), `--sq-brand-ink`, `--sq-beak`, `--sq-sidebar-{bg,fg,fg-strong,hover,active,border}`, `--sq-main-{bg,fg}`, `--sq-badge-{bg,fg}`, `--sq-mention-bg`, `--sq-link`, `--sq-presence-on`, `--sq-reaction-*`; avatars `--avatar-*` | The sidebar follows the theme (graphite / paper). Unread counts are neutral; mention pills and DM unread use the accent. Mentions get a faint accent wash, **no edge bar**. |
-| Banners | `--banner-{bg,fg,border}` | Blurred, raised glass over the desk strip. |
+| Notices | `--banner-{bg,fg,border}` (boot notices), `--flow{,-bg,-ink,-glow}` (Golden Prompt bar + Claim), `--incident{,-bg,-fg}` (incident warning) | One calm full-width row in the Notification Slot (§6). |
 | Flow State | `--flow`, `--flow-{bg,glow,ink,scrim}` | Warm and calm. |
 | Chaos / incident | `--incident`, `--incident-{bg,fg,frame,hazard}` | A 1.5px static frame, a 3px hazard stripe along the banner's **top** edge, 0.2 Hz breathing, never a flash. |
 
@@ -113,11 +112,8 @@ Removed in v2: `--ink-*`, `--key-*` (→ `--cmd-*`), `--belt*`, `--pr-card-*`, `
 | `--hunk-line-h` | 22px (26px large) | Streaming / active hunk lines (not tappable) |
 | `--hunk-row-h` | 28px (32px large) | A collapsed accepted hunk (one summary row) |
 | `--hunk-line-h-review` | = `--touch-min` | Reviewing: each line is a button |
-| `--header-row1-h` / `--header-row2-h` | 48px / 28px (32px large) | Two-row header; row 1 is also the desktop pane-header height, so all three pane headers align |
-| `--tabstrip-h` | 44px | Editor tab strip (holds the 44px Flow mug) |
-| `--desk-h` | 88px (104px wide) | Desk + preview strip |
-| `--banner-zone-h` | = `--desk-h` | See §6 |
-| `--tabbar-h` | 56px | Bottom tabs |
+| `--header-row1-h` / `--header-row2-h` | 48px / 28px (32px large) | Two-row header: balance + icons, then `Act 1 · Bluefin v0.1` · users · `Tokens 19/20` |
+| `--tabbar-h` | 56px | Phone bottom nav (`Code · Upgrades · Squawk`) |
 | `--editor-gutter-w` | 44px | Line numbers + Bug Sense marker |
 | `--page-gutter` | 12px (16px wide) | Side padding |
 
@@ -125,14 +121,13 @@ Removed in v2: `--ink-*`, `--key-*` (→ `--cmd-*`), `--belt*`, `--pr-card-*`, `
 
 | Layer | z | Contents |
 | --- | --- | --- |
-| `--z-desk` | 10 | Desk + preview strip |
-| `--z-editor` / `--z-pipeline` | 20 | Editor, pipeline |
+| `--z-editor` | 20 | Editor (ticket bar, PR strip, code) |
 | `--z-flow-scrim` | 25 | Flow State dimming… |
 | `--z-flow-lift` | 26 | …except the editor + Clicker Dock, lifted above it |
 | `--z-header` | 30 | Two-row header |
-| `--z-thumb` | 40 | Quick-buy, Clicker Dock, tabs |
-| `--z-sheet` | 50 | Tab sheets, Review Queue drawer |
-| `--z-banner` | 60 | Push banners (inside the desk strip, clipped to it) |
+| `--z-thumb` | 40 | Clicker Dock, bottom nav |
+| `--z-sheet` | 50 | Phone full-height side view, Review Queue drawer |
+| `--z-banner` | 60 | Boot notices only (corrupt save, debug pill) |
 | `--z-fx` | 70 | Confetti / particles (`pointer-events: none`) |
 | `--z-incident-frame` | 75 | Static incident border (`pointer-events: none`) |
 | `--z-modal` | 80 | Minigames, dialogs |
@@ -192,39 +187,41 @@ Computed from `tokens.css` (sRGB relative luminance, translucent tokens composit
 
 | Viewport | Represents | Layout |
 | --- | --- | --- |
-| **360×800** | Small Android | Single column. Header row 2 drops the "Tokens" word (`@container hdr`), and under pressure the meter bar shrinks first: labels and numbers never truncate. Quick-buy names ellipsize; **prices never do**. |
-| **390×844** (+ large text) | iPhone / reference phone | Single column: header (2 rows) · desk strip · editor (~50%) · pipeline strip · quick-buy · Clicker Dock · tabs. |
-| **700×800** | Small tablet / foldable | Single column, capped at `--main-col-max`. Squawk goes two-pane at ≥ 48rem. |
-| **1280×800** | Desktop / landscape tablet | ≥ 64rem: three flat panes, **Game │ Upgrades │ Squawk**, split by continuous 1px vertical hairlines, with aligned 48px pane headers. Tabs hide; their panels are always visible. |
+| **360×800** | Small Android | One view at a time. Header row 2 keeps `Tokens 19/20` and drops the decorative meter bar first (`@container hdr`); labels and numbers never truncate. |
+| **390×844** (+ large text) | iPhone / reference phone | Workspace: header (2 rows) · Notification Slot (0–1 row) · ticket bar · PR strip (only while a PR is in flight) · code (fills) · Clicker Dock, above a 3-tab bottom nav **Code · Upgrades · Squawk**. Upgrades / Squawk open a full-height view in the same cell; Code, ✕ or Esc go back. |
+| **700×800** | Small tablet / foldable | Same as phone, centred at `--main-col-max` with a hairline frame. |
+| **1280×800** | Desktop / landscape tablet | ≥ 64rem: two columns `minmax(0, 1.35fr) minmax(22rem, 1fr)`: **Game │ side panel**, split by one hairline. The side panel has its own `Upgrades` (default) / `Squawk` tabs with badges; the bottom nav hides. |
 
-Container-relative behaviour uses `container: hdr / inline-size` (header) and `container: pipe / inline-size` (pipeline: per-test ticks appear at ≥ 30rem), so the same rules hold inside device frames and side panes.
+Every viewport (and large text) must show 0 horizontal overflow on the document, `.layout`, `.app` and `.side` (`e2e/layout-matrix.spec.ts`), and on the incident modal, its body, the log and every row / choice (`e2e/v1-notices.spec.ts`).
 
-## 6. Layering & banner placement
+## 6. Notification Slot & layering
 
 ```
 ┌──────────────────────────┐
-│ header (2 rows)           │ z 30
-├──────────────────────────┤ ┐
-│ desk + preview strip      │ │ .banner-zone lives INSIDE .desk:
-│   ┌ push banner ───────┐  │ │ position: absolute; inset: 0;
-│   └────────────────────┘  │ │ overflow: clip; z 60
-├──────────────────────────┤ ┘
-│ editor (active hunk)      │ ← never covered
-│ pipeline                  │
-│ quick-buy · PROMPT BAR    │ ← never covered
-│ tabs                      │
+│ header (2 rows)           │
+├──────────────────────────┤
+│ Notification Slot: 0 or 1 │ ← in flow, never floats over anything
+├──────────────────────────┤
+│ #3 Add a spinner  ☕ (N)  │ ticket bar: title · Flow mug · Review queue pill
+│ 2 of 5 changes → PR ▬▬▭   │
+│ PR #2: … · Running tests  │ PR strip (only while a PR is in flight)
+│ code                      │
+│ [   LGTM   ] [ Review ]   │ Clicker Dock
+├──────────────────────────┤
+│ Code · Upgrades · Squawk  │ phone only
 └──────────────────────────┘
 ```
 
-- v2 moves `.banner-zone` **into** `.desk` as an absolutely positioned, clipped overlay. Its height is `--banner-zone-h` (= `--desk-h`), so the editor, the active hunk and the Clicker Dock are physically unreachable by a banner.
-- **Calm:** ≤ 1 banner per ~20s. Low-priority chatter goes straight into the channel unread count, not a banner.
-- **Stacked chaos:**
-  - Only incidents and bosses may stack.
-  - Show at most 1 full banner + 2 peeks; the banner's corner shows the new-message count (`+47`).
-  - Everything stays inside the desk strip.
-- **DM decision banners** carry their own 44px actions (*Review +XP* / *LGTM*), so they never need to open a sheet over the editor.
-- **Active hunk stays in view.** `.hunks` uses `scroll-snap-type: y proximity` and the active hunk has `scroll-snap-align: end`, so on short screens the editor settles with the diff in view (the dock below is fixed). Accepted hunks collapse to 28px summary rows and scroll off the top. The shell should also call `scrollIntoView({ block: "nearest" })` when a new hunk becomes active.
-- Sheets (z 50) slide up from the thumb zone. They can cover the editor because the player summoned them on purpose.
+- **One slot, one item** (`ui/notice-slot.ts`, model `ui/notice-model.ts`), picked by strict priority:
+  1. DM decision (Decline / Accept),
+  2. Golden Prompt: a full-width gold bar `Golden Prompt · 5× speed · 10s` + `Claim` (it never floats),
+  3. incoming-event warning (incident red, Golden heads-up gold),
+  4. urgent Squawk alert (tap opens the channel, ✕ dismisses),
+  5. one celebration toast (milestone / perf review / achievement / offline catch-up), auto-dismissed
+     after 4 s of being *visible* (its timer pauses while something more important holds the slot).
+- **Calm chatter never interrupts.** Non-urgent Squawk messages only raise the Squawk tab's unread badge.
+- **Active hunk stays in view.** `.hunks` uses `scroll-snap-type: y proximity` and the active hunk has `scroll-snap-align: end`. Accepted hunks collapse to 28px summary rows and scroll off the top.
+- The phone side view (z 50) covers the workspace only because the player asked for it; the workspace is `inert` while covered.
 
 ## 7. Juice & restraint
 
@@ -276,33 +273,38 @@ The first-time player must always be able to answer "what do I do right now?" fr
 - **Clicker Dock** (`render/clicker-dock.ts`, model in `render/dock-model.ts`): ONE fixed spot at the
   bottom of the Game column for every core-loop click, so the thumb / cursor never hunts. The big indigo
   primary (≥ 56px; **Space always presses it**, hold to keep prompting) walks the loop:
-  `Prompt Code` → `Writing code…` (progress fill) → `LGTM` (`+$X · Ship fast`, the live click bounty) /
-  `Looks Clean` while reviewing → `Commit & Open PR` (one click commits and, when that completes the
-  ticket and the pipeline has room, opens the PR) or `Commit (X/Y)` → `Merge PR #N` / `Deploy` / `Approve`
-  / `Run CI` / `Fix PR #N` → `Refilling tokens…` (`in m:ss`). Priority: Open PR > Commit > the hunk under
+  `Prompt Code` (`Writes change 3 of 5 · Costs 1 token`) → `Writing code…` (progress fill) → `LGTM`
+  (`+$1 · Accept change 3 of 5`, the live click bounty) / `Looks Clean` while reviewing → `Commit & Open PR`
+  (`All 5 changes ready — send PR to ship`) or `Commit (3/5)` (`Save progress toward PR`) → `Merge PR #3`
+  (`Ship to users (+users & $/min)`) / `Deploy` / `Approve` / `Run CI` / `Fix PR #3` (`Patch caught bug ·
+  Costs 2 tokens`) → `Refilling tokens…` (`Next prompt in m:ss`). PR numbers are the ticket's number, so
+  `#3 Add a spinner` ships as `PR #3` everywhere. Priority: Open PR > Commit > the hunk under
   judgement > a PR waiting on you > writing code; a full pipeline swaps Open PR for the blocking Merge.
-- **Secondary, right beside it:** `Review (+XP)` (`R`) only while a hunk is pending; `Auto-scan` (`S`,
+- **Secondary, right beside it:** `Review · Hunt bugs (+XP)` (`R`) only while a hunk is pending; `Auto-scan` (`S`,
   the skim that `skim_accuracy` improves) while reviewing. Nothing floats inside the code card.
 - **Offer chip** above the dock (never pressed by Space): `Get promoted to Act 2` or `Start <Boss>` in
-  calm moments. Quick-Buy sits directly above.
+  calm moments.
 - **No gestures.** No swipe, no hold-to-skim, no ghost hand: buttons + Space / R / S only.
-- **Ticket header + status strip** (`render/editor-tabstrip.ts`, `render/editor-status.ts`): ticket
-  `#N title`, `X/Y` progress, model pill (2+ models) and Flow mug (once charging). Below it, at most one
+- **Ticket bar + PR strip + status strip** (`render/editor-tabstrip.ts`, `render/pipeline-view.ts`,
+  `render/editor-status.ts`): ticket `#N title`, model pill (2+ models), Flow mug (once charging) and a
+  compact `Review queue (N)` pill (only with items); then `2 of 5 changes → PR` with a progress bar. The
+  PR strip is ONE plain-English row (`PR #1: Make the button blue · Running tests (2/4)…`, `Ready to merge
+  — tap Merge below`, `Bug caught in CI — tap Fix below`) with a 4-step hairline, and its own action
+  button only when the dock is busy with something else. Below it, at most one
   calm line, only when relevant: the second-0 tip, the LGTM vs Review lesson (first 2 hunks: "LGTM ships
   fast (+$1) · Review hunts bugs (+XP)"), "Tap the buggy line…" while reviewing, the first-commit nudge,
   or a 5 s ship celebration ("Shipped #1! +2 users, now earning $40/min.").
 - **The diff card** is pure, readable TypeScript: file header `+N −M`, 5–8 syntax-highlighted lines at
   `--fs-code-active` / `--hunk-line-h-active`, long lines wrap instead of fading out, and every line is a
-  44px button while reviewing. Desktop gives the Game column `1.6fr` of the three panes.
+  44px button while reviewing. Desktop gives the Game column `1.35fr` of the two columns.
 - **Reveal rules** (`ui/disclosure.ts`), with nothing shown at 0:
-  - the pipeline stage strip appears only when PRs exist;
-  - the Review Queue bar appears only when the queue has items;
+  - the PR strip appears only while a PR is in flight (plus a brief "Shipped to users ✓");
+  - the Review queue pill appears only when the queue has items;
   - header users and $/min appear only when non-zero;
   - the model chip appears only with 2 or more unlocked models;
   - the Flow mug appears only once it charges;
   - the Skills (XP) and Practices (L) tabs appear once that currency is earned, and the tab strip hides
     with a single tab;
-  - quick-buys show only affordable picks (or the single closest one after the first income);
   - the Next Buy CTA shows only when affordable;
   - Locked upgrades are collapsed behind Show.
 - **Currency symbols** everywhere prices appear: `$` dollars, `XP` skills, `L` lessons.
@@ -337,14 +339,16 @@ Act 1 at second 0 looks exactly as above: no Acts 2-3 control exists until core 
   "Thinking…" bubble only while core has bubble text; tapping it gives XP.
 - **Risk switches** (YOLO Mode, Friday Deploys): at the top of Tools, each appearing only once its unlock
   upgrade is owned.
-- **Identity:** the desk preview becomes Claims AI (Act 2) and then Sprout (Act 3). The Squawk workspace
+- **Identity:** header row 2 names the act, company and live product version (`Act 1 · Bluefin v0.3`,
+  `Act 2 · Bluefin v2.1`, `Act 3 · Sprout v1.0`); every ship bumps the minor version. The Squawk workspace
   becomes Sprout after the hop.
+- **Squawk:** always-visible, one-tap channel tabs (`# general`, `# incidents`, `# random`, then `DMs`)
+  with an accent underline on the active one and unread counts; only general, the open channel and
+  channels with messages or unread show. No hidden drawer.
 - **Toasts vs announcements:** achievements toast (check icon). Boss, ending, layoffs and merge-conflict
   moments are announced and have SFX, but get no toast, because the dialog or dock already carries
   them.
-- **Static art** (desk scene, Squawk logo) lives in the precached icon sprite, not in JS. Desk state is
-  data attributes on the live `svg` (`data-sky`, `data-coffee`, `data-steam`, `data-mug2`) that CSS
-  responds to.
+- **Static art** (the Squawk logo) lives in the precached icon sprite, not in JS.
 
 ## 9. Icons vs emoji
 
@@ -369,7 +373,7 @@ Act 1 at second 0 looks exactly as above: no Acts 2-3 control exists until core 
 | [`phone-layout.html`](../design/phone-layout.html) | Full phone screen. At 1280: Game │ Upgrades │ Squawk panes |
 | [`editor-hunks.html`](../design/editor-hunks.html) | Accepted summary rows + commit row · reviewing · bug found (pre-dock mock) |
 | [`pipeline-conveyor.html`](../design/pipeline-conveyor.html) | Pipeline strip with a bounced PR, Review Queue drawer, PR board |
-| [`squawk.html`](../design/squawk.html) | Channels, #incidents feed, 3 push banners clipped to the desk strip |
+| [`squawk.html`](../design/squawk.html) | Channels, #incidents feed (historic v2 prototype; the app now uses channel tabs + the Notification Slot) |
 | [`upgrades.html`](../design/upgrades.html) | Upgrade sheet + 360px stress test (`1.23e21`, `99+`, large text) |
 
 Screenshots: `design/screenshots/<page>-390x844.png` and `<page>-1280x800.png` (390 rendered as a touch device, so kbd hints are hidden).

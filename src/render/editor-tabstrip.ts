@@ -1,13 +1,14 @@
 /**
- * Editor ticket bar: the active ticket (number + title), its hunk progress, the model chip (only once
- * a second model is unlocked) and the Flow mug (only once the meter starts filling).
+ * Editor ticket bar: the active ticket (`#3 Add a spinner`), its plain-English progress (`2 of 5
+ * changes → PR` + bar), the model chip (once a second model is unlocked), the Flow mug (once the meter
+ * starts filling) and an optional trailing pill (the `Review queue (N)` button, only with items).
  */
 import type { GameState } from "../core/state";
 import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
 import type { FlowMugModel } from "./editor-flow";
 import { flowMugModel } from "./editor-flow";
 import { findTicket, modelDisplayName, ticketLabel } from "./hunk-meta";
-import { buildSprintModel } from "./pipeline-status-model";
+import { changeProgress, changesText } from "./objective-model";
 import type { Dispatch } from "./view";
 
 /** Ticket bar handle; `update` performs guarded writes only. */
@@ -72,22 +73,34 @@ function writeTicket(parts: TabStripParts, state: GameState): void {
   const label = ticketLabel(findTicket(state.sprint.activeTicketId));
   writeText(parts.ticketId, label.tid);
   writeText(parts.ticketTitle, label.title || "All tickets shipped");
-  const sprint = buildSprintModel(state.sprint);
-  writeHidden(parts.progress, !sprint.hasTicket);
-  writeStyle(parts.progressMeter, "--p", sprint.progress.toFixed(3));
-  writeText(parts.progressText, sprint.countText);
-  writeAttr(parts.progress, "aria-label", sprint.ariaLabel);
+  const progress = changeProgress(state);
+  const ratio = progress.required > 0 ? progress.done / progress.required : 0;
+  const text = changesText(progress.done, progress.required);
+  writeHidden(parts.progress, !progress.hasTicket);
+  writeStyle(parts.progressMeter, "--p", ratio.toFixed(3));
+  writeText(parts.progressText, text);
+  writeAttr(
+    parts.progress,
+    "aria-label",
+    `${text.replace("→", "toward the")}: approve every change, then commit and open the PR`,
+  );
 }
 
 /** Creates the ticket bar; the Flow mug dispatches `TriggerFlowState` only when ready. */
-export function createTabStrip(dispatch: Dispatch): TabStripView {
+export function createTabStrip(
+  dispatch: Dispatch,
+  trailing: HTMLElement | null = null,
+): TabStripView {
   const parts = buildParts();
   const element = el("div", "tabstrip");
+  const top = el("div", "ticket-row");
   const ticket = el("span", "ticket");
   ticket.append(parts.ticketId, parts.ticketTitle);
+  top.append(ticket, parts.modelChip, parts.mug);
+  if (trailing) top.append(trailing);
   parts.progress.setAttribute("role", "img");
-  parts.progress.append(parts.progressMeter, parts.progressText);
-  element.append(ticket, parts.progress, parts.modelChip, parts.mug);
+  parts.progress.append(parts.progressText, parts.progressMeter);
+  element.append(top, parts.progress);
   let isReady = false;
   parts.mug.addEventListener("click", () => {
     if (isReady) dispatch({ type: "TriggerFlowState" });

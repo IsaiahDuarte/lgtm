@@ -53,6 +53,14 @@ function noteFromEvent(event: DomainEvent): EditorNote | null {
   return null;
 }
 
+/** Extra chrome the composition root slots into the editor (owned and updated elsewhere). */
+export interface EditorSlots {
+  /** Trailing pill in the ticket bar (the `Review queue (N)` button). */
+  readonly ticketTrailing?: HTMLElement;
+  /** Row between the ticket bar and the code (the PR Progress Strip). */
+  readonly belowTicket?: HTMLElement;
+}
+
 class EditorController {
   readonly element = el("section", "editor");
   private readonly host = el("ol", "hunks");
@@ -69,13 +77,20 @@ class EditorController {
   private shipNote: string | null = null;
   private shipTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly ctx: RenderContext) {
+  constructor(
+    private readonly ctx: RenderContext,
+    slots: EditorSlots,
+  ) {
     this.element.setAttribute("aria-label", "Editor");
     this.host.setAttribute("aria-label", "Hunks");
-    this.tabStrip = createTabStrip(ctx.dispatch);
+    this.tabStrip = createTabStrip(ctx.dispatch, slots.ticketTrailing ?? null);
     this.agents = createAgentStrip(ctx.dispatch);
     this.status = createStatusStrip(this.agents.element);
-    this.element.append(this.tabStrip.element, this.status.element, this.host, this.empty);
+    const chrome = el("div", "editor-chrome");
+    chrome.append(this.tabStrip.element);
+    if (slots.belowTicket) chrome.append(slots.belowTicket);
+    chrome.append(this.status.element);
+    this.element.append(chrome, this.host, this.empty);
     this.actions = {
       tapLine: (hunkId, lineIndex) => {
         ctx.dispatch({ type: "ReviewTapLine", hunkId, lineIndex });
@@ -184,8 +199,8 @@ class EditorController {
 }
 
 /** Creates the editor view: ticket header, status strip, pooled hunk buffer and review feedback. */
-export function createEditorView(ctx: RenderContext): RenderView {
-  const controller = new EditorController(ctx);
+export function createEditorView(ctx: RenderContext, slots: EditorSlots = {}): RenderView {
+  const controller = new EditorController(ctx, slots);
   return {
     element: controller.element,
     update: (state, events) => {

@@ -1,9 +1,7 @@
 import "./ui/styles";
-import type { UpgradeCategory } from "./core/domain-types";
 import type { DomainEvent } from "./core/events";
 import type { GameState } from "./core/state";
 import {
-  buildPaneWrapper,
   buildSettingsCallbacks,
   createNoticeLayer,
   surfaceBootNotices,
@@ -16,7 +14,6 @@ import { createPlaytestLog } from "./platform/playtest-log";
 import { createMemoryStorage, createStorageAdapter, type StorageLike } from "./platform/storage";
 import { APP_TARGET, SHOULD_REGISTER_SW } from "./platform/target";
 import { createClickerDock } from "./render/clicker-dock";
-import { createDeskView } from "./render/desk-view";
 import { createEditorView } from "./render/editor-view";
 import { createFxCanvas } from "./render/fx-canvas";
 import { createPipelineView } from "./render/pipeline-view";
@@ -24,25 +21,21 @@ import type { RenderContext } from "./render/view";
 import { DEFAULT_DEBUG_PARAMS, parseDebugParams, type DebugParams } from "./shell/debug-params";
 import { createGameShell, type GameShell } from "./shell/game-loop";
 import { announceEvents, createAnnouncer, type Announcer } from "./ui/announcer";
+import { createAppNav } from "./ui/app-nav";
 import { prefersReducedMotion } from "./ui/document-prefs";
 import { el, writeAttr } from "./ui/dom";
-import { createEventToasts } from "./ui/event-toasts";
 import { createHeaderView } from "./ui/header-view";
+import { createNoticeSlot } from "./ui/notice-slot";
 import { createV1Overlay } from "./ui/v1-overlay";
 import { createSoundDispatcher } from "./main-sound";
 import { mountIconSprite } from "./ui/icon-sprite";
 import { createIncidentModal } from "./ui/incident-modal";
 import { createSettingsModal } from "./ui/settings-modal";
 import { createSquawkPanel } from "./ui/squawk-panel";
-import { createThumbBar, type ThumbTab } from "./ui/thumb-bar";
 import { createUpgradesPanel } from "./ui/upgrades-panel";
 import type { UiContext, UiView } from "./ui/view";
 
 const IS_DEV_BUILD = APP_TARGET === "web" && !SHOULD_REGISTER_SW;
-
-function isUpgradeTab(tab: ThumbTab | null): tab is UpgradeCategory {
-  return tab === "tools" || tab === "skills" || tab === "practices";
-}
 
 function resolveMode(state: GameState): string | null {
   if (state.events.activeEvent?.kind === "incident") return "incident";
@@ -97,36 +90,57 @@ function createContexts(shell: GameShell): {
   };
 }
 
+interface Roots {
+  readonly appEl: HTMLElement;
+  readonly layoutEl: HTMLElement;
+}
+
+function createSidePanels(uiCtx: UiContext, roots: Roots) {
+  const squawk = createSquawkPanel(uiCtx);
+  const upgrades = createUpgradesPanel(uiCtx);
+  const nav = createAppNav({
+    layout: roots.layoutEl,
+    workspace: roots.appEl,
+    upgrades: upgrades.element,
+    squawk: squawk.element,
+    onSquawkShown: (channelId) => {
+      squawk.selectChannel(channelId ?? squawk.getActiveChannel());
+    },
+  });
+  return { squawk, upgrades, nav };
+}
+
 function createViews(
   renderCtx: RenderContext,
   uiCtx: UiContext,
-  appEl: HTMLElement,
-  onToggleTab: (tab: ThumbTab) => void,
-  onOpenSquawk: () => void,
+  roots: Roots,
   onOpenSettings: () => void,
 ) {
-  const squawk = createSquawkPanel(uiCtx, { onOpenChannel: onOpenSquawk });
-  const desk = createDeskView();
-  desk.attachBannerZone(squawk.bannerElement);
+  const side = createSidePanels(uiCtx, roots);
   const v1Overlay = createV1Overlay(uiCtx);
   const dock = createClickerDock(renderCtx);
+  const pipeline = createPipelineView(renderCtx);
   const onOpenTrophies = (opener: HTMLElement): void => {
     v1Overlay.openTrophies(opener);
   };
   return {
     header: createHeaderView({ onOpenSettings, onOpenTrophies }),
-    desk,
-    editor: createEditorView(renderCtx),
-    pipeline: createPipelineView(renderCtx),
+    notices: createNoticeSlot(uiCtx, {
+      onOpenChannel: (channelId) => {
+        side.nav.openSquawk(channelId);
+      },
+    }),
+    pipeline,
+    editor: createEditorView(renderCtx, {
+      ticketTrailing: pipeline.queuePill,
+      belowTicket: pipeline.element,
+    }),
     dock,
-    thumbBar: createThumbBar(uiCtx, { onSelectTab: onToggleTab }, dock.element),
-    upgrades: createUpgradesPanel(uiCtx),
-    squawk,
+    ...side,
     fxCanvas: createFxCanvas(renderCtx, {
-      shakeTarget: () => appEl,
+      shakeTarget: () => roots.appEl,
       sparkAnchor: () => dock.anchor,
     }),
-    eventToasts: createEventToasts(uiCtx),
     incidentModal: createIncidentModal(uiCtx),
     v1Overlay,
   };
@@ -151,69 +165,26 @@ function createFrameRenderer(
   };
 }
 
-function buildAppTree(
-  appEl: HTMLElement,
-  layoutEl: HTMLElement,
-  views: AppViews,
-  upgradesPane: HTMLElement,
-  squawkPane: HTMLElement,
-): void {
+/** Phone: header · notice slot · editor (ticket + PR strip + code) · dock, then the bottom nav. */
+function buildAppTree(appEl: HTMLElement, layoutEl: HTMLElement, views: AppViews): void {
   const flowScrim = el("div", "flow-scrim");
   const incidentFrame = el("div", "incident-frame");
   flowScrim.setAttribute("aria-hidden", "true");
   incidentFrame.setAttribute("aria-hidden", "true");
+  const thumb = el("section", "thumb");
+  thumb.setAttribute("aria-label", "Actions");
+  thumb.append(views.dock.element);
   appEl.append(
     el("h1", "sr-only", "LGTM"),
     views.header.element,
-    views.desk.element,
+    views.notices.element,
     views.editor.element,
-    views.pipeline.element,
-    views.thumbBar.element,
+    thumb,
     flowScrim,
     incidentFrame,
     views.fxCanvas.element,
-    views.eventToasts.element,
   );
-  layoutEl.append(appEl, upgradesPane, squawkPane);
-}
-
-function focusIfConnected(target: HTMLElement | null): void {
-  if (target?.isConnected) target.focus();
-}
-
-/** Mobile bottom sheets: one open at a time, Escape closes, focus returns to whatever opened it. */
-function wireSheets(views: AppViews) {
-  let activeSheet: ThumbTab | null = null;
-  let opener: HTMLElement | null = null;
-  const close = (): void => {
-    setSheet(null);
-  };
-  const up = buildPaneWrapper("pane-upgrades", "Upgrades", views.upgrades.element, close);
-  const sq = buildPaneWrapper("pane-squawk", "Squawk", views.squawk.element, close);
-  const setSheet = (next: ThumbTab | null): void => {
-    const wasOpen = activeSheet !== null;
-    if (!wasOpen && next !== null) {
-      const active = document.activeElement;
-      opener = active instanceof HTMLElement ? active : null;
-    }
-    activeSheet = next;
-    if (isUpgradeTab(next)) views.upgrades.selectCategory(next);
-    if (next === "squawk") views.squawk.selectChannel(views.squawk.getActiveChannel());
-    writeAttr(up.pane, "data-open", isUpgradeTab(next) ? "true" : null);
-    writeAttr(sq.pane, "data-open", next === "squawk" ? "true" : null);
-    views.thumbBar.setActiveTab(next);
-    if (next === null && wasOpen) focusIfConnected(opener);
-  };
-  const toggleSheet = (tab: ThumbTab): void => {
-    setSheet(activeSheet === tab ? null : tab);
-  };
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || activeSheet === null) return;
-    if (document.querySelector("dialog[open]")) return;
-    event.preventDefault();
-    close();
-  });
-  return { up, sq, setSheet, toggleSheet };
+  layoutEl.append(appEl, views.nav.element, views.nav.bottomNav);
 }
 
 function buildRootContainers() {
@@ -224,34 +195,27 @@ function buildRootContainers() {
   return { appEl, layoutEl };
 }
 
-function buildMountedViews(shell: GameShell, appEl: HTMLElement, openSettings: () => void) {
+function buildMountedViews(
+  shell: GameShell,
+  roots: ReturnType<typeof buildRootContainers>,
+  openSettings: () => void,
+) {
   const { renderCtx, uiCtx } = createContexts(shell);
-  const views = createViews(
-    renderCtx,
-    uiCtx,
-    appEl,
-    (tab) => {
-      sheets.toggleSheet(tab);
-    },
-    () => {
-      sheets.setSheet("squawk");
-    },
-    openSettings,
-  );
-  const sheets = wireSheets(views);
-  return { uiCtx, views, sheets };
+  const views = createViews(renderCtx, uiCtx, roots, openSettings);
+  return { uiCtx, views };
 }
 
 function mountApp(root: HTMLElement, debugParams: DebugParams): void {
   const { shell, storage, audio } = createRuntime(debugParams);
   syncDocumentPrefs(shell.getPreferences());
   const announcer = createAnnouncer();
-  const { appEl, layoutEl } = buildRootContainers();
+  const roots = buildRootContainers();
+  const { appEl, layoutEl } = roots;
   const openSettings = (): void => {
     const active = document.activeElement;
     settingsModal.open(active instanceof HTMLElement ? active : null);
   };
-  const { uiCtx, views, sheets } = buildMountedViews(shell, appEl, openSettings);
+  const { uiCtx, views } = buildMountedViews(shell, roots, openSettings);
   const notices = createNoticeLayer(debugParams.debugOverlay);
   const settingsModal = createSettingsModal(
     uiCtx,
@@ -261,16 +225,17 @@ function mountApp(root: HTMLElement, debugParams: DebugParams): void {
   );
   const allViews: readonly UiView[] = [...Object.values(views), settingsModal];
   const renderFrame = createFrameRenderer(shell, layoutEl, allViews, announcer, notices.debugPill);
-  buildAppTree(appEl, layoutEl, views, sheets.up.pane, sheets.sq.pane);
+  buildAppTree(appEl, layoutEl, views);
   root.replaceChildren(
     layoutEl,
     notices.layer,
+    views.pipeline.sheet,
     views.incidentModal.element,
     views.v1Overlay.element,
     settingsModal.element,
     announcer.element,
   );
-  surfaceBootNotices(shell, notices.stack, announcer, openSettings);
+  surfaceBootNotices(shell, { stack: notices.stack, slot: views.notices }, announcer, openSettings);
   shell.subscribe(renderFrame);
   renderFrame(shell.getState(), []);
   shell.start();

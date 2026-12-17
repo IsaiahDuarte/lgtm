@@ -14,11 +14,13 @@ import { findActiveHunk, modelDisplayName, plural, shouldOfferCommit } from "./h
 import {
   availableBossId,
   canPromoteToAct2,
+  changeOf,
+  changeProgress,
   compactDollars,
   hunkAcceptBounty,
   isTicketFullyPrompted,
 } from "./objective-model";
-import { formatShortDuration, pickActionPrId, prNumber } from "./pipeline-model";
+import { formatShortDuration, pickActionPrId, prNumberOf } from "./pipeline-model";
 import { canOpenPullRequest } from "./pipeline-status-model";
 
 /** What pressing the primary does: prompt (hold repeats), run commands in order, or nothing yet. */
@@ -101,101 +103,100 @@ export function hasPrRoom(state: GameState): boolean {
   return state.pipeline.pullRequests.length < Math.trunc(slots);
 }
 
+function allReady(required: number): string {
+  return required === 1 ? "Change ready" : `All ${String(required)} changes ready`;
+}
+
 function commitPrimary(state: GameState): DockPrimary {
   const { hunksCommittedInTicket, hunksRequiredForTicket } = state.sprint;
-  const accepted = state.editor.hunksAcceptedSinceLastCommit;
-  const done = hunksCommittedInTicket + accepted;
+  const done = hunksCommittedInTicket + state.editor.hunksAcceptedSinceLastCommit;
   if (done >= hunksRequiredForTicket && hasPrRoom(state)) {
-    const sub = `${plural(accepted, "change")} · ship the ticket`;
+    const sub = `${allReady(hunksRequiredForTicket)} — send PR to ship`;
     return primary("commit", "Commit & Open PR", sub, run([{ type: "CommitHunks" }], true));
   }
   const label = `Commit (${String(done)}/${String(hunksRequiredForTicket)})`;
-  return primary(
-    "commit",
-    label,
-    `Save ${plural(accepted, "change")}`,
-    run([{ type: "CommitHunks" }]),
-  );
+  return primary("commit", label, "Save progress toward PR", run([{ type: "CommitHunks" }]));
 }
 
 function hunkPrimary(state: GameState, hunk: EditorHunk): DockPrimary {
+  const { nextAccept, required } = changeProgress(state);
+  const change = changeOf(nextAccept, required);
   if (hunk.status === "reviewing") {
     const command: Command = { type: "ReviewMarkClean", hunkId: hunk.id };
-    return primary(
-      "reviewing",
-      "Looks Clean",
-      "Tap a buggy line above, or mark clean · +XP",
-      run([command]),
-    );
+    const sub = `Tap a buggy line, or approve ${change} (+XP)`;
+    return primary("reviewing", "Looks Clean", sub, run([command]));
   }
   const bounty = compactDollars(hunkAcceptBounty(state));
-  return primary(
-    "lgtm",
-    "LGTM",
-    `+${bounty} · Ship fast`,
-    run([{ type: "AcceptHunk", hunkId: hunk.id }]),
-  );
+  const sub = `+${bounty} · Accept ${change}`;
+  return primary("lgtm", "LGTM", sub, run([{ type: "AcceptHunk", hunkId: hunk.id }]));
 }
 
-const MANUAL_VERBS: Readonly<Record<PullRequest["stage"], string>> = {
-  ci: "Run CI",
-  review: "Approve",
-  merge: "Merge",
-  deploy: "Deploy",
+const MANUAL_COPY: Readonly<Record<PullRequest["stage"], { verb: string; sub: string }>> = {
+  ci: { verb: "Run CI", sub: "Start the tests on your PR" },
+  review: { verb: "Approve", sub: "Sign off so it can merge" },
+  merge: { verb: "Merge", sub: "Ship to users (+users & $/min)" },
+  deploy: { verb: "Deploy", sub: "Ship to users (+users & $/min)" },
 };
+
+function tokenCost(count: number): string {
+  return `Costs ${plural(count, "token")}`;
+}
 
 function pipelinePrimary(state: GameState): DockPrimary | null {
   const prs = state.pipeline.pullRequests;
   const bounced = prs.find((pr) => pr.status === "bounced");
   const fixCost = CORE_TUNING.pipeline.bouncedPrFixTokenCost;
   if (bounced && state.currencies.tokens >= fixCost) {
-    const n = prNumber(bounced.id);
+    const n = prNumberOf(bounced);
     const flaky = bounced.bounce?.isFlaky === true;
     const sub = flaky
-      ? `CI flaked · retry (${plural(fixCost, "token")})`
-      : `Bug caught · patch (${plural(fixCost, "token")})`;
+      ? `CI flaked · ${tokenCost(fixCost)}`
+      : `Patch caught bug · ${tokenCost(fixCost)}`;
     const command: Command = { type: "FixBouncedPr", prId: bounced.id };
     return primary("fix-pr", `${flaky ? "Retry" : "Fix"} PR #${n}`, sub, run([command]));
   }
   const id = pickActionPrId(prs);
   const pr = id === null ? undefined : prs.find((candidate) => candidate.id === id);
   if (pr) {
-    const label = `${MANUAL_VERBS[pr.stage]} PR #${prNumber(pr.id)}`;
+    const copy = MANUAL_COPY[pr.stage];
+    const label = `${copy.verb} PR #${prNumberOf(pr)}`;
     const command: Command = { type: "ManualAdvancePr", prId: pr.id };
-    return primary("advance-pr", label, "Push it toward users", run([command]));
+    return primary("advance-pr", label, copy.sub, run([command]));
   }
   return bounced ? limitedPrimary(state, fixCost) : null;
 }
 
+function nextChange(state: GameState): string {
+  const { nextWrite, required } = changeProgress(state);
+  return changeOf(nextWrite, required);
+}
+
 function promptSub(state: GameState, cost: number): string {
-  const who =
-    state.model.unlockedModelIds.length > 1 ? modelDisplayName(state.model.activeModelId) : "AI";
-  return `${who} writes code · ${plural(cost, "token")}`;
+  const multi = state.model.unlockedModelIds.length > 1;
+  const who = multi ? `${modelDisplayName(state.model.activeModelId)} writes` : "Writes";
+  return `${who} ${nextChange(state)} · ${tokenCost(cost)}`;
 }
 
 function streamingPrimary(state: GameState, canPrompt: boolean, cost: number): DockPrimary {
   const streaming = state.editor.hunks.find((hunk) => hunk.status === "streaming");
   const progress = streaming ? Math.min(1, Math.max(0, streaming.streamProgress)) : 0;
   if (canPrompt) {
-    return primary(
-      "streaming",
-      "Writing code…",
-      `Tap to queue more · ${plural(cost, "token")}`,
-      { kind: "prompt" },
-      progress,
-    );
+    const sub = `Tap to queue ${nextChange(state)} · ${tokenCost(cost)}`;
+    return primary("streaming", "Writing code…", sub, { kind: "prompt" }, progress);
   }
-  return primary("streaming", "Writing code…", "The AI is typing", WAIT, progress);
+  return primary("streaming", "Writing code…", "The AI is typing your change", WAIT, progress);
 }
 
 function idlePrimary(state: GameState): DockPrimary {
   const pr = state.pipeline.pullRequests[0];
-  if (pr)
-    return primary("shipping", `PR #${prNumber(pr.id)} shipping…`, "It moves on its own", WAIT);
+  if (pr) {
+    const label = `PR #${prNumberOf(pr)} shipping…`;
+    return primary("shipping", label, "Tests & review run on their own", WAIT);
+  }
   if (state.sprint.activeTicketId === null) {
     return primary("done", "All tickets shipped", "Check Squawk for what's next", WAIT);
   }
-  return primary("shipping", "Ticket written", "Finish the hunks above", WAIT);
+  return primary("shipping", "Every change written", "Approve the changes above", WAIT);
 }
 
 function limitedPrimary(state: GameState, cost: number): DockPrimary {
@@ -203,7 +204,7 @@ function limitedPrimary(state: GameState, cost: number): DockPrimary {
   const missing = Math.max(0, cost - tokens);
   const sub =
     tokenRefillPerSec > 0
-      ? `in ${formatShortDuration(missing / tokenRefillPerSec)}`
+      ? `Next prompt in ${formatShortDuration(missing / tokenRefillPerSec)}`
       : "Out of tokens";
   const progress = cost > 0 ? Math.min(1, Math.max(0, tokens / cost)) : 0;
   return primary("limited", "Refilling tokens…", sub, WAIT, progress);
@@ -224,12 +225,13 @@ function writePrimary(state: GameState): DockPrimary {
 function openPrPrimary(state: GameState): DockPrimary {
   if (hasPrRoom(state)) {
     const command: Command = { type: "OpenPullRequest" };
-    return primary("open-pr", "Open PR", "Ship the ticket to users", run([command]));
+    const sub = `${allReady(state.sprint.hunksRequiredForTicket)} — send PR to ship`;
+    return primary("open-pr", "Open PR", sub, run([command]));
   }
   const blocker = pipelinePrimary(state);
   if (blocker) return blocker;
   const pr = state.pipeline.pullRequests[0];
-  const label = pr ? `PR #${prNumber(pr.id)} shipping…` : "Pipeline full";
+  const label = pr ? `PR #${prNumberOf(pr)} shipping…` : "Pipeline full";
   return primary("shipping", label, "Open the next PR when it lands", WAIT);
 }
 
@@ -246,9 +248,15 @@ function buildSecondary(state: GameState, focus: DockFocus): DockSecondary | nul
   const hunk = findActiveHunk(state.editor.hunks);
   if (!hunk || (focus !== "lgtm" && focus !== "reviewing")) return null;
   if (hunk.status === "pending") {
-    return { kind: "review", hunkId: hunk.id, label: "Review", sub: "+XP", key: "R" };
+    return { kind: "review", hunkId: hunk.id, label: "Review", sub: "Hunt bugs (+XP)", key: "R" };
   }
-  return { kind: "skim", hunkId: hunk.id, label: "Auto-scan", sub: "Skim · +XP", key: "S" };
+  return {
+    kind: "skim",
+    hunkId: hunk.id,
+    label: "Auto-scan",
+    sub: "Skim for bugs (+XP)",
+    key: "S",
+  };
 }
 
 /** Calm moments where the dock may offer a boss (never mid-judgement or mid-ship-blocker). */

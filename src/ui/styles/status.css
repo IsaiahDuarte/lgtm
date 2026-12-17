@@ -34,7 +34,7 @@
 /* Waiting to Prompt: a calm empty state instead of a dark void. */
 .hunks,
 .editor-empty {
-  grid-row: 3;
+  grid-row: 2;
   grid-column: 1;
 }
 .editor-empty {

@@ -1,6 +1,8 @@
 /* ───────────── Acts 2-3 overlay (merge conflict, boss, finale, job hop, trophies) ───────────── */
 .v1-modal .modal-body {
   container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 .v1-sub,
 .v1-note {
@@ -20,6 +22,7 @@
 }
 .v1-choice {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   min-width: 0;
   min-height: var(--touch-hero);
@@ -48,6 +51,7 @@
 }
 .v1-trophies {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
   padding: 0;
   list-style: none;
@@ -84,12 +88,13 @@
 }
 .v1-choices {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   min-width: 0;
 }
 @container (min-width: 30rem) {
   .v1-modal[data-kind="conflict"] .v1-choices {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 .v1-modal[data-kind="conflict"] .v1-choice-detail {

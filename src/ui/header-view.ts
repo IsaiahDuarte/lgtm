@@ -4,6 +4,7 @@ import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, write
 import { formatNumber, formatRatePerMin } from "./format";
 import { CAREER_LABELS } from "./labels";
 import { trophiesVisible } from "./v1-model";
+import { versionLabel } from "./version-model";
 import type { UiView } from "./view";
 
 /** Callbacks the header raises; the composition root opens the settings dialog. */
@@ -19,6 +20,8 @@ interface HeaderNodes {
   readonly amount: HTMLSpanElement;
   readonly rate: HTMLSpanElement;
   readonly act: HTMLSpanElement;
+  readonly actText: HTMLSpanElement;
+  readonly version: HTMLElement;
   readonly users: HTMLSpanElement;
   readonly usersCount: HTMLSpanElement;
   readonly tokens: HTMLSpanElement;
@@ -60,20 +63,31 @@ function buildRow1(callbacks: HeaderCallbacks): {
 
 function buildRow2(): {
   row: HTMLDivElement;
-  nodes: Pick<HeaderNodes, "act" | "users" | "usersCount" | "tokens" | "tokenMeter" | "tokenCount">;
+  nodes: Pick<
+    HeaderNodes,
+    "act" | "actText" | "version" | "users" | "usersCount" | "tokens" | "tokenMeter" | "tokenCount"
+  >;
 } {
   const row = el("div", "hdr-row2");
   const act = el("span", "act");
+  act.setAttribute("role", "img");
+  const actText = el("span");
+  const version = el("b", "hdr-version");
+  act.append(actText, version);
   const users = el("span", "users");
   const usersCount = el("span", "num");
   users.append(usersCount, el("span", "users-lbl", "users"));
   const tokens = el("span", "tokens");
+  tokens.setAttribute("role", "img");
   const tokenMeter = el("span", "meter meter-tokens");
   tokenMeter.setAttribute("aria-hidden", "true");
   const tokenCount = el("span", "num");
   tokens.append(icon("token", "icon-sm"), el("span", "tok-lbl", "Tokens"), tokenMeter, tokenCount);
   row.append(act, users, tokens);
-  return { row, nodes: { act, users, usersCount, tokens, tokenMeter, tokenCount } };
+  return {
+    row,
+    nodes: { act, actText, version, users, usersCount, tokens, tokenMeter, tokenCount },
+  };
 }
 
 function updateBalance(nodes: HeaderNodes, state: GameState): void {
@@ -97,8 +111,11 @@ function bumpOnPayout(amount: HTMLElement, events: readonly DomainEvent[]): void
 }
 
 function updateRow2(nodes: HeaderNodes, state: GameState): void {
-  const { act, careerLevel } = state.clock;
-  writeText(nodes.act, `Act ${String(act)} · ${CAREER_LABELS[careerLevel]}`);
+  const label = versionLabel(state);
+  writeText(nodes.actText, `${label.act} · `);
+  writeText(nodes.version, `${label.company} ${label.version}`);
+  const career = CAREER_LABELS[state.clock.careerLevel];
+  writeAttr(nodes.act, "aria-label", `${label.ariaLabel}. ${career} engineer`);
 
   const userCount = state.product.users;
   writeHidden(nodes.users, userCount <= 0);
@@ -108,17 +125,17 @@ function updateRow2(nodes: HeaderNodes, state: GameState): void {
   const { tokens, tokenCap } = state.currencies;
   const fill = tokenCap > 0 ? Math.min(1, Math.max(0, tokens / tokenCap)) : 0;
   writeStyle(nodes.tokenMeter, "--p", fill.toFixed(3));
-  writeText(nodes.tokenCount, formatNumber(tokens));
+  writeText(nodes.tokenCount, `${formatNumber(tokens)}/${formatNumber(tokenCap)}`);
   writeAttr(
     nodes.tokens,
     "aria-label",
-    `Tokens: ${formatNumber(tokens)} of ${formatNumber(tokenCap)}. Each prompt spends tokens; they refill over time.`,
+    `Tokens: ${formatNumber(tokens)} of ${formatNumber(tokenCap)}. Each prompt writes one change and spends tokens; they refill over time.`,
   );
 }
 
 /**
- * Calm two-row header: row 1 = budget (+ income rate once you earn) + Settings; row 2 = Act · Level,
- * users (once you have any) and the Tokens meter that prompts spend. Squawk lives in its own tab/pane,
+ * Calm two-row header: row 1 = budget (+ income rate once you earn) + Settings; row 2 = `Act 1 ·
+ * Bluefin v0.1` (company + live product version), users (once you have any) and `Tokens 19/20`. Squawk lives in its own tab/pane,
  * so the header carries no duplicate button. `container: hdr` keeps it legible at 360px / large text.
  */
 export function createHeaderView(callbacks: HeaderCallbacks): UiView {

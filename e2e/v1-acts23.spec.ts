@@ -1,6 +1,6 @@
 /**
  * Full V1 Acts 2-3 UI: seeded saves (built with the same core fixtures as `?act=2|3`) boot straight
- * into each moment: Act 2 / Act 3 desk + Squawk identity, risk switches, Swarm lanes + Thinking
+ * into each moment: Act 2 / Act 3 header identity, risk switches, Swarm lanes + Thinking
  * bubble, merge conflict, boss (Space presses the big action), job hop, finale and the Trophies
  * ending view. Every case asserts 0 runtime/CSP errors and 0 horizontal overflow, and saves a frame
  * to e2e/screenshots/v1-*.png.
@@ -86,13 +86,13 @@ test("Act 1 second 0 adds no Acts 2-3 noise", async ({ page }) => {
   await finish(page, watch, "v1-act1-second-zero-390x844.png");
 });
 
-test("Act 2 at Bluefin: Claims AI desk and the YOLO Mode switch", async ({ page }) => {
+test("Act 2 at Bluefin: header identity and the YOLO Mode switch", async ({ page }) => {
   const tools = { ...act2.upgrades.tools, yolo_mode_unlock: 1 };
   const watch = await boot(page, { ...act2, upgrades: { ...act2.upgrades, tools } });
   await expect(page.locator(".hdr")).toContainText("Act 2");
-  await expect(page.locator(".preview-title")).toHaveText("Claims AI");
-  await expect(page.locator(".desk-art .sky")).toHaveCount(1);
-  await page.locator("nav.tabs button.tab", { hasText: "Tools" }).click();
+  await expect(page.locator(".hdr-version")).toHaveText(/^Bluefin v2\.\d+$/);
+  await expect(page.locator(".desk-art")).toHaveCount(0);
+  await page.locator('nav.tabs button.tab[data-view="upgrades"]').click();
   const yolo = page.getByRole("switch", { name: /YOLO/i });
   await expect(yolo).toBeVisible();
   await expect(page.getByRole("switch", { name: /Friday/i })).toBeHidden();
@@ -111,7 +111,7 @@ function withModel(state: GameState, activeModelId: string): GameState {
 
 test("Act 3 at Sprout: Quill Swarm lane badges", async ({ page }) => {
   const watch = await boot(page, { ...withModel(act3, "quill-swarm"), swarmLaneCount: 3 });
-  await expect(page.locator(".preview-title")).toHaveText("Sprout");
+  await expect(page.locator(".hdr-version")).toHaveText(/^Sprout v1\.\d+$/);
   const lanes = page.getByRole("list", { name: "Swarm lanes" }).getByRole("listitem");
   await expect(lanes.first()).toBeVisible();
   expect(await lanes.count()).toBeGreaterThan(1);

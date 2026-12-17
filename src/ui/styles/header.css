@@ -72,9 +72,14 @@
   gap: var(--space-1-5);
 }
 .act {
-  flex: none;
-  color: var(--fg);
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg-muted);
   font-weight: var(--fw-medium);
+}
+.hdr-version {
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
 }
 /* Under pressure (huge numbers, large text, 360px) the meter bar gives up width first; text never truncates. */
 .tokens {
@@ -104,8 +109,9 @@
   color: var(--fg);
   font-variant-numeric: var(--font-num-variant);
 }
+/* Narrow phones keep the words (`Tokens 19/20`) and drop the decorative bar instead. */
 @container hdr (max-width: 24.99rem) {
-  .tokens .tok-lbl {
+  .tokens .meter {
     display: none;
   }
 }

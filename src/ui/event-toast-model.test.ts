@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState } from "../core/state";
 import { dollars } from "../core/units";
-import {
-  TOAST_ICONS,
-  enqueueToasts,
-  goldenActiveText,
-  goldenNoteCountdown,
-  goldenNotePosition,
-  toastsForEvents,
-} from "./event-toast-model";
+import { TOAST_ICONS, enqueueToasts, toastsForEvents } from "./event-toast-model";
 
 describe("event-toast-model", () => {
   it("turns milestones and act advances into toast items", () => {
@@ -40,17 +33,6 @@ describe("event-toast-model", () => {
       2,
     );
     expect(next.map((item) => item.id)).toEqual(["b", "c"]);
-  });
-
-  it("computes deterministic golden note coordinates and copy", () => {
-    const pos = goldenNotePosition("gp-1");
-    expect(pos).toEqual(goldenNotePosition("gp-1"));
-    expect(pos.x).toBeGreaterThanOrEqual(0);
-    expect(pos.x).toBeLessThan(1);
-    expect(pos.y).toBeGreaterThanOrEqual(0);
-    expect(pos.y).toBeLessThan(1);
-    expect(goldenNoteCountdown(4.2)).toBe("0:05");
-    expect(goldenActiveText(9.1)).toBe("Perfect vibes · 0:10");
   });
 });
 

@@ -1,33 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createInitialSquawkState } from "../core/squawk-types";
-import type { SquawkBanner } from "../core/squawk-types";
-import { seconds } from "../core/units";
 import {
   alertKind,
-  bannerCountText,
   channelEntries,
+  clampActiveChannel,
   dmChannelId,
-  headerMetaText,
   planFeedDiff,
-  selectTopBanner,
   splitMentions,
   typingText,
   unreadTotal,
+  visibleChannelEntries,
 } from "./squawk-model";
-
-function makeBanner(overrides: Partial<SquawkBanner> = {}): SquawkBanner {
-  return {
-    id: "b-1",
-    messageId: "m-1",
-    channelId: "general",
-    sender: "dana",
-    lineId: "game_start_dana",
-    count: 1,
-    createdAtSec: seconds(5),
-    priority: "normal",
-    ...overrides,
-  };
-}
 
 describe("squawk-model", () => {
   it("computes unread totals, mention badges and header meta", () => {
@@ -42,8 +25,9 @@ describe("squawk-model", () => {
       },
     };
     expect(unreadTotal(squawk)).toBe(18);
-    expect(headerMetaText(18)).toBe("18 unread");
-    expect(headerMetaText(0)).toBe("");
+    const visible = visibleChannelEntries(squawk, "general").map((entry) => entry.id);
+    expect(visible).toEqual(["general", "eng", "incidents", dmChannelId("dana")]);
+    expect(visibleChannelEntries(squawk, "random").map((entry) => entry.id)).toContain("random");
     const entries = channelEntries(squawk);
     const incidents = entries.find((e) => e.id === "incidents");
     expect(incidents?.isMention).toBe(true);
@@ -78,18 +62,21 @@ describe("squawk-model", () => {
     expect(planFeedDiff(["m1", "m2"], ["m9"])).toEqual({ kind: "rebuild" });
   });
 
-  it("prioritizes urgent banners with up to 2 peeks and formats typing status", () => {
-    const banners = [
-      makeBanner({ id: "b-1", priority: "normal" }),
-      makeBanner({ id: "b-2", priority: "urgent", count: 47 }),
-      makeBanner({ id: "b-3", priority: "urgent", count: 48 }),
-    ];
-    const picked = selectTopBanner(banners);
-    expect(picked.top?.id).toBe("b-3");
-    expect(picked.peeks).toBe(2);
-    expect(bannerCountText(48)).toBe("+48");
-    expect(bannerCountText(1)).toBe("now");
+  it("clamps a missing DM channel back to general after a slot reset", () => {
+    const base = createInitialSquawkState();
+    expect(clampActiveChannel(base, dmChannelId("priya"))).toBe("general");
+    expect(clampActiveChannel(base, "incidents")).toBe("incidents");
+    const withDm = {
+      ...base,
+      channels: {
+        ...base.channels,
+        [dmChannelId("priya")]: { unreadCount: 0, mentionCount: 0, messages: [] },
+      },
+    };
+    expect(clampActiveChannel(withDm, dmChannelId("priya"))).toBe(dmChannelId("priya"));
+  });
 
+  it("formats typing status", () => {
     const roster = createInitialSquawkState().roster;
     expect(typingText(roster)).toBe("");
     expect(typingText({ ...roster, dana: "typing" })).toBe("Dana is typing…");

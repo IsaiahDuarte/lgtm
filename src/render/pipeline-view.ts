@@ -1,142 +1,157 @@
 /**
- * Pipeline strip view (`section.pipeline`): four stage columns (CI → Review → Merge → Prod) that only
- * appear while a PR is in flight, the Review Queue bar (only with unreviewed commits) and the modal
- * Review Queue sheet. The whole strip stays hidden until it has something to show. Guarded writes only;
- * a brief "✓ Shipped" flash appears in Prod after a ship.
+ * PR Progress Strip (`div.pr-strip`): ONE plain-English row shown only while a PR is in flight (or
+ * for a moment after it ships), e.g. `PR #1: Make the button blue · Running tests (2/4)…`, with a quiet
+ * 4-step hairline and, only when the Clicker Dock is busy elsewhere, a one-tap action (Fix / Merge …).
+ * Also owns the compact `Review queue (N)` pill (mounted in the ticket bar) and its modal sheet.
  */
+import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
-import { el, writeClass, writeHidden } from "./dom";
-import {
-  STAGE_COLUMNS,
-  buildStageColumns,
-  describePr,
-  describeShipped,
-  pickActionPrId,
-} from "./pipeline-model";
-import { createSprintBar, renderSprintActions } from "./pipeline-sprint";
-import type { SprintBar } from "./pipeline-sprint";
-import { createStageColumn, renderStageColumn } from "./pipeline-stage";
-import type { StageColumn } from "./pipeline-stage";
+import { button, el, icon, writeAttr, writeClass, writeHidden, writeText } from "./dom";
 import { isRateLimited } from "./pipeline-status-model";
+import { PR_STEPS, buildPrStrip } from "./pr-strip-model";
+import type { PrStripModel, ShippedPr } from "./pr-strip-model";
 import { createReviewQueueSheet } from "./review-queue-sheet";
 import type { ReviewQueueSheet } from "./review-queue-sheet";
 import type { RenderContext, RenderView } from "./view";
 
-/** How long a shipped PR flashes "✓ Shipped" in an otherwise empty Prod column. */
-const SHIPPED_FLASH_MS = 2200;
+/** How long a shipped PR stays on the strip as "Shipped to users ✓". */
+const SHIPPED_FLASH_MS = 2600;
 
-/** Pipeline view contract; exposes `openReviewQueue` for keyboard shortcuts or external triggers. */
+/** Pipeline view: `element` = the PR strip; mount `queuePill` in the ticket bar, `sheet` at the root. */
 export interface PipelineView extends RenderView {
+  readonly queuePill: HTMLButtonElement;
+  readonly sheet: HTMLElement;
   openReviewQueue(opener?: HTMLElement | null): void;
 }
 
+interface StripNodes {
+  readonly root: HTMLDivElement;
+  readonly heading: HTMLSpanElement;
+  readonly status: HTMLSpanElement;
+  readonly more: HTMLSpanElement;
+  readonly steps: readonly HTMLElement[];
+  readonly action: HTMLButtonElement;
+}
+
+function buildStrip(onAction: () => void): StripNodes {
+  const root = el("div", "pr-strip");
+  root.setAttribute("role", "group");
+  const line = el("p", "pr-line");
+  line.setAttribute("aria-hidden", "true");
+  const heading = el("span", "pr-heading");
+  const status = el("span", "pr-status");
+  const more = el("span", "pr-more");
+  line.append(icon("merge", "icon-sm pr-icon"), heading, status, more);
+  const bar = el("span", "pr-steps");
+  bar.setAttribute("aria-hidden", "true");
+  const steps = Array.from({ length: PR_STEPS }, () => el("i"));
+  bar.append(...steps);
+  const action = button("btn btn-sm hit pr-act");
+  action.addEventListener("click", onAction);
+  const text = el("div", "pr-text");
+  text.append(line, bar);
+  root.append(text, action);
+  return { root, heading, status, more, steps, action };
+}
+
+function renderStrip(nodes: StripNodes, model: PrStripModel | null): void {
+  writeHidden(nodes.root, model === null);
+  if (model === null) return;
+  writeAttr(nodes.root, "data-tone", model.tone);
+  writeAttr(nodes.root, "aria-label", model.ariaLabel);
+  writeText(nodes.heading, model.heading);
+  writeText(nodes.status, model.status);
+  writeText(nodes.more, model.extraCount > 0 ? `+${String(model.extraCount)}` : "");
+  writeHidden(nodes.more, model.extraCount === 0);
+  nodes.steps.forEach((step, index) => {
+    writeClass(step, "done", index < model.step);
+    writeClass(step, "now", index === model.step);
+  });
+  writeHidden(nodes.action, model.action === null);
+  writeText(nodes.action, model.action?.label ?? "");
+}
+
+function buildQueuePill(): { readonly pill: HTMLButtonElement; readonly count: HTMLSpanElement } {
+  const pill = button("chip queue-pill hit");
+  pill.hidden = true;
+  const count = el("span", "num");
+  pill.append(icon("queue", "icon-sm"), document.createTextNode("Review queue "), count);
+  return { pill, count };
+}
+
 class PipelineController {
-  readonly element = el("section", "pipeline");
-  private readonly stages = el("ol", "stages");
-  private readonly columns: readonly StageColumn[];
-  private readonly sprintBar: SprintBar;
-  private readonly sheet: ReviewQueueSheet;
+  readonly strip: StripNodes;
+  readonly queue = buildQueuePill();
+  readonly sheet: ReviewQueueSheet;
   private lastState: GameState | null = null;
-  private shippedPrId: string | null = null;
+  private model: PrStripModel | null = null;
+  private shipped: ShippedPr | null = null;
   private shippedTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly ctx: RenderContext) {
-    this.element.setAttribute("aria-label", "Pipeline");
-    const { stages } = this;
-    stages.setAttribute("aria-label", "Shipping pipeline");
-    this.columns = STAGE_COLUMNS.map((def) =>
-      createStageColumn(def, (command) => {
-        ctx.dispatch(command);
-      }),
-    );
-    stages.append(...this.columns.map((column) => column.element));
-    this.sprintBar = createSprintBar();
+    this.strip = buildStrip(() => {
+      const command: Command | undefined = this.model?.action?.command;
+      if (command) ctx.dispatch(command);
+    });
     this.sheet = createReviewQueueSheet(ctx);
-    this.bindSprintActions();
-    this.element.append(stages, this.sprintBar.element, this.sheet.element);
+    this.queue.pill.addEventListener("click", () => {
+      this.sheet.open(this.queue.pill);
+    });
   }
 
   update(state: GameState, events: readonly DomainEvent[]): void {
     this.lastState = state;
-    this.recordShippedEvent(events);
+    this.recordShipped(events);
     this.render(state);
     this.sheet.update(state);
-  }
-
-  openReviewQueue(opener: HTMLElement | null = null): void {
-    this.sheet.open(opener ?? this.sprintBar.queueButton);
   }
 
   destroy(): void {
     clearTimeout(this.shippedTimer);
     this.sheet.destroy();
-    this.element.remove();
+    this.strip.root.remove();
+    this.queue.pill.remove();
   }
 
-  private bindSprintActions(): void {
-    this.sprintBar.queueButton.addEventListener("click", () => {
-      this.sheet.open(this.sprintBar.queueButton);
-    });
-  }
-
-  private recordShippedEvent(events: readonly DomainEvent[]): void {
+  private recordShipped(events: readonly DomainEvent[]): void {
     for (const event of events) {
       if (event.type !== "TicketShipped") continue;
-      this.shippedPrId = event.prId;
+      this.shipped = { prId: event.prId, ticketId: event.ticketId };
       clearTimeout(this.shippedTimer);
       this.shippedTimer = setTimeout(() => {
-        this.shippedPrId = null;
+        this.shipped = null;
         if (this.lastState) this.render(this.lastState);
       }, SHIPPED_FLASH_MS);
     }
   }
 
   private render(state: GameState): void {
-    this.renderStages(state);
-    const queueCount = state.reviewQueue.length;
-    const isSuggested = queueCount > 0 && isRateLimited(state);
-    renderSprintActions(this.sprintBar, queueCount, isSuggested);
-    this.syncVisibility(state);
-  }
-
-  private syncVisibility(state: GameState): void {
-    const hasStages = state.pipeline.pullRequests.length > 0 || this.shippedPrId !== null;
-    writeHidden(this.stages, !hasStages);
-    writeClass(this.element, "is-empty", !hasStages && state.reviewQueue.length === 0);
-  }
-
-  private renderStages(state: GameState): void {
-    const models = buildStageColumns(state.pipeline.pullRequests);
-    const actionPrId = pickActionPrId(state.pipeline.pullRequests);
-    models.forEach((model, index) => {
-      const column = this.columns[index];
-      if (!column) return;
-      const display = this.displayForColumn(model.column.id, model.lead, actionPrId);
-      renderStageColumn(column, display, model.extraCount, model.column.ariaName);
-    });
-  }
-
-  private displayForColumn(
-    columnId: string,
-    lead: GameState["pipeline"]["pullRequests"][number] | null,
-    actionPrId: string | null,
-  ) {
-    if (lead !== null) return describePr(lead, lead.id === actionPrId);
-    if (columnId === "prod" && this.shippedPrId !== null) {
-      return describeShipped(this.shippedPrId);
-    }
-    return null;
+    this.model = buildPrStrip(state, this.shipped);
+    renderStrip(this.strip, this.model);
+    const count = state.reviewQueue.length;
+    const noun = count === 1 ? "commit" : "commits";
+    const free = count > 0 && isRateLimited(state) ? " Reviewing costs no tokens." : "";
+    writeHidden(this.queue.pill, count === 0);
+    writeText(this.queue.count, `(${String(count)})`);
+    writeClass(this.queue.pill, "is-suggested", free !== "");
+    writeAttr(
+      this.queue.pill,
+      "aria-label",
+      `Review queue: ${String(count)} ${noun} to double-check for XP.${free}`,
+    );
   }
 }
 
-/** Creates the pipeline strip view + Review Queue modal sheet. */
+/** Creates the PR strip, the Review queue pill and the Review Queue sheet. */
 export function createPipelineView(ctx: RenderContext): PipelineView {
   const controller = new PipelineController(ctx);
   return {
-    element: controller.element,
+    element: controller.strip.root,
+    queuePill: controller.queue.pill,
+    sheet: controller.sheet.element,
     openReviewQueue: (opener) => {
-      controller.openReviewQueue(opener);
+      controller.sheet.open(opener ?? controller.queue.pill);
     },
     update: (state, events) => {
       controller.update(state, events);

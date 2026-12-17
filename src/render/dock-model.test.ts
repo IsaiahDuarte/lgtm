@@ -58,7 +58,7 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
   it("prompts at second 0 and names the token cost", () => {
     const primary = buildDockPrimary(base);
     expect(primary.label).toBe("Prompt Code");
-    expect(primary.sub).toBe("AI writes code · 1 token");
+    expect(primary.sub).toBe("Writes change 1 of 1 · Costs 1 token");
     expect(primary.intent).toEqual({ kind: "prompt" });
   });
 
@@ -72,7 +72,7 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
   it("turns into LGTM with the live bounty, then Looks Clean while reviewing", () => {
     const lgtm = buildDockPrimary(withHunks(base, [hunk("pending")]));
     expect(lgtm.label).toBe("LGTM");
-    expect(lgtm.sub).toBe("+$1 · Ship fast");
+    expect(lgtm.sub).toBe("+$1 · Accept change 1 of 1");
     expect(lgtm.ariaLabel).toMatch(/^LGTM/);
     expect(lgtm.intent).toEqual({
       kind: "commands",
@@ -91,6 +91,7 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     };
     const primary = buildDockPrimary(state);
     expect(primary.label).toBe("Commit & Open PR");
+    expect(primary.sub).toBe("Change ready — send PR to ship");
     expect(primary.intent).toEqual({
       kind: "commands",
       commands: [{ type: "CommitHunks" }],
@@ -106,6 +107,7 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     };
     const primary = buildDockPrimary({ ...base, sprint, editor });
     expect(primary.label).toBe(`Commit (${String(CORE_TUNING.commit.hunksPerCommit)}/12)`);
+    expect(primary.sub).toBe("Save progress toward PR");
     expect(primary.intent).toMatchObject({ thenOpenPr: false });
   });
 
@@ -135,10 +137,12 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
   it("puts Merge / Fix in the same spot when no hunk needs judging", () => {
     const merge = buildDockPrimary(withPrs(base, [pr({ status: "waiting_manual" })]));
     expect(merge.label).toBe("Merge PR #8");
+    expect(merge.sub).toBe("Ship to users (+users & $/min)");
     expect(merge.intent).toMatchObject({ commands: [{ type: "ManualAdvancePr", prId: "pr-8" }] });
     const bounce = { bugType: "off_by_one" as const, caughtBy: "ci" as const, isFlaky: false };
     const fix = buildDockPrimary(withPrs(base, [pr({ status: "bounced", bounce })]));
     expect(fix.label).toBe("Fix PR #8");
+    expect(fix.sub).toBe("Patch caught bug · Costs 2 tokens");
     const lowTokens = { ...base, currencies: { ...base.currencies, tokens: tokens(1) } };
     const cantFix = buildDockPrimary(withPrs(lowTokens, [pr({ status: "bounced", bounce })]));
     expect(cantFix.focus).toBe("limited");
@@ -160,7 +164,7 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
       currencies: { ...base.currencies, tokens: tokens(0) },
     });
     expect(limited.label).toBe("Refilling tokens…");
-    expect(limited.sub).toMatch(/^in \d+:\d\d$/);
+    expect(limited.sub).toMatch(/^Next prompt in \d+:\d\d$/);
     expect(limited.intent.kind).toBe("wait");
     const shipping = withPrs({ ...base, sprint: { ...base.sprint, activeTicketId: null } }, [
       pr({}),

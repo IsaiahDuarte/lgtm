@@ -5,8 +5,7 @@
  */
 @import "./styles/controls.css";
 @import "./styles/header.css";
-@import "./styles/desk.css";
-@import "./styles/banners.css";
+@import "./styles/notice.css";
 @import "./styles/editor.css";
 @import "./styles/editor-code.css";
 @import "./styles/status.css";

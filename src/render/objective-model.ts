@@ -35,6 +35,44 @@ export function isTicketFullyPrompted(state: GameState): boolean {
   return sprint.hunksCommittedInTicket + editor.hunks.length >= sprint.hunksRequiredForTicket;
 }
 
+/** Where the active ticket stands, in "changes" (hunks): approved so far and the next ones. */
+export interface ChangeProgress {
+  readonly hasTicket: boolean;
+  /** Changes LGTM'd toward the PR (committed + accepted-but-uncommitted). */
+  readonly done: number;
+  readonly required: number;
+  /** The change number the next prompt writes. */
+  readonly nextWrite: number;
+  /** The change number the active hunk is (what LGTM accepts). */
+  readonly nextAccept: number;
+}
+
+/** Ticket progress in plain "change N of M" terms shared by the ticket bar and the dock. */
+export function changeProgress(state: GameState): ChangeProgress {
+  const { sprint, editor } = state;
+  const required = Math.max(0, sprint.hunksRequiredForTicket);
+  const committed = Math.max(0, sprint.hunksCommittedInTicket);
+  const clamp = (value: number): number => Math.max(0, Math.min(required, value));
+  return {
+    hasTicket: sprint.activeTicketId !== null && required > 0,
+    done: clamp(committed + editor.hunksAcceptedSinceLastCommit),
+    required,
+    nextWrite: clamp(committed + editor.hunks.length + 1),
+    nextAccept: clamp(committed + editor.hunksAcceptedSinceLastCommit + 1),
+  };
+}
+
+/** `2 of 5 changes → PR` (singular for one-change tickets). */
+export function changesText(done: number, required: number): string {
+  const noun = required === 1 ? "change" : "changes";
+  return `${String(done)} of ${String(required)} ${noun} → PR`;
+}
+
+/** `change 3 of 5` */
+export function changeOf(index: number, required: number): string {
+  return `change ${String(index)} of ${String(required)}`;
+}
+
 /** Mirrors core's Act 1 → 2 promotion rule (render may not import core/progression). */
 export function canPromoteToAct2(state: GameState): boolean {
   if (state.clock.act !== 1) return false;
@@ -75,7 +113,7 @@ export function statusCue(state: GameState): string | null {
   }
   if (active) return null;
   if (isSecondZero(state) && state.editor.hunks.length === 0) {
-    return "Tap Prompt Code: the AI writes it, you LGTM it, users pay for it.";
+    return "Tap Prompt Code: the AI writes each change, you LGTM it, a PR ships it to users.";
   }
   if (
     state.clock.act === 1 &&

@@ -8,6 +8,9 @@ import { hunkCount, ratio, seconds, xp } from "../core/units";
 import {
   availableBossId,
   canPromoteToAct2,
+  changeOf,
+  changeProgress,
+  changesText,
   compactDollars,
   hunkAcceptBounty,
   isTicketFullyPrompted,
@@ -67,6 +70,29 @@ describe("statusCue", () => {
 });
 
 describe("helpers", () => {
+  it("counts ticket progress in plain changes", () => {
+    const base = createInitialState(1);
+    const sprint = {
+      ...base.sprint,
+      hunksRequiredForTicket: hunkCount(5),
+      hunksCommittedInTicket: hunkCount(1),
+    };
+    const editor = { ...base.editor, hunksAcceptedSinceLastCommit: hunkCount(1) };
+    const state = withHunks({ ...base, sprint, editor }, [hunk("pending")]);
+    expect(changeProgress(state)).toEqual({
+      hasTicket: true,
+      done: 2,
+      required: 5,
+      nextWrite: 3,
+      nextAccept: 3,
+    });
+    const idle = { ...base, sprint: { ...base.sprint, activeTicketId: null } };
+    expect(changeProgress(idle).hasTicket).toBe(false);
+    expect(changesText(2, 5)).toBe("2 of 5 changes → PR");
+    expect(changesText(0, 1)).toBe("0 of 1 change → PR");
+    expect(changeOf(3, 5)).toBe("change 3 of 5");
+  });
+
   it("detects a fully prompted ticket", () => {
     const base = createInitialState(1);
     expect(isTicketFullyPrompted(base)).toBe(false);

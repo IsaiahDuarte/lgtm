@@ -12,6 +12,8 @@ import { applyDocumentPrefs } from "./ui/document-prefs";
 import { button, el, icon, writeText } from "./ui/dom";
 import { formatDollars, formatNumber } from "./ui/format";
 import { CAREER_LABELS } from "./ui/labels";
+import { offlineToast } from "./ui/notice-model";
+import type { NoticeSlotView } from "./ui/notice-slot";
 import type {
   SaveSlotIndex,
   SaveSlotSummary,
@@ -19,7 +21,6 @@ import type {
   SettingsSnapshot,
 } from "./ui/settings-modal";
 
-const OFFLINE_TOAST_MS = 6500;
 const REVOKE_DELAY_MS = 1000;
 const IDX_TO_SLOT: Readonly<Record<SaveSlotIndex, SaveSlotId>> = { 0: 1, 1: 2, 2: 3 };
 const SLOT_TO_IDX: Readonly<Record<SaveSlotId, SaveSlotIndex>> = { 1: 0, 2: 1, 3: 2 };
@@ -174,31 +175,12 @@ export function buildSettingsCallbacks(
   };
 }
 
-/** Wraps a panel body in `<aside class="panel ...">` with a matching `.pane-head` and mobile close button. */
-export function buildPaneWrapper(
-  className: string,
-  title: string,
-  body: HTMLElement,
-  onClose: () => void,
-): { readonly pane: HTMLElement } {
-  const pane = el("aside", `panel ${className}`);
-  pane.setAttribute("aria-label", title);
-  const head = el("div", "pane-head");
-  const closeBtn = button("icon-btn pane-close");
-  closeBtn.setAttribute("aria-label", `Close ${title}`);
-  closeBtn.append(icon("x"));
-  closeBtn.addEventListener("click", onClose);
-  head.append(el("h2", "", title), el("span", "spacer"), closeBtn);
-  pane.append(head, body);
-  return { pane };
-}
-
 function appendNoticeToast(
   stack: HTMLElement,
   title: string,
   body: string,
   onOpenSettings?: () => void,
-): HTMLDivElement {
+): void {
   const card = el("div", "toast");
   card.setAttribute("role", "status");
   const txt = el("div", "toast-txt");
@@ -220,7 +202,6 @@ function appendNoticeToast(
   }
   card.append(closeBtn);
   stack.append(card);
-  return card;
 }
 
 /** Creates the auxiliary notice/debug layer mounted above the layout without blocking gameplay. */
@@ -250,13 +231,20 @@ export function updateDebugPill(pill: HTMLDivElement | null, shell: GameShell): 
   );
 }
 
+/** Where boot notices go: the corrupt-save card stack, and the Notification Slot for catch-up. */
+export interface BootNoticeTargets {
+  readonly stack: HTMLElement;
+  readonly slot: Pick<NoticeSlotView, "pushToast">;
+}
+
 /** Surfaces non-destructive corrupt-save recovery and offline catch-up notices on boot. */
 export function surfaceBootNotices(
   shell: GameShell,
-  stack: HTMLElement,
+  targets: BootNoticeTargets,
   announcer: Announcer,
   onOpenSettings: () => void,
 ): void {
+  const { stack } = targets;
   const corrupt = shell.getCorruptSaveNotice();
   if (corrupt !== null) {
     const body = "Backup kept. Open Settings to switch, import, or reset.";
@@ -277,9 +265,6 @@ export function surfaceBootNotices(
   }
   if (offline.usersLost > 0) parts.push(`-${formatNumber(offline.usersLost)} users`);
   const summary = parts.join(" · ");
-  const card = appendNoticeToast(stack, "While you were away", summary);
+  targets.slot.pushToast(offlineToast(summary));
   announcer.announce(`While you were away: ${summary}`);
-  window.setTimeout(() => {
-    card.remove();
-  }, OFFLINE_TOAST_MS);
 }

@@ -1,0 +1,184 @@
+/**
+ * Pure model of the 1-row PR Progress Strip (shown only while a PR is in flight or just shipped):
+ * plain English you can read in half a second, e.g. `PR #1: Make the button blue · Running tests
+ * (2/4)…`, `Ready to merge — tap Merge below`, `Bug caught in CI — tap Fix below`. DOM-free.
+ */
+import type { Command } from "../core/commands";
+import { CORE_TUNING } from "../core/content/events";
+import type { BugCatcher, PipelineStage, PullRequest } from "../core/domain-types";
+import type { GameState } from "../core/state";
+import { buildDockPrimary } from "./dock-model";
+import { findTicket } from "./hunk-meta";
+import { formatShortDuration, pickActionPrId, prNumber } from "./pipeline-model";
+
+export type PrStripTone = "moving" | "action" | "bounced" | "shipped";
+
+/** A one-tap action shown on the strip only when the Clicker Dock is busy with something else. */
+export interface PrStripAction {
+  readonly label: string;
+  readonly command: Command;
+}
+
+export interface PrStripModel {
+  readonly prId: string;
+  readonly heading: string;
+  readonly status: string;
+  readonly tone: PrStripTone;
+  /** Finished pipeline steps out of 4 (tests → review → merge → users). */
+  readonly step: number;
+  readonly extraCount: number;
+  readonly action: PrStripAction | null;
+  readonly ariaLabel: string;
+}
+
+/** Steps in the strip's 4-segment hairline. */
+export const PR_STEPS = 4;
+
+const STEP_INDEX: Readonly<Record<PipelineStage, number>> = {
+  ci: 0,
+  review: 1,
+  merge: 2,
+  deploy: 3,
+};
+
+const READY_COPY: Readonly<
+  Record<PipelineStage, { readonly status: string; readonly verb: string }>
+> = {
+  ci: { status: "Ready for tests", verb: "Run CI" },
+  review: { status: "Ready for approval", verb: "Approve" },
+  merge: { status: "Ready to merge", verb: "Merge" },
+  deploy: { status: "Ready to deploy", verb: "Deploy" },
+};
+
+const CATCHERS: Readonly<Record<BugCatcher, string>> = {
+  ci: "in CI",
+  priya: "by Priya",
+  bot: "by the review bot",
+};
+
+/** A PR that just shipped (for the brief "Shipped to users" flash). */
+export interface ShippedPr {
+  readonly prId: string;
+  readonly ticketId: string;
+}
+
+function heading(prId: string, ticketId: string): string {
+  const ticket = findTicket(ticketId);
+  const n = `PR #${prNumber(prId, ticketId)}`;
+  return ticket ? `${n}: ${ticket.title}` : n;
+}
+
+function movingStatus(pr: PullRequest): string {
+  const time = formatShortDuration(pr.stageRemainingSec);
+  switch (pr.stage) {
+    case "ci": {
+      if (pr.ciChecksTotal <= 0) return `Running tests… ${time}`;
+      const passed = Math.min(pr.ciChecksPassed, pr.ciChecksTotal);
+      return `Running tests (${String(passed)}/${String(pr.ciChecksTotal)})…`;
+    }
+    case "review":
+      if (pr.reviewer === "priya") return `Priya is reviewing… ${time}`;
+      if (pr.reviewer === "bot") return `Review bot is checking… ${time}`;
+      return `Waiting for review… ${time}`;
+    case "merge":
+      return `Merging… ${time}`;
+    case "deploy":
+      return `Deploying to users… ${time}`;
+  }
+}
+
+/** The PR the strip leads with: a bounced one, then the one waiting for a tap, then the furthest along. */
+export function pickLeadPr(prs: readonly PullRequest[]): PullRequest | null {
+  const bounced = prs.find((pr) => pr.status === "bounced");
+  if (bounced) return bounced;
+  const actionId = pickActionPrId(prs);
+  const action = prs.find((pr) => pr.id === actionId);
+  if (action) return action;
+  let lead: PullRequest | null = null;
+  for (const pr of prs) {
+    if (lead === null || STEP_INDEX[pr.stage] > STEP_INDEX[lead.stage]) lead = pr;
+  }
+  return lead;
+}
+
+function dockRuns(state: GameState, command: Command): boolean {
+  const intent = buildDockPrimary(state).intent;
+  if (intent.kind !== "commands") return false;
+  const wanted = JSON.stringify(command);
+  return intent.commands.some((cmd) => JSON.stringify(cmd) === wanted);
+}
+
+interface Needs {
+  readonly status: string;
+  readonly verb: string;
+  readonly command: Command | null;
+}
+
+function needsFromPr(state: GameState, pr: PullRequest): Needs | null {
+  if (pr.status === "bounced") {
+    const flaky = pr.bounce?.isFlaky === true;
+    const where = pr.bounce ? CATCHERS[pr.bounce.caughtBy] : "in CI";
+    const canPay = state.currencies.tokens >= CORE_TUNING.pipeline.bouncedPrFixTokenCost;
+    const status = flaky ? "Flaky CI" : `Bug caught ${where}`;
+    if (!canPay) return { status: `${status} — fix when tokens refill`, verb: "", command: null };
+    return {
+      status,
+      verb: flaky ? "Retry" : "Fix",
+      command: { type: "FixBouncedPr", prId: pr.id },
+    };
+  }
+  if (pr.status === "waiting_manual") {
+    const copy = READY_COPY[pr.stage];
+    return { ...copy, command: { type: "ManualAdvancePr", prId: pr.id } };
+  }
+  return null;
+}
+
+function stripTone(pr: PullRequest, needs: Needs | null): PrStripTone {
+  if (pr.status === "bounced") return "bounced";
+  return needs === null ? "moving" : "action";
+}
+
+function inFlight(state: GameState, pr: PullRequest, extraCount: number): PrStripModel {
+  const needs = needsFromPr(state, pr);
+  const head = heading(pr.id, pr.ticketId);
+  const step = STEP_INDEX[pr.stage];
+  const tone = stripTone(pr, needs);
+  const command = needs?.command ?? null;
+  const dockHasIt = command !== null && dockRuns(state, command);
+  const status = needs
+    ? `${needs.status}${dockHasIt ? ` — tap ${needs.verb} below` : ""}`
+    : movingStatus(pr);
+  const action = command && !dockHasIt ? { label: needs?.verb ?? "", command } : null;
+  const more = extraCount > 0 ? `, ${String(extraCount)} more in flight` : "";
+  return {
+    prId: pr.id,
+    heading: head,
+    status,
+    tone,
+    step,
+    extraCount,
+    action,
+    ariaLabel: `${head}. ${status}${more}`,
+  };
+}
+
+/** Strip contents for the current state, the brief "Shipped" flash, or null (strip hidden). */
+export function buildPrStrip(state: GameState, shipped: ShippedPr | null): PrStripModel | null {
+  const prs = state.pipeline.pullRequests;
+  const lead = pickLeadPr(prs);
+  if (lead) return inFlight(state, lead, prs.length - 1);
+  if (shipped === null) return null;
+  const head = heading(shipped.prId, shipped.ticketId);
+  const status = "Shipped to users ✓";
+  return {
+    prId: shipped.prId,
+    heading: head,
+    status,
+    tone: "shipped",
+    step: PR_STEPS,
+    extraCount: 0,
+    action: null,
+    ariaLabel: `${head}. Shipped to users`,
+  };
+}

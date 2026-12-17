@@ -6,7 +6,7 @@ import { getModelDef } from "../core/content/catalog";
 import type { CodeLine, PullRequest, QueuedReviewItem, TicketId } from "../core/domain-types";
 import type { GameState, SprintState } from "../core/state";
 import { findTicket } from "./hunk-meta";
-import { STAGE_COLUMNS, columnForStage, formatShortDuration, prNumber } from "./pipeline-model";
+import { STAGE_COLUMNS, columnForStage, formatShortDuration, prNumberOf } from "./pipeline-model";
 import type { StageColumnId } from "./pipeline-model";
 
 /** Past this many hunks the segmented bar becomes a continuous meter. */
@@ -102,7 +102,7 @@ function diffStat(lines: readonly CodeLine[]): string {
 function prPhrase(pr: PullRequest | undefined): string {
   if (!pr) return "not in a PR yet";
   const column = STAGE_COLUMNS.find((def) => def.id === columnForStage(pr.stage));
-  return `PR #${prNumber(pr.id)} in ${column?.ariaName ?? pr.stage}`;
+  return `PR #${prNumberOf(pr)} in ${column?.ariaName ?? pr.stage}`;
 }
 
 /** Row copy for one queued commit: hash + diffstat over ticket + where its PR currently is. */

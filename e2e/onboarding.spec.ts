@@ -44,18 +44,18 @@ async function pressDockUntil(page: Page, done: () => Promise<boolean>, budgetMs
 }
 
 async function shipFirstTicket(page: Page): Promise<void> {
-  const previewTag = page.locator(".preview-tag");
+  const version = page.locator(".hdr-version");
   await pressDockUntil(
     page,
-    async () => (await previewTag.textContent())?.trim() !== "v0.0",
+    async () => (await version.textContent())?.trim() !== "Bluefin v0.0",
     35_000,
   );
 }
 
 /** Plays ticket #2 until its PR is in the pipeline, then prompts so a fresh hunk is on screen. */
 async function playIntoMidRun(page: Page): Promise<void> {
-  const prCards = page.locator("section.pipeline button.pr:not([hidden]):not(.shipped)");
-  await pressDockUntil(page, async () => (await prCards.count()) > 0, 25_000);
+  const strip = page.locator('.pr-strip:not([hidden]):not([data-tone="shipped"])');
+  await pressDockUntil(page, async () => (await strip.count()) > 0, 25_000);
   const lgtm = page.getByRole("button", { name: /^LGTM/ });
   await pressDockUntil(page, () => lgtm.isVisible(), 15_000);
 }
@@ -81,7 +81,11 @@ for (const viewport of VIEWPORTS) {
       await expect(dock).toHaveAccessibleName(/^Prompt Code/);
       await expect(status).toContainText("Tap Prompt Code");
       await expect(page.locator(".editor-empty")).toBeVisible();
-      await expect(page.locator("section.pipeline .stages")).toBeHidden();
+      await expect(page.locator(".pr-strip")).toBeHidden();
+      await expect(page.locator(".desk, .quickbuy, .golden-note")).toHaveCount(0);
+      await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.0");
+      await expect(page.locator(".ticket-progress")).toContainText(/^0 of \d+ changes? → PR/);
+      await expect(dock).toContainText(/Writes change 1 of \d+ · Costs 1 token/);
       await shot("0-second-zero");
 
       await dock.click();
@@ -100,10 +104,11 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator(".dock-pop.is-cash")).toHaveText(/^\+\$\d/);
       await expect(dock).toHaveAccessibleName(/^Commit & Open PR/);
       await dock.click();
-      await expect(page.locator("section.pipeline button.pr").first()).toBeVisible();
+      await expect(page.locator(".pr-strip .pr-heading")).toHaveText(/^PR #1: /);
       await shipFirstTicket(page);
       await playIntoMidRun(page);
-      await expect(page.locator("section.pipeline .stages")).toBeVisible();
+      await expect(page.locator(".pr-strip")).toBeVisible();
+      await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.1");
       await shot("2-mid-run");
       expect(errors).toEqual([]);
     });

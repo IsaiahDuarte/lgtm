@@ -14,6 +14,7 @@ dialog.modal {
 }
 dialog.modal[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
 dialog.modal::backdrop {
@@ -25,8 +26,10 @@ dialog.modal [hidden] {
 
 .modal-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   min-height: var(--header-row1-h);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   background: var(--bg-surface);
@@ -36,6 +39,8 @@ dialog.modal [hidden] {
   color: var(--fg-muted);
 }
 .modal-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-tight);
@@ -43,7 +48,10 @@ dialog.modal [hidden] {
 }
 .modal-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
+  min-width: 0;
+  overflow-x: hidden;
   gap: var(--space-4);
   overflow-y: auto;
   padding: var(--space-4);
@@ -91,12 +99,16 @@ dialog.modal [hidden] {
   color: var(--fg-muted);
 }
 .incident-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--fs-sm);
   color: var(--fg);
 }
 .incident-status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  min-width: 0;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
@@ -104,6 +116,9 @@ dialog.modal [hidden] {
   box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 .incident-code {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--danger);
   background: var(--danger-bg);
   box-shadow: inset 0 0 0 1px var(--danger-border);
@@ -121,12 +136,16 @@ dialog.modal [hidden] {
 }
 .incident-log {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--bg-editor);
   box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 .incident-log li {
+  min-width: 0;
+  max-width: 100%;
   border-bottom: 1px solid var(--border-subtle);
 }
 .incident-log li:last-child {
@@ -137,6 +156,9 @@ dialog.modal [hidden] {
   align-items: center;
   gap: var(--space-2);
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
   min-height: var(--touch-min);
   padding: var(--space-2) var(--space-3);
   font-size: var(--fs-xs);
@@ -170,7 +192,9 @@ dialog.modal [hidden] {
 .log-text {
   flex: 1 1 auto;
   min-width: 0;
+  white-space: normal;
   overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .log-code {
   padding: 0 0.25rem;
@@ -193,6 +217,8 @@ dialog.modal [hidden] {
 }
 .incident-choices {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--space-2);
 }
 .incident-choice {
@@ -200,6 +226,9 @@ dialog.modal [hidden] {
   align-items: center;
   gap: var(--space-3);
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
   min-height: var(--touch-hero);
   padding: var(--space-3);
   border-radius: var(--radius-sm);
@@ -220,6 +249,11 @@ dialog.modal [hidden] {
 }
 .choice-text {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   gap: var(--space-0-5);
 }
 .choice-title {
@@ -234,6 +268,8 @@ dialog.modal [hidden] {
 
 .incident-result {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--space-4);
   justify-items: start;
 }
@@ -382,6 +418,8 @@ dialog.modal [hidden] {
 }
 .slot-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--space-2);
 }
 .slot-row {

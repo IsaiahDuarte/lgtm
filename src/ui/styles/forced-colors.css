@@ -5,21 +5,16 @@
   .dock-primary,
   .dock-secondary,
   .dock-offer,
-  .banner,
+  .notice,
   .chip,
   .badge,
   .react,
-  .qb,
-  .pr,
-  .ch,
+  .pr-strip,
   .cur-tab,
-  .preview-btn,
   .specimen,
   .device,
   .toast,
   .warning-pill,
-  .golden-pill,
-  .golden-note,
   dialog.modal,
   dialog.review-queue,
   .settings-toggle,
@@ -28,6 +23,7 @@
     border: 1px solid ButtonText;
   }
   .btn-primary,
+  .btn-golden,
   .badge-accent,
   .dock-primary,
   .settings-toggle[aria-checked="true"],
@@ -37,13 +33,16 @@
     color: HighlightText;
   }
   .cur-tab[aria-selected="true"],
-  .ch[aria-current="page"] {
+  .sq-tab[aria-current="page"],
+  .tab[aria-current="page"],
+  .side-tab[aria-pressed="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
   .meter::after,
   .segs i.on,
-  .qb .progress::after,
+  .pr-steps i.done,
+  .pr-steps i.now,
   .price-btn[aria-disabled="true"]::after,
   .dock-fill,
   .flow-mug .ring {

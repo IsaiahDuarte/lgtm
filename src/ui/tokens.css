@@ -92,24 +92,21 @@
   --page-gutter: var(--space-3);
   --header-row1-h: 3rem; /* holds 44px buttons; also the pane-header height on desktop */
   --header-row2-h: 1.75rem;
-  --desk-h: 5.5rem;
   --tabbar-h: 3.5rem;
   --tabstrip-h: 2.75rem; /* editor file/ticket tab strip (holds the 44px Flow mug) */
   --editor-gutter-w: 2.75rem;
   --main-col-max: 40rem;
   --side-col-min: 18rem;
 
-  /* Z-index layers: named, ordered, gaps for local stacking. Banners outrank the desk, never the editor. */
+  /* Z-index layers: named, ordered, gaps for local stacking. Boot notices outrank the workspace. */
   --z-base: 0;
-  --z-desk: 10;
   --z-editor: 20;
-  --z-pipeline: 20;
   --z-flow-scrim: 25; /* Flow State dims everything below... */
   --z-flow-lift: 26; /* ...except the editor and the Prompt bar, lifted above it */
   --z-header: 30;
   --z-thumb: 40;
-  --z-sheet: 50; /* tab sheets, review-queue drawer */
-  --z-banner: 60; /* push banners: clipped to --banner-zone-h, see design-system.md §Layering */
+  --z-sheet: 50; /* phone side view, review-queue drawer */
+  --z-banner: 60; /* boot notices (corrupt save / debug pill) */
   --z-fx: 70; /* confetti canvas, pointer-events: none */
   --z-incident-frame: 75; /* static incident border, pointer-events: none */
   --z-modal: 80; /* minigames, dialogs */
@@ -219,31 +216,6 @@
   /* Bug Sense heat (faint wash + gutter flame; colour is never the only cue) */
   --sense-heat: linear-gradient(90deg, rgb(214 162 78 / 0.16), rgb(214 162 78 / 0.02) 75%);
 
-  /* Desk & product-preview strip: low-glare line drawing on graphite */
-  --desk-bg: #0f1014;
-  --desk-glow: rgb(214 162 78 / 0.07); /* the lamp's pool of light */
-  --desk-line: rgb(255 255 255 / 0.13);
-  --desk-line-strong: rgb(255 255 255 / 0.24);
-  --desk-fill: #16171c;
-  --desk-top: #17181d;
-  --laptop-screen: #0a0b0d;
-  --mug: #2a2d36;
-  --coffee: #5a3d29;
-  --plant: #4f8a68;
-  --sky-day-top: #2f4058;
-  --sky-day-bottom: #535b6b;
-  --sky-dusk-top: #2c2b47;
-  --sky-dusk-bottom: #5d4855;
-  --sky-night-top: #0a0d18;
-  --sky-night-bottom: #161a2b;
-  --star: #c9ccd6;
-  --window-light: #d6a24e; /* lit windows across the street at night */
-  --preview-bg: #15161b; /* the Claims Portal: a dark mini window that belongs in the strip */
-  --preview-chrome: #1d1f26;
-  --preview-fg: #c4c7ce;
-  --preview-line: #2c2f38;
-  --preview-accent: #4f7fe6; /* "make the button blue" */
-
   /* Pipeline */
   --stage-merge: #6fbac4;
   --test-pending: #4a4e59;
@@ -256,7 +228,6 @@
   --sq-sidebar-fg: #a1a4ad;
   --sq-sidebar-fg-strong: #ededef;
   --sq-sidebar-hover: rgb(255 255 255 / 0.04);
-  --sq-sidebar-active: #1d1f26;
   --sq-mention-bg: rgb(130 140 245 / 0.08);
   --sq-reaction-bg: #16171c;
   --sq-presence-on: #52b788;
@@ -377,30 +348,6 @@
   --diff-del-fg: #8e2a32;
   --sense-heat: linear-gradient(90deg, rgb(214 150 40 / 0.18), rgb(214 150 40 / 0.02) 75%);
 
-  --desk-bg: #f3f4f6;
-  --desk-glow: rgb(214 150 40 / 0.1);
-  --desk-line: rgb(16 22 35 / 0.18);
-  --desk-line-strong: rgb(16 22 35 / 0.32);
-  --desk-fill: #ffffff;
-  --desk-top: #e9ebef;
-  --laptop-screen: #1a1b20;
-  --mug: #ffffff;
-  --coffee: #6b4a32;
-  --plant: #4f8a68;
-  --sky-day-top: #c6d8ec;
-  --sky-day-bottom: #eef1f5;
-  --sky-dusk-top: #c9c3e0;
-  --sky-dusk-bottom: #f0d9cf;
-  --sky-night-top: #283049;
-  --sky-night-bottom: #434c68;
-  --star: #ffffff;
-  --window-light: #e0b04f;
-  --preview-bg: #ffffff;
-  --preview-chrome: #f2f3f5;
-  --preview-fg: #2b2e35;
-  --preview-line: #e3e5ea;
-  --preview-accent: #3d6fe0;
-
   --stage-merge: #1d6c8f;
   --test-pending: #b4b8c1;
 
@@ -408,7 +355,6 @@
   --sq-sidebar-fg: #5d626d;
   --sq-sidebar-fg-strong: #0f1115;
   --sq-sidebar-hover: rgb(16 22 35 / 0.04);
-  --sq-sidebar-active: #e6e8ee;
   --sq-mention-bg: rgb(94 106 210 / 0.07);
   --sq-reaction-bg: #f7f8f9;
   --sq-presence-on: #2e7d55;
@@ -472,7 +418,6 @@
   --fs-code: calc(var(--fs-code-base) * var(--text-scale));
   --fs-code-active: calc(var(--fs-code-active-base) * var(--text-scale));
   --hunk-line-h-review: var(--touch-min); /* reviewing: each line row is a button */
-  --banner-zone-h: var(--desk-h); /* push banners live inside the desk strip's box, never lower */
 }
 
 /* ───────────────────────── 5. Reduced motion (OS setting + in-game toggle) ───────────────────────── */
@@ -512,7 +457,6 @@
 @media (min-width: 64rem) {
   :root {
     --page-gutter: var(--space-4);
-    --desk-h: 6.5rem;
     --fs-code-base: 0.875rem;
     --fs-code-active-base: 0.9375rem;
   }
