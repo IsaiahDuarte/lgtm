@@ -215,7 +215,7 @@ Budgets are tests or CI checks, not hopes:
 
 | Budget | Target |
 | --- | --- |
-| JS bundle | ≤ 150 KB gzip |
+| JS bundle | ≤ 220 KB gzip (ADR 002) |
 | Cold boot on a mid-range phone | < 1 s to interactive |
 | Frame rate while code streams | 60 fps (no long tasks > 50 ms) |
 | Idle DOM mutations | 0 per second when nothing changes |

@@ -28,7 +28,14 @@ import {
   startReviewHunk,
 } from "./review/review";
 import { isDeadTime } from "./selectors/selectors";
-import { answerDm, dismissBanner, markChannelRead, triggerSquawk } from "./squawk/squawk";
+import {
+  answerDm,
+  dismissBanner,
+  markAllChannelsRead,
+  markChannelRead,
+  triggerSquawk,
+} from "./squawk/squawk";
+import { tickSquawkAmbient } from "./squawk/squawk-ambient";
 import { DAY_DURATION_SEC } from "./state";
 import type { GameState } from "./state";
 import { mergeResult, reject } from "./step-result";
@@ -94,7 +101,10 @@ function applyTick(state: GameState, dt: Seconds): StepResult {
   const bossRes = tickBoss(eventsRes.state, dt);
   events.push(...bossRes.events);
 
-  return { state: bossRes.state, events };
+  const squawkRes = tickSquawkAmbient(bossRes.state);
+  events.push(...squawkRes.events);
+
+  return { state: squawkRes.state, events };
 }
 
 type CoreLoopCommand = Extract<
@@ -199,6 +209,8 @@ function dispatchMetaCommand(state: GameState, command: MetaCommand): StepResult
       return incidentChooseResolution(state, command.resolution);
     case "SquawkMarkChannelRead":
       return markChannelRead(state, command.channelId);
+    case "SquawkMarkAllRead":
+      return markAllChannelsRead(state);
     case "SquawkDismissBanner":
       return dismissBanner(state, command.bannerId);
     case "SquawkAnswerDm":
@@ -253,6 +265,7 @@ function dispatchNonCoreCommand(
     case "IncidentTapLogLine":
     case "IncidentChooseResolution":
     case "SquawkMarkChannelRead":
+    case "SquawkMarkAllRead":
     case "SquawkDismissBanner":
     case "SquawkAnswerDm":
     case "DismissTip":

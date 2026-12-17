@@ -78,12 +78,12 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await dock.click();
   const strip = page.locator(".pr-strip");
   await expect(strip).toBeVisible();
-  await expect(strip.locator(".pr-heading")).toHaveText(/^PR #1: /);
+  await expect(strip.locator(".pr-heading")).toHaveText(/^(Shipping )?PR #1/);
 
   await driveFirstPullRequestToShip(page);
 
   await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.1");
-  await expect(page.locator(".bal-rate")).not.toHaveText("+$0/min");
+  await expect(page.locator(".bal-rate")).not.toHaveText("$0/min");
   await expect(page.locator(".bal-amount")).not.toHaveText("$0");
 
   // 2. Open the full-height Upgrades view from the phone bar and buy Context Boost (full-row card)
@@ -115,11 +115,15 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
   await expect(page.locator(".side")).toBeHidden();
 
-  // 3. Open Squawk: one-tap channel tabs (no hidden drawer); Esc returns to Code
+  // 3. Open Squawk: unified unread-first stream (no top channel tabs); Esc returns to Code
   await nav.locator('button.tab.bar-btn[data-view="squawk"]').click();
   const squawkPane = page.locator(".pane-squawk");
   await expect(squawkPane).toHaveAttribute("data-open", "true");
-  await expect(squawkPane.locator('.sq-tabs .sq-tab[aria-current="page"]')).toBeVisible();
+  await expect(squawkPane.locator(".sq-tabs")).toHaveCount(0);
+  await expect(squawkPane.locator('.sq-filters .sq-filter[aria-pressed="true"]')).toContainText(
+    "All",
+  );
+  await expect(squawkPane.getByRole("button", { name: "Mark all read" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
 
@@ -139,7 +143,7 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   // 5. Reload and verify autosaved progress + users > 0 persist cleanly (pagehide flushes save)
   await page.reload();
   await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.1");
-  await expect(page.locator(".bal-rate")).not.toHaveText("+$0/min");
+  await expect(page.locator(".bal-rate")).not.toHaveText("$0/min");
   const savedUsers = await page.evaluate(() => {
     const raw = window.localStorage.getItem("lgtm:save:slot-1");
     if (!raw) return 0;

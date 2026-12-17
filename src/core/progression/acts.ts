@@ -57,6 +57,10 @@ function performAct1ToAct2Promotion(state: GameState): StepResult {
       pendingPrBugs: [],
       pendingPrCommitHashes: [],
     },
+    stats: {
+      ...state.stats,
+      act1ClearSec: state.stats.act1ClearSec ?? state.clock.elapsedSec,
+    },
   };
   const actEvent: DomainEvent = {
     type: "ActAdvanced",

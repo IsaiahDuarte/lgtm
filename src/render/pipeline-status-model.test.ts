@@ -105,7 +105,7 @@ describe("rate limit", () => {
     const broke = { ...state, currencies: { ...state.currencies, tokens: tokens(0.5) } };
     expect(isRateLimited(state)).toBe(false);
     expect(isRateLimited(broke)).toBe(true);
-    expect(limitCountdownText(broke)).toBe("0:01");
+    expect(limitCountdownText(broke)).toBe("0:02");
     expect(limitCountdownText(state)).toBe("");
   });
 });

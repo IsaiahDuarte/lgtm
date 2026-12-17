@@ -1,12 +1,12 @@
-/* ───────── PR Progress Strip: one plain-English row while a PR is in flight ───────── */
+/* ───────── PR Progress Strip: recessed inset tray while moving, elevated on action/bounced ───────── */
 .pr-strip {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  min-height: var(--touch-min);
-  padding: var(--space-1) var(--space-1-5) var(--space-1) var(--page-gutter);
-  background: var(--bg-surface);
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--page-gutter);
+  background: var(--bg-sunken);
   border-bottom: 1px solid var(--border-subtle);
 }
 .pr-strip[hidden],
@@ -14,12 +14,14 @@
   display: none;
 }
 .pr-text {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   flex: 1 1 auto;
-  gap: var(--space-1);
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
-/* One row when it fits; on narrow phones the status drops under the PR title instead of squeezing. */
 .pr-line {
   display: flex;
   flex-wrap: wrap;
@@ -37,8 +39,8 @@
 .pr-heading {
   flex: 0 1 auto;
   min-width: 0;
-  font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
+  font-weight: var(--fw-medium);
+  color: var(--fg-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -47,6 +49,11 @@
   flex: 0 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.pr-status::before {
+  content: "·";
+  margin-right: var(--space-1-5);
+  color: var(--fg-subtle);
 }
 .pr-more {
   flex: none;
@@ -58,10 +65,11 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
-  max-width: 12rem;
+  width: 4.25rem;
+  flex: none;
 }
 .pr-steps i {
-  height: 3px;
+  height: 4px;
   border-radius: 2px;
   background: var(--bg-selected);
 }
@@ -69,15 +77,40 @@
   background: var(--ok);
 }
 .pr-steps i.now {
-  background: var(--accent);
+  background: var(--info);
 }
 .pr-act {
   flex: none;
 }
+
+/* Elevate only when player action is required or CI/review bounced the PR. */
+.pr-strip[data-tone="action"],
+.pr-strip[data-tone="bounced"] {
+  min-height: var(--touch-min);
+  padding: var(--space-1-5) var(--space-1-5) var(--space-1-5) var(--page-gutter);
+}
+.pr-strip[data-tone="action"] {
+  background: var(--accent-bg);
+  border-bottom-color: var(--accent-border);
+}
+.pr-strip[data-tone="action"] .pr-heading,
+.pr-strip[data-tone="bounced"] .pr-heading {
+  color: var(--fg-strong);
+  font-weight: var(--fw-semibold);
+}
+.pr-strip[data-tone="action"] .pr-icon,
 .pr-strip[data-tone="action"] .pr-status {
   color: var(--accent);
   font-weight: var(--fw-medium);
 }
+.pr-strip[data-tone="action"] .pr-steps i.now {
+  background: var(--accent);
+}
+.pr-strip[data-tone="bounced"] {
+  background: var(--danger-bg);
+  border-bottom-color: var(--danger-border);
+}
+.pr-strip[data-tone="bounced"] .pr-icon,
 .pr-strip[data-tone="bounced"] .pr-status {
   color: var(--danger);
   font-weight: var(--fw-medium);
@@ -90,7 +123,14 @@
   font-weight: var(--fw-medium);
 }
 
-/* Review queue: a compact pill in the ticket bar, only while commits wait for a double-check. */
+/* Wide desktop (>= 80rem): Left Ops Rail displays calm in-flight PRs; show strip only on action/bounced. */
+@media (min-width: 80rem) {
+  .pr-strip:not([data-tone="action"]):not([data-tone="bounced"]) {
+    display: none;
+  }
+}
+
+/* Review queue: compact pill in the ticket bar, shortened to `Queue N` at <= 26rem. */
 .queue-pill {
   flex: none;
   white-space: nowrap;
@@ -98,10 +138,22 @@
 .queue-pill[hidden] {
   display: none;
 }
+.queue-lbl-short {
+  display: none;
+}
 .queue-pill.is-suggested {
   color: var(--accent);
   background: var(--accent-bg);
   box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+@container app (max-width: 26rem) {
+  .queue-lbl-full,
+  .queue-paren {
+    display: none;
+  }
+  .queue-lbl-short {
+    display: inline;
+  }
 }
 
 [data-stage="ci"] {

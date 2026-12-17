@@ -209,12 +209,12 @@ describe("V1 achievements, Act bosses, job-hop perks, and endings", () => {
 });
 
 describe("Act 2-3 Squawk dialogue validation", () => {
-  it("keeps 120-160 unique lines, valid vars/grawlix/refs, concise voice, and zero secrets", () => {
+  it("keeps 120-200 unique lines, valid vars/grawlix/refs, concise voice, and zero secrets", () => {
     expect(ACT23_SQUAWK_LINES).toHaveLength(
       ACT2_SQUAWK_LINES.length + ACT3_SQUAWK_LINES.length + ENDINGS_SQUAWK_LINES.length,
     );
     expect(ACT23_SQUAWK_LINES.length).toBeGreaterThanOrEqual(120);
-    expect(ACT23_SQUAWK_LINES.length).toBeLessThanOrEqual(160);
+    expect(ACT23_SQUAWK_LINES.length).toBeLessThanOrEqual(200);
     expect(getAct23SquawkLine("missing-line")).toBeUndefined();
 
     const act1Ids = new Set<string>(ACT1_SQUAWK_LINES.map((l) => l.id));

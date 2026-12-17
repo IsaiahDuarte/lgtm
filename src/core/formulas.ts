@@ -264,17 +264,10 @@ export function effectiveFlowDurationSec(state: GameState): Seconds {
   return seconds(EVENTS_TUNING.flow.baseDurationSec + sumUpgradeEffect(state, "flow_duration_sec"));
 }
 
-/** Effective Flow meter gain per commit including Coffee Pot upgrades. */
+/** Effective Flow meter gain per commit including Coffee Pot and Focus Filter upgrades. */
 export function effectiveFlowMeterPerCommit(state: GameState): Ratio {
   const mult = 1 + sumUpgradeEffect(state, "flow_fill_pct");
   return ratio(CORE_TUNING.commit.flowMeterPerCommit * mult);
-}
-
-/** Effective calm Squawk banner cooldown including Quiet Hours (dnd_mode) upgrades. */
-export function effectiveCalmBannerCooldownSec(state: GameState): Seconds {
-  return seconds(
-    CORE_TUNING.squawk.calmBannerCooldownSec + sumUpgradeEffect(state, "dnd_banner_cooldown"),
-  );
 }
 
 /** Effective Postmortem Lessons payout scaled by Postmortem Doc upgrades. */

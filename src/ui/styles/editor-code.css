@@ -1,4 +1,46 @@
-/* Editor code lines: syntax colours, 44px review lines, the roomy active diff card, Eagle Eye. */
+/* Editor code lines: inline prompt echo & AI whisper, syntax colours, 44px review lines, Eagle Eye. */
+
+/* 1-line Claude-style prompt echo at top of streaming/active card; fixed height, collapses on settle. */
+.hunk-prompt {
+  height: 1.5rem;
+  line-height: 1.5rem;
+  padding: 0 var(--page-gutter);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+  background: var(--bg-sunken);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 1-line sycophant AI reply whisper on pending hunks; fixed height, collapses on settle. */
+.hunk-reply {
+  height: 1.5rem;
+  line-height: 1.5rem;
+  padding: 0 var(--page-gutter);
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Quiet 1-line fallback hint on active diff card when out of tokens for AI Review. */
+.hunk-token-hint {
+  padding: var(--space-1-5) var(--page-gutter);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--fs-xs);
+  color: var(--sense);
+  background: var(--sense-bg);
+}
+.hunk-token-hint[hidden] {
+  display: none;
+}
+
 /* syntax */
 .src .k {
   color: var(--syn-keyword);
@@ -46,9 +88,13 @@
   box-shadow: inset 0 0 0 1px var(--info-border);
 }
 
-/* Review scan running: a "Scanning…" chip and a soft sweep down the card (static under reduced motion). */
+/* AI Review scan running: witty scan chip and a soft sweep down the card (static under reduced motion). */
 .chip-scan {
   display: none;
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .hunk.is-active[data-scanning="true"] .chip-scan {
   display: inline-flex;

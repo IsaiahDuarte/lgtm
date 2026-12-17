@@ -284,3 +284,41 @@ Result: **29 / 29 strict Full V1 targets PASSED** (zero softlocks, zero boss fai
 | Holdout — YOLO     | `990 s`             | `773 s`              | `1315 s`               | `833 s`              | `179 s`                | **`1486 s` (`34.0%`)**     | **`1870 s` (`42.8%`)** |
 
 **Decision:** Keep Final (`v1-yolo11`) knobs. All **28 / 28 Act 1** + **29 / 29 strict Full V1 training** + **29 / 29 strict Full V1 holdout** targets pass with the 100 % locked Careful profile (`0.78 / 0.65 / 0.50` across all 3 acts), active prompting on every model, `dt = 0.2 s` exact human-cost grid, genuine Act 2 YOLO Mode unlock & activation (`2,408` / `2,435` YOLO hunks/run, `yolo.speedMultiplier = 1.5`, `yolo.bugChanceMultiplier = 2`), crisp Act 2–3 model progression (`~27–43%` of Act 3 on `quill-3-reasoning` before late-Act-3 `quill-swarm` at `0.45 s` stream duration), spec-compliant `merge_queue` (`maxLevel: 6`), meaningful `maxLevel: 25` Act 2–3 tools (`enterprise_plan +15%/lv`), `<= 84.3 s` max dry spells, `0.1–7.9%` dead time, `9000–10800 s` (`2.5–3.0 h`) total runtime, `3.50x / 3.22x` incident ratio, and `2.4% / 3.1%` cross-playstyle parity.
+
+---
+
+# V2 Token Economy, Token-Costing AI Review & Squawk Cadence Balance Pass
+
+## Context & Knobs Changed (`v1-yolo11` → `v2-token-review`)
+
+Previously, `tab-complete` (`1` token / `1.5 s`) against `initialRefillPerSec = 1.0/s` and `initialCap = 20` made tokens invisible for the first 3–5 minutes (every prompt refilled 100% before streaming even finished), while AI Code Review (`SkimHunk`) cost `0` tokens. Wiring calm Squawk DM decisions (`dm_decision`, `120 s` cooldown) and repurposing `dnd_mode` into **Focus Filter** (`+8%` Flow fill/lv, mutes bots) also interacted with token/Flow pacing.
+
+### Knobs Changed (`v1-yolo11` → `v2-token-review`)
+
+- `src/core/content/events.ts`:
+  - `CORE_TUNING.tokens.initialCap`: `20 → 10`; `initialRefillPerSec`: `1.0 → 0.85`.
+  - `CORE_TUNING.review.aiReviewTokenCost`: added `1` token (`0` during active Golden Prompt; manual `ReviewTapLine` & `AcceptHunk` remain `0` tokens).
+  - `CORE_TUNING.squawk`: added `ambientBanterCooldownSec: 55 s`, `dmDecisionCooldownSec: 120 s`, `recentLineHistorySize: 16`; tuned `skipTestsTokenCapFraction: 0.50 → 0.05` so active `skip_tests` DMs give a meaningful early boost without bypassing Act 3 token pacing.
+- `src/core/content/models.ts`: `tab-complete.tokenCost`: `1 → 2` (`quill-chat` stays `3`).
+- `src/core/content/act23/models-act23.ts`: `quill-2-turbo.tokenCost`: `14 → 15` (preserves strict `Turbo 15 < Agent 16 < Reasoning 23 < Swarm 24`).
+- `src/core/content/upgrades-tools.ts`: `pro_plan.effectPerLevel`: `0.25 → 0.30`; `dnd_mode` (`Focus Filter`): `dnd_banner_cooldown` → `flow_fill_pct` (`+0.08/lv`).
+- `src/core/content/act23/upgrades-act23-tools.ts`: `enterprise_plan.effectPerLevel`: `0.15 → 0.19`.
+
+### Before (`v1-yolo11`) → After (`v2-token-review`)
+
+Commands: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 303, 404, 505]`) and `MODE=campaign HOLDOUT=1 VARIANT=v2-holdout npm run sim` (unseen holdout seeds `[606, 707, 808]`).
+
+| Suite / Metric                                | Target                                    | Before Careful → After Careful                    | Before YOLO → After YOLO                          | Status           |
+| --------------------------------------------- | ----------------------------------------- | ------------------------------------------------- | ------------------------------------------------- | ---------------- |
+| **Act 1** completion (20 tickets)             | `1500–1800 s`                             | `1725.9s` → **`1718.8s`**                         | `1571.3s` → **`1581.8s`**                         | **PASS**         |
+| **Act 1** first buy / max dry spell           | `<= 5s` / `<= 90s`                        | `4.2s / 63.7s` → **`4.2s / 49.8s`**               | `2.8s / 55.3s` → **`2.8s / 53.4s`**               | **PASS**         |
+| **Act 1** dead time %                         | `< 10 %`                                  | `0.7%` → **`0.5%`**                               | `0.0%` → **`0.0%`**                               | **PASS**         |
+| **Act 1** parity / incident ratio             | `<= 15%` / `2.0x–4.0x`                    | `9.4%` → **`8.3%`** / `3.14x` → **`3.14x`**       | —                                                 | **PASS (28/28)** |
+| **Full V1 Training** Act 1 / Act 2 / Act 3    | `1500–1860` / `2700–3300` / `3600–4500 s` | `1806 / 3270 / 4401s` → **`1778 / 3263 / 4440s`** | `1818 / 3103 / 4334s` → **`1755 / 3181 / 4145s`** | **PASS**         |
+| **Full V1 Training** Total time (2.5–3.0 h)   | `9000–10800 s`                            | `9476.9s` → **`9480.6s`**                         | `9254.6s` → **`9081.2s`**                         | **PASS**         |
+| **Full V1 Training** Act 2 / Act 3 dry spells | `<= 90 s`                                 | `77.0 / 81.2s` → **`78.5 / 85.2s`**               | `72.7 / 71.4s` → **`70.5 / 71.1s`**               | **PASS**         |
+| **Full V1 Training** parity / incident ratio  | `<= 15%` / `2.0x–4.5x`                    | `2.4%` → **`4.3%`** / `3.50x` → **`3.31x`**       | —                                                 | **PASS (29/29)** |
+| **Full V1 Holdout** Total time (2.5–3.0 h)    | `9000–10800 s`                            | `9479.7s` → **`9483.3s`**                         | `9192.1s` → **`9035.4s`**                         | **PASS**         |
+| **Full V1 Holdout** parity / incident ratio   | `<= 15%` / `2.0x–4.5x`                    | `3.1%` → **`4.8%`** / `3.22x` → **`3.93x`**       | —                                                 | **PASS (29/29)** |
+
+**Decision:** Keep `v2-token-review` knobs. All **28 / 28 Act 1** + **29 / 29 Full V1 training** + **29 / 29 Full V1 holdout** targets pass cleanly with token-costing AI Review (`1` token), visible early token pressure (`cap 10`, `0.85/s`, `tab-complete 2` tokens), live Squawk DM/banter cadence, and functional Focus Filter (`+8%` Flow fill/lv).

@@ -1,13 +1,13 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CORE_TUNING, EVENTS_TUNING } from "./content/events";
+import { ACT1_MODELS } from "./content/models";
 import type { UpgradeDef } from "./content/schemas";
 import { ACT1_UPGRADES, getAct1Upgrade } from "./content/upgrades";
 import {
   activeModelDef,
   bulkUpgradeCost,
   effectiveBugChance,
-  effectiveCalmBannerCooldownSec,
   effectiveCiCoverage,
   effectiveDollarsPerSec,
   effectiveFlowDurationSec,
@@ -28,7 +28,7 @@ import {
   resolveMttrTier,
   upgradeCost,
 } from "./formulas";
-import { effectiveSkimDurationSec } from "./formulas-v1";
+import { effectiveAiReviewTokenCost, effectiveSkimDurationSec } from "./formulas-v1";
 import { createInitialState } from "./state";
 import { arr, ratio, seconds, users } from "./units";
 
@@ -76,7 +76,8 @@ describe("core formulas", () => {
     expect(activeModelDef(base).id).toBe("tab-complete");
     expect(effectiveTokenCap(base)).toBe(CORE_TUNING.tokens.initialCap);
     expect(effectiveTokenRefillPerSec(base)).toBe(CORE_TUNING.tokens.initialRefillPerSec);
-    expect(effectivePromptTokenCost(base)).toBe(1);
+    expect(effectivePromptTokenCost(base)).toBe(ACT1_MODELS[0].tokenCost);
+    expect(effectiveAiReviewTokenCost(base)).toBe(CORE_TUNING.review.aiReviewTokenCost);
     expect(effectiveLinesPerHunk(base)).toBe(1);
 
     const upgraded = {
@@ -101,8 +102,12 @@ describe("core formulas", () => {
       flow: { ...base.flow, activeRemainingSec: seconds(5) },
     };
 
-    expect(effectiveTokenCap(upgraded)).toBe(CORE_TUNING.tokens.initialCap + 20);
-    expect(effectiveTokenRefillPerSec(upgraded)).toBeCloseTo(1.5);
+    const proPlanPerLevel = getAct1Upgrade("pro_plan")?.effectPerLevel ?? 0;
+    const plusPlanPerLevel = getAct1Upgrade("plus_plan")?.effectPerLevel ?? 0;
+    expect(effectiveTokenCap(upgraded)).toBe(CORE_TUNING.tokens.initialCap + 2 * plusPlanPerLevel);
+    expect(effectiveTokenRefillPerSec(upgraded)).toBeCloseTo(
+      CORE_TUNING.tokens.initialRefillPerSec * (1 + 2 * proPlanPerLevel),
+    );
     expect(effectiveLinesPerHunk(upgraded)).toBe(5 + 2 + 1);
     expect(effectivePromptTokenCost(upgraded)).toBe(1);
     expect(effectiveStreamDurationSec(upgraded)).toBeLessThan(effectiveStreamDurationSec(base));
@@ -116,8 +121,11 @@ describe("core formulas", () => {
     expect(effectiveSkimAccuracy(upgraded)).toBeCloseTo(0.6 + 0.16);
     expect(effectiveCiCoverage(upgraded)).toBeCloseTo(0.25 + 0.24 - 0.15);
     expect(effectiveFlowDurationSec(upgraded)).toBe(EVENTS_TUNING.flow.baseDurationSec + 6);
-    expect(effectiveFlowMeterPerCommit(upgraded)).toBeCloseTo(0.12 * 1.5);
-    expect(effectiveCalmBannerCooldownSec(upgraded)).toBe(30);
+    const coffeePerLevel = getAct1Upgrade("coffee_pot")?.effectPerLevel ?? 0;
+    const focusFilterPerLevel = getAct1Upgrade("dnd_mode")?.effectPerLevel ?? 0;
+    expect(effectiveFlowMeterPerCommit(upgraded)).toBeCloseTo(
+      CORE_TUNING.commit.flowMeterPerCommit * (1 + 2 * coffeePerLevel + focusFilterPerLevel),
+    );
     expect(effectiveIncidentLessons(upgraded, resolveMttrTier(seconds(5)))).toBe(
       Math.round(4 * 1.6),
     );
@@ -140,6 +148,7 @@ describe("core formulas", () => {
       },
     };
     expect(effectiveBugChance(activeGp)).toBe(0);
+    expect(effectiveAiReviewTokenCost(activeGp)).toBe(0);
     expect(effectiveStreamDurationSec(activeGp)).toBeCloseTo(effectiveStreamDurationSec(base) / 5);
   });
 

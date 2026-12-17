@@ -226,6 +226,9 @@ function validateMttrAndIntervals(catalog: ContentCatalog, errors: string[]): vo
   if (review.minSkimDurationSec > review.baseSkimDurationSec) {
     errors.push("review minSkimDurationSec must be <= baseSkimDurationSec");
   }
+  if (!Number.isFinite(review.aiReviewTokenCost) || review.aiReviewTokenCost < 0) {
+    errors.push("review aiReviewTokenCost must be >= 0");
+  }
 }
 
 /** Validates hunk template line counts, bug variant indices, tells, and slot keys. */

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy Policy — LGTM</title>
+    <style>
+      :root {
+        --bg: #0a0a0c;
+        --card: #13151b;
+        --border: #252936;
+        --text: #e6e9f2;
+        --muted: #98a1b5;
+        --accent: #67e8f9;
+        --green: #4ade80;
+        --amber: #fbbf24;
+        --rose: #fb7185;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 2rem 1rem 4rem;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          16px/1.6 system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 2rem;
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+        font-size: 1.9rem;
+        color: #f8fafc;
+      }
+      .bar {
+        display: flex;
+        gap: 6px;
+        margin: 0.9rem 0 1.25rem;
+      }
+      .bar span {
+        height: 5px;
+        flex: 1;
+        border-radius: 3px;
+      }
+      h2 {
+        margin: 1.75rem 0 0.5rem;
+        font-size: 1.15rem;
+        color: var(--accent);
+      }
+      p,
+      li {
+        color: var(--text);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      ul {
+        padding-left: 1.25rem;
+      }
+      code {
+        background: #1c202a;
+        padding: 0.12rem 0.35rem;
+        border-radius: 4px;
+        font-size: 0.92em;
+      }
+      a {
+        color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy Policy — LGTM</h1>
+      <p class="muted">Effective date: December 17, 2026 &middot; App: <code>LGTM</code></p>
+      <div class="bar" aria-hidden="true">
+        <span style="background: var(--accent)"></span>
+        <span style="background: var(--green)"></span>
+        <span style="background: var(--amber)"></span>
+        <span style="background: var(--rose)"></span>
+      </div>
+
+      <p>
+        <strong>LGTM</strong> is an offline-first incremental game built without ads, third-party
+        analytics, tracking SDKs, user accounts, or in-app purchases.
+      </p>
+
+      <h2>1. Data Stored Locally on Your Device</h2>
+      <p>
+        Your save slots, preferences, offline personal bests, and run history are stored locally on
+        your device. If you never join the optional global leaderboard, the game does not transmit
+        any personal or gameplay data off your device.
+      </p>
+
+      <h2>2. Optional Global Leaderboard</h2>
+      <p>
+        Joining the global leaderboard (<strong>Career &rarr; Leaders</strong>) is completely
+        optional. Viewing public leaderboard rankings does not upload your scores. If you choose to
+        join by picking a display handle, the game sends the following data over HTTPS to
+        <code>lgtm-api.onlyadmins.net</code>:
+      </p>
+      <ul>
+        <li><strong>Display handle</strong> you choose (publicly visible on the leaderboard).</li>
+        <li>
+          <strong>Best-ever gameplay scores</strong>: Career ARR and career tickets shipped, fastest
+          Act 1 clear time, fastest V1 clear time (including incident count and ending reached), and
+          bugs caught in review with longest zero-bug ship streak.
+        </li>
+        <li>
+          <strong>Anonymous device identifier</strong>: a randomly generated ID and secret token
+          created on your device so only your device can update, rename, or remove your entry (the
+          server stores only a SHA-256 cryptographic hash of the secret).
+        </li>
+        <li>
+          <strong>Anti-abuse rate limiting</strong>: when joining the leaderboard, a salted one-way
+          HMAC cryptographic hash of your network IP prefix (IPv4 address or IPv6
+          <code>/64</code> prefix) is stored for up to 24 hours to prevent spam joins and is
+          automatically purged after 24 hours. Raw IP addresses are not stored in the leaderboard
+          database.
+        </li>
+      </ul>
+      <p>
+        Leaderboard data is used solely to display rankings and protect the service from abuse. It
+        is never sold or shared with third-party advertisers or data brokers.
+      </p>
+
+      <h2>3. How to Delete Your Data</h2>
+      <ul>
+        <li>
+          <strong>Leaderboard entry:</strong> Open <strong>Career &rarr; Leaders</strong> inside the
+          game and choose <strong>Leave</strong>. This immediately deletes your display handle,
+          scores, and anonymous identifier from the leaderboard server and clears your local
+          leaderboard identity.
+        </li>
+        <li>
+          <strong>Local save &amp; career data:</strong> You can delete save slots in
+          <strong>Settings &rarr; Saves</strong> or clear site/app storage in your browser or device
+          settings.
+        </li>
+      </ul>
+
+      <h2>4. Children's Privacy</h2>
+      <p>
+        LGTM does not knowingly collect personal information such as real names, email addresses,
+        phone numbers, or precise location from anyone, including children under 13. Do not enter
+        personal information as your optional leaderboard handle.
+      </p>
+
+      <h2>5. Changes to This Policy</h2>
+      <p>
+        If we update this Privacy Policy, the revised version will be posted at this URL with an
+        updated effective date.
+      </p>
+
+      <h2>6. Contact</h2>
+      <p>
+        If you have questions or need manual assistance removing a leaderboard entry, contact us at:
+        <a href="mailto:lgtm@onlyadmins.net">lgtm@onlyadmins.net</a>
+      </p>
+    </main>
+  </body>
+</html>

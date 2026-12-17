@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hunkCount, ratio, seconds } from "../units";
+import { hunkCount, ratio, seconds, tokens } from "../units";
 import { BUG_TYPE_LIST, BUG_TYPES } from "./bugs";
 import { CHARACTERS } from "./characters";
 import { ACT1_MILESTONE_COPY, ACT1_UPGRADE_COPY } from "./copy";
@@ -174,6 +174,17 @@ describe("content validation edge-case rules", () => {
     };
     expect(
       validateContentCatalog(zeroBase).some((e) => e.includes("baseSkimDurationSec must be > 0")),
+    ).toBe(true);
+
+    const negAiCost: ContentCatalog = {
+      ...base,
+      coreTuning: {
+        ...CORE_TUNING,
+        review: { ...CORE_TUNING.review, aiReviewTokenCost: tokens(-1) },
+      },
+    };
+    expect(
+      validateContentCatalog(negAiCost).some((e) => e.includes("aiReviewTokenCost must be >= 0")),
     ).toBe(true);
   });
 });

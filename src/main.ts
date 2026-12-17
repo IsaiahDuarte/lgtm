@@ -8,32 +8,22 @@ import {
   syncDocumentPrefs,
   updateDebugPill,
 } from "./main-chrome";
+import { createSoundDispatcher } from "./main-sound";
+import { buildAppTree, collectFrameViews, createAppViews } from "./main-views";
+import type { AppRoots, AppViews } from "./main-views";
 import { createAudioEngine } from "./platform/audio-engine";
 import { createBrowserClock } from "./platform/clock";
 import { createPlaytestLog } from "./platform/playtest-log";
 import { createMemoryStorage, createStorageAdapter, type StorageLike } from "./platform/storage";
 import { APP_TARGET, SHOULD_REGISTER_SW } from "./platform/target";
-import { createClickerDock } from "./render/clicker-dock";
-import { createEditorView } from "./render/editor-view";
-import { createFxCanvas } from "./render/fx-canvas";
-import { createPipelineView } from "./render/pipeline-view";
 import type { RenderContext } from "./render/view";
 import { DEFAULT_DEBUG_PARAMS, parseDebugParams, type DebugParams } from "./shell/debug-params";
 import { createGameShell, type GameShell } from "./shell/game-loop";
 import { announceEvents, createAnnouncer, type Announcer } from "./ui/announcer";
-import { createAppNav } from "./ui/app-nav";
 import { prefersReducedMotion } from "./ui/document-prefs";
 import { el, writeAttr } from "./ui/dom";
-import { createHeaderView } from "./ui/header-view";
-import { createNoticeSlot } from "./ui/notice-slot";
-import { createQuickBuy } from "./ui/quick-buy";
-import { createV1Overlay } from "./ui/v1-overlay";
-import { createSoundDispatcher } from "./main-sound";
 import { mountIconSprite } from "./ui/icon-sprite";
-import { createIncidentModal } from "./ui/incident-modal";
 import { createSettingsModal } from "./ui/settings-modal";
-import { createSquawkPanel } from "./ui/squawk-panel";
-import { createUpgradesPanel } from "./ui/upgrades-panel";
 import type { UiContext, UiView } from "./ui/view";
 
 const IS_DEV_BUILD = APP_TARGET === "web" && !SHOULD_REGISTER_SW;
@@ -68,7 +58,7 @@ function createRuntime(debugParams: DebugParams) {
     appTarget: APP_TARGET,
     autoStart: false,
   });
-  return { shell, storage, audio };
+  return { shell, storage, audio, clock, backing };
 }
 
 function createContexts(shell: GameShell): {
@@ -91,66 +81,13 @@ function createContexts(shell: GameShell): {
   };
 }
 
-interface Roots {
-  readonly appEl: HTMLElement;
-  readonly layoutEl: HTMLElement;
+function buildRootContainers(): AppRoots {
+  const appEl = el("main", "app");
+  appEl.setAttribute("aria-label", "LGTM playfield");
+  const layoutEl = el("div", "layout");
+  layoutEl.setAttribute("data-app-target", APP_TARGET);
+  return { appEl, layoutEl };
 }
-
-function createSidePanels(uiCtx: UiContext, roots: Roots) {
-  const squawk = createSquawkPanel(uiCtx);
-  const upgrades = createUpgradesPanel(uiCtx);
-  const quickBuy = createQuickBuy(uiCtx.dispatch);
-  const nav = createAppNav({
-    layout: roots.layoutEl,
-    workspace: roots.appEl,
-    upgrades: upgrades.element,
-    squawk: squawk.element,
-    quickBuy: quickBuy.element,
-    onSquawkShown: (channelId) => {
-      squawk.selectChannel(channelId ?? squawk.getActiveChannel());
-    },
-  });
-  return { squawk, upgrades, quickBuy, nav };
-}
-
-function createViews(
-  renderCtx: RenderContext,
-  uiCtx: UiContext,
-  roots: Roots,
-  onOpenSettings: () => void,
-) {
-  const side = createSidePanels(uiCtx, roots);
-  const v1Overlay = createV1Overlay(uiCtx);
-  const dock = createClickerDock(renderCtx);
-  const pipeline = createPipelineView(renderCtx);
-  const onOpenTrophies = (opener: HTMLElement): void => {
-    v1Overlay.openTrophies(opener);
-  };
-  return {
-    header: createHeaderView({ onOpenSettings, onOpenTrophies }),
-    notices: createNoticeSlot(uiCtx, {
-      onOpenChannel: (channelId) => {
-        side.nav.openSquawk(channelId);
-      },
-    }),
-    pipeline,
-    editor: createEditorView(renderCtx, {
-      ticketTrailing: pipeline.queuePill,
-      belowTicket: pipeline.element,
-      scanningHunkId: dock.scanningHunkId,
-    }),
-    dock,
-    ...side,
-    fxCanvas: createFxCanvas(renderCtx, {
-      shakeTarget: () => roots.appEl,
-      sparkAnchor: () => dock.anchor,
-    }),
-    incidentModal: createIncidentModal(uiCtx),
-    v1Overlay,
-  };
-}
-
-type AppViews = ReturnType<typeof createViews>;
 
 function createFrameRenderer(
   shell: GameShell,
@@ -169,79 +106,105 @@ function createFrameRenderer(
   };
 }
 
-/** Phone: header · notice slot · editor (ticket + PR strip + code) · dock, then the bottom nav. */
-function buildAppTree(appEl: HTMLElement, layoutEl: HTMLElement, views: AppViews): void {
-  const flowScrim = el("div", "flow-scrim");
-  const incidentFrame = el("div", "incident-frame");
-  flowScrim.setAttribute("aria-hidden", "true");
-  incidentFrame.setAttribute("aria-hidden", "true");
-  const thumb = el("section", "thumb");
-  thumb.setAttribute("aria-label", "Actions");
-  thumb.append(views.dock.element);
-  appEl.append(
-    el("h1", "sr-only", "LGTM"),
-    views.header.element,
-    views.notices.element,
-    views.editor.element,
-    thumb,
-    flowScrim,
-    incidentFrame,
-    views.fxCanvas.element,
+function mountRootChildren(
+  root: HTMLElement,
+  layoutEl: HTMLElement,
+  noticeLayer: HTMLElement,
+  views: AppViews,
+  settingsEl: HTMLElement,
+  announcerEl: HTMLElement,
+): void {
+  root.replaceChildren(
+    layoutEl,
+    noticeLayer,
+    views.tutorialCoach.element,
+    views.pipeline.sheet,
+    views.incidentModal.element,
+    views.v1Overlay.element,
+    views.career.element,
+    views.helpModal.element,
+    settingsEl,
+    announcerEl,
   );
-  layoutEl.append(appEl, views.nav.element, views.nav.bottomNav);
 }
 
-function buildRootContainers() {
-  const appEl = el("main", "app");
-  appEl.setAttribute("aria-label", "LGTM playfield");
-  const layoutEl = el("div", "layout");
-  layoutEl.setAttribute("data-app-target", APP_TARGET);
-  return { appEl, layoutEl };
+function buildSettings(
+  runtime: ReturnType<typeof createRuntime>,
+  uiCtx: UiContext,
+  views: AppViews,
+  rerender: () => void,
+) {
+  return createSettingsModal(
+    uiCtx,
+    buildSettingsCallbacks(runtime.shell, runtime.storage, runtime.audio, rerender, {
+      onOpenHelp: (opener) => {
+        views.helpModal.open(opener);
+      },
+      onReplayTutorial: () => {
+        views.tutorialCoach.replay();
+      },
+    }),
+  );
 }
 
 function buildMountedViews(
-  shell: GameShell,
-  roots: ReturnType<typeof buildRootContainers>,
-  openSettings: () => void,
+  runtime: ReturnType<typeof createRuntime>,
+  debugParams: DebugParams,
+  announcer: Announcer,
+  roots: AppRoots,
+  onOpenSettings: () => void,
 ) {
-  const { renderCtx, uiCtx } = createContexts(shell);
-  const views = createViews(renderCtx, uiCtx, roots, openSettings);
+  const { renderCtx, uiCtx } = createContexts(runtime.shell);
+  const views = createAppViews({
+    shell: runtime.shell,
+    clock: runtime.clock,
+    backing: runtime.backing,
+    debugParams,
+    announcer,
+    renderCtx,
+    uiCtx,
+    roots,
+    onOpenSettings,
+  });
   return { uiCtx, views };
 }
 
 function mountApp(root: HTMLElement, debugParams: DebugParams): void {
-  const { shell, storage, audio } = createRuntime(debugParams);
+  const runtime = createRuntime(debugParams);
+  const { shell } = runtime;
   syncDocumentPrefs(shell.getPreferences());
   const announcer = createAnnouncer();
   const roots = buildRootContainers();
-  const { appEl, layoutEl } = roots;
+  const notices = createNoticeLayer(debugParams.debugOverlay);
   const openSettings = (): void => {
     const active = document.activeElement;
     settingsModal.open(active instanceof HTMLElement ? active : null);
   };
-  const { uiCtx, views } = buildMountedViews(shell, roots, openSettings);
-  const notices = createNoticeLayer(debugParams.debugOverlay);
-  const settingsModal = createSettingsModal(
-    uiCtx,
-    buildSettingsCallbacks(shell, storage, audio, () => {
-      renderFrame(shell.getState(), []);
-    }),
+  const { uiCtx, views } = buildMountedViews(runtime, debugParams, announcer, roots, openSettings);
+  const settingsModal = buildSettings(runtime, uiCtx, views, () => {
+    renderFrame(shell.getState(), []);
+  });
+  const allViews = collectFrameViews(views, settingsModal);
+  const renderFrame = createFrameRenderer(
+    shell,
+    roots.layoutEl,
+    allViews,
+    announcer,
+    notices.debugPill,
   );
-  const allViews: readonly UiView[] = [...Object.values(views), settingsModal];
-  const renderFrame = createFrameRenderer(shell, layoutEl, allViews, announcer, notices.debugPill);
-  buildAppTree(appEl, layoutEl, views);
-  root.replaceChildren(
-    layoutEl,
+  buildAppTree(roots, views);
+  mountRootChildren(
+    root,
+    roots.layoutEl,
     notices.layer,
-    views.pipeline.sheet,
-    views.incidentModal.element,
-    views.v1Overlay.element,
+    views,
     settingsModal.element,
     announcer.element,
   );
   surfaceBootNotices(shell, { stack: notices.stack, slot: views.notices }, announcer, openSettings);
   shell.subscribe(renderFrame);
   renderFrame(shell.getState(), []);
+  views.career.start();
   shell.start();
 }
 

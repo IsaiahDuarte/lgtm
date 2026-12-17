@@ -23,6 +23,26 @@ export type SquawkDmChannelId = `dm:${CharacterId}`;
 /** All valid Squawk channel identifiers (public channels plus per-person DMs). */
 export type SquawkChannelId = SquawkPublicChannelId | SquawkDmChannelId;
 
+/** Exhaustive list of all public and DM Squawk channel IDs for cast-free iteration. */
+export const ALL_SQUAWK_CHANNEL_IDS: readonly SquawkChannelId[] = [
+  "general",
+  "eng",
+  "incidents",
+  "deploys",
+  "random",
+  "ai-adoption",
+  "dm:dana",
+  "dm:priya",
+  "dm:marcus",
+  "dm:theo",
+  "dm:quill",
+  "dm:deploy-bot",
+  "dm:pagerbell",
+  "dm:quill-bot",
+  "dm:standup-bot",
+  "dm:player",
+];
+
 /** Presence indicator for a character in the Squawk roster. */
 export type CharacterStatus = "online" | "ooo" | "laid_off" | "typing";
 
@@ -82,6 +102,9 @@ export interface SquawkState {
   readonly pendingDmDecision: SquawkDmDecision | null;
   readonly lastCalmBannerAtSec: Seconds | null;
   readonly lastRateLimitChatterAtSec: Seconds | null;
+  readonly lastAmbientBanterAtSec: Seconds | null;
+  readonly lastDmDecisionAtSec: Seconds | null;
+  readonly recentLineIds: readonly string[];
 }
 
 function emptyChannel(): SquawkChannelState {
@@ -119,5 +142,8 @@ export function createInitialSquawkState(): SquawkState {
     pendingDmDecision: null,
     lastCalmBannerAtSec: null,
     lastRateLimitChatterAtSec: null,
+    lastAmbientBanterAtSec: null,
+    lastDmDecisionAtSec: null,
+    recentLineIds: [],
   };
 }

@@ -161,9 +161,9 @@ export const ACT2_EVENT_SQUAWK_LINES = [
     "sq-act2-banter-sparkles",
     "eng",
     "priya",
-    "marketing wants a sparkle icon on the logout button.",
+    "ran `/compact` and Quill asked if we were building a Rust blockchain.",
     { kind: "ambient_banter" },
-    { reactions: { "✨": 8 } },
+    { reactions: { "🧠": 9 } },
   ),
   s2(
     "sq-act2-banter-quill",

@@ -7,8 +7,8 @@ import type { CoreTuningDef, EventsTuningDef } from "./tuning-schemas";
  */
 export const CORE_TUNING = {
   tokens: {
-    initialCap: tokens(20),
-    initialRefillPerSec: tokens(1),
+    initialCap: tokens(10),
+    initialRefillPerSec: tokens(0.85),
     minPromptCost: tokens(1),
   },
   commit: {
@@ -24,6 +24,7 @@ export const CORE_TUNING = {
   review: {
     baseSkimDurationSec: seconds(1),
     minSkimDurationSec: seconds(0.35),
+    aiReviewTokenCost: tokens(1),
     baseSkimCatchRate: ratio(0.6),
     maxSkimCatchRate: ratio(0.95),
     eagleEyeBaseXp: xp(15),
@@ -59,9 +60,12 @@ export const CORE_TUNING = {
   squawk: {
     calmBannerCooldownSec: seconds(20),
     rateLimitChatterCooldownSec: seconds(30),
+    ambientBanterCooldownSec: seconds(55),
+    dmDecisionCooldownSec: seconds(120),
+    recentLineHistorySize: 16,
     maxChannelMessages: 100,
     skipTestsCoverageDebt: ratio(0.05),
-    skipTestsTokenCapFraction: ratio(0.5),
+    skipTestsTokenCapFraction: ratio(0.05),
   },
 } as const satisfies CoreTuningDef;
 

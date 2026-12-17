@@ -37,7 +37,7 @@ function withPrs(pullRequests: readonly PullRequest[], state: GameState = base):
   return { ...state, pipeline: { ...state.pipeline, pullRequests } };
 }
 
-describe("buildPrStrip: one plain-English PR row", () => {
+describe("buildPrStrip: recessed shipping tray + elevated action/bounced alerts", () => {
   it("hides with nothing in flight and flashes a shipped PR", () => {
     expect(buildPrStrip(base, null)).toBeNull();
     const shipped = buildPrStrip(base, { prId: "pr-3", ticketId });
@@ -46,27 +46,37 @@ describe("buildPrStrip: one plain-English PR row", () => {
       step: PR_STEPS,
       status: "Shipped to users ✓",
     });
-    expect(shipped?.heading).toBe(`PR #${String(ticket?.number)}: ${ticket?.title ?? ""}`);
+    expect(shipped?.heading).toBe(`Shipped PR #${String(ticket?.number)}`);
   });
 
-  it("narrates a moving PR at every stage", () => {
+  it("narrates a moving PR concisely as Shipping PR #N · Tests 2/4", () => {
+    const model = buildPrStrip(withPrs([pr({})]), null);
+    expect(model?.heading).toBe(`Shipping PR #${String(ticket?.number)}`);
+    expect(model?.status).toBe("Tests 2/4");
     const status = (patch: Partial<PullRequest>): string =>
       buildPrStrip(withPrs([pr(patch)]), null)?.status ?? "";
-    expect(status({})).toBe("Running tests (2/4)…");
-    expect(status({ ciChecksTotal: 0 })).toMatch(/^Running tests… /);
-    expect(status({ stage: "review" })).toMatch(/^Priya is reviewing… /);
-    expect(status({ stage: "review", reviewer: "bot" })).toMatch(/^Review bot is checking/);
-    expect(status({ stage: "review", reviewer: "none" })).toMatch(/^Waiting for review/);
-    expect(status({ stage: "merge" })).toMatch(/^Merging… /);
-    expect(status({ stage: "deploy" })).toMatch(/^Deploying to users… /);
+    expect(status({ ciChecksTotal: 0 })).toMatch(/^Tests… /);
+    expect(status({ stage: "review" })).toMatch(/^Priya reviewing · /);
+    expect(status({ stage: "review", reviewer: "bot" })).toMatch(/^Bot checking · /);
+    expect(status({ stage: "review", reviewer: "none" })).toMatch(/^In review · /);
+    expect(status({ stage: "merge" })).toMatch(/^Merging · /);
+    expect(status({ stage: "deploy" })).toMatch(/^Deploying · /);
   });
 
-  it("points at the dock when it already offers the same tap", () => {
+  it("elevates PR #N on action/bounced and points at the dock when it already offers the tap", () => {
     const ready = buildPrStrip(withPrs([pr({ stage: "merge", status: "waiting_manual" })]), null);
-    expect(ready).toMatchObject({ tone: "action", status: "Ready to merge — tap Merge below" });
+    expect(ready).toMatchObject({
+      heading: `PR #${String(ticket?.number)}`,
+      tone: "action",
+      status: "Ready to merge — tap Merge below",
+    });
     expect(ready?.action).toBeNull();
     const bounced = buildPrStrip(withPrs([pr({ status: "bounced", bounce: bounce("ci") })]), null);
-    expect(bounced).toMatchObject({ tone: "bounced", status: "Bug caught in CI — tap Fix below" });
+    expect(bounced).toMatchObject({
+      heading: `PR #${String(ticket?.number)}`,
+      tone: "bounced",
+      status: "Bug caught in CI — tap Fix below",
+    });
   });
 
   it("offers its own action while the dock is busy judging a change", () => {

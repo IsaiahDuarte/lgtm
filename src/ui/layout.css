@@ -1,11 +1,10 @@
 /*
- * LGTM layout, two calm shapes:
- *  - Phone (< 64rem): ONE view at a time above a native 3-tab bottom bar (Code · Upgrades · Squawk).
- *    The Code workspace and the full-height side view share one grid cell; the side view simply
- *    covers it (no half-sheet floating over the tab bar).
- *  - Desktop (≥ 64rem): two spacious columns: the Game workspace │ a tabbed side panel (Upgrades /
- *    Squawk), split by one hairline. The bottom bar is hidden.
- * The workspace itself is 4 calm zones: header · notice slot · editor (ticket + PR strip + code) · dock.
+ * LGTM responsive workbench layout:
+ *  - Phone (< 64rem): 1 column above the Haul-style bottom bar (Quick-Buy · Upgrades · Squawk).
+ *  - Medium desktop (64rem–79.99rem): 2 columns (Center editor + Right Upgrades/Squawk).
+ *  - Wide desktop (≥ 80rem / 1280px) with .ops-rail: 3-pane IDE workbench
+ *    (Left Ops + Persistent Squawk │ Center Editor + Dock │ Right Always-Open Upgrades).
+ *  Supports both `.hdr` inside `.app` (pre-Stage 3) and full-width `.layout > .hdr` (Stage 3+).
  */
 
 .layout {
@@ -19,8 +18,31 @@
   background: var(--bg-sunken);
   overflow: hidden;
 }
+.layout:has(> .hdr) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "hdr"
+    "main"
+    "nav";
+}
+.layout > .hdr {
+  grid-area: hdr;
+  width: 100%;
+  max-width: var(--main-col-max);
+  min-width: 0;
+  margin: 0 auto;
+  border-bottom: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
 
-/* Game workspace: header · notice slot · editor (~fills) · Clicker Dock. */
+/* Left rail (Ops card + Persistent Squawk): visible only in 3-pane wide desktop (≥ 80rem). */
+.ops-rail {
+  display: none;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Game workspace: header (when nested) · notice slot · editor (~fills) · Clicker Dock. */
 .app {
   container: app / inline-size;
   position: relative;
@@ -39,6 +61,13 @@
   margin: 0 auto;
   background: var(--bg-app);
   overflow: hidden;
+}
+.layout:has(> .hdr) > .app {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "notice"
+    "editor"
+    "thumb";
 }
 /* Named areas so a hidden notice slot never shifts the editor / dock into the wrong row. */
 .app > .hdr {
@@ -103,12 +132,13 @@
     gap: var(--space-1);
   }
   .hdr-row2 {
-    gap: var(--space-2);
+    gap: var(--space-1-5);
   }
 }
 
 /* Small tablets / foldables (≥ 700px): still one column, centred, with a hairline frame. */
 @media (min-width: 43.75rem) and (max-width: 63.99rem) {
+  .layout > .hdr,
   .app,
   .side {
     box-shadow:
@@ -117,12 +147,22 @@
   }
 }
 
-/* Desktop / landscape tablet: two spacious columns, Game │ tabbed side panel. */
+/* Medium desktop / landscape tablet (64rem–79.99rem): 2 columns (Center │ Right Upgrades/Squawk). */
 @media (min-width: 64rem) {
   .layout {
-    grid-template-columns: minmax(0, 1.35fr) minmax(24rem, 1.05fr);
+    grid-template-columns: minmax(0, 1.25fr) minmax(21rem, 24rem);
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "main side";
+  }
+  .layout:has(> .hdr) {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "hdr hdr"
+      "main side";
+  }
+  .layout > .hdr {
+    max-width: none;
+    margin: 0;
   }
   .layout > .app {
     max-width: none;
@@ -142,6 +182,38 @@
   }
   .model-chip {
     display: inline-flex;
+  }
+}
+
+/* Wide desktop (≥ 80rem / 1280px): 3-pane IDE workbench when .ops-rail is present. */
+@media (min-width: 80rem) {
+  .layout:has(> .ops-rail) {
+    grid-template-columns: minmax(17.5rem, 20rem) minmax(0, 1.35fr) minmax(20rem, 24rem);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "rail main side";
+  }
+  .layout:has(> .hdr):has(> .ops-rail) {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "hdr hdr hdr"
+      "rail main side";
+  }
+  .layout > .ops-rail {
+    grid-area: rail;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    border-right: 1px solid var(--border-subtle);
+    background: var(--bg-app);
+    overflow: hidden;
+  }
+  .ops-rail > .ops-card {
+    max-height: 42dvh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .ops-rail > .sq {
+    min-height: 0;
   }
 }
 

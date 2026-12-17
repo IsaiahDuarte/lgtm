@@ -34,7 +34,8 @@ const BOSS_MINIGAME_KINDS: readonly BossMinigameKind[] = [
   "the_pr_finale",
 ];
 
-const GAME_ENDING_IDS: readonly GameEndingId[] = ["ending_lgtm_chaos", "ending_review_true"];
+/** Valid GameEndingId literals for save validation. */
+export const GAME_ENDING_IDS: readonly GameEndingId[] = ["ending_lgtm_chaos", "ending_review_true"];
 
 /** Valid MTTR IncidentTier literals for save validation. */
 export const INCIDENT_TIER_VALUES: readonly IncidentTier[] = ["S", "A", "B", "C"];

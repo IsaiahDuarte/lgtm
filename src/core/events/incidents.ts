@@ -125,6 +125,13 @@ export function incidentTapLogLine(state: GameState, lineIndex: number): StepRes
   };
 }
 
+function nextBestMttr(
+  prev: GameState["stats"]["bestMttrSec"],
+  elapsed: IncidentState["elapsedSec"],
+): GameState["stats"]["bestMttrSec"] {
+  return prev === null ? elapsed : seconds(Math.min(prev, elapsed));
+}
+
 function buildResolvedIncidentState(
   afterEffect: GameState,
   incident: IncidentState,
@@ -158,6 +165,7 @@ function buildResolvedIncidentState(
       incidentsSurvived: afterEffect.stats.incidentsSurvived + 1,
       achievedIncidentTiers: tiers,
       leakedKeysRotated: afterEffect.stats.leakedKeysRotated + rotatedKey,
+      bestMttrSec: nextBestMttr(afterEffect.stats.bestMttrSec, incident.elapsedSec),
     },
   });
 }

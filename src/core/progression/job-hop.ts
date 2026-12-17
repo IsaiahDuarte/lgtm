@@ -166,6 +166,10 @@ export function jobHop(state: GameState, perkId: PerkId): StepResult {
   const perks = state.prestige.perks.includes(trimmedPerk)
     ? state.prestige.perks
     : [...state.prestige.perks, trimmedPerk];
+  const act2ClearSec =
+    state.clock.act === 2 && offer.toAct === 3
+      ? (state.stats.act2ClearSec ?? state.clock.elapsedSec)
+      : state.stats.act2ClearSec;
   const reset: GameState = {
     ...state,
     ...buildFreshRunFields(state, offer.toAct),
@@ -176,7 +180,7 @@ export function jobHop(state: GameState, perkId: PerkId): StepResult {
       tools: {},
       toggles: { yoloMode: false, fridayDeploys: false },
     },
-    stats: { ...state.stats, ticketsShipped: 0 },
+    stats: { ...state.stats, ticketsShipped: 0, act2ClearSec },
   };
   const synced = syncDerivedEconomy(applyJobHopPerk(reset, trimmedPerk));
   const fullTokens: GameState = {

@@ -7,6 +7,7 @@ import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import { dollars, hunkCount, ratio, seconds, tokens, xp } from "../core/units";
 import { popText } from "./clicker-dock";
+import { popSpecs } from "./dock-pops";
 import { buildDockModel, buildDockPrimary } from "./dock-model";
 
 function hunk(status: HunkStatus, progress = 1): EditorHunk {
@@ -55,10 +56,11 @@ function withPrs(state: GameState, pullRequests: readonly PullRequest[]): GameSt
 const base = createInitialState(1);
 
 describe("buildDockPrimary: one spot for every core-loop click", () => {
-  it("prompts at second 0 and names the token cost", () => {
+  it("prompts at second 0 with PR #N, remaining count, and inline token badge", () => {
     const primary = buildDockPrimary(base);
     expect(primary.label).toBe("Prompt Code");
-    expect(primary.sub).toBe("Writes change 1 of 1 · Costs 1 token");
+    expect(primary.badge).toBe("-2 ◆");
+    expect(primary.sub).toBe("PR #1 · 0/1 (1 left) · -2 ◆");
     expect(primary.intent).toEqual({ kind: "prompt" });
   });
 
@@ -73,6 +75,7 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     const lgtm = buildDockPrimary(withHunks(base, [hunk("pending")]));
     expect(lgtm.label).toBe("LGTM");
     expect(lgtm.sub).toBe("+$1 · Instant");
+    expect(lgtm.badge).toBeNull();
     expect(lgtm.ariaLabel).toMatch(/^LGTM/);
     expect(lgtm.intent).toEqual({
       kind: "commands",
@@ -84,14 +87,14 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     expect(clean.intent).toMatchObject({ commands: [{ type: "ReviewMarkClean" }] });
   });
 
-  it("chains Commit & Open PR when the batch completes the ticket", () => {
+  it("chains Commit & Open PR #N with payout preview when the batch completes the ticket", () => {
     const state = {
       ...base,
       editor: { ...base.editor, hunksAcceptedSinceLastCommit: hunkCount(1) },
     };
     const primary = buildDockPrimary(state);
-    expect(primary.label).toBe("Commit & Open PR");
-    expect(primary.sub).toBe("Change ready — send PR to ship");
+    expect(primary.label).toBe("Commit & Open PR #1");
+    expect(primary.sub).toMatch(/^Prompt ready · \+\d+ users?, \+\$\d+.*\/min$/);
     expect(primary.intent).toEqual({
       kind: "commands",
       commands: [{ type: "CommitHunks" }],
@@ -99,7 +102,7 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     });
   });
 
-  it("commits a partial batch as Commit (X/Y)", () => {
+  it("commits a partial batch as Commit (X/Y) naming PR #N", () => {
     const sprint = { ...base.sprint, hunksRequiredForTicket: hunkCount(12) };
     const editor = {
       ...base.editor,
@@ -107,17 +110,17 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     };
     const primary = buildDockPrimary({ ...base, sprint, editor });
     expect(primary.label).toBe(`Commit (${String(CORE_TUNING.commit.hunksPerCommit)}/12)`);
-    expect(primary.sub).toBe("Save progress toward PR");
+    expect(primary.sub).toBe("Save progress toward PR #1");
     expect(primary.intent).toMatchObject({ thenOpenPr: false });
   });
 
-  it("offers Open PR when the ticket is already fully committed", () => {
+  it("offers Open PR #N when the ticket is already fully committed", () => {
     const required = base.sprint.hunksRequiredForTicket;
     const primary = buildDockPrimary({
       ...base,
       sprint: { ...base.sprint, hunksCommittedInTicket: required },
     });
-    expect(primary.label).toBe("Open PR");
+    expect(primary.label).toBe("Open PR #1");
     expect(primary.intent).toMatchObject({ commands: [{ type: "OpenPullRequest" }] });
   });
 
@@ -142,7 +145,8 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     const bounce = { bugType: "off_by_one" as const, caughtBy: "ci" as const, isFlaky: false };
     const fix = buildDockPrimary(withPrs(base, [pr({ status: "bounced", bounce })]));
     expect(fix.label).toBe("Fix PR #8");
-    expect(fix.sub).toBe("Patch caught bug · Costs 2 tokens");
+    expect(fix.badge).toBe("-2 ◆");
+    expect(fix.sub).toBe("Patch caught bug · -2 ◆");
     const lowTokens = { ...base, currencies: { ...base.currencies, tokens: tokens(1) } };
     const cantFix = buildDockPrimary(withPrs(lowTokens, [pr({ status: "bounced", bounce })]));
     expect(cantFix.focus).toBe("limited");
@@ -176,15 +180,16 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
 });
 
 describe("buildDockModel: secondary + offers", () => {
-  it("shows a 1-step Review beside LGTM (Scan for a legacy reviewing hunk), nothing otherwise", () => {
+  it("shows token-costing AI Review beside LGTM (Scan for a legacy reviewing hunk), nothing otherwise", () => {
     expect(buildDockModel(base).secondary).toBeNull();
     expect(buildDockModel(withHunks(base, [hunk("pending")])).secondary).toEqual({
       hunkId: "h-pending",
-      label: "Review",
-      sub: "1.0s · +XP · 60%",
+      label: "AI Review",
+      sub: "-1 ◆ · 1.0s · 60%",
       key: "R",
-      ariaLabel: "Review. 1.0s scan, +XP, 60% catch chance",
+      ariaLabel: "AI Review. Costs 1 token, 1.0s scan, 60% catch chance",
       progress: null,
+      disabled: false,
     });
     expect(buildDockModel(withHunks(base, [hunk("reviewing")])).secondary).toMatchObject({
       label: "Scan",
@@ -192,13 +197,13 @@ describe("buildDockModel: secondary + offers", () => {
     });
   });
 
-  it("turns Review into Scanning… with live progress for the scanned hunk only", () => {
+  it("turns AI Review into Scanning… with live progress for the scanned hunk only", () => {
     const state = withHunks(base, [hunk("pending")]);
     const scanning = buildDockModel(state, { hunkId: "h-pending", progress: 0.42 }).secondary;
-    expect(scanning).toMatchObject({ label: "Scanning…", progress: 0.42 });
+    expect(scanning).toMatchObject({ label: "Scanning…", progress: 0.42, disabled: false });
     expect(scanning?.sub).toBe("Reading for bugs · 42%");
     const stale = buildDockModel(state, { hunkId: "h-gone", progress: 0.5 }).secondary;
-    expect(stale).toMatchObject({ label: "Review", progress: null });
+    expect(stale).toMatchObject({ label: "AI Review", progress: null });
     expect(buildDockModel(state, { hunkId: "h-pending", progress: 1 }).primary.label).toBe("LGTM");
   });
 
@@ -220,8 +225,8 @@ describe("buildDockModel: secondary + offers", () => {
   });
 });
 
-describe("popText", () => {
-  it("pays out +$ on every accepted hunk and +XP on reviews", () => {
+describe("popText & popSpecs", () => {
+  it("pays out +$ on accepted hunks, +XP on reviews, and -N ◆ token pops on spend events", () => {
     const accepted: DomainEvent = {
       type: "HunkAccepted",
       hunkId: "h",
@@ -232,5 +237,27 @@ describe("popText", () => {
     expect(popText(accepted)).toBe("+$1.2K");
     expect(popText({ type: "ReviewCompletedClean", hunkId: "h", xpEarned: xp(6) })).toBe("+6 XP");
     expect(popText({ type: "ReviewStarted", hunkId: "h" })).toBeNull();
+
+    const streamed: DomainEvent = {
+      type: "HunkStreamed",
+      hunkId: "h",
+      ticketId: "t-01",
+      lineCount: 4,
+      tokensSpent: tokens(2),
+    };
+    expect(popSpecs(streamed)).toEqual([{ text: "-2 ◆", tone: "token" }]);
+
+    const aiReviewed: DomainEvent = {
+      type: "HunkAccepted",
+      hunkId: "h",
+      viaLgtm: false,
+      hadBug: false,
+      bountyDollars: dollars(1),
+      tokensSpent: tokens(1),
+    };
+    expect(popSpecs(aiReviewed)).toEqual([
+      { text: "-1 ◆", tone: "token" },
+      { text: "+$1", tone: "cash" },
+    ]);
   });
 });

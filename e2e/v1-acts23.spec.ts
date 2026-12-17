@@ -80,16 +80,20 @@ async function finish(page: Page, watch: Watch, file: string): Promise<void> {
 
 test("Act 1 second 0 adds no Acts 2-3 noise", async ({ page }) => {
   const watch = await boot(page, createDevActState(2026, 1));
-  await expect(page.getByRole("button", { name: "Trophies" })).toBeHidden();
+  const trophyBtn = page.getByRole("button", { name: /^Career and Trophies/ });
+  await expect(trophyBtn).toBeVisible();
+  await expect(trophyBtn.locator(".hdr-dot")).toBeHidden();
   await expect(page.locator(".agents")).toBeHidden();
   await expect(page.locator("dialog.v1-modal")).not.toHaveAttribute("open");
+  await expect(page.locator("dialog.career-modal")).not.toHaveAttribute("open");
   await finish(page, watch, "v1-act1-second-zero-390x844.png");
 });
 
 test("Act 2 at Bluefin: header identity and the YOLO Mode switch", async ({ page }) => {
   const tools = { ...act2.upgrades.tools, yolo_mode_unlock: 1 };
   const watch = await boot(page, { ...act2, upgrades: { ...act2.upgrades, tools } });
-  await expect(page.locator(".hdr")).toContainText("Act 2");
+  await expect(page.locator(".hdr .act")).toHaveAttribute("aria-label", /Act 2/);
+  await expect(page.locator(".hdr .role-pill")).toHaveText("Mid");
   await expect(page.locator(".hdr-version")).toHaveText(/^Bluefin v2\.\d+$/);
   await expect(page.locator(".desk-art")).toHaveCount(0);
   await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
@@ -199,7 +203,8 @@ test("job hop: three perks, carry-over list, then Sprout", async ({ page }) => {
   await finish(page, watch, "v1-job-hop-390x844.png");
   await dialog.locator(".v1-choice").first().click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator(".hdr")).toContainText("Act 3");
+  await expect(page.locator(".hdr .act")).toHaveAttribute("aria-label", /Act 3/);
+  await expect(page.locator(".hdr .role-pill")).toHaveText("Senior");
 });
 
 test("finale: LGTM it or review it", async ({ page }) => {
@@ -218,7 +223,7 @@ test("finale: LGTM it or review it", async ({ page }) => {
   await finish(page, watch, "v1-finale-390x844.png");
 });
 
-test("ending + Trophies: Endless Mode, 30 achievements, Esc returns focus", async ({ page }) => {
+test("ending + Career modal: Endless Mode, 30 badges, Esc returns focus", async ({ page }) => {
   const unlocked = V1_ACHIEVEMENTS.slice(0, 3).map((def) => def.id);
   const watch = await boot(page, {
     ...act3,
@@ -231,17 +236,19 @@ test("ending + Trophies: Endless Mode, 30 achievements, Esc returns focus", asyn
       reachedAtSec: act3.clock.elapsedSec,
     },
   });
-  const opener = page.getByRole("button", { name: "Trophies" });
+  const opener = page.getByRole("button", { name: /^Career and Trophies/ });
   await expect(opener).toBeVisible();
   await opener.click();
-  const dialog = page.locator("dialog.v1-modal");
+  const dialog = page.locator("dialog.career-modal");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^Enter Endless Mode/ })).toBeVisible();
-  await expect(dialog.locator(".v1-trophies li")).toHaveCount(V1_ACHIEVEMENTS.length);
-  await expect(dialog.locator(".chip")).toHaveText(
-    new RegExp(`^\\d+ / ${String(V1_ACHIEVEMENTS.length)} unlocked$`),
+  await expect(dialog.locator(".badge-tile")).toHaveCount(V1_ACHIEVEMENTS.length);
+  await expect(dialog.locator(".badge-shelf")).toHaveCount(5);
+  await expect(dialog.getByRole("tab", { name: /^Badges/ })).toContainText(
+    new RegExp(`^Badges \\(\\d+/${String(V1_ACHIEVEMENTS.length)}\\)$`),
   );
-  await expect(dialog).toContainText("Ending 1/2 unlocked");
+  await dialog.getByRole("tab", { name: /Endings/ }).click();
+  await expect(dialog.getByRole("button", { name: /^Enter Endless Mode/ })).toBeVisible();
+  await expect(dialog).toContainText("1 / 2 V1 endings unlocked");
   await finish(page, watch, "v1-trophies-ending-390x844.png");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

@@ -1,8 +1,8 @@
 /**
- * PR Progress Strip (`div.pr-strip`): ONE plain-English row shown only while a PR is in flight (or
- * for a moment after it ships), e.g. `PR #1: Make the button blue · Running tests (2/4)…`, with a quiet
- * 4-step hairline and, only when the Clicker Dock is busy elsewhere, a one-tap action (Fix / Merge …).
- * Also owns the compact `Review queue (N)` pill (mounted in the ticket bar) and its modal sheet.
+ * PR Progress Strip (`div.pr-strip`): ONE recessed inset row shown while a PR is in flight (or
+ * briefly after it ships), e.g. `Shipping PR #2 · Tests 2/4`, with 4 mini stage pips and a one-tap
+ * action when the dock is busy elsewhere. Elevates only on `action` or `bounced`. Also owns the
+ * compact `Review queue (N)` / `Queue N` pill (mounted in the ticket bar) and its modal sheet.
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
@@ -42,11 +42,11 @@ function buildStrip(onAction: () => void): StripNodes {
   const heading = el("span", "pr-heading");
   const status = el("span", "pr-status");
   const more = el("span", "pr-more");
-  line.append(icon("merge", "icon-sm pr-icon"), heading, status, more);
   const bar = el("span", "pr-steps");
   bar.setAttribute("aria-hidden", "true");
   const steps = Array.from({ length: PR_STEPS }, () => el("i"));
   bar.append(...steps);
+  line.append(icon("merge", "icon-sm pr-icon"), heading, status, more);
   const action = button("btn btn-sm hit pr-act");
   action.addEventListener("click", onAction);
   const text = el("div", "pr-text");
@@ -75,8 +75,12 @@ function renderStrip(nodes: StripNodes, model: PrStripModel | null): void {
 function buildQueuePill(): { readonly pill: HTMLButtonElement; readonly count: HTMLSpanElement } {
   const pill = button("chip queue-pill hit");
   pill.hidden = true;
+  const full = el("span", "queue-lbl-full", "Review queue ");
+  const short = el("span", "queue-lbl-short", "Queue ");
+  const openParen = el("span", "queue-paren", "(");
   const count = el("span", "num");
-  pill.append(icon("queue", "icon-sm"), document.createTextNode("Review queue "), count);
+  const closeParen = el("span", "queue-paren", ")");
+  pill.append(icon("queue", "icon-sm"), full, short, openParen, count, closeParen);
   return { pill, count };
 }
 
@@ -133,7 +137,7 @@ class PipelineController {
     const noun = count === 1 ? "commit" : "commits";
     const free = count > 0 && isRateLimited(state) ? " Reviewing costs no tokens." : "";
     writeHidden(this.queue.pill, count === 0);
-    writeText(this.queue.count, `(${String(count)})`);
+    writeText(this.queue.count, String(count));
     writeClass(this.queue.pill, "is-suggested", free !== "");
     writeAttr(
       this.queue.pill,

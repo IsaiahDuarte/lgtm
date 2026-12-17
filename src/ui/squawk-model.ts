@@ -1,4 +1,4 @@
-/** Pure, DOM-free Squawk presentation helpers: channel list, unread counts, message text, banners. */
+/** Pure, DOM-free Squawk presentation helpers: unified stream, origin pills, unread counts, text. */
 import { CHARACTERS } from "../core/content/characters";
 import { getSquawkLineDef } from "../core/content/catalog";
 import type {
@@ -7,13 +7,14 @@ import type {
   SquawkBanner,
   SquawkChannelId,
   SquawkDmChannelId,
+  SquawkMessage,
   SquawkPublicChannelId,
   SquawkState,
   SquawkTemplateVars,
 } from "../core/squawk-types";
-import { formatBadge, formatDayClock, formatSquawkText } from "./format";
+import { formatDayClock, formatSquawkText } from "./format";
 
-/** Public channels in sidebar order. */
+/** Public channels in deterministic order. */
 export const PUBLIC_CHANNELS = [
   "general",
   "eng",
@@ -23,7 +24,7 @@ export const PUBLIC_CHANNELS = [
   "ai-adoption",
 ] as const satisfies readonly SquawkPublicChannelId[];
 
-/** Every cast/bot id, in DM sidebar order. */
+/** Every cast/bot id, in roster order. */
 export const CHARACTER_IDS = [
   "dana",
   "priya",
@@ -37,9 +38,8 @@ export const CHARACTER_IDS = [
   "player",
 ] as const satisfies readonly CharacterId[];
 
-/** Most recent messages rendered per channel. */
+/** Most recent messages rendered in the unified stream. */
 export const FEED_CAP = 40;
-
 const DAY_SEC = 360;
 const BOT_ICONS: Readonly<Partial<Record<CharacterId, string>>> = {
   "deploy-bot": "rocket",
@@ -48,19 +48,19 @@ const BOT_ICONS: Readonly<Partial<Record<CharacterId, string>>> = {
   "standup-bot": "comment",
 };
 const MENTION_PATTERN = /@(?:you|player)\b/gi;
+const TRAILING_DIGITS = /(\d+)$/;
 
-/** One sidebar row. */
-export interface ChannelEntry {
-  readonly id: SquawkChannelId;
-  readonly label: string;
-  readonly character: CharacterId | null;
-  readonly unread: number;
-  readonly mentions: number;
-  /** Visible badge text (`3`, `99+`, empty). Mentions win over plain unread. */
-  readonly badge: string;
-  readonly isMention: boolean;
-  /** Screen-reader suffix mirroring the badge (`, 3 unread`, `, 2 mentions`). */
-  readonly srText: string;
+export type SquawkStreamFilter = "all" | "unread" | "decisions";
+export type OriginTone = "dm" | "incidents" | "deploys" | "default";
+
+/** One chronological entry in the unified Squawk stream. */
+export interface UnifiedSquawkMessage {
+  readonly message: SquawkMessage;
+  readonly channelId: SquawkChannelId;
+  readonly originLabel: string;
+  readonly originTone: OriginTone;
+  readonly isUnread: boolean;
+  readonly isDecision: boolean;
 }
 
 /** A slice of message text, flagged when it is an @-mention of the player. */
@@ -110,10 +110,26 @@ export function avatarInitial(id: CharacterId): string {
   return displayName(id).charAt(0).toUpperCase();
 }
 
-/** Sidebar label: channel name without `#`, or the DM partner's name. */
+/** Channel label without `#`, or the DM partner's full name. */
 export function channelLabel(channelId: SquawkChannelId): string {
   const character = dmCharacter(channelId);
   return character ? displayName(character) : channelId;
+}
+
+/** Compact origin pill label for unified stream messages (`#deploys`, `#incidents`, `DM · Priya`). */
+export function originPillLabel(channelId: SquawkChannelId): string {
+  const character = dmCharacter(channelId);
+  if (character === null) return `#${channelId}`;
+  const first = displayName(character).split(" ")[0] ?? displayName(character);
+  return `DM · ${first}`;
+}
+
+/** Origin pill tone for subtle channel differentiation without loud bars. */
+export function originPillTone(channelId: SquawkChannelId): OriginTone {
+  if (dmCharacter(channelId) !== null) return "dm";
+  if (channelId === "incidents") return "incidents";
+  if (channelId === "deploys") return "deploys";
+  return "default";
 }
 
 /** Ordered channel ids: public channels, then DMs present in state. */
@@ -122,55 +138,59 @@ export function channelIds(squawk: SquawkState): readonly SquawkChannelId[] {
   return [...PUBLIC_CHANNELS, ...dms];
 }
 
-/** Keeps the open Squawk channel valid (falls back to `#general` after slot switch/reset). */
+/** Keeps an optional channel id valid (falls back to `#general` after slot switch/reset). */
 export function clampActiveChannel(squawk: SquawkState, active: SquawkChannelId): SquawkChannelId {
   return squawk.channels[active] !== undefined ? active : "general";
 }
 
-function pluralMention(count: number): string {
-  return count === 1 ? "mention" : "mentions";
-}
-
-/** Sidebar rows with unread/mention badges. */
-export function channelEntries(squawk: SquawkState): readonly ChannelEntry[] {
-  return channelIds(squawk).map((id) => {
-    const channel = squawk.channels[id];
-    const unread = channel?.unreadCount ?? 0;
-    const mentions = channel?.mentionCount ?? 0;
-    const isMention = mentions > 0;
-    const badge = formatBadge(isMention ? mentions : unread);
-    const noun = isMention ? pluralMention(mentions) : "unread";
-    return {
-      id,
-      label: channelLabel(id),
-      character: dmCharacter(id),
-      unread,
-      mentions,
-      badge,
-      isMention,
-      srText: badge ? `, ${badge} ${noun}` : "",
-    };
-  });
+function messageSeq(id: string): number {
+  const match = TRAILING_DIGITS.exec(id);
+  return match?.[1] ? Number.parseInt(match[1], 10) : 0;
 }
 
 /**
- * Channels that earn a one-tap tab: `#general` always, other public channels once they hold a message
- * (or are the open one), then every DM that exists. Quiet channels stay out of the way.
+ * Merges every public channel and DM into one chronological unified stream, tagged with origin
+ * pills and unread flags. Applies `filter` (`all`, `unread`, or `decisions`) and caps to FEED_CAP.
  */
-export function visibleChannelEntries(
+export function buildUnifiedMessages(
   squawk: SquawkState,
-  active: SquawkChannelId,
-): readonly ChannelEntry[] {
-  return channelEntries(squawk).filter((entry) => {
-    if (entry.character !== null || entry.id === "general" || entry.id === active) return true;
-    const channel = squawk.channels[entry.id];
-    return (channel?.messages.length ?? 0) > 0 || (channel?.unreadCount ?? 0) > 0;
+  filter: SquawkStreamFilter = "all",
+): readonly UnifiedSquawkMessage[] {
+  const unified: UnifiedSquawkMessage[] = [];
+  for (const channelId of channelIds(squawk)) {
+    const channel = squawk.channels[channelId];
+    if (!channel || channel.messages.length === 0) continue;
+    const len = channel.messages.length;
+    const unreadStart = Math.max(0, len - Math.min(len, channel.unreadCount));
+    const originLabel = originPillLabel(channelId);
+    const originTone = originPillTone(channelId);
+    for (let i = 0; i < len; i += 1) {
+      const message = channel.messages[i];
+      if (!message) continue;
+      const isUnread = i >= unreadStart;
+      const isDecision = getSquawkLineDef(message.lineId)?.decision !== undefined;
+      if (filter === "unread" && !isUnread) continue;
+      if (filter === "decisions" && !isDecision) continue;
+      unified.push({ message, channelId, originLabel, originTone, isUnread, isDecision });
+    }
+  }
+  unified.sort((a, b) => {
+    const timeDiff = a.message.createdAtSec - b.message.createdAtSec;
+    if (timeDiff !== 0) return timeDiff;
+    const seqDiff = messageSeq(a.message.id) - messageSeq(b.message.id);
+    return seqDiff !== 0 ? seqDiff : a.message.id.localeCompare(b.message.id);
   });
+  return unified.slice(-FEED_CAP);
 }
 
-/** Total unread messages across every channel (tab/header badge). */
+/** Total unread messages across every channel (tab/header badge + Unread filter chip). */
 export function unreadTotal(squawk: SquawkState): number {
   return Object.values(squawk.channels).reduce((sum, channel) => sum + channel.unreadCount, 0);
+}
+
+/** Pending actionable DM decisions count (0 or 1). */
+export function pendingDecisionCount(squawk: SquawkState): number {
+  return squawk.pendingDmDecision !== null ? 1 : 0;
 }
 
 /** Squawk workspace name: Bluefin Insurance through Act 2, Sprout after the Act 3 job hop. */

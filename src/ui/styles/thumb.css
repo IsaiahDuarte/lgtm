@@ -163,3 +163,18 @@
     display: none;
   }
 }
+
+/* 3-pane wide desktop (≥ 80rem): Squawk lives in the left rail, so the right rail stays on Upgrades. */
+@media (min-width: 80rem) {
+  .layout[data-workbench="3pane"] .side-tabs,
+  .layout:has(> .ops-rail) .side-tabs {
+    display: none;
+  }
+  .layout[data-workbench="3pane"] .side-title,
+  .layout:has(> .ops-rail) .side-title {
+    display: block;
+    font-size: var(--fs-md);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--tracking-tight);
+  }
+}

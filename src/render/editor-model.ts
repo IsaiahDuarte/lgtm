@@ -4,7 +4,16 @@
  */
 import type { BugType, EditorHunk, GitCommit } from "../core/domain-types";
 import type { GameState } from "../core/state";
-import { findActiveHunk, hunkHash, isUpgradeOwned, visibleLineCount } from "./hunk-meta";
+import { canAffordAiReview } from "./dock-review";
+import {
+  findActiveHunk,
+  hunkHash,
+  isUpgradeOwned,
+  resolveHunkFilePath,
+  visibleLineCount,
+} from "./hunk-meta";
+import type { HunkFlavor } from "./prompt-flavor";
+import { buildPromptFlavorContext, resolveHunkFlavor } from "./prompt-flavor";
 
 /** Hard cap on live `<li>` nodes inside `ol.hunks`, code lines included (engineering.md §9). */
 export const MAX_LIVE_LIST_ITEMS = 40;
@@ -35,14 +44,22 @@ export type EditorRow =
       readonly kind: "active";
       readonly hunk: EditorHunk;
       readonly hasBugSense: boolean;
+      readonly flavor: HunkFlavor;
+      readonly outOfTokensForAiReview: boolean;
     })
-  | (RowBase & { readonly kind: "streaming"; readonly hunk: EditorHunk })
+  | (RowBase & {
+      readonly kind: "streaming";
+      readonly hunk: EditorHunk;
+      readonly flavor: HunkFlavor;
+    })
   | (RowBase & { readonly kind: "queued"; readonly hunk: EditorHunk })
   | (RowBase & { readonly kind: "note"; readonly note: EditorNote; readonly tell: string });
 
 /** Render-local inputs that are not part of GameState. */
 export interface EditorRowOptions {
   readonly note: EditorNote | null;
+  readonly reducedMotion?: boolean;
+  readonly isPostCatch?: boolean;
 }
 
 interface TimedRow {
@@ -85,31 +102,57 @@ function pastRows(state: GameState): EditorRow[] {
   return [...summaries, ...commits].sort((a, b) => a.timeSec - b.timeSec).map((timed) => timed.row);
 }
 
-function activeRow(state: GameState, hunk: EditorHunk): EditorRow {
+function flavorForHunk(state: GameState, hunk: EditorHunk, options: EditorRowOptions): HunkFlavor {
+  const path = resolveHunkFilePath(hunk);
+  const ctx = buildPromptFlavorContext(state, hunk.id, hunk.ticketId, path, {
+    reducedMotion: options.reducedMotion === true,
+    isPostCatch: options.isPostCatch === true,
+  });
+  return resolveHunkFlavor(ctx);
+}
+
+function activeRow(state: GameState, hunk: EditorHunk, options: EditorRowOptions): EditorRow {
   const hasBugSense = isUpgradeOwned(state.upgrades.skills, "bug_sense");
   const key = `a:${hunk.id}`;
   const flags = `${hunk.status}|${String(hasBugSense)}|${String(hunk.lines.length)}`;
-  return { kind: "active", key, signature: `${key}|${flags}`, hunk, hasBugSense };
+  return {
+    kind: "active",
+    key,
+    signature: `${key}|${flags}`,
+    hunk,
+    hasBugSense,
+    flavor: flavorForHunk(state, hunk, options),
+    outOfTokensForAiReview: !canAffordAiReview(state),
+  };
 }
 
 function pendingRow(
   state: GameState,
   hunk: EditorHunk,
   active: EditorHunk | undefined,
+  options: EditorRowOptions,
 ): EditorRow | null {
-  if (hunk === active) return activeRow(state, hunk);
-  if (hunk.status === "streaming")
-    return { kind: "streaming", key: `s:${hunk.id}`, signature: `s:${hunk.id}`, hunk };
-  if (hunk.status === "pending")
+  if (hunk === active) return activeRow(state, hunk, options);
+  if (hunk.status === "streaming") {
+    return {
+      kind: "streaming",
+      key: `s:${hunk.id}`,
+      signature: `s:${hunk.id}`,
+      hunk,
+      flavor: flavorForHunk(state, hunk, options),
+    };
+  }
+  if (hunk.status === "pending") {
     return { kind: "queued", key: `q:${hunk.id}`, signature: `q:${hunk.id}`, hunk };
+  }
   return null;
 }
 
-function presentRows(state: GameState): EditorRow[] {
+function presentRows(state: GameState, options: EditorRowOptions): EditorRow[] {
   const rows: EditorRow[] = [];
   const active = findActiveHunk(state.editor.hunks);
   for (const hunk of state.editor.hunks) {
-    const row = pendingRow(state, hunk, active);
+    const row = pendingRow(state, hunk, active, options);
     if (row) rows.push(row);
   }
   return rows;
@@ -165,7 +208,7 @@ function trimToBudget(rows: EditorRow[]): EditorRow[] {
 
 /** Ordered rows: settled hunks + commits (by time), the active hunk, then streaming/queued. */
 export function buildEditorRows(state: GameState, options: EditorRowOptions): readonly EditorRow[] {
-  const rows = insertNote(state, pastRows(state), presentRows(state), options.note);
+  const rows = insertNote(state, pastRows(state), presentRows(state, options), options.note);
   return trimToBudget(rows);
 }
 

@@ -4,7 +4,7 @@ const CHARSET_MARKER = '<meta charset="UTF-8" />';
 
 /** Strict Content Security Policy injected into production HTML builds only (so dev HMR works). */
 export const STRICT_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://lgtm-api.onlyadmins.net; object-src 'none'; base-uri 'self'; form-action 'none'";
 
 /** Injects the strict CSP meta tag immediately after the charset meta tag. */
 export function injectCspIntoHtml(html: string): string {

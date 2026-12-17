@@ -4,7 +4,11 @@ import { CORE_TUNING } from "../../src/core/content/events";
 import type { EditorHunk } from "../../src/core/domain-types";
 import { hunksNeededForNextCommit } from "../../src/core/editor/commit";
 import { effectiveLinesPerHunk, hasUpgradeEffect } from "../../src/core/formulas";
-import { effectiveMaxInFlightPrs, hasSeniorPerfReview } from "../../src/core/formulas-v1";
+import {
+  effectiveAiReviewTokenCost,
+  effectiveMaxInFlightPrs,
+  hasSeniorPerfReview,
+} from "../../src/core/formulas-v1";
 import { countStoryTicketsShippedInAct } from "../../src/core/progression/acts";
 import { canPrompt, canTriggerFlow, getDerivedStats } from "../../src/core/selectors/selectors";
 import type { GameState } from "../../src/core/state";
@@ -76,7 +80,12 @@ function decidePendingHunk(
     bot.hunkChoice[hunk.id] = choice;
   }
   if (choice === "review") {
-    if (state.clock.act >= 2 && drawBotChance(bot, ACT23_SKIM_SHARE_OF_REVIEWS)) {
+    const aiReviewCost = effectiveAiReviewTokenCost(state);
+    if (
+      state.clock.act >= 2 &&
+      state.currencies.tokens >= aiReviewCost &&
+      drawBotChance(bot, ACT23_SKIM_SHARE_OF_REVIEWS)
+    ) {
       bot.busyUntilSec = now + CORE_TUNING.review.baseSkimDurationSec;
       return { type: "SkimHunk", hunkId: hunk.id };
     }

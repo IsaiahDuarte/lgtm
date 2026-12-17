@@ -1,8 +1,8 @@
 /**
- * Editor view (`section.editor`): ticket progress header + 1-line status strip + the virtualized hunk
- * buffer (with a calm empty state). The dock below owns LGTM / Review; the active hunk's lines are
- * tappable (Eagle Eye). Rows are pooled by key and rebuilt only when their signature changes, so an
- * idle update performs zero DOM mutations.
+ * Editor view (`section.editor`): active PR progress header + 1-line status strip + the virtualized
+ * hunk buffer (with a compact 3-step starter card at second zero). The dock below owns LGTM / AI
+ * Review; the active hunk's lines are tappable (Eagle Eye). Rows are pooled by key and rebuilt only
+ * when their signature changes, so an idle update performs zero DOM mutations.
  */
 import { assertNever } from "../core/assert";
 import type { DomainEvent } from "../core/events";
@@ -31,16 +31,30 @@ const NOTE_VISIBLE_MS = 2500;
 /** How long a tapped clean line shows its calm "looks fine" state. */
 const LINE_MISS_MS = 700;
 
+function buildStarterStep(num: string, title: string, detail: string): HTMLLIElement {
+  const item = el("li", "starter-step");
+  const copy = el("span", "starter-copy");
+  copy.append(el("strong", "starter-step-title", title), el("span", "starter-step-sub", detail));
+  item.append(el("span", "starter-num num", num), copy);
+  return item;
+}
+
 function buildEmptyState(): HTMLDivElement {
   const empty = el("div", "editor-empty");
   empty.setAttribute("aria-hidden", "true");
+  const card = el("div", "starter-card");
+  const head = el("div", "starter-head");
   const glyph = el("span", "empty-glyph");
   glyph.append(icon("prompt"));
-  empty.append(
-    glyph,
-    el("p", "empty-title", "No code yet"),
-    el("p", "empty-sub", "Tap Prompt Code below and the AI writes it here."),
+  head.append(glyph, el("p", "empty-title", "Ready to ship your first PR"));
+  const steps = el("ol", "starter-steps");
+  steps.append(
+    buildStarterStep("1", "Prompt AI", "Streams a TypeScript diff into the editor"),
+    buildStarterStep("2", "LGTM or AI Review", "Ship fast (+$) or catch bugs (+XP)"),
+    buildStarterStep("3", "Ship PR", "Merge to earn users & $/min"),
   );
+  card.append(head, steps);
+  empty.append(card);
   return empty;
 }
 
@@ -61,7 +75,7 @@ export interface EditorSlots {
   readonly ticketTrailing?: HTMLElement;
   /** Row between the ticket bar and the code (the PR Progress Strip). */
   readonly belowTicket?: HTMLElement;
-  /** Hunk the dock's Review scan is reading (its card gets `data-scanning="true"`). */
+  /** Hunk the dock's AI Review scan is reading (its card gets `data-scanning="true"`). */
   readonly scanningHunkId?: () => string | null;
 }
 
@@ -129,7 +143,11 @@ class EditorController {
   }
 
   private render(state: GameState): void {
-    const rows = buildEditorRows(state, { note: this.note });
+    const rows = buildEditorRows(state, {
+      note: this.note,
+      reducedMotion: this.ctx.prefs().reducedMotion,
+      isPostCatch: this.note?.kind === "caught",
+    });
     this.tabStrip.update(state);
     this.agents.update(state);
     this.status.update(state, this.statusNote);
@@ -138,7 +156,7 @@ class EditorController {
     this.markScanning(rows);
   }
 
-  /** Guarded write of `data-scanning` on the active card while the dock's Review scan reads it. */
+  /** Guarded write of `data-scanning` on the active card while the dock's AI Review scan runs. */
   private markScanning(rows: readonly EditorRow[]): void {
     const active = rows.find((row) => row.kind === "active");
     if (active?.kind !== "active") return;

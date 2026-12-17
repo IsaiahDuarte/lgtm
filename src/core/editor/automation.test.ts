@@ -179,7 +179,7 @@ describe("interactive merge conflicts, ambient keyboard cat, and sustained throu
       },
       upgrades: {
         ...base.upgrades,
-        tools: { plus_plan: 5, max_plan: 5 },
+        tools: { plus_plan: 6, max_plan: 5 },
         skills: { swarm_lanes: 6 },
       },
       sprint: {

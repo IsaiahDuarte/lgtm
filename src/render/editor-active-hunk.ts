@@ -1,11 +1,11 @@
 /**
- * The hunk under judgement as a pure, readable diff card: file header (`+N −M`) and crisp
- * syntax-highlighted lines. Every line is a 44px button: spot the bug and tap it for an instant
- * Eagle Eye (the dock below says LGTM / Review). While the dock's Review scan runs, the editor marks
- * the card `data-scanning="true"` and the hidden `Scanning…` chip shows. No gestures.
+ * The hunk under judgement as a pure, readable diff card: 1-line Claude-style prompt echo, file
+ * header (`+N −M`), 1-line sycophant AI reply whisper, crisp syntax-highlighted 44px review lines,
+ * and a quiet free-tap fallback hint when out of tokens for AI Review. Everything collapses cleanly
+ * into a 1-line summary row on settle. No gestures.
  */
 import type { EditorHunk } from "../core/domain-types";
-import { el, icon } from "./dom";
+import { el, icon, writeHidden } from "./dom";
 import { buildReviewLine } from "./editor-code";
 import type { RowView } from "./editor-list";
 import type { EditorRow } from "./editor-model";
@@ -14,6 +14,8 @@ import type { DiffStat } from "./hunk-meta";
 import { hunkDiffStat, plural, resolveHunkFilePath } from "./hunk-meta";
 
 type ActiveRow = Extract<EditorRow, { kind: "active" }>;
+
+const OUT_OF_TOKENS_HINT = "Out of tokens — tap a buggy line free (+15 XP) or LGTM";
 
 /** Player intents the active hunk can raise (the view maps them to Commands). */
 export interface ActiveHunkActions {
@@ -26,7 +28,7 @@ function articleLabel(hunk: EditorHunk, path: string, stat: DiffStat): string {
   }
   const removed = stat.removed > 0 ? `, ${String(stat.removed)} removed` : "";
   const lead = `Hunk: ${path}, ${plural(stat.added, "line")} added${removed}.`;
-  return `${lead} Tap a line you think is buggy, or press LGTM or Review below.`;
+  return `${lead} Tap a line you think is buggy, or press LGTM or AI Review below.`;
 }
 
 function chip(className: string, iconId: string, label: string): HTMLSpanElement {
@@ -44,7 +46,7 @@ function buildHead(row: ActiveRow, path: string, stat: DiffStat): HTMLDivElement
     head.append(sense);
   }
   if (row.hunk.status === "reviewing") head.append(chip("chip-info", "eye", "Reviewing"));
-  head.append(chip("chip-info chip-scan", "eye", "Scanning…"));
+  head.append(chip("chip-info chip-scan", "eye", row.flavor.scanLabel));
   return head;
 }
 
@@ -73,7 +75,21 @@ export function buildActiveHunkRow(row: ActiveRow, actions: ActiveHunkActions): 
   const stat = hunkDiffStat(hunk);
   const article = el("article");
   article.setAttribute("aria-label", articleLabel(hunk, path, stat));
-  article.append(buildHead(row, path, stat), buildCode(row, actions));
+  const promptEcho = el("p", "hunk-prompt", row.flavor.userPrompt);
+  const head = buildHead(row, path, stat);
+  const tokenHint = el("p", "hunk-token-hint", OUT_OF_TOKENS_HINT);
+  tokenHint.hidden = !row.outOfTokensForAiReview;
+  article.append(promptEcho, head);
+  if (hunk.status === "pending") {
+    article.append(el("p", "hunk-reply", row.flavor.aiReply));
+  }
+  article.append(buildCode(row, actions), tokenHint);
   item.append(article);
-  return { element: item, signature: row.signature };
+  return {
+    element: item,
+    signature: row.signature,
+    update(next) {
+      if (next.kind === "active") writeHidden(tokenHint, !next.outOfTokensForAiReview);
+    },
+  };
 }

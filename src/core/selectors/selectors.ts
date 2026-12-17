@@ -25,15 +25,31 @@ import {
   incidentHazardPerMin,
   upgradeCost,
 } from "../formulas";
-import { effectiveSkimDurationSec } from "../formulas-v1";
+import {
+  effectiveAiReviewTokenCost,
+  effectiveShipRewards,
+  effectiveSkimDurationSec,
+} from "../formulas-v1";
+import { getTicketDef } from "../progression/tickets";
 import type { GameState } from "../state";
+import { dollars } from "../units";
 import type { Dollars, Ratio, Seconds, Tokens, Users } from "../units";
+
+const SECONDS_PER_MINUTE = 60;
+
+/** Projected payout preview for the currently active sprint ticket. */
+export interface ActiveTicketPreview {
+  readonly usersGained: Users;
+  readonly dollarsPerMin: Dollars;
+  readonly isFridayDeploy: boolean;
+}
 
 /** Read-only derived stats snapshot consumed by UI panels and balance sim. */
 export interface DerivedStatsSnapshot {
   readonly tokenCap: Tokens;
   readonly tokenRefillPerSec: Tokens;
   readonly promptTokenCost: Tokens;
+  readonly aiReviewTokenCost: Tokens;
   readonly linesPerHunk: number;
   readonly streamDurationSec: Seconds;
   readonly bugChance: Ratio;
@@ -46,6 +62,7 @@ export interface DerivedStatsSnapshot {
   readonly flowDurationSec: Seconds;
   readonly hasBugSense: boolean;
   readonly isOverloaded: boolean;
+  readonly activeTicketPreview: ActiveTicketPreview | null;
 }
 
 /** Presentation-ready upgrade list row ordered affordable-first (spec-v1.md §4). */
@@ -60,6 +77,20 @@ export interface UpgradeListEntry {
   readonly maxed: boolean;
 }
 
+function selectActiveTicketPreview(state: GameState): ActiveTicketPreview | null {
+  if (state.sprint.activeTicketId === null) return null;
+  const ticket = getTicketDef(state.sprint.activeTicketId);
+  const rewards = effectiveShipRewards(state, ticket);
+  const dollarsPerMin = dollars(
+    (rewards.arrGained / CORE_TUNING.economy.secondsPerGameYear) * SECONDS_PER_MINUTE,
+  );
+  return {
+    usersGained: rewards.usersGained,
+    dollarsPerMin,
+    isFridayDeploy: rewards.isFridayDeploy,
+  };
+}
+
 /** Computes a complete read-only snapshot of derived simulation stats for UI and sim tools. */
 export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
   const serverCapacity = effectiveServerCapacity(state);
@@ -67,6 +98,7 @@ export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
     tokenCap: effectiveTokenCap(state),
     tokenRefillPerSec: effectiveTokenRefillPerSec(state),
     promptTokenCost: effectivePromptTokenCost(state),
+    aiReviewTokenCost: effectiveAiReviewTokenCost(state),
     linesPerHunk: effectiveLinesPerHunk(state),
     streamDurationSec: effectiveStreamDurationSec(state),
     bugChance: effectiveBugChance(state),
@@ -79,6 +111,7 @@ export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
     flowDurationSec: effectiveFlowDurationSec(state),
     hasBugSense: hasUpgradeEffect(state, "bug_sense"),
     isOverloaded: state.product.users > serverCapacity,
+    activeTicketPreview: selectActiveTicketPreview(state),
   };
 }
 

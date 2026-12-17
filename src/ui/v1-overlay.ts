@@ -95,8 +95,7 @@ export function createV1Overlay(ctx: UiContext): V1OverlayView {
   dialog.addEventListener("cancel", onCancel);
   return {
     element: dialog,
-    update(state, events) {
-      if (events.some((event) => event.type === "EndingReached")) overlay.requested = true;
+    update(state) {
       sync(overlay, state);
     },
     openTrophies(opener) {

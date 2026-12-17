@@ -1,24 +1,39 @@
 /**
- * Squawk chat panel (`div.sq.sq-pane`): always-visible one-tap channel tabs on top, the incremental
- * message feed, and a bottom-pinned typing indicator. Calm chatter lands here quietly (the Squawk tab
- * shows an unread count); only DM decisions and urgent alerts reach the Notification Slot.
+ * Unified unread-first Squawk stream panel (`div.sq.sq-pane`): sticky filter bar
+ * (`All | Unread (N) | Decisions` + `Mark all read`), inline pending DM decision card with 44px
+ * Decline / Accept buttons, chronological unified message feed, and bottom-pinned typing bar.
  */
-import type { SquawkChannelId } from "../core/squawk-types";
+import type { SquawkChannelId, SquawkDmDecision } from "../core/squawk-types";
 import type { GameState } from "../core/state";
-import { el, writeClass, writeText } from "./dom";
-import { createSquawkFeed } from "./squawk-feed";
+import { button, el, writeAttr, writeClass, writeDisabled, writeHidden, writeText } from "./dom";
+import { formatBadge } from "./format";
+import { createAvatar, createSquawkFeed } from "./squawk-feed";
 import type { SquawkFeedView } from "./squawk-feed";
-import { clampActiveChannel, typingText, visibleChannelEntries } from "./squawk-model";
-import type { ChannelEntry } from "./squawk-model";
-import { createSquawkTabs } from "./squawk-tabs";
-import type { SquawkTabsView } from "./squawk-tabs";
+import type { SquawkStreamFilter } from "./squawk-model";
+import {
+  buildUnifiedMessages,
+  clampActiveChannel,
+  displayName,
+  dmChannelId,
+  lineText,
+  originPillLabel,
+  pendingDecisionCount,
+  typingText,
+  unreadTotal,
+} from "./squawk-model";
 import type { UiContext, UiView } from "./view";
 
-/** Squawk panel contract: mount `element` in the Squawk pane. */
+/** Squawk panel contract: mount `element` in the Squawk pane or desktop left rail. */
 export interface SquawkPanelView extends UiView {
   selectChannel(channelId: SquawkChannelId): void;
   getActiveChannel(): SquawkChannelId;
 }
+
+const EMPTY_COPY: Readonly<Record<SquawkStreamFilter, string>> = {
+  all: "No messages yet — ship a PR to get the team talking.",
+  unread: "All caught up — no unread messages.",
+  decisions: "No pending coworker decisions right now.",
+};
 
 function buildTypingBar(): { readonly bar: HTMLParagraphElement; readonly label: HTMLSpanElement } {
   const bar = el("p", "typing");
@@ -31,41 +46,134 @@ function buildTypingBar(): { readonly bar: HTMLParagraphElement; readonly label:
   return { bar, label };
 }
 
-function tabsSignature(
-  entries: readonly ChannelEntry[],
-  active: SquawkChannelId,
-  roster: GameState["squawk"]["roster"],
-): string {
-  const rows = entries
-    .map((e) => {
-      const status = e.character ? roster[e.character] : "";
-      return `${e.id}:${String(e.unread)}:${String(e.mentions)}:${status}`;
-    })
-    .join("|");
-  return `${active}#${rows}`;
+interface FilterChip {
+  readonly button: HTMLButtonElement;
+  readonly count: HTMLSpanElement | null;
+}
+
+function buildFilterChip(
+  label: string,
+  withCount: boolean,
+  accent: boolean,
+  onClick: () => void,
+): FilterChip {
+  const node = button("sq-filter");
+  node.append(el("span", "", label));
+  const count = withCount ? el("span", accent ? "badge badge-accent" : "sq-chip-count") : null;
+  if (count) {
+    count.hidden = true;
+    node.append(count);
+  }
+  node.addEventListener("click", onClick);
+  return { button: node, count };
+}
+
+function buildDecisionCard(
+  decision: SquawkDmDecision,
+  uncensored: boolean,
+  onAnswer: (accept: boolean) => void,
+): HTMLDivElement {
+  const card = el("div", "sq-decision");
+  card.setAttribute("role", "group");
+  const sender = displayName(decision.sender);
+  const text = lineText(decision.lineId, decision.vars, uncensored);
+  card.setAttribute("aria-label", `Decision from ${sender}: ${text}`);
+
+  const head = el("div", "sq-decision-head");
+  const origin = el("span", "msg-origin", originPillLabel(dmChannelId(decision.sender)));
+  origin.dataset["tone"] = "dm";
+  head.append(
+    createAvatar(decision.sender, true),
+    el("span", "who", sender),
+    origin,
+    el("span", "chip chip-accent", "Decision"),
+  );
+
+  const acts = el("div", "sq-decision-acts");
+  const decline = button("btn", decision.declineLabel);
+  decline.addEventListener("click", () => {
+    onAnswer(false);
+  });
+  const accept = button("btn btn-primary", decision.acceptLabel);
+  accept.addEventListener("click", () => {
+    onAnswer(true);
+  });
+  acts.append(decline, accept);
+
+  card.append(head, el("p", "sq-decision-body", text), acts);
+  return card;
 }
 
 class SquawkPanelController {
   readonly element = el("div", "sq sq-pane");
-  private readonly tabs: SquawkTabsView;
   private readonly feed: SquawkFeedView = createSquawkFeed();
+  private readonly decisionSlot = el("div", "sq-decision-slot");
+  private readonly empty = el("p", "sq-empty");
   private readonly typing = buildTypingBar();
+  private readonly filters: Readonly<Record<SquawkStreamFilter, FilterChip>>;
+  private readonly markAllRead: HTMLButtonElement;
+  private filter: SquawkStreamFilter = "all";
   private activeChannel: SquawkChannelId = "general";
   private lastState: GameState | null = null;
-  private lastTabsSig = "";
+  private lastDecisionKey = "";
 
   constructor(private readonly ctx: UiContext) {
-    this.tabs = createSquawkTabs((channelId) => {
-      this.selectChannel(channelId);
+    this.filters = {
+      all: buildFilterChip("All", false, false, () => {
+        this.setFilter("all");
+      }),
+      unread: buildFilterChip("Unread", true, true, () => {
+        this.setFilter("unread");
+      }),
+      decisions: buildFilterChip("Decisions", true, true, () => {
+        this.setFilter("decisions");
+      }),
+    };
+    this.markAllRead = button("btn btn-ghost btn-sm sq-mark-read", "Mark all read");
+    this.markAllRead.addEventListener("click", () => {
+      this.ctx.dispatch({ type: "SquawkMarkAllRead" });
     });
+    this.buildLayout();
+  }
+
+  private buildLayout(): void {
+    const bar = el("div", "sq-bar");
+    const group = el("div", "sq-filters");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Squawk stream filter");
+    group.append(
+      this.filters.all.button,
+      this.filters.unread.button,
+      this.filters.decisions.button,
+    );
+    bar.append(group, this.markAllRead);
+
+    this.decisionSlot.hidden = true;
     const body = el("div", "sq-pane-body");
-    body.append(this.feed.element);
-    this.element.append(this.tabs.element, body, this.typing.bar);
+    body.append(this.decisionSlot, this.feed.element, this.empty);
+    this.element.append(bar, body, this.typing.bar);
+    this.syncFilterButtons();
+  }
+
+  private setFilter(next: SquawkStreamFilter): void {
+    if (this.filter === next) return;
+    this.filter = next;
+    this.syncFilterButtons();
+    if (this.lastState) this.render(this.lastState);
+  }
+
+  private syncFilterButtons(): void {
+    for (const key of ["all", "unread", "decisions"] as const) {
+      writeAttr(this.filters[key].button, "aria-pressed", String(this.filter === key));
+    }
   }
 
   selectChannel(channelId: SquawkChannelId): void {
     this.activeChannel = channelId;
-    this.ctx.dispatch({ type: "SquawkMarkChannelRead", channelId });
+    if (this.filter !== "all") {
+      this.filter = "all";
+      this.syncFilterButtons();
+    }
     if (this.lastState) this.render(this.lastState);
   }
 
@@ -83,24 +191,53 @@ class SquawkPanelController {
     this.element.remove();
   }
 
+  private updateDecisionSlot(decision: SquawkDmDecision | null, uncensored: boolean): void {
+    const key = decision ? `${decision.id}:${uncensored ? "u" : "m"}` : "";
+    writeHidden(this.decisionSlot, decision === null);
+    if (key === this.lastDecisionKey) return;
+    this.lastDecisionKey = key;
+    if (decision === null) {
+      this.decisionSlot.replaceChildren();
+      return;
+    }
+    const card = buildDecisionCard(decision, uncensored, (accept) => {
+      this.ctx.dispatch({ type: "SquawkAnswerDm", decisionId: decision.id, accept });
+    });
+    this.decisionSlot.replaceChildren(card);
+  }
+
   private render(state: GameState): void {
     this.activeChannel = clampActiveChannel(state.squawk, this.activeChannel);
-    const { roster } = state.squawk;
-    const entries = visibleChannelEntries(state.squawk, this.activeChannel);
-    const sig = tabsSignature(entries, this.activeChannel, roster);
-    if (sig !== this.lastTabsSig) {
-      this.lastTabsSig = sig;
-      this.tabs.render(entries, this.activeChannel, roster);
+    const uncensored = this.ctx.prefs().uncensoredChat;
+    const unread = unreadTotal(state.squawk);
+    const decisions = pendingDecisionCount(state.squawk);
+
+    const unreadBadge = formatBadge(unread);
+    if (this.filters.unread.count) {
+      writeText(this.filters.unread.count, unreadBadge);
+      writeHidden(this.filters.unread.count, unreadBadge === "");
     }
-    const messages = state.squawk.channels[this.activeChannel]?.messages ?? [];
-    this.feed.update(this.activeChannel, messages, this.ctx.prefs().uncensoredChat);
-    const typing = typingText(roster);
+    const decBadge = formatBadge(decisions);
+    if (this.filters.decisions.count) {
+      writeText(this.filters.decisions.count, decBadge);
+      writeHidden(this.filters.decisions.count, decBadge === "");
+    }
+    writeDisabled(this.markAllRead, unread === 0);
+
+    this.updateDecisionSlot(state.squawk.pendingDmDecision, uncensored);
+    const items = buildUnifiedMessages(state.squawk, this.filter);
+    this.feed.update(items, this.filter, uncensored);
+    const showEmpty = items.length === 0 && state.squawk.pendingDmDecision === null;
+    writeHidden(this.empty, !showEmpty);
+    writeText(this.empty, EMPTY_COPY[this.filter]);
+
+    const typing = typingText(state.squawk.roster);
     writeText(this.typing.label, typing);
     writeClass(this.typing.bar, "is-empty", typing === "");
   }
 }
 
-/** Creates the Squawk panel (channel tabs + feed + typing indicator). */
+/** Creates the unified unread-first Squawk stream panel. */
 export function createSquawkPanel(ctx: UiContext): SquawkPanelView {
   const controller = new SquawkPanelController(ctx);
   return {

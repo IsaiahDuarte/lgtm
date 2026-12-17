@@ -75,6 +75,10 @@ export function tickEconomy(state: GameState, dt: Seconds): StepResult {
       ? addXp(synced.currencies.xp, xp(passiveXpPerSec * dt))
       : synced.currencies.xp;
 
+  const peakDollarsPerSec =
+    synced.product.dollarsPerSec > synced.stats.peakDollarsPerSec
+      ? synced.product.dollarsPerSec
+      : synced.stats.peakDollarsPerSec;
   const accrued: GameState = {
     ...synced,
     currencies: {
@@ -83,6 +87,10 @@ export function tickEconomy(state: GameState, dt: Seconds): StepResult {
       dollars: addDollars(synced.currencies.dollars, gainedDollars),
       xp: nextXp,
     },
+    stats:
+      peakDollarsPerSec === synced.stats.peakDollarsPerSec
+        ? synced.stats
+        : { ...synced.stats, peakDollarsPerSec },
   };
 
   const models = syncAvailableModels(accrued);

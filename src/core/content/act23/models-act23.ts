@@ -24,7 +24,7 @@ export const ACT23_MODELS = [
     act: 2,
     linesPerHunk: 8,
     streamDurationSec: seconds(0.35),
-    tokenCost: tokens(14),
+    tokenCost: tokens(15),
     bugChance: ratio(0.2),
     unlockCostDollars: dollars(26000),
     unlockAfterTickets: 50,

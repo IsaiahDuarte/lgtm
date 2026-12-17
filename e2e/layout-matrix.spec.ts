@@ -96,29 +96,37 @@ async function assertZeroHorizontalOverflow(page: Page): Promise<void> {
   const metrics = await page.evaluate(() => {
     const doc = document.documentElement;
     const layout = document.querySelector(".layout");
+    const hdr = document.querySelector(".hdr");
     const app = document.querySelector(".app");
     const side = document.querySelector(".side");
+    const rail = document.querySelector(".ops-rail");
     return {
       docScroll: doc.scrollWidth,
       docClient: doc.clientWidth,
       layoutScroll: layout ? layout.scrollWidth : 0,
       layoutClient: layout ? layout.clientWidth : 0,
+      hdrScroll: hdr ? hdr.scrollWidth : 0,
+      hdrClient: hdr ? hdr.clientWidth : 0,
       appScroll: app ? app.scrollWidth : 0,
       appClient: app ? app.clientWidth : 0,
       sideScroll: side ? side.scrollWidth : 0,
       sideClient: side ? side.clientWidth : 0,
+      railScroll: rail ? rail.scrollWidth : 0,
+      railClient: rail ? rail.clientWidth : 0,
     };
   });
   expect(metrics.docScroll).toBeLessThanOrEqual(metrics.docClient);
   expect(metrics.layoutScroll).toBeLessThanOrEqual(metrics.layoutClient);
+  expect(metrics.hdrScroll).toBeLessThanOrEqual(metrics.hdrClient);
   expect(metrics.appScroll).toBeLessThanOrEqual(metrics.appClient);
   expect(metrics.sideScroll).toBeLessThanOrEqual(metrics.sideClient);
+  expect(metrics.railScroll).toBeLessThanOrEqual(metrics.railClient);
 }
 
 /** The primary is ≥ 56px tall and Review sits beside it, both inside the bottom of the viewport. */
 async function assertDockInThumbZone(page: Page, viewportHeight: number): Promise<void> {
   const primary = await page.locator("button.dock-primary").boundingBox();
-  const review = await page.getByRole("button", { name: /^Review/ }).boundingBox();
+  const review = await page.getByRole("button", { name: /^AI Review/ }).boundingBox();
   expect(primary).not.toBeNull();
   expect(review).not.toBeNull();
   if (!primary || !review) return;
@@ -168,6 +176,8 @@ for (const entry of MATRIX_CASES) {
     const dock = page.locator("button.dock-primary");
     await dock.click();
     await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
+    const skipBtn = page.locator("button.tut-skip");
+    if (await skipBtn.isVisible()) await skipBtn.click();
     await assertDockInThumbZone(page, entry.height);
 
     if (entry.largeText) {

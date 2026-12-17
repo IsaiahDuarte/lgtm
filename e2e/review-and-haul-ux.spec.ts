@@ -95,10 +95,13 @@ test("1-step animated Review scan, direct line tap miss flash, and LGTM/Review t
   await expect(primary.locator(".dock-lbl")).toHaveText("LGTM", { timeout: 10_000 });
   await expect(primary.locator(".dock-sub")).toHaveText("+$1 · Instant");
   await expect(secondary).toBeVisible();
-  await expect(secondary.locator(".dock-lbl")).toHaveText("Review");
-  await expect(secondary.locator(".dock-sub")).toHaveText("1.0s · +XP · 60%");
+  await expect(secondary.locator(".dock-lbl")).toHaveText("AI Review");
+  await expect(secondary.locator(".dock-sub")).toHaveText("-1 ◆ · 1.0s · 60%");
 
-  // Capture active hunk + LGTM/Review dock + Haul-style Quick-Buy bottom bar
+  const skipBtn = page.locator("button.tut-skip");
+  if (await skipBtn.isVisible()) await skipBtn.click();
+
+  // Capture active hunk + LGTM/AI Review dock + Haul-style Quick-Buy bottom bar
   await expectNoHorizontalOverflow(page, 390);
   await page.screenshot({
     path: resolve(SCREENSHOT_DIR, "v1-review-and-quickbuy-390x844.png"),
@@ -112,10 +115,10 @@ test("1-step animated Review scan, direct line tap miss flash, and LGTM/Review t
   await cleanLine.click();
   await expect(cleanLine).toHaveClass(/\bis-miss\b/);
   await expect(page.locator(".status-line")).toHaveText(
-    `Line ${lineNumber} looks fine — tap another line or press Review`,
+    `Line ${lineNumber} looks fine — tap another line or press AI Review`,
   );
 
-  // Click Review (or press R): enters timed scanning state (NOT instant!), then reports outcome
+  // Click AI Review (or press R): enters timed scanning state (NOT instant!), then reports outcome
   const startedAt = Date.now();
   await secondary.click();
   await expect(secondary).toHaveAttribute("data-scanning", "true");
@@ -124,7 +127,7 @@ test("1-step animated Review scan, direct line tap miss flash, and LGTM/Review t
 
   // Wait for scan completion and verify it took real time + cleared data-scanning + wrote outcome
   const statusLine = page.locator(".status-line");
-  await expect(statusLine).toHaveText(/^(Review fixed |Code clean |Scan missed a bug )/, {
+  await expect(statusLine).toHaveText(/^(AI Review fixed |Code clean |AI Review missed a bug )/, {
     timeout: 5_000,
   });
   expect(Date.now() - startedAt).toBeGreaterThanOrEqual(650);
@@ -212,6 +215,8 @@ test("Upgrades menu renders explainer and full-row cards on phone and returns to
   const cards = pane.locator("li.upg button.upg-card[data-upgrade-id]");
   expect(await cards.count()).toBeGreaterThanOrEqual(3);
   await expect(cards.first()).toBeVisible();
+  const skipBtn = page.locator("button.tut-skip");
+  if (await skipBtn.isVisible()) await skipBtn.click();
   await expectNoHorizontalOverflow(page, 390);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v1-upgrades-sheet-390x844.png") });
 
@@ -236,6 +241,8 @@ test("Upgrades panel renders cleanly in desktop side column (1280x800)", async (
   const cards = pane.locator("li.upg button.upg-card[data-upgrade-id]");
   expect(await cards.count()).toBeGreaterThanOrEqual(3);
   await expect(cards.first()).toBeVisible();
+  const skipBtn = page.locator("button.tut-skip");
+  if (await skipBtn.isVisible()) await skipBtn.click();
   await expectNoHorizontalOverflow(page, 1280);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v1-upgrades-desktop-1280x800.png") });
   expect(errors).toEqual([]);

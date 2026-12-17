@@ -84,17 +84,17 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator(".pr-strip")).toBeHidden();
       await expect(page.locator(".desk, .quickbuy, .golden-note")).toHaveCount(0);
       await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.0");
-      await expect(page.locator(".ticket-progress")).toContainText(/^0 of \d+ changes? → PR/);
-      await expect(dock).toContainText(/Writes change 1 of \d+ · Costs 1 token/);
+      await expect(page.locator(".ticket-progress")).toContainText(/0\/\d+ prompts? · \d+ left/);
+      await expect(dock).toContainText(/PR #1 · 0\/\d+ \(\d+ left\) · -2 ◆/);
       await shot("0-second-zero");
 
       await dock.click();
       const lgtm = page.getByRole("button", { name: /^LGTM/ });
       await expect(lgtm).toBeVisible({ timeout: 10_000 });
       await expect(dock).toHaveAccessibleName(/^LGTM\. \+\$\d/);
-      await expect(page.getByRole("button", { name: /^Review/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^AI Review/ })).toBeVisible();
       await expect(status).toContainText(
-        /^LGTM ships now \(\+\$\d+[^)]*\) · Review scans for bugs \(\+XP\) · or tap a buggy line$/,
+        /^LGTM ships now \(\+\$\d+[^)]*\) · AI Review scans for bugs \(\+XP\) · or tap a buggy line$/,
       );
       expect(await page.locator(".hunk.is-active .ln").count()).toBeGreaterThanOrEqual(5);
       await expect(page.locator(".swipe-progress, .ghost-hand, .hunk-actions, .guide")).toHaveCount(
@@ -106,10 +106,14 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator(".dock-pop.is-cash")).toHaveText(/^\+\$\d/);
       await expect(dock).toHaveAccessibleName(/^Commit & Open PR/);
       await dock.click();
-      await expect(page.locator(".pr-strip .pr-heading")).toHaveText(/^PR #1: /);
+      await expect(page.locator(".pr-strip .pr-heading")).toHaveText(/^(Shipping )?PR #1/);
       await shipFirstTicket(page);
       await playIntoMidRun(page);
-      await expect(page.locator(".pr-strip")).toBeVisible();
+      if (viewport.width < 1280) {
+        await expect(page.locator(".pr-strip")).toBeVisible();
+      } else {
+        await expect(page.locator(".ops-rail .ops-pr").first()).toBeVisible();
+      }
       await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.1");
       await shot("2-mid-run");
       expect(errors).toEqual([]);

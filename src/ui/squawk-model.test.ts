@@ -1,39 +1,97 @@
 import { describe, expect, it } from "vitest";
 import { createInitialSquawkState } from "../core/squawk-types";
+import type { SquawkMessage } from "../core/squawk-types";
+import { seconds } from "../core/units";
 import {
   alertKind,
-  channelEntries,
+  buildUnifiedMessages,
   clampActiveChannel,
   dmChannelId,
+  originPillLabel,
+  originPillTone,
+  pendingDecisionCount,
   planFeedDiff,
   splitMentions,
   typingText,
   unreadTotal,
-  visibleChannelEntries,
 } from "./squawk-model";
 
+function makeMsg(
+  id: string,
+  sender: SquawkMessage["sender"],
+  createdAtSec: number,
+  lineId = "sq-start-dana-1",
+): SquawkMessage {
+  return { id, sender, lineId, createdAtSec: seconds(createdAtSec), reactions: {} };
+}
+
 describe("squawk-model", () => {
-  it("computes unread totals, mention badges and header meta", () => {
+  it("merges channels chronologically with origin pills and unread flags", () => {
     const base = createInitialSquawkState();
     const squawk = {
       ...base,
       channels: {
         ...base.channels,
-        eng: { unreadCount: 5, mentionCount: 0, messages: [] },
-        incidents: { unreadCount: 12, mentionCount: 2, messages: [] },
-        [dmChannelId("dana")]: { unreadCount: 1, mentionCount: 0, messages: [] },
+        general: {
+          unreadCount: 0,
+          mentionCount: 0,
+          messages: [makeMsg("msg-1", "dana", 5)],
+        },
+        deploys: {
+          unreadCount: 1,
+          mentionCount: 0,
+          messages: [makeMsg("msg-2", "deploy-bot", 12), makeMsg("msg-4", "deploy-bot", 25)],
+        },
+        [dmChannelId("priya")]: {
+          unreadCount: 1,
+          mentionCount: 0,
+          messages: [makeMsg("msg-3", "priya", 18, "sq-dm-review-request")],
+        },
       },
     };
-    expect(unreadTotal(squawk)).toBe(18);
-    const visible = visibleChannelEntries(squawk, "general").map((entry) => entry.id);
-    expect(visible).toEqual(["general", "eng", "incidents", dmChannelId("dana")]);
-    expect(visibleChannelEntries(squawk, "random").map((entry) => entry.id)).toContain("random");
-    const entries = channelEntries(squawk);
-    const incidents = entries.find((e) => e.id === "incidents");
-    expect(incidents?.isMention).toBe(true);
-    expect(incidents?.badge).toBe("2");
-    expect(incidents?.srText).toBe(", 2 mentions");
-    expect(entries.some((e) => e.id === "dm:dana")).toBe(true);
+
+    expect(unreadTotal(squawk)).toBe(2);
+    const all = buildUnifiedMessages(squawk, "all");
+    expect(all.map((item) => item.message.id)).toEqual(["msg-1", "msg-2", "msg-3", "msg-4"]);
+    expect(all.map((item) => item.originLabel)).toEqual([
+      "#general",
+      "#deploys",
+      "DM · Priya",
+      "#deploys",
+    ]);
+    expect(all.map((item) => item.isUnread)).toEqual([false, false, true, true]);
+
+    const unreadOnly = buildUnifiedMessages(squawk, "unread");
+    expect(unreadOnly.map((item) => item.message.id)).toEqual(["msg-3", "msg-4"]);
+  });
+
+  it("formats origin pills and tones for channels and DMs", () => {
+    expect(originPillLabel("deploys")).toBe("#deploys");
+    expect(originPillLabel("incidents")).toBe("#incidents");
+    expect(originPillLabel(dmChannelId("priya"))).toBe("DM · Priya");
+    expect(originPillLabel(dmChannelId("quill"))).toBe("DM · Quill");
+    expect(originPillTone("deploys")).toBe("deploys");
+    expect(originPillTone("incidents")).toBe("incidents");
+    expect(originPillTone(dmChannelId("dana"))).toBe("dm");
+    expect(originPillTone("general")).toBe("default");
+  });
+
+  it("counts pending DM decisions cleanly", () => {
+    const base = createInitialSquawkState();
+    expect(pendingDecisionCount(base)).toBe(0);
+    const withDecision = {
+      ...base,
+      pendingDmDecision: {
+        id: "dec-1",
+        kind: "review_request" as const,
+        sender: "priya" as const,
+        lineId: "sq-dm-review-request",
+        acceptLabel: "Review",
+        declineLabel: "Pass",
+        createdAtSec: seconds(30),
+      },
+    };
+    expect(pendingDecisionCount(withDecision)).toBe(1);
   });
 
   it("splits @you mentions and identifies alert lines", () => {

@@ -1,6 +1,7 @@
 /*
  * Ticket status strip (src/render/editor-status.ts): one calm line under the ticket header (a ship
- * celebration, the review cue, a first-hunks tip), the Act 2-3 agent strip, and the empty editor.
+ * celebration, the review cue, a first-hunks tip), the Act 2-3 agent strip, and the compact
+ * second-zero 3-step starter card.
  */
 .status-strip {
   display: grid;
@@ -40,7 +41,7 @@
   color: var(--info);
 }
 
-/* Waiting to Prompt: a calm empty state instead of a dark void. */
+/* Second-zero compact 3-step starter card instead of a dark void; vanishes on first hunk. */
 .hunks,
 .editor-empty {
   grid-row: 2;
@@ -50,33 +51,88 @@
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: var(--space-1);
-  padding: var(--space-6) var(--page-gutter);
-  text-align: center;
+  padding: var(--space-4) var(--page-gutter);
   pointer-events: none;
+}
+.editor-empty[hidden] {
+  display: none;
+}
+.starter-card {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 24rem;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  text-align: left;
+}
+.starter-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
 }
 .empty-glyph {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  margin-bottom: var(--space-2);
-  border-radius: var(--radius-md);
-  color: var(--fg-subtle);
-  box-shadow: inset 0 0 0 1px var(--border);
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  background: var(--accent-bg);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 .empty-glyph .icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 .empty-title {
   font-size: var(--fs-md);
-  font-weight: var(--fw-medium);
-  color: var(--fg);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
 }
-.empty-sub {
+.starter-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.starter-step {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2-5);
+}
+.starter-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--accent);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.starter-copy {
+  display: grid;
+  gap: 0.0625rem;
+  min-width: 0;
+}
+.starter-step-title {
   font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+}
+.starter-step-sub {
+  font-size: var(--fs-xs);
   color: var(--fg-muted);
+  line-height: var(--lh-snug);
 }
 
 /* Act 2-3 agent strip: Swarm lane badges + Quill 3's "Thinking…" bubble (hidden until relevant). */

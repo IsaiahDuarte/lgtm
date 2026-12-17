@@ -1,7 +1,7 @@
 /**
- * Pure model of the 1-row PR Progress Strip (shown only while a PR is in flight or just shipped):
- * plain English you can read in half a second, e.g. `PR #1: Make the button blue · Running tests
- * (2/4)…`, `Ready to merge — tap Merge below`, `Bug caught in CI — tap Fix below`. DOM-free.
+ * Pure model of the 1-row PR Progress Strip (recessed inset tray while moving, elevated only on
+ * `action` or `bounced`): e.g. `Shipping PR #2 · Tests 2/4` with 4 mini stage pips, or
+ * `PR #2 · Ready to merge — tap Merge below`. DOM-free so it runs in Vitest (node).
  */
 import type { Command } from "../core/commands";
 import { CORE_TUNING } from "../core/content/events";
@@ -62,28 +62,35 @@ export interface ShippedPr {
   readonly ticketId: string;
 }
 
-function heading(prId: string, ticketId: string): string {
-  const ticket = findTicket(ticketId);
+function stripHeading(prId: string, ticketId: string, tone: PrStripTone): string {
   const n = `PR #${prNumber(prId, ticketId)}`;
-  return ticket ? `${n}: ${ticket.title}` : n;
+  if (tone === "moving") return `Shipping ${n}`;
+  if (tone === "shipped") return `Shipped ${n}`;
+  return n;
+}
+
+function spokenHeading(prId: string, ticketId: string, tone: PrStripTone): string {
+  const base = stripHeading(prId, ticketId, tone);
+  const ticket = findTicket(ticketId);
+  return ticket ? `${base}: ${ticket.title}` : base;
 }
 
 function movingStatus(pr: PullRequest): string {
   const time = formatShortDuration(pr.stageRemainingSec);
   switch (pr.stage) {
     case "ci": {
-      if (pr.ciChecksTotal <= 0) return `Running tests… ${time}`;
+      if (pr.ciChecksTotal <= 0) return `Tests… ${time}`;
       const passed = Math.min(pr.ciChecksPassed, pr.ciChecksTotal);
-      return `Running tests (${String(passed)}/${String(pr.ciChecksTotal)})…`;
+      return `Tests ${String(passed)}/${String(pr.ciChecksTotal)}`;
     }
     case "review":
-      if (pr.reviewer === "priya") return `Priya is reviewing… ${time}`;
-      if (pr.reviewer === "bot") return `Review bot is checking… ${time}`;
-      return `Waiting for review… ${time}`;
+      if (pr.reviewer === "priya") return `Priya reviewing · ${time}`;
+      if (pr.reviewer === "bot") return `Bot checking · ${time}`;
+      return `In review · ${time}`;
     case "merge":
-      return `Merging… ${time}`;
+      return `Merging · ${time}`;
     case "deploy":
-      return `Deploying to users… ${time}`;
+      return `Deploying · ${time}`;
   }
 }
 
@@ -141,9 +148,9 @@ function stripTone(pr: PullRequest, needs: Needs | null): PrStripTone {
 
 function inFlight(state: GameState, pr: PullRequest, extraCount: number): PrStripModel {
   const needs = needsFromPr(state, pr);
-  const head = heading(pr.id, pr.ticketId);
-  const step = STEP_INDEX[pr.stage];
   const tone = stripTone(pr, needs);
+  const head = stripHeading(pr.id, pr.ticketId, tone);
+  const step = STEP_INDEX[pr.stage];
   const command = needs?.command ?? null;
   const dockHasIt = command !== null && dockRuns(state, command);
   const status = needs
@@ -159,7 +166,7 @@ function inFlight(state: GameState, pr: PullRequest, extraCount: number): PrStri
     step,
     extraCount,
     action,
-    ariaLabel: `${head}. ${status}${more}`,
+    ariaLabel: `${spokenHeading(pr.id, pr.ticketId, tone)}. ${status}${more}`,
   };
 }
 
@@ -169,7 +176,7 @@ export function buildPrStrip(state: GameState, shipped: ShippedPr | null): PrStr
   const lead = pickLeadPr(prs);
   if (lead) return inFlight(state, lead, prs.length - 1);
   if (shipped === null) return null;
-  const head = heading(shipped.prId, shipped.ticketId);
+  const head = stripHeading(shipped.prId, shipped.ticketId, "shipped");
   const status = "Shipped to users ✓";
   return {
     prId: shipped.prId,
@@ -179,6 +186,6 @@ export function buildPrStrip(state: GameState, shipped: ShippedPr | null): PrStr
     step: PR_STEPS,
     extraCount: 0,
     action: null,
-    ariaLabel: `${head}. Shipped to users`,
+    ariaLabel: `${spokenHeading(shipped.prId, shipped.ticketId, "shipped")}. Shipped to users`,
   };
 }

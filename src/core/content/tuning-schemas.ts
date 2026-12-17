@@ -32,6 +32,7 @@ export interface CoreTuningDef {
   readonly review: {
     readonly baseSkimDurationSec: Seconds;
     readonly minSkimDurationSec: Seconds;
+    readonly aiReviewTokenCost: Tokens;
     readonly baseSkimCatchRate: Ratio;
     readonly maxSkimCatchRate: Ratio;
     readonly eagleEyeBaseXp: Xp;
@@ -67,6 +68,9 @@ export interface CoreTuningDef {
   readonly squawk: {
     readonly calmBannerCooldownSec: Seconds;
     readonly rateLimitChatterCooldownSec: Seconds;
+    readonly ambientBanterCooldownSec: Seconds;
+    readonly dmDecisionCooldownSec: Seconds;
+    readonly recentLineHistorySize: number;
     readonly maxChannelMessages: number;
     readonly skipTestsCoverageDebt: Ratio;
     readonly skipTestsTokenCapFraction: Ratio;

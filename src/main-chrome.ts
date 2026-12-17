@@ -138,12 +138,19 @@ function buildSlotActions(shell: GameShell, storage: StorageAdapter) {
   };
 }
 
+/** Optional Help & Guided Onboarding actions exposed in Settings. */
+export interface SettingsHelpCallbacks {
+  readonly onOpenHelp?: ((opener: HTMLElement | null) => void) | undefined;
+  readonly onReplayTutorial?: (() => void) | undefined;
+}
+
 /** Wires Settings modal callbacks to shell preferences, audio engine, slots, and playtest export. */
 export function buildSettingsCallbacks(
   shell: GameShell,
   storage: StorageAdapter,
   audio: AudioEngine,
   rerender: () => void,
+  help: SettingsHelpCallbacks = {},
 ): SettingsCallbacks {
   const apply = (patch: Partial<DevicePreferences>): void => {
     shell.updatePreferences(patch);
@@ -172,6 +179,8 @@ export function buildSettingsCallbacks(
     onExportPlaytestLog: () => {
       downloadJson("lgtm-playtest-log.json", shell.exportPlaytestLog());
     },
+    onOpenHelp: help.onOpenHelp,
+    onReplayTutorial: help.onReplayTutorial,
   };
 }
 

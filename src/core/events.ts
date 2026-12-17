@@ -18,7 +18,7 @@ import type {
   UpgradeId,
 } from "./domain-types";
 import type { SquawkChannelId } from "./squawk-types";
-import type { Arr, Dollars, Lessons, Seconds, Users, Xp } from "./units";
+import type { Arr, Dollars, Lessons, Seconds, Tokens, Users, Xp } from "./units";
 
 /** Typed rejection reasons emitted when a command cannot apply to the current state. */
 export type CommandRejectionReason =
@@ -47,6 +47,7 @@ export type DomainEvent =
       readonly hunkId: string;
       readonly ticketId: TicketId;
       readonly lineCount: number;
+      readonly tokensSpent?: Tokens;
     }
   | {
       readonly type: "HunkAccepted";
@@ -54,6 +55,7 @@ export type DomainEvent =
       readonly viaLgtm: boolean;
       readonly hadBug: boolean;
       readonly bountyDollars: Dollars;
+      readonly tokensSpent?: Tokens;
     }
   | { readonly type: "ReviewStarted"; readonly hunkId: string }
   | {

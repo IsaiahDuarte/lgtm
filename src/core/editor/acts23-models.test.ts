@@ -16,6 +16,7 @@ function makeAct2State(seed: number): GameState {
     ...base,
     clock: { ...base.clock, act: 2, careerLevel: "mid" },
     currencies: { ...base.currencies, tokens: tokens(50), tokenCap: tokens(50) },
+    upgrades: { ...base.upgrades, tools: { plus_plan: 4 } },
     sprint: {
       ...base.sprint,
       activeTicketId: "t2-01-ai-summary-button",

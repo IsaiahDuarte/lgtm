@@ -47,6 +47,7 @@ export type Command =
   | { readonly type: "IncidentTapLogLine"; readonly lineIndex: number }
   | { readonly type: "IncidentChooseResolution"; readonly resolution: IncidentResolution }
   | { readonly type: "SquawkMarkChannelRead"; readonly channelId: SquawkChannelId }
+  | { readonly type: "SquawkMarkAllRead" }
   | { readonly type: "SquawkDismissBanner"; readonly bannerId: string }
   | { readonly type: "SquawkAnswerDm"; readonly decisionId: string; readonly accept: boolean }
   | { readonly type: "DismissTip"; readonly tipId: string }

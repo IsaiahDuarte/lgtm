@@ -93,7 +93,7 @@ export const ACT1_TOOL_UPGRADES = [
     costGrowth: 1.56,
     prerequisiteId: "plus_plan",
     effectKind: "token_refill_pct",
-    effectPerLevel: 0.25,
+    effectPerLevel: 0.3,
   }),
   tool({
     id: "dnd_mode",
@@ -101,8 +101,8 @@ export const ACT1_TOOL_UPGRADES = [
     baseCost: 85,
     maxLevel: 8,
     costGrowth: 1.6,
-    effectKind: "dnd_banner_cooldown",
-    effectPerLevel: 10,
+    effectKind: "flow_fill_pct",
+    effectPerLevel: 0.08,
   }),
   tool({
     id: "quill_chat",

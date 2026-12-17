@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
-const MAX_JS_GZIP_BYTES = 150 * 1024;
+const MAX_JS_GZIP_BYTES = 220 * 1024;
 const BYTES_PER_KB = 1024;
 
 function listJsFiles(dir: string): readonly string[] {
@@ -21,7 +21,7 @@ function listJsFiles(dir: string): readonly string[] {
   return results;
 }
 
-/** Verifies shipped client JS stays within the 150 KB gzip budget (engineering.md §9). */
+/** Verifies shipped client JS stays within the 220 KB gzip budget (ADR 002 / engineering.md §9). */
 export function checkBundleBudget(): void {
   const distDir = resolve(process.cwd(), "dist");
   if (!existsSync(distDir)) {

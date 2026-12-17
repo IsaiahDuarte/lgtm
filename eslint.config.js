@@ -201,6 +201,43 @@ export default tseslint.config(
     },
   },
   {
+    files: ["server/**/*.{js,mjs}"],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: {
+      parserOptions: {
+        projectService: false,
+      },
+      globals: {
+        Blob: "readonly",
+        Buffer: "readonly",
+        FormData: "readonly",
+        Request: "readonly",
+        Response: "readonly",
+        TextDecoder: "readonly",
+        TextEncoder: "readonly",
+        URL: "readonly",
+        caches: "readonly",
+        clearTimeout: "readonly",
+        console: "readonly",
+        crypto: "readonly",
+        fetch: "readonly",
+        process: "readonly",
+        setTimeout: "readonly",
+      },
+    },
+    rules: {
+      ...tseslint.configs.disableTypeChecked.rules,
+      "max-lines": "off",
+      "max-lines-per-function": ["warn", { max: 40, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  {
+    files: ["server/test.mjs"],
+    rules: {
+      "max-lines-per-function": "off",
+    },
+  },
+  {
     files: ["**/*.test.ts", "e2e/**/*.spec.ts"],
     rules: {
       "max-lines-per-function": "off",

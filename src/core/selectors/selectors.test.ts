@@ -16,7 +16,13 @@ describe("core read-only selectors", () => {
   it("computes derived stats snapshot, canPrompt, canTriggerFlow, and isDeadTime accurately", () => {
     const base = createInitialState(1);
     const derived = getDerivedStats(base);
-    expect(derived.tokenCap).toBe(20);
+    expect(derived.tokenCap).toBe(CORE_TUNING.tokens.initialCap);
+    expect(derived.tokenRefillPerSec).toBe(CORE_TUNING.tokens.initialRefillPerSec);
+    expect(derived.aiReviewTokenCost).toBe(CORE_TUNING.review.aiReviewTokenCost);
+    expect(derived.activeTicketPreview).not.toBeNull();
+    expect(derived.activeTicketPreview?.usersGained).toBeGreaterThan(0);
+    expect(derived.activeTicketPreview?.dollarsPerMin).toBeGreaterThan(0);
+    expect(derived.activeTicketPreview?.isFridayDeploy).toBe(false);
     expect(derived.linesPerHunk).toBe(1);
     expect(derived.skimDurationSec).toBe(CORE_TUNING.review.baseSkimDurationSec);
     expect(derived.hasBugSense).toBe(false);
@@ -39,6 +45,8 @@ describe("core read-only selectors", () => {
       upgrades: { ...base.upgrades, skills: { review_speed: maxLevels } },
     };
     expect(getDerivedStats(maxReader).skimDurationSec).toBe(minSec);
+    const noTicket = { ...base, sprint: { ...base.sprint, activeTicketId: null } };
+    expect(getDerivedStats(noTicket).activeTicketPreview).toBeNull();
     expect(canPrompt(base)).toBe(true);
     expect(canTriggerFlow(base)).toBe(false);
     expect(isDeadTime(base)).toBe(false);

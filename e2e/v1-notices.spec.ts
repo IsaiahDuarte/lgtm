@@ -117,6 +117,8 @@ for (const entry of INCIDENT_CASES) {
     await expectNoOverflow(page, "dialog.incident-modal .incident-log");
     await expectNoOverflow(page, "dialog.incident-modal .log-row", 3);
     await expectNoOverflow(page, "dialog.incident-modal .log-text", 3);
+    const skipBtn = page.locator("button.tut-skip");
+    if (await skipBtn.isVisible()) await skipBtn.click();
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, entry.file) });
     expect(errors).toEqual([]);
   });
@@ -234,6 +236,8 @@ for (const entry of GOLDEN_CASES) {
     await expect(page.locator(".golden-note")).toHaveCount(0);
     await expectNoOverflow(page, "section.notice-slot");
     await assertGoldenGeometry(page, entry.width, entry.height, true);
+    const skipBtn = page.locator("button.tut-skip");
+    if (await skipBtn.isVisible()) await skipBtn.click();
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, entry.file) });
 
     await bar.locator(".btn-golden").click();
@@ -250,21 +254,29 @@ for (const [width, height] of [
 ] as const) {
   const size = `${String(width)}x${String(height)}`;
 
-  test(`Squawk channel tabs are one tap away ${size}`, async ({ page }) => {
+  test(`Unified Squawk stream works with zero channel tabs ${size}`, async ({ page }) => {
     const errors = await boot(page, { state: squawkState(), width, height });
+    const skipBtn = page.locator("button.tut-skip");
+    if (await skipBtn.isVisible()) await skipBtn.click();
+    let streamRoot = page.locator(".ops-rail .sq-pane");
     if (width < 1024) {
       await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="squawk"]').click();
-    } else {
-      await page.locator('.side-tab[data-side="squawk"]').click();
+      streamRoot = page.locator(".pane-squawk .sq-pane");
     }
-    const tabs = page.locator(".pane-squawk .sq-tabs");
-    await expect(tabs).toBeVisible();
-    expect(await tabs.locator(".sq-tab").count()).toBeGreaterThanOrEqual(4);
-    await expect(tabs.locator('.sq-tab[aria-current="page"]')).toContainText("general");
-    await tabs.locator(".sq-tab", { hasText: "incidents" }).click();
-    await expect(tabs.locator('.sq-tab[aria-current="page"]')).toContainText("incidents");
-    await expectNoOverflow(page, ".pane-squawk");
+    await expect(streamRoot).toBeVisible();
+    await expect(streamRoot.locator(".sq-tabs")).toHaveCount(0);
+    const filters = streamRoot.locator(".sq-filters");
+    await expect(filters.locator(".sq-filter")).toHaveCount(3);
+    await expect(filters.locator('.sq-filter[aria-pressed="true"]')).toContainText("All");
+    await expect(streamRoot.locator(".msg-origin").first()).toBeVisible();
+
+    await filters.locator(".sq-filter", { hasText: "Unread" }).click();
+    await expect(filters.locator('.sq-filter[aria-pressed="true"]')).toContainText("Unread");
+    await expectNoOverflow(page, width < 1024 ? ".pane-squawk" : ".ops-rail");
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, `v1-squawk-tabs-${size}.png`) });
+
+    await streamRoot.getByRole("button", { name: "Mark all read" }).click();
+    await expect(streamRoot.getByRole("button", { name: "Mark all read" })).toBeDisabled();
     expect(errors).toEqual([]);
   });
 }

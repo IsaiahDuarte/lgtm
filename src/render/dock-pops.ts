@@ -1,11 +1,18 @@
-/** Floating `+$` / `+XP` reward pops that rise out of the Clicker Dock on every paid click. */
+/** Floating `+$` / `+XP` / `-N ◆` pops that rise out of the Clicker Dock on clicks & spends. */
 import type { DomainEvent } from "../core/events";
 import { el, writeStyle } from "./dom";
 import { compactDollars } from "./objective-model";
 
 const POP_LIFETIME_MS = 900;
-const MAX_LIVE_POPS = 5;
+const MAX_LIVE_POPS = 6;
 const POP_LANES = 3;
+
+export type DockPopTone = "cash" | "xp" | "token";
+
+export interface DockPopSpec {
+  readonly text: string;
+  readonly tone: DockPopTone;
+}
 
 /** Text of the floating reward pop for an event, or null when the event pays nothing visible. */
 export function popText(event: DomainEvent): string | null {
@@ -18,6 +25,28 @@ export function popText(event: DomainEvent): string | null {
   return null;
 }
 
+/** All floating pops (cash, XP, and `-N ◆` token spend) triggered by one domain event. */
+export function popSpecs(event: DomainEvent): readonly DockPopSpec[] {
+  const specs: DockPopSpec[] = [];
+  if (event.type === "HunkStreamed" && (event.tokensSpent ?? 0) > 0) {
+    specs.push({ text: `-${String(Math.round(event.tokensSpent ?? 0))} ◆`, tone: "token" });
+    return specs;
+  }
+  if (event.type === "HunkAccepted") {
+    if ((event.tokensSpent ?? 0) > 0) {
+      specs.push({ text: `-${String(Math.round(event.tokensSpent ?? 0))} ◆`, tone: "token" });
+    }
+    if (event.bountyDollars > 0) {
+      specs.push({ text: `+${compactDollars(event.bountyDollars)}`, tone: "cash" });
+    }
+    return specs;
+  }
+  if ((event.type === "BugCaught" || event.type === "ReviewCompletedClean") && event.xpEarned > 0) {
+    specs.push({ text: `+${String(Math.round(event.xpEarned))} XP`, tone: "xp" });
+  }
+  return specs;
+}
+
 /** The pop layer (`div.dock-pops`): spawns lane-staggered pops and removes them when they fade. */
 export class DockPops {
   readonly element = el("div", "dock-pops");
@@ -28,11 +57,12 @@ export class DockPops {
     this.element.setAttribute("aria-hidden", "true");
   }
 
-  /** Spawns a pop for every paying event in the batch. */
+  /** Spawns a pop for every paying or token-spending event in the batch. */
   show(events: readonly DomainEvent[]): void {
     for (const event of events) {
-      const text = popText(event);
-      if (text !== null) this.spawn(text, event.type === "HunkAccepted" ? "cash" : "xp");
+      for (const spec of popSpecs(event)) {
+        this.spawn(spec.text, spec.tone);
+      }
     }
   }
 
@@ -41,7 +71,7 @@ export class DockPops {
     this.timers.clear();
   }
 
-  private spawn(text: string, tone: "cash" | "xp"): void {
+  private spawn(text: string, tone: DockPopTone): void {
     if (this.element.childElementCount >= MAX_LIVE_POPS) this.element.firstElementChild?.remove();
     const pop = el("span", `dock-pop is-${tone}`, text);
     writeStyle(pop, "--lane", String(this.count % POP_LANES));

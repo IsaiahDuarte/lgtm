@@ -1,9 +1,9 @@
 /**
  * The single-spot Clicker Dock (`div.dock`): one big primary button that Space always presses
- * (Prompt Code → LGTM → Commit & Open PR → Merge PR …), the 1-step `Review` secondary right beside it
- * (R runs a real timed scan, then dispatches `SkimHunk`), an optional calm offer chip above, and
- * floating `+$` / `+XP` pops on every paid click. Hold the primary to keep prompting. Guarded writes
- * only; an idle update performs zero DOM work.
+ * (Prompt Code → LGTM → Commit & Open PR #N → Merge PR #N …), the 1-step `AI Review` secondary
+ * right beside it (R runs a real timed scan, then dispatches `SkimHunk`), an optional calm offer
+ * chip above, a slim desktop IDE shortcut hint bar, and floating `+$` / `+XP` / `-N ◆` pops.
+ * Hold the primary to keep prompting. Guarded writes only; an idle update performs zero DOM work.
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
@@ -27,7 +27,7 @@ import { findActiveHunk } from "./hunk-meta";
 import { canOpenPullRequest } from "./pipeline-status-model";
 import type { RenderContext, RenderView } from "./view";
 
-export { popText } from "./dock-pops";
+export { popSpecs, popText } from "./dock-pops";
 
 const HOLD_REPEAT_DELAY_MS = 380;
 const HOLD_REPEAT_INTERVAL_MS = 220;
@@ -35,7 +35,7 @@ const HOLD_REPEAT_INTERVAL_MS = 220;
 /** The dock view; `anchor` is the primary button (the fx canvas sparks from it). */
 export interface ClickerDockView extends RenderView {
   readonly anchor: HTMLButtonElement;
-  /** Hunk the Review scan is reading right now (the editor marks its card), or null. */
+  /** Hunk the AI Review scan is reading right now (the editor marks its card), or null. */
   readonly scanningHunkId: () => string | null;
 }
 
@@ -44,6 +44,7 @@ interface DockNodes {
   readonly offer: HTMLButtonElement;
   readonly primary: HTMLButtonElement;
   readonly label: HTMLSpanElement;
+  readonly badge: HTMLSpanElement;
   readonly sub: HTMLSpanElement;
   readonly secondary: HTMLButtonElement;
   readonly secondaryLabel: HTMLSpanElement;
@@ -51,19 +52,23 @@ interface DockNodes {
   readonly secondaryKey: HTMLElement;
 }
 
-function buildPrimary(): Pick<DockNodes, "primary" | "label" | "sub"> {
+function buildPrimary(): Pick<DockNodes, "primary" | "label" | "badge" | "sub"> {
   const primary = button("dock-primary");
   primary.setAttribute("aria-keyshortcuts", "Space");
   const fill = el("span", "dock-fill");
   fill.setAttribute("aria-hidden", "true");
   const text = el("span", "dock-text");
+  const labelRow = el("span", "dock-lbl-row");
   const label = el("span", "dock-lbl");
+  const badge = el("span", "dock-badge num");
+  badge.hidden = true;
+  labelRow.append(label, badge);
   const sub = el("span", "dock-sub");
-  text.append(label, sub);
+  text.append(labelRow, sub);
   const kbd = el("kbd", "kbd-hint", "Space");
   kbd.setAttribute("aria-hidden", "true");
   primary.append(fill, text, kbd);
-  return { primary, label, sub };
+  return { primary, label, badge, sub };
 }
 
 function buildSecondary(): Pick<
@@ -84,6 +89,22 @@ function buildSecondary(): Pick<
   return { secondary, secondaryLabel, secondarySub, secondaryKey };
 }
 
+function buildDesktopHints(): HTMLDivElement {
+  const hints = el("div", "dock-hints");
+  hints.setAttribute("aria-hidden", "true");
+  const items: readonly [string, string][] = [
+    ["Space", "Primary action (hold to prompt)"],
+    ["R", "AI Review"],
+    ["Click line", "Eagle Eye free (+15 XP)"],
+  ];
+  for (const [keyText, desc] of items) {
+    const item = el("span", "dock-hint-item");
+    item.append(el("kbd", "dock-hint-kbd", keyText), document.createTextNode(desc));
+    hints.append(item);
+  }
+  return hints;
+}
+
 function buildNodes(pops: HTMLElement): DockNodes {
   const root = el("div", "dock");
   root.setAttribute("role", "group");
@@ -94,7 +115,7 @@ function buildNodes(pops: HTMLElement): DockNodes {
   const main = buildPrimary();
   const side = buildSecondary();
   row.append(main.primary, side.secondary, pops);
-  root.append(offer, row);
+  root.append(offer, row, buildDesktopHints());
   return { root, offer, ...main, ...side };
 }
 
@@ -102,6 +123,8 @@ function renderModel(nodes: DockNodes, model: DockModel): void {
   const { primary, secondary, offer } = model;
   writeAttr(nodes.primary, "data-focus", primary.focus);
   writeText(nodes.label, primary.label);
+  writeHidden(nodes.badge, primary.badge === null);
+  writeText(nodes.badge, primary.badge ?? "");
   writeText(nodes.sub, primary.sub);
   writeAttr(nodes.primary, "aria-label", primary.ariaLabel);
   writeAttr(nodes.primary, "aria-disabled", primary.intent.kind === "wait" ? "true" : null);
@@ -109,6 +132,7 @@ function renderModel(nodes: DockNodes, model: DockModel): void {
   writeAttr(nodes.primary, "data-progress", primary.progress === null ? null : "true");
   writeHidden(nodes.secondary, secondary === null);
   writeAttr(nodes.secondary, "data-scanning", secondary?.progress != null ? "true" : null);
+  writeAttr(nodes.secondary, "aria-disabled", secondary?.disabled ? "true" : null);
   writeStyle(nodes.secondary, "--p", (secondary?.progress ?? 0).toFixed(3));
   if (secondary) {
     writeText(nodes.secondaryLabel, secondary.label);
@@ -192,10 +216,10 @@ class ClickerDockController {
     this.ctx.dispatch(command);
   }
 
-  /** Review: start the timed scan (a second press while scanning does nothing). */
+  /** AI Review: start the timed scan (blocked when out of tokens or already scanning). */
   private fireSecondary(): void {
     const secondary = this.model?.secondary;
-    if (!secondary || !this.state || this.scan.hunkId !== null) return;
+    if (!secondary || secondary.disabled || !this.state || this.scan.hunkId !== null) return;
     this.scan.start(secondary.hunkId, scanDurationMs(this.state));
     this.render();
   }
@@ -237,7 +261,7 @@ class ClickerDockController {
     this.repeatTimer = undefined;
   }
 
-  /** Space = primary (unless a keyboard-focused control should get it); R = Review scan. */
+  /** Space = primary (unless a keyboard-focused control should get it); R = AI Review scan. */
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || shouldIgnoreShortcut(event)) return;
     if (this.nodes.root.closest("[inert]") !== null) return;

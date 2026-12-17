@@ -1,0 +1,152 @@
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { serializeSave } from "../src/core/save/save-codec";
+import type { CharacterId, SquawkChannelState } from "../src/core/squawk-types";
+import { createInitialState } from "../src/core/state";
+import type { GameState } from "../src/core/state";
+import { step } from "../src/core/step";
+import { seconds, tokens } from "../src/core/units";
+
+export interface Watch {
+  readonly errors: string[];
+}
+
+export async function bootV2(
+  page: Page,
+  options: { readonly state?: GameState; readonly width: number; readonly height: number },
+): Promise<Watch> {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+  });
+  await page.addInitScript(
+    ([raw]) => {
+      document.addEventListener("securitypolicyviolation", (ev) => {
+        console.error(`CSP ${ev.violatedDirective}: ${ev.blockedURI || "inline"}`);
+      });
+      if (raw && !window.sessionStorage.getItem("__v2Seeded")) {
+        window.sessionStorage.setItem("__v2Seeded", "1");
+        window.localStorage.setItem("lgtm:save:slot-1", raw);
+      }
+      window.localStorage.setItem(
+        "lgtm:prefs:v1",
+        JSON.stringify({
+          theme: "dark",
+          textScale: "normal",
+          reducedMotion: true,
+          uncensoredChat: false,
+          keyboardVolume: 0,
+          sfxVolume: 0,
+          haptics: false,
+          activeSlot: 1,
+        }),
+      );
+    },
+    [options.state ? serializeSave(options.state, Date.now()) : null] as const,
+  );
+  await page.setViewportSize({ width: options.width, height: options.height });
+  await page.goto("./");
+  await expect(page.locator(".layout")).toBeVisible();
+  return { errors };
+}
+
+function makeChannel(lineId: string, sender: CharacterId, unreadCount: number): SquawkChannelState {
+  const message = { id: `m-${lineId}`, sender, lineId, createdAtSec: seconds(12), reactions: {} };
+  return { unreadCount, mentionCount: 0, messages: [message] };
+}
+
+export function withRichSquawk(base: GameState): GameState {
+  return {
+    ...base,
+    squawk: {
+      ...base.squawk,
+      channels: {
+        ...base.squawk.channels,
+        general: makeChannel("sq-act1-welcome-general", "dana", 0),
+        incidents: makeChannel("sq-act1-scripted-incident-dana", "dana", 3),
+        random: makeChannel("sq-act1-banter-survey", "dana", 1),
+        "dm:priya": makeChannel("sq-act1-welcome-priya", "priya", 2),
+      },
+    },
+  };
+}
+
+export async function assertZeroOverflow(page: Page, width: number, height: number): Promise<void> {
+  const m = await page.evaluate(() => {
+    const d = document.documentElement;
+    const layout = document.querySelector(".layout");
+    return {
+      dw: d.scrollWidth,
+      dh: d.scrollHeight,
+      lw: layout ? layout.scrollWidth : 0,
+      lc: layout ? layout.clientWidth : 0,
+    };
+  });
+  expect(m.dw).toBeLessThanOrEqual(width);
+  expect(m.dh).toBeLessThanOrEqual(height);
+  expect(m.lw).toBeLessThanOrEqual(m.lc);
+}
+
+export async function assertModalHeadSingleRow(page: Page, modalSelector: string): Promise<void> {
+  const titleBox = await page.locator(`${modalSelector} .modal-title`).boundingBox();
+  const closeBox = await page.locator(`${modalSelector} .modal-head .icon-btn`).boundingBox();
+  expect(titleBox).not.toBeNull();
+  expect(closeBox).not.toBeNull();
+  if (!titleBox || !closeBox) return;
+  const titleMid = titleBox.y + titleBox.height / 2;
+  const closeMid = closeBox.y + closeBox.height / 2;
+  expect(Math.abs(titleMid - closeMid)).toBeLessThanOrEqual(4);
+  expect(closeBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width - 1);
+}
+
+export const ALL_DISMISSED_TIPS: readonly string[] = [
+  "tip_xp_skills",
+  "tip_flow_mug",
+  "tip_rate_limit",
+  "tip_lessons_practices",
+  "tip_trophy",
+  "tip_promotion",
+  "tip_yolo",
+];
+
+export function withTipsDismissed(state: GameState): GameState {
+  return {
+    ...state,
+    tutorial: { ...state.tutorial, dismissedTips: ALL_DISMISSED_TIPS },
+  };
+}
+
+export function buildZeroTokenPendingHunkState(): GameState {
+  let state = createInitialState(2026);
+  state = withTipsDismissed({
+    ...state,
+    stats: { ...state.stats, ticketsShipped: 1, careerTicketsShipped: 1 },
+  });
+  state = step(state, { type: "Prompt" }).state;
+  for (let i = 0; i < 60 && state.editor.hunks.every((h) => h.status !== "pending"); i += 1) {
+    state = step(state, { type: "Tick", dt: seconds(0.2) }).state;
+  }
+  return { ...state, currencies: { ...state.currencies, tokens: tokens(0) } };
+}
+
+export async function mockLeaderboardApi(page: Page): Promise<void> {
+  await page.route("https://lgtm-api.onlyadmins.net/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        board: "arr",
+        rows: [
+          { rank: 1, name: "priya_ship", v: 1_250_000, v2: 48, ending: "ending_review_true" },
+          { rank: 2, name: "vibe-coder", v: 640_000, v2: 34, ending: "ending_lgtm_chaos" },
+          { rank: 3, name: "quill-ops", v: 320_000, v2: 22, ending: null },
+          { rank: 4, name: "ci-green", v: 150_000, v2: 15, ending: null },
+        ],
+        me: null,
+        total: 42,
+      }),
+    });
+  });
+}

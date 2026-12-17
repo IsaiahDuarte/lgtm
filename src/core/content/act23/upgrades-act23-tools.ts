@@ -135,7 +135,7 @@ export const ACT23_TOOL_UPGRADES = [
     costGrowth: 1.142,
     prerequisiteId: "max_plan",
     effectKind: "token_refill_pct",
-    effectPerLevel: 0.15,
+    effectPerLevel: 0.19,
   }),
   act23Tool({
     id: "quill_3_reasoning",

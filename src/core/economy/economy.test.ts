@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { CORE_TUNING } from "../content/events";
 import { ACT1_UPGRADES } from "../content/upgrades";
 import { createInitialState } from "../state";
 import type { GameState } from "../state";
@@ -38,7 +39,7 @@ describe("economy upgrades, BuyAllAffordable, models, milestones, and passive in
     });
     expect(boughtPlus.events.some((e) => e.type === "UpgradePurchased")).toBe(true);
     expect(boughtPlus.events.some((e) => e.type === "MilestoneAchieved")).toBe(true);
-    expect(boughtPlus.state.currencies.tokenCap).toBe(30);
+    expect(boughtPlus.state.currencies.tokenCap).toBe(CORE_TUNING.tokens.initialCap + 10);
 
     // Buy quill_chat -> unlocks and selects model
     const boughtModel = step(boughtPlus.state, {

@@ -1,4 +1,4 @@
-/* ───────────────────────── Header (two rows) ───────────────────────── */
+/* ───────────────────────── Header (2 rows phone, 52px single row desktop) ───────────────────────── */
 .hdr {
   container: hdr / inline-size;
   position: relative;
@@ -9,31 +9,40 @@
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
-  height: var(--header-row1-h);
+  min-height: var(--header-row1-h);
   padding: 0 var(--space-1) 0 var(--page-gutter);
+}
+.hdr-brand {
+  display: none;
+  flex: none;
+  align-items: center;
+  padding: 0 var(--space-2) 0 0;
+  border-right: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-caps);
+  color: var(--fg-strong);
 }
 .bal {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   column-gap: var(--space-2);
-  row-gap: 0;
+  row-gap: var(--space-0-5);
   line-height: var(--lh-tight);
 }
 .bal-amount {
+  display: inline-block;
+  transform-origin: left center;
   font-size: var(--fs-xl);
   font-weight: var(--fw-semibold);
   letter-spacing: var(--tracking-tight);
   color: var(--fg-strong);
   font-variant-numeric: var(--font-num-variant);
   white-space: nowrap;
-}
-/* Every paid click bumps the balance once (scale is 0 under reduced motion). */
-.bal-amount {
-  display: inline-block;
-  transform-origin: left center;
 }
 .bal-amount.is-bump {
   animation: bal-bump var(--dur-slow) var(--ease-out) 1;
@@ -45,8 +54,8 @@
   }
 }
 .bal-amount .cur {
-  color: var(--fg-subtle);
-  font-weight: var(--fw-regular);
+  color: var(--cur-usd);
+  font-weight: var(--fw-semibold);
   margin-right: 0.05em;
 }
 .bal-rate {
@@ -56,12 +65,70 @@
   font-variant-numeric: var(--font-num-variant);
   white-space: nowrap;
 }
+.bal-rate.is-zero {
+  color: var(--fg-subtle);
+}
+/* Progressive-disclosure clickable XP / Lessons pills (44px touch area via ::before). */
+.hdr-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 1.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: var(--font-num-variant);
+  white-space: nowrap;
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.hdr-pill::before {
+  content: "";
+  position: absolute;
+  inset: -0.625rem -0.25rem;
+}
+.hdr-pill:hover {
+  background: var(--bg-hover);
+}
+.hdr-pill-xp {
+  color: var(--cur-xp);
+}
+.hdr-pill-lessons {
+  color: var(--cur-lessons);
+}
+.hdr-pill .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.hdr-pill-unit {
+  opacity: 0.85;
+}
+.hdr-utils {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.hdr-dot {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
 .hdr-row2 {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  height: var(--header-row2-h);
-  padding: 0 var(--page-gutter) var(--space-0-5);
+  column-gap: var(--space-2-5);
+  row-gap: var(--space-0-5);
+  min-height: var(--header-row2-h);
+  padding: 0 var(--page-gutter) var(--space-1);
   font-size: var(--fs-xs);
   color: var(--fg-muted);
   white-space: nowrap;
@@ -78,28 +145,40 @@
   font-weight: var(--fw-medium);
 }
 .hdr-version {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: var(--fw-semibold);
   color: var(--fg-strong);
 }
-/* Under pressure (huge numbers, large text, 360px) the meter bar gives up width first; text never truncates. */
-.tokens {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin-left: auto;
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 1.125rem;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
-.tokens .meter {
-  flex: 0 1 auto;
+.hdr-promo {
+  display: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-left: var(--space-1);
+}
+.hdr-promo .meter {
   width: 3.5rem;
-  min-width: 1.25rem;
+  height: 0.25rem;
 }
-.tokens .icon {
-  color: var(--cur-tokens);
-}
-.tokens .tok-lbl {
+.hdr-promo-lbl {
+  font-size: var(--fs-2xs);
   color: var(--fg-subtle);
 }
-.tokens .num {
-  color: var(--fg);
+.hdr-promo.is-ready .hdr-promo-lbl {
+  color: var(--accent);
+  font-weight: var(--fw-semibold);
 }
 .users {
   flex: none;
@@ -109,9 +188,132 @@
   color: var(--fg);
   font-variant-numeric: var(--font-num-variant);
 }
-/* Narrow phones keep the words (`Tokens 19/20`) and drop the decorative bar instead. */
+.users[data-warn="warn"],
+.users[data-warn="warn"] .num {
+  color: var(--sense);
+  font-weight: var(--fw-semibold);
+}
+.users[data-warn="over"],
+.users[data-warn="over"] .num {
+  color: var(--danger);
+  font-weight: var(--fw-semibold);
+}
+.tokens {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  padding: 0.125rem var(--space-1-5);
+  border-radius: var(--radius-xs);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.tokens .icon {
+  color: var(--cur-tokens);
+}
+.tokens .num {
+  color: var(--fg);
+  font-variant-numeric: var(--font-num-variant);
+}
+.tokens .tok-rate {
+  display: none;
+  font-size: var(--fs-2xs);
+  color: var(--fg-subtle);
+}
+.tokens[data-refilling="true"] .tok-rate {
+  display: inline;
+}
+.tokens .meter {
+  flex: 0 1 auto;
+  width: 3rem;
+  min-width: 1.5rem;
+  height: 3px;
+}
+.tokens[data-tone="low"] .icon,
+.tokens[data-tone="low"] .num {
+  color: var(--sense);
+}
+.tokens[data-tone="low"] .meter-tokens {
+  --meter-fill: var(--sense);
+}
+.tokens[data-tone="danger"] .icon,
+.tokens[data-tone="danger"] .num {
+  color: var(--danger);
+}
+.tokens[data-tone="danger"] .meter-tokens {
+  --meter-fill: var(--danger);
+}
+.tokens.is-spend {
+  animation: tok-spend var(--dur-slow) var(--ease-out) 1;
+}
+@keyframes tok-spend {
+  30% {
+    background: var(--accent-bg);
+  }
+}
+
+/* Medium widths (≥ 36rem, e.g. inside .app on desktop before Stage 3): reveal promo bar & refill rate. */
+@container hdr (min-width: 36rem) {
+  .hdr-promo {
+    display: inline-flex;
+  }
+  .tokens .tok-rate {
+    display: inline;
+  }
+}
+
+/* Full-width desktop workbench bar (≥ 56rem, i.e. 1024px+ when mounted at .layout > .hdr): 52px single row. */
+@container hdr (min-width: 56rem) {
+  .hdr-inner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: 3.25rem;
+    padding: 0 var(--space-2) 0 var(--page-gutter);
+  }
+  .hdr-row1,
+  .hdr-row2 {
+    display: contents;
+  }
+  .hdr-brand {
+    display: inline-flex;
+    order: 1;
+  }
+  .bal {
+    order: 2;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+  }
+  .act {
+    order: 3;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .users {
+    order: 4;
+  }
+  .tokens {
+    order: 5;
+    margin-left: 0;
+  }
+  .hdr-utils {
+    order: 6;
+  }
+}
+
+/* Narrow phones (360px): keep slim 3px token bar visible while tightening spacing so nothing wraps or overflows. */
 @container hdr (max-width: 24.99rem) {
+  .hdr-row1 {
+    gap: var(--space-1);
+    padding: 0 var(--space-0-5) 0 var(--space-2-5);
+  }
+  .hdr-row2 {
+    gap: var(--space-1-5);
+    padding: 0 var(--space-2-5) var(--space-1);
+  }
+  .tokens {
+    padding: 0;
+  }
   .tokens .meter {
-    display: none;
+    width: 1.75rem;
+    min-width: 1.25rem;
   }
 }

@@ -104,6 +104,7 @@ export function promptCode(state: GameState, laneIndex = 0): StepResult {
       hunkId: stalled.hunk.id,
       ticketId: ticket.id,
       lineCount: stalled.hunk.lines.length,
+      tokensSpent: cost,
     },
   ];
   return maybeEmitRateLimitChatter(next, events);

@@ -1,12 +1,13 @@
 import type {
   ActiveBossState,
   EndingState,
+  GameEndingId,
   IncidentTier,
   MergeConflictState,
   MilestoneId,
 } from "./domain-types";
-import { seconds } from "./units";
-import type { Seconds } from "./units";
+import { dollars, seconds } from "./units";
+import type { Dollars, Seconds } from "./units";
 
 const INITIAL_SWARM_LANES = 1;
 
@@ -73,6 +74,40 @@ export interface StatsState {
   readonly catWalkedKeyboard: number;
   readonly sustainedHunksPerSec: number;
   readonly thePrOpened: boolean;
+  readonly act1ClearSec: Seconds | null;
+  readonly act2ClearSec: Seconds | null;
+  readonly v1ClearSec: Seconds | null;
+  readonly v1Incidents: number | null;
+  readonly v1BugsShipped: number | null;
+  readonly v1EndingId: GameEndingId | null;
+  readonly peakDollarsPerSec: Dollars;
+  readonly bestMttrSec: Seconds | null;
+  readonly debugUsed: boolean;
+}
+
+function createInitialCareerStats(): Pick<
+  StatsState,
+  | "act1ClearSec"
+  | "act2ClearSec"
+  | "v1ClearSec"
+  | "v1Incidents"
+  | "v1BugsShipped"
+  | "v1EndingId"
+  | "peakDollarsPerSec"
+  | "bestMttrSec"
+  | "debugUsed"
+> {
+  return {
+    act1ClearSec: null,
+    act2ClearSec: null,
+    v1ClearSec: null,
+    v1Incidents: null,
+    v1BugsShipped: null,
+    v1EndingId: null,
+    peakDollarsPerSec: dollars(0),
+    bestMttrSec: null,
+    debugUsed: false,
+  };
 }
 
 /** Creates zeroed initial StatsState for a new run (also supplies forward-compatible save defaults). */
@@ -111,5 +146,6 @@ export function createInitialStats(): StatsState {
     catWalkedKeyboard: 0,
     sustainedHunksPerSec: 0,
     thePrOpened: false,
+    ...createInitialCareerStats(),
   };
 }

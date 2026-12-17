@@ -5,14 +5,23 @@ import { checkMilestones } from "../economy/milestones";
 import { maybeAutoCommit } from "../editor/commit";
 import type { DomainEvent } from "../events";
 import { effectiveReviewXp, effectiveSkimAccuracy, hunkAcceptBountyDollars } from "../formulas";
-import { hasSeniorPerfReview } from "../formulas-v1";
+import { effectiveAiReviewTokenCost, hasSeniorPerfReview } from "../formulas-v1";
 import { drawFrom } from "../rng";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
-import { addDollars, addHunkCount, addSeconds, addXp, hunkCount, seconds, xp } from "../units";
-import type { Xp } from "../units";
+import {
+  addDollars,
+  addHunkCount,
+  addSeconds,
+  addXp,
+  hunkCount,
+  seconds,
+  tokens,
+  xp,
+} from "../units";
+import type { Tokens, Xp } from "../units";
 
 export { reviewQueuedHunk } from "./review-queue";
 
@@ -105,6 +114,7 @@ function finalizeReviewedHunk(
   events: readonly DomainEvent[],
   caughtBugType: BugType | null,
   resetEagleStreak = false,
+  tokensSpent?: Tokens,
 ): StepResult {
   const bountyDollars = hunkAcceptBountyDollars(state);
   const next = applyReviewedHunkState(
@@ -123,6 +133,7 @@ function finalizeReviewedHunk(
       viaLgtm: false,
       hadBug: updatedHunk.bug !== null,
       bountyDollars,
+      ...(tokensSpent !== undefined ? { tokensSpent } : {}),
     },
   ];
   const afterSq =
@@ -193,40 +204,84 @@ export function reviewMarkClean(state: GameState, hunkId: string): StepResult {
   return finalizeReviewedHunk(state, updatedHunk, xp(0), false, [], null, true);
 }
 
-function acceptMissedSkim(state: GameState, hunk: EditorHunk): StepResult {
+function acceptMissedSkim(state: GameState, hunk: EditorHunk, tokensSpent?: Tokens): StepResult {
   const missedHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
-  return finalizeReviewedHunk(state, missedHunk, xp(0), false, [], null, true);
+  return finalizeReviewedHunk(state, missedHunk, xp(0), false, [], null, true, tokensSpent);
 }
 
-/** Auto-scans a pending or reviewing hunk against effectiveSkimAccuracy using the review RNG stream. */
+function deductAiReviewTokens(state: GameState, cost: Tokens): GameState {
+  if (cost <= 0) return state;
+  return {
+    ...state,
+    currencies: {
+      ...state.currencies,
+      tokens: tokens(Math.max(0, state.currencies.tokens - cost)),
+    },
+  };
+}
+
+function resolveBuggySkim(
+  spent: GameState,
+  hunk: EditorHunk,
+  spentEventTokens?: Tokens,
+): StepResult {
+  const bug = hunk.bug;
+  if (bug === null || !canPlayerSpotBug(spent, bug.bugType)) {
+    return acceptMissedSkim(spent, hunk, spentEventTokens);
+  }
+  const roll = drawFrom(spent.rng, "review", (rng) => rng.nextChance(effectiveSkimAccuracy(spent)));
+  const withRng: GameState = { ...spent, rng: roll.rngState };
+  if (!roll.value) return acceptMissedSkim(withRng, hunk, spentEventTokens);
+
+  const xpEarned = effectiveReviewXp(withRng, "skim");
+  const fixedHunk: EditorHunk = {
+    ...hunk,
+    lines: fixHunkLine(hunk.lines, bug.lineIndex),
+    bug: null,
+    status: "fixed",
+    reviewedByPlayer: true,
+  };
+  const events: DomainEvent[] = [
+    { type: "BugCaught", hunkId: hunk.id, bugType: bug.bugType, source: "skim", xpEarned },
+  ];
+  return finalizeReviewedHunk(
+    withRng,
+    fixedHunk,
+    xpEarned,
+    true,
+    events,
+    bug.bugType,
+    false,
+    spentEventTokens,
+  );
+}
+
+/** Auto-scans a pending or reviewing hunk using AI Code Review (spends effectiveAiReviewTokenCost). */
 export function skimHunk(state: GameState, hunkId: string): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   if (hunk === undefined) return reject(state, "SkimHunk", "not_found");
   if (hunk.status !== "pending" && hunk.status !== "reviewing") {
     return reject(state, "SkimHunk", "invalid_stage");
   }
-  if (hunk.bug === null) {
-    const xpEarned = effectiveReviewXp(state, "clean");
-    const cleanHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
-    const events: DomainEvent[] = [{ type: "ReviewCompletedClean", hunkId, xpEarned }];
-    return finalizeReviewedHunk(state, cleanHunk, xpEarned, false, events, null);
+  const cost = effectiveAiReviewTokenCost(state);
+  if (state.currencies.tokens < cost) {
+    return reject(state, "SkimHunk", "insufficient_tokens");
   }
-  if (!canPlayerSpotBug(state, hunk.bug.bugType)) return acceptMissedSkim(state, hunk);
+  const spent = deductAiReviewTokens(state, cost);
+  const spentEventTokens = cost > 0 ? cost : undefined;
+  if (hunk.bug !== null) return resolveBuggySkim(spent, hunk, spentEventTokens);
 
-  const roll = drawFrom(state.rng, "review", (rng) => rng.nextChance(effectiveSkimAccuracy(state)));
-  const withRng: GameState = { ...state, rng: roll.rngState };
-  if (!roll.value) return acceptMissedSkim(withRng, hunk);
-
-  const xpEarned = effectiveReviewXp(withRng, "skim");
-  const fixedHunk: EditorHunk = {
-    ...hunk,
-    lines: fixHunkLine(hunk.lines, hunk.bug.lineIndex),
-    bug: null,
-    status: "fixed",
-    reviewedByPlayer: true,
-  };
-  const events: DomainEvent[] = [
-    { type: "BugCaught", hunkId, bugType: hunk.bug.bugType, source: "skim", xpEarned },
-  ];
-  return finalizeReviewedHunk(withRng, fixedHunk, xpEarned, true, events, hunk.bug.bugType);
+  const xpEarned = effectiveReviewXp(spent, "clean");
+  const cleanHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
+  const events: DomainEvent[] = [{ type: "ReviewCompletedClean", hunkId, xpEarned }];
+  return finalizeReviewedHunk(
+    spent,
+    cleanHunk,
+    xpEarned,
+    false,
+    events,
+    null,
+    false,
+    spentEventTokens,
+  );
 }

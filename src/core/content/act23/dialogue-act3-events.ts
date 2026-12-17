@@ -179,9 +179,9 @@ export const ACT3_EVENT_SQUAWK_LINES = [
     "sq-act3-banter-duck",
     "random",
     "theo",
-    "bought a rubber duck. it already caught two bugs.",
+    "Quill spent 4,000 ultrathink tokens deciding whether to use `const` or `let`.",
     { kind: "ambient_banter" },
-    { reactions: { "🦆": 4 } },
+    { reactions: { "🧠": 7 } },
   ),
   s3(
     "sq-act3-banter-kbcat",

@@ -39,9 +39,9 @@ export const ACT1_UPGRADE_COPY = {
     flavorLine: "Rate limits are now more of a suggestion.",
   },
   dnd_mode: {
-    name: "DND Mode",
-    effectText: "+{{effect}}s between Squawk banners",
-    flavorLine: "Status: 🎧 heads down. (Dana will DM anyway.)",
+    name: "Focus Filter",
+    effectText: "+{{effect}}% Flow fill, mutes bots",
+    flavorLine: "Status: 🎧 heads down. Bots muted. (Dana will DM anyway.)",
   },
   quill_chat: {
     name: "Quill Chat",

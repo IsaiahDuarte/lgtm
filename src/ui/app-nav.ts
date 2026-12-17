@@ -1,9 +1,9 @@
 /**
- * App navigation: the phone's chunky Rico's Haul–style bottom bar (`Next Upgrade` quick-buy ·
- * `Upgrades` · `Squawk`) and the side panel (`aside.side`). On phones the side panel is a full-height
- * view that replaces the Code workspace above the bar (tap its button again, ✕ or Esc go back); on
- * desktop (≥ 64rem) it is the calm right column with its own `Upgrades | Squawk` tabs and the bar
- * hides. Writes `data-view` / `data-side` on the layout root.
+ * App navigation across all three responsive shapes:
+ *  - Phone (< 64rem): Haul-style bottom bar (Quick-Buy · Upgrades · Squawk) + full-height side view.
+ *  - Medium desktop (64rem–79.99rem): right column with `Upgrades | Squawk` tabs.
+ *  - Wide desktop (≥ 80rem) when `desktopOps` is provided: 3-pane IDE workbench where Squawk is
+ *    reparented into `.ops-rail` below `.ops-card` and the right column stays permanently on Upgrades.
  */
 import type { SquawkChannelId } from "../core/squawk-types";
 import type { GameState } from "../core/state";
@@ -20,9 +20,10 @@ export type AppView = "code" | SideTab;
 export type SideTab = "upgrades" | "squawk";
 
 const DESKTOP_QUERY = "(min-width: 64rem)";
+const WIDE_QUERY = "(min-width: 80rem)";
 const TITLES: Readonly<Record<SideTab, string>> = { upgrades: "Upgrades", squawk: "Squawk" };
 
-/** Panels the nav switches between (owned and updated by the composition root). */
+/** Panels the nav coordinates (owned and updated by the composition root). */
 export interface AppNavPanels {
   readonly layout: HTMLElement;
   readonly workspace: HTMLElement;
@@ -30,13 +31,16 @@ export interface AppNavPanels {
   readonly squawk: HTMLElement;
   /** The Next Upgrade quick-buy button, mounted first in the phone bar. */
   readonly quickBuy: HTMLElement;
-  /** Called whenever Squawk becomes visible, so its open channel is marked read. */
+  /** Called whenever Squawk becomes visible or is targeted by an alert. */
   readonly onSquawkShown: (channelId?: SquawkChannelId) => void;
+  /** Optional desktop left-rail Ops card; enables 3-pane workbench at ≥ 80rem when mounted. */
+  readonly desktopOps?: HTMLElement;
 }
 
-/** Nav view: `element` is the side panel; mount `bottomNav` after it in the layout. */
+/** Nav view: `element` is the right side panel; mount `opsRail` (if non-null) and `bottomNav` in `.layout`. */
 export interface AppNavView extends UiView {
   readonly bottomNav: HTMLElement;
+  readonly opsRail: HTMLElement | null;
   show(view: AppView): void;
   openSquawk(channelId: SquawkChannelId): void;
 }
@@ -78,18 +82,16 @@ function buildPane(className: string, title: string, body: HTMLElement): HTMLDiv
   return pane;
 }
 
-function isDesktop(): boolean {
-  return window.matchMedia(DESKTOP_QUERY).matches;
-}
-
 class AppNavController {
   readonly side = el("aside", "side");
   readonly bottomNav = el("nav", "tabs app-bar");
+  readonly opsRail: HTMLElement | null;
   private readonly navTabs: Readonly<Record<SideTab, NavTab>>;
   private readonly sideTabs: Readonly<Record<SideTab, NavTab>>;
   private readonly title = el("h2", "side-title");
   private readonly panes: Readonly<Record<SideTab, HTMLDivElement>>;
   private readonly desktopMedia = window.matchMedia(DESKTOP_QUERY);
+  private readonly wideMedia = window.matchMedia(WIDE_QUERY);
   private view: AppView = "code";
   private sideTab: SideTab = "upgrades";
   private readonly onMediaChange = (): void => {
@@ -109,25 +111,40 @@ class AppNavController {
       upgrades: buildPane("pane-upgrades", "Upgrades", panels.upgrades),
       squawk: buildPane("pane-squawk", "Squawk", panels.squawk),
     };
+    this.opsRail = panels.desktopOps ? this.buildOpsRail(panels.desktopOps) : null;
     this.buildChrome();
     this.sync();
     this.desktopMedia.addEventListener("change", this.onMediaChange);
+    this.wideMedia.addEventListener("change", this.onMediaChange);
     document.addEventListener("keydown", this.onKeyDown);
   }
 
+  private isThreePane(): boolean {
+    return this.opsRail !== null && this.wideMedia.matches;
+  }
+
+  private buildOpsRail(desktopOps: HTMLElement): HTMLElement {
+    const rail = el("aside", "ops-rail");
+    rail.setAttribute("aria-label", "Operations and Squawk");
+    rail.append(desktopOps);
+    return rail;
+  }
+
   show(view: AppView, channelId?: SquawkChannelId): void {
+    if (view === "squawk" && this.isThreePane()) {
+      this.panels.onSquawkShown(channelId);
+      return;
+    }
     const previous = this.view;
     this.view = view;
     if (view !== "code") this.sideTab = view;
     this.sync();
     if (view === "squawk") this.panels.onSquawkShown(channelId);
-    // Back on Code: keep keyboard focus on the bar button that opened the view.
-    if (view === "code" && previous !== "code" && !isDesktop()) {
+    if (view === "code" && previous !== "code" && !this.desktopMedia.matches) {
       this.navTabs[previous].button.focus();
     }
   }
 
-  /** Bar button: opens its view, or (tapped again) returns to Code. */
   private toggle(view: SideTab): void {
     this.show(this.view === view ? "code" : view);
   }
@@ -152,7 +169,9 @@ class AppNavController {
   destroy(): void {
     this.panels.workspace.inert = false;
     this.desktopMedia.removeEventListener("change", this.onMediaChange);
+    this.wideMedia.removeEventListener("change", this.onMediaChange);
     document.removeEventListener("keydown", this.onKeyDown);
+    this.opsRail?.remove();
     this.side.remove();
     this.bottomNav.remove();
   }
@@ -190,8 +209,24 @@ class AppNavController {
     this.side.append(head, this.panes.upgrades, this.panes.squawk);
   }
 
+  private syncSquawkHost(threePane: boolean): void {
+    if (threePane && this.opsRail !== null) {
+      if (this.panels.squawk.parentElement !== this.opsRail) {
+        this.opsRail.append(this.panels.squawk);
+      }
+      this.sideTab = "upgrades";
+      return;
+    }
+    if (this.panels.squawk.parentElement !== this.panes.squawk) {
+      this.panes.squawk.append(this.panels.squawk);
+    }
+  }
+
   private sync(): void {
     const { layout, workspace } = this.panels;
+    const threePane = this.isThreePane();
+    this.syncSquawkHost(threePane);
+    writeAttr(layout, "data-workbench", threePane ? "3pane" : null);
     writeAttr(layout, "data-view", this.view);
     writeAttr(layout, "data-side", this.sideTab);
     writeText(this.title, TITLES[this.sideTab]);
@@ -203,25 +238,25 @@ class AppNavController {
       writeAttr(this.sideTabs[tab].button, "aria-pressed", String(isOn));
       writeAttr(this.panes[tab], "data-open", isOn ? "true" : null);
     }
-    const coversWorkspace = this.view !== "code" && !isDesktop();
+    const coversWorkspace = this.view !== "code" && !this.desktopMedia.matches;
     if (workspace.inert !== coversWorkspace) workspace.inert = coversWorkspace;
   }
 
-  /** Esc on a phone side view returns to Code (dialogs handle their own Esc first). */
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || this.view === "code" || isDesktop()) return;
+    if (event.key !== "Escape" || this.view === "code" || this.desktopMedia.matches) return;
     if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
     event.preventDefault();
     this.show("code");
   };
 }
 
-/** Creates the bottom nav + side panel; the composition root mounts both inside `.layout`. */
+/** Creates the bottom nav, right side panel, and optional wide-desktop left ops rail. */
 export function createAppNav(panels: AppNavPanels): AppNavView {
   const controller = new AppNavController(panels);
   return {
     element: controller.side,
     bottomNav: controller.bottomNav,
+    opsRail: controller.opsRail,
     show: (view) => {
       controller.show(view);
     },

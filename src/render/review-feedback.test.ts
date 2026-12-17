@@ -52,7 +52,7 @@ function note(events: readonly DomainEvent[]) {
 }
 
 describe("statusNoteForEvents: every review outcome is spelled out", () => {
-  it("celebrates Eagle Eye taps and review-scan catches", () => {
+  it("celebrates Eagle Eye taps and AI Review scan catches", () => {
     const tap: DomainEvent = {
       type: "BugCaught",
       hunkId: "h1",
@@ -66,12 +66,12 @@ describe("statusNoteForEvents: every review outcome is spelled out", () => {
       durationMs: REVIEW_NOTE_MS,
     });
     expect(note([{ ...tap, source: "skim", xpEarned: xp(8) }])?.text).toBe(
-      "Review fixed Off-by-one · +8 XP",
+      "AI Review fixed Off-by-one · +8 XP",
     );
     expect(note([{ ...tap, source: "queue" }])).toBeNull();
   });
 
-  it("confirms clean code and warns when a scan missed a bug", () => {
+  it("confirms clean code and warns when AI Review missed a bug", () => {
     expect(note([{ type: "ReviewCompletedClean", hunkId: "h1", xpEarned: xp(4) }])).toMatchObject({
       text: "Code clean · +4 XP",
       tone: "ok",
@@ -84,7 +84,7 @@ describe("statusNoteForEvents: every review outcome is spelled out", () => {
       bountyDollars: dollars(1),
     };
     expect(note([accepted])).toMatchObject({
-      text: "Scan missed a bug — may bounce in CI",
+      text: "AI Review missed a bug — may bounce in CI",
       tone: "warn",
     });
     expect(note([{ ...accepted, viaLgtm: true }])).toBeNull();
@@ -93,7 +93,7 @@ describe("statusNoteForEvents: every review outcome is spelled out", () => {
 
   it("answers a tapped clean line with its real line number, never silence", () => {
     expect(note([{ type: "ReviewLineMiss", hunkId: "h1", lineIndex: 1 }])).toEqual({
-      text: "Line 13 looks fine — tap another line or press Review",
+      text: "Line 13 looks fine — tap another line or press AI Review",
       tone: "info",
       durationMs: REVIEW_NOTE_MS,
     });

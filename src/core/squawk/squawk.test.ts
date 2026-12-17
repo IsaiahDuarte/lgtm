@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { CORE_TUNING } from "../content/events";
 import type { SquawkLineDef } from "../content/schemas";
 import { createInitialState } from "../state";
 import { step } from "../step";
 import { seconds, tokens } from "../units";
 import { triggerSquawk } from "./squawk";
 
-const CALM_TEST_LINES: readonly SquawkLineDef[] = [
+const TEST_POOL_LINES: readonly SquawkLineDef[] = [
   {
     id: "sq-calm-ping",
     act: 1,
@@ -16,64 +17,109 @@ const CALM_TEST_LINES: readonly SquawkLineDef[] = [
     priority: "normal",
     trigger: { kind: "ambient_banter" },
   },
+  {
+    id: "sq-urgent-ping",
+    act: 1,
+    channelId: "incidents",
+    sender: "pagerbell",
+    maskedText: "Prod is on fire!",
+    isBannerWorthy: true,
+    priority: "urgent",
+    trigger: { kind: "incident_start", scripted: false },
+  },
+  {
+    id: "sq-pool-priya",
+    act: 1,
+    channelId: "deploys",
+    sender: "priya",
+    maskedText: "clean deploy.",
+    isBannerWorthy: false,
+    priority: "normal",
+    trigger: { kind: "deploy_clean" },
+  },
+  {
+    id: "sq-pool-bot",
+    act: 1,
+    channelId: "deploys",
+    sender: "deploy-bot",
+    maskedText: "deployed v1.",
+    isBannerWorthy: false,
+    priority: "normal",
+    trigger: { kind: "deploy_clean" },
+  },
+  {
+    id: "sq-pool-dana",
+    act: 1,
+    channelId: "deploys",
+    sender: "dana",
+    maskedText: "shipped!",
+    isBannerWorthy: false,
+    priority: "normal",
+    trigger: { kind: "deploy_clean" },
+  },
 ];
 
-describe("Squawk messaging, banners, cooldowns, and DM decisions", () => {
-  it("posts ordered game_start beat on first Tick and respects calm banner cooldown", () => {
+describe("Squawk messaging, banners, MarkAllRead, no-repeat, roster filter, and ambient cadence", () => {
+  it("posts ordered game_start beat without leaking normal banners into activeBanners", () => {
     const base = createInitialState(1);
     const firstTick = step(base, { type: "Tick", dt: seconds(1) });
     expect(
       firstTick.events.some((e) => e.type === "SquawkMessagePosted" && e.channelId === "dm:dana"),
     ).toBe(true);
-    expect(firstTick.events.some((e) => e.type === "SquawkBannerShown")).toBe(true);
     expect(firstTick.state.squawk.channels["dm:dana"]?.unreadCount).toBe(1);
-    expect(firstTick.state.squawk.activeBanners).toHaveLength(1);
+    // Normal-priority banners are no longer pushed into activeBanners (fixes state leak)
+    expect(firstTick.state.squawk.activeBanners).toHaveLength(0);
+    expect(firstTick.events.some((e) => e.type === "SquawkBannerShown")).toBe(false);
 
-    // Second calm banner within cooldown posts message but suppresses banner
-    const suppressed = triggerSquawk(
+    // Urgent banners still attach cleanly and emit SquawkBannerShown
+    const urgent = triggerSquawk(
       firstTick.state,
-      { kind: "ambient_banter" },
+      { kind: "incident_start", scripted: false },
       undefined,
-      CALM_TEST_LINES,
+      TEST_POOL_LINES,
     );
-    expect(suppressed.events.some((e) => e.type === "SquawkMessagePosted")).toBe(true);
-    expect(suppressed.events.some((e) => e.type === "SquawkBannerShown")).toBe(false);
+    expect(urgent.state.squawk.activeBanners).toHaveLength(1);
+    expect(urgent.events.some((e) => e.type === "SquawkBannerShown")).toBe(true);
 
-    // After calm cooldown passes, banner shows again
-    const later = {
-      ...suppressed.state,
-      clock: { ...suppressed.state.clock, elapsedSec: seconds(40) },
-    };
-    const allowed = triggerSquawk(later, { kind: "ambient_banter" }, undefined, CALM_TEST_LINES);
-    expect(allowed.events.some((e) => e.type === "SquawkBannerShown")).toBe(true);
-
-    // During Flow State, calm banners are muted
-    const inFlow = { ...later, flow: { ...later.flow, activeRemainingSec: seconds(8) } };
-    const muted = triggerSquawk(inFlow, { kind: "ambient_banter" }, undefined, CALM_TEST_LINES);
-    expect(muted.events.some((e) => e.type === "SquawkBannerShown")).toBe(false);
+    const bannerId = urgent.state.squawk.activeBanners[0]?.id ?? "";
+    const dismissed = step(urgent.state, { type: "SquawkDismissBanner", bannerId });
+    expect(dismissed.state.squawk.activeBanners).toHaveLength(0);
+    expect(
+      step(dismissed.state, { type: "SquawkDismissBanner", bannerId: "nope" }).events[0],
+    ).toEqual({
+      type: "CommandRejected",
+      commandType: "SquawkDismissBanner",
+      reason: "not_found",
+    });
   });
 
-  it("handles SquawkMarkChannelRead, SquawkDismissBanner, and SquawkAnswerDm cleanly", () => {
+  it("handles SquawkMarkChannelRead, SquawkMarkAllRead, and SquawkAnswerDm cleanly", () => {
     const base = createInitialState(2);
     const first = step(base, { type: "Tick", dt: seconds(1) });
-    const bannerId = first.state.squawk.activeBanners[0]?.id ?? "";
+    expect(first.state.squawk.channels["dm:dana"]?.unreadCount).toBe(1);
+    expect(first.state.squawk.channels.general?.unreadCount).toBe(1);
+    expect(first.state.squawk.channels["dm:priya"]?.unreadCount).toBe(1);
 
-    const read = step(first.state, { type: "SquawkMarkChannelRead", channelId: "dm:dana" });
-    expect(read.state.squawk.channels["dm:dana"]?.unreadCount).toBe(0);
-    expect(read.state.squawk.channels["dm:dana"]?.mentionCount).toBe(0);
+    const readOne = step(first.state, { type: "SquawkMarkChannelRead", channelId: "dm:dana" });
+    expect(readOne.state.squawk.channels["dm:dana"]?.unreadCount).toBe(0);
+    expect(readOne.state.squawk.channels.general?.unreadCount).toBe(1);
 
-    const dismissed = step(read.state, { type: "SquawkDismissBanner", bannerId });
-    expect(dismissed.state.squawk.activeBanners).toHaveLength(0);
+    const readAll = step(readOne.state, { type: "SquawkMarkAllRead" });
+    expect(readAll.state.squawk.channels.general?.unreadCount).toBe(0);
+    expect(readAll.state.squawk.channels["dm:priya"]?.unreadCount).toBe(0);
+    expect(readAll.state.squawk.channels["dm:priya"]?.mentionCount).toBe(0);
+    // Idempotent when already read
+    expect(step(readAll.state, { type: "SquawkMarkAllRead" }).state).toBe(readAll.state);
 
     expect(
-      step(dismissed.state, { type: "SquawkAnswerDm", decisionId: "missing", accept: true })
+      step(readAll.state, { type: "SquawkAnswerDm", decisionId: "missing", accept: true })
         .events[0],
     ).toEqual({ type: "CommandRejected", commandType: "SquawkAnswerDm", reason: "not_found" });
 
     const withReviewDm = {
-      ...dismissed.state,
+      ...readAll.state,
       squawk: {
-        ...dismissed.state.squawk,
+        ...readAll.state.squawk,
         pendingDmDecision: {
           id: "dm-1",
           kind: "review_request" as const,
@@ -96,10 +142,10 @@ describe("Squawk messaging, banners, cooldowns, and DM decisions", () => {
     expect(acceptedReview.state.currencies.xp).toBeGreaterThan(0);
 
     const withSkipDm = {
-      ...dismissed.state,
-      currencies: { ...dismissed.state.currencies, tokens: tokens(2) },
+      ...readAll.state,
+      currencies: { ...readAll.state.currencies, tokens: tokens(2) },
       squawk: {
-        ...dismissed.state.squawk,
+        ...readAll.state.squawk,
         pendingDmDecision: {
           id: "dm-2",
           kind: "skip_tests" as const,
@@ -120,9 +166,9 @@ describe("Squawk messaging, banners, cooldowns, and DM decisions", () => {
     expect(acceptedSkip.state.prod.coverageDebt).toBeGreaterThan(0);
 
     const withDemoDm = {
-      ...dismissed.state,
+      ...readAll.state,
       squawk: {
-        ...dismissed.state.squawk,
+        ...readAll.state.squawk,
         pendingDmDecision: {
           id: "dm-3",
           kind: "eod_demo" as const,
@@ -134,6 +180,12 @@ describe("Squawk messaging, banners, cooldowns, and DM decisions", () => {
         },
       },
     };
+    const acceptedDemo = step(withDemoDm, {
+      type: "SquawkAnswerDm",
+      decisionId: "dm-3",
+      accept: true,
+    });
+    expect(acceptedDemo.state.currencies.xp).toBe(CORE_TUNING.review.ticketShipBaseXp);
     const declined = step(withDemoDm, {
       type: "SquawkAnswerDm",
       decisionId: "dm-3",
@@ -143,123 +195,86 @@ describe("Squawk messaging, banners, cooldowns, and DM decisions", () => {
     expect(declined.state.currencies.xp).toBe(0);
   });
 
-  it("supports ordered multi-line beats, urgent banner bypass, pool draws, and DM decision lines", () => {
-    const customLines: readonly SquawkLineDef[] = [
-      {
-        id: "sq-beat-2",
-        act: 1,
-        channelId: "eng",
-        sender: "priya",
-        maskedText: "Second line",
-        isBannerWorthy: false,
-        priority: "normal",
-        trigger: { kind: "first_ship" },
-        beatId: "beat-ship",
-        order: 2,
-      },
-      {
-        id: "sq-beat-1",
-        act: 1,
-        channelId: "eng",
-        sender: "dana",
-        maskedText: "First line",
-        isBannerWorthy: true,
-        priority: "urgent",
-        trigger: { kind: "first_ship" },
-        beatId: "beat-ship",
-        order: 1,
-      },
-      {
-        id: "sq-pool-a",
-        act: 1,
-        channelId: "deploys",
-        sender: "deploy-bot",
-        maskedText: "Deployed {{ticketTitle}}",
-        vars: ["ticketTitle"],
-        isBannerWorthy: false,
-        priority: "normal",
-        trigger: { kind: "deploy_clean" },
-      },
-      {
-        id: "sq-pool-b",
-        act: 1,
-        channelId: "deploys",
-        sender: "deploy-bot",
-        maskedText: "Shipped {{ticketTitle}}",
-        vars: ["ticketTitle"],
-        isBannerWorthy: false,
-        priority: "normal",
-        trigger: { kind: "deploy_clean" },
-      },
-      {
-        id: "sq-dm-dec",
-        act: 1,
-        channelId: "dm:marcus",
-        sender: "marcus",
-        maskedText: "Ship by EOD?",
-        isBannerWorthy: true,
-        priority: "normal",
-        trigger: { kind: "dm_decision", decisionKind: "eod_demo" },
-        decision: { kind: "eod_demo", acceptLabel: "Yes", declineLabel: "No" },
-      },
-    ];
+  it("avoids repeating pool lines until exhausted and filters out ooo / laid_off senders", () => {
+    let state = createInitialState(7);
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const res = triggerSquawk(state, { kind: "deploy_clean" }, undefined, TEST_POOL_LINES);
+      state = res.state;
+      const msgs = state.squawk.channels.deploys?.messages ?? [];
+      seen.push(msgs[msgs.length - 1]?.lineId ?? "");
+    }
+    expect(new Set(seen).size).toBe(3);
+    expect(state.squawk.recentLineIds).toHaveLength(3);
 
-    const base = createInitialState(5);
-    const beatRes = triggerSquawk(base, { kind: "first_ship" }, undefined, customLines);
-    const engMsgs = beatRes.state.squawk.channels.eng?.messages ?? [];
-    expect(engMsgs.map((m) => m.lineId)).toEqual(["sq-beat-1", "sq-beat-2"]);
-    expect(beatRes.events.some((e) => e.type === "SquawkBannerShown")).toBe(true);
-    expect(
-      triggerSquawk(beatRes.state, { kind: "first_ship" }, undefined, customLines).events,
-    ).toEqual([]);
+    // Next draw wraps around cleanly once all 3 have been shown
+    const fourth = triggerSquawk(state, { kind: "deploy_clean" }, undefined, TEST_POOL_LINES);
+    expect(fourth.state.squawk.channels.deploys?.messages).toHaveLength(4);
 
-    const poolRes = triggerSquawk(
-      beatRes.state,
-      { kind: "deploy_clean" },
-      { ticketTitle: "Blue button" },
-      customLines,
-    );
-    expect(poolRes.state.squawk.channels.deploys?.messages).toHaveLength(1);
-
-    const dmRes = triggerSquawk(
-      poolRes.state,
-      { kind: "dm_decision", decisionKind: "eod_demo" },
-      undefined,
-      customLines,
-    );
-    const dmId = dmRes.state.squawk.pendingDmDecision?.id ?? "";
-    expect(dmId.length).toBeGreaterThan(0);
-    const answered = step(dmRes.state, { type: "SquawkAnswerDm", decisionId: dmId, accept: true });
-    expect(answered.state.currencies.xp).toBeGreaterThan(0);
-
-    expect(
-      step(answered.state, { type: "SquawkMarkChannelRead", channelId: "general" }).state,
-    ).toBe(answered.state);
-    expect(
-      step(answered.state, { type: "SquawkDismissBanner", bannerId: "nope" }).events[0],
-    ).toEqual({
-      type: "CommandRejected",
-      commandType: "SquawkDismissBanner",
-      reason: "not_found",
-    });
-
-    const withOffer = {
-      ...answered.state,
+    // Mark priya ooo and deploy-bot laid_off -> only dana can post
+    const filteredBase = {
+      ...createInitialState(8),
       squawk: {
-        ...answered.state.squawk,
-        pendingDmDecision: {
-          id: "dm-offer",
-          kind: "job_offer" as const,
-          sender: "priya" as const,
-          lineId: "sq-offer",
-          acceptLabel: "Accept",
-          declineLabel: "Stay",
-          createdAtSec: seconds(5),
+        ...createInitialState(8).squawk,
+        roster: {
+          ...createInitialState(8).squawk.roster,
+          priya: "ooo" as const,
+          "deploy-bot": "laid_off" as const,
         },
       },
     };
-    expect(
-      step(withOffer, { type: "SquawkAnswerDm", decisionId: "dm-offer", accept: true }).events,
-    ).toEqual([{ type: "SquawkDmAnswered", decisionId: "dm-offer", accepted: true }]);
+    for (let i = 0; i < 4; i += 1) {
+      const res = triggerSquawk(filteredBase, { kind: "deploy_clean" }, undefined, TEST_POOL_LINES);
+      const msg = res.state.squawk.channels.deploys?.messages[0];
+      expect(msg?.sender).toBe("dana");
+    }
+  });
+
+  it("wires calm ambient_banter and dm_decision ticks and mutes bots with Focus Filter", () => {
+    const activeBase = {
+      ...createInitialState(9),
+      clock: {
+        ...createInitialState(9).clock,
+        elapsedSec: seconds(CORE_TUNING.squawk.ambientBanterCooldownSec + 1),
+      },
+      stats: { ...createInitialState(9).stats, hunksAccepted: 2, careerTicketsShipped: 0 },
+    };
+    const banterTick = step(activeBase, { type: "Tick", dt: seconds(1) });
+    expect(banterTick.state.squawk.lastAmbientBanterAtSec).not.toBeNull();
+    expect(banterTick.state.squawk.recentLineIds.length).toBeGreaterThan(0);
+
+    // Focus Filter (dnd_mode) mutes bot senders on ambient_banter
+    const botOnly: readonly SquawkLineDef[] = [
+      {
+        id: "sq-bot-noise",
+        act: 1,
+        channelId: "deploys",
+        sender: "deploy-bot",
+        maskedText: "bot noise",
+        isBannerWorthy: false,
+        priority: "normal",
+        trigger: { kind: "ambient_banter" },
+      },
+    ];
+    const withFocus = {
+      ...activeBase,
+      upgrades: { ...activeBase.upgrades, tools: { dnd_mode: 1 } },
+    };
+    expect(triggerSquawk(withFocus, { kind: "ambient_banter" }, undefined, botOnly).events).toEqual(
+      [],
+    );
+
+    // Past first ship + dmDecisionCooldownSec -> fires calm dm_decision
+    const dmReady = {
+      ...banterTick.state,
+      clock: {
+        ...banterTick.state.clock,
+        elapsedSec: seconds(CORE_TUNING.squawk.dmDecisionCooldownSec + 5),
+      },
+      stats: { ...banterTick.state.stats, careerTicketsShipped: 1 },
+    };
+    const dmTick = step(dmReady, { type: "Tick", dt: seconds(1) });
+    expect(dmTick.state.squawk.pendingDmDecision).not.toBeNull();
+    expect(dmTick.state.squawk.lastDmDecisionAtSec).not.toBeNull();
   });
 });

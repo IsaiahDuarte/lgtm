@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorHunk, HunkStatus } from "../core/domain-types";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
-import { ratio, seconds } from "../core/units";
+import { ratio, seconds, tokens } from "../core/units";
 import {
   buildReviewSecondary,
+  canAffordAiReview,
   isScannable,
   lgtmSub,
   reviewSpoken,
@@ -36,32 +37,68 @@ function withSkills(skills: Readonly<Record<string, number>>): GameState {
   return { ...base, upgrades: { ...base.upgrades, skills } };
 }
 
-describe("Review copy: benefit, duration and catch chance up front", () => {
-  it("names the live scan time and catch % at second 0", () => {
-    expect(reviewSub(base)).toBe("1.0s · +XP · 60%");
-    expect(reviewSpoken(base)).toBe("1.0s scan, +XP, 60% catch chance");
+describe("AI Review copy: token cost, duration and catch chance up front", () => {
+  it("names the live token cost, scan time and catch % at second 0", () => {
+    expect(reviewSub(base)).toBe("-1 ◆ · 1.0s · 60%");
+    expect(reviewSpoken(base)).toBe("Costs 1 token, 1.0s scan, 60% catch chance");
     expect(scanDurationMs(base)).toBe(1000);
     expect(lgtmSub(base)).toBe("+$1 · Instant");
+    expect(canAffordAiReview(base)).toBe(true);
+  });
+
+  it("shows Free during active Golden Prompt and disables cleanly when out of tokens", () => {
+    const golden: GameState = {
+      ...base,
+      events: {
+        ...base.events,
+        activeEvent: {
+          kind: "golden_prompt",
+          id: "gp-1",
+          phase: "active",
+          remainingSec: seconds(8),
+          durationSec: seconds(10),
+          speedMultiplier: 5,
+        },
+      },
+    };
+    expect(reviewSub(golden)).toBe("Free · 1.0s · 60%");
+    expect(reviewSpoken(golden)).toBe("Free, 1.0s scan, 60% catch chance");
+    expect(buildReviewSecondary(golden, hunk("pending"), null)?.disabled).toBe(false);
+
+    const broke: GameState = {
+      ...base,
+      currencies: { ...base.currencies, tokens: tokens(0) },
+    };
+    expect(canAffordAiReview(broke)).toBe(false);
+    expect(reviewSub(broke)).toBe("Need 1 ◆ · tap line free");
+    expect(reviewSpoken(broke)).toBe("Need 1 token. Tap a buggy line for free.");
+    const disabled = buildReviewSecondary(broke, hunk("pending"), null);
+    expect(disabled?.disabled).toBe(true);
+    expect(disabled?.sub).toBe("Need 1 ◆ · tap line free");
   });
 
   it("gets faster with Speed Reading and sharper with Sharp Skim", () => {
     const fast = withSkills({ review_speed: 2 });
     expect(scanDurationMs(fast)).toBeLessThan(1000);
-    expect(reviewSub(fast)).toMatch(/^0\.\ds · /);
+    expect(reviewSub(fast)).toMatch(/^-1 ◆ · 0\.\ds · /);
     expect(reviewSub(withSkills({ skim_accuracy: 3 }))).not.toMatch(/ 60%$/);
   });
 });
 
 describe("buildReviewSecondary", () => {
-  it("offers Review on pending, Scan on a legacy reviewing hunk, nothing without a hunk", () => {
+  it("offers AI Review on pending, Scan on a legacy reviewing hunk, nothing without a hunk", () => {
     expect(buildReviewSecondary(base, undefined, null)).toBeNull();
-    expect(buildReviewSecondary(base, hunk("pending"), null)?.label).toBe("Review");
+    expect(buildReviewSecondary(base, hunk("pending"), null)?.label).toBe("AI Review");
     expect(buildReviewSecondary(base, hunk("reviewing"), null)?.label).toBe("Scan");
   });
 
   it("shows Scanning… with progress only for the hunk being scanned", () => {
     const scanning = buildReviewSecondary(base, hunk("pending"), { hunkId: "h1", progress: 0.5 });
-    expect(scanning).toMatchObject({ label: "Scanning…", sub: "Reading for bugs · 50%" });
+    expect(scanning).toMatchObject({
+      label: "Scanning…",
+      sub: "Reading for bugs · 50%",
+      disabled: false,
+    });
     expect(scanning?.ariaLabel).toMatch(/Press LGTM to skip/);
     const other = buildReviewSecondary(base, hunk("pending"), { hunkId: "h0", progress: 0.5 });
     expect(other?.progress).toBeNull();

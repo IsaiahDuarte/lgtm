@@ -30,6 +30,8 @@ describe("sw-manifest-plugin and csp-plugin", () => {
     expect(transformed).toContain(
       `<meta http-equiv="Content-Security-Policy" content="${STRICT_CSP}" />`,
     );
+    expect(STRICT_CSP).toContain("connect-src 'self' https://lgtm-api.onlyadmins.net");
+    expect(STRICT_CSP).toContain("form-action 'none'");
     expect(() => injectCspIntoHtml("<head></head>")).toThrow(
       "index.html is missing required marker",
     );

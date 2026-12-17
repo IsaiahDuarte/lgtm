@@ -44,6 +44,8 @@ export interface SettingsCallbacks extends SaveSlotCallbacks {
   readonly onSfxVolumeChange: (volume: number) => void;
   readonly onHapticsChange: (enabled: boolean) => void;
   readonly onExportPlaytestLog: () => void;
+  readonly onOpenHelp?: ((opener: HTMLElement | null) => void) | undefined;
+  readonly onReplayTutorial?: (() => void) | undefined;
 }
 
 /** Settings modal lifecycle view. */
@@ -176,6 +178,23 @@ class SettingsController {
     this.dialog.remove();
   }
 
+  private buildHelpSection(): HTMLElement {
+    const helpRow = el("div", "settings-help-row");
+    const howToPlayBtn = button("btn", "How to Play");
+    howToPlayBtn.addEventListener("click", () => {
+      const returnFocus = this.opener;
+      this.close();
+      this.callbacks.onOpenHelp?.(returnFocus);
+    });
+    const replayTipsBtn = button("btn", "Replay guided tips");
+    replayTipsBtn.addEventListener("click", () => {
+      this.close();
+      this.callbacks.onReplayTutorial?.();
+    });
+    helpRow.append(howToPlayBtn, replayTipsBtn);
+    return buildSection("Help", helpRow);
+  }
+
   private mountBody(titleId: string): void {
     const head = el("header", "modal-head");
     const title = el("h2", "modal-title", "Settings");
@@ -203,6 +222,7 @@ class SettingsController {
         c.easyMode.row,
       ),
       buildSection("Audio & haptics", c.keyboardVol.row, c.sfxVol.row, c.haptics.row),
+      this.buildHelpSection(),
       buildSection("Save slots", this.slots.element),
       buildSection("Diagnostics", exportLogBtn, this.status),
     );

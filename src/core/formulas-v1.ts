@@ -13,8 +13,8 @@ import {
 } from "./formulas";
 import { DAY_DURATION_SEC } from "./state";
 import type { GameState } from "./state";
-import { arr, ratio, seconds, users, xp } from "./units";
-import type { Arr, Ratio, Seconds, Users, Xp } from "./units";
+import { arr, ratio, seconds, tokens, users, xp } from "./units";
+import type { Arr, Ratio, Seconds, Tokens, Users, Xp } from "./units";
 
 const SECONDS_PER_MINUTE = 60;
 
@@ -193,4 +193,13 @@ export function effectiveSkimDurationSec(state: GameState): Seconds {
   const speedMult = 1 + sumUpgradeEffect(state, "review_speed_pct");
   const raw = CORE_TUNING.review.baseSkimDurationSec / speedMult;
   return seconds(Math.max(CORE_TUNING.review.minSkimDurationSec, raw));
+}
+
+/** Effective token cost for AI Code Review (SkimHunk); 0 during active Golden Prompt. */
+export function effectiveAiReviewTokenCost(state: GameState): Tokens {
+  const active = state.events.activeEvent;
+  if (active?.kind === "golden_prompt" && active.phase === "active") {
+    return tokens(0);
+  }
+  return CORE_TUNING.review.aiReviewTokenCost;
 }

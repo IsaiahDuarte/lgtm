@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CORE_TUNING } from "../content/events";
+import { ACT1_MODELS } from "../content/models";
 import { ACT1_TICKETS } from "../content/tickets";
 import { createInitialState } from "../state";
 import type { GameState } from "../state";
@@ -13,7 +14,9 @@ describe("editor prompt, streaming, accept, and commit loop", () => {
     const firstTicketId = initial.sprint.activeTicketId;
     const prompted = step(initial, { type: "Prompt" });
     expect(prompted.events.some((e) => e.type === "HunkStreamed")).toBe(true);
-    expect(prompted.state.currencies.tokens).toBe(initial.currencies.tokens - 1);
+    expect(prompted.state.currencies.tokens).toBe(
+      initial.currencies.tokens - ACT1_MODELS[0].tokenCost,
+    );
 
     const hunk = prompted.state.editor.hunks[0];
     expect(hunk?.status).toBe("streaming");
@@ -129,7 +132,7 @@ describe("editor prompt, streaming, accept, and commit loop", () => {
     let state: GameState = {
       ...createInitialState(50),
       sprint: { ...createInitialState(50).sprint, hunksRequiredForTicket: hunkCount(6) },
-      currencies: { ...createInitialState(50).currencies, tokens: tokens(1) },
+      currencies: { ...createInitialState(50).currencies, tokens: ACT1_MODELS[0].tokenCost },
       reviewQueue: [
         {
           id: "q-1",
@@ -149,7 +152,7 @@ describe("editor prompt, streaming, accept, and commit loop", () => {
 
     state = {
       ...firstExhaust.state,
-      currencies: { ...firstExhaust.state.currencies, tokens: tokens(1) },
+      currencies: { ...firstExhaust.state.currencies, tokens: ACT1_MODELS[0].tokenCost },
     };
     const secondExhaust = step(state, { type: "Prompt" });
     expect(secondExhaust.events.some((e) => e.type === "SquawkMessagePosted")).toBe(false);

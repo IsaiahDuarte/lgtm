@@ -136,10 +136,19 @@ function completeEnding(state: GameState, endingId: GameEndingId): StepResult {
     endlessActive: state.ending?.endlessActive ?? false,
     reachedAtSec: state.clock.elapsedSec,
   };
-  const withEnding: GameState = { ...state, ending };
-  const events: DomainEvent[] = [{ type: "EndingReached", endingId }];
+  const stats =
+    state.stats.v1ClearSec === null
+      ? {
+          ...state.stats,
+          v1ClearSec: state.clock.elapsedSec,
+          v1Incidents: state.stats.incidentsSurvived,
+          v1BugsShipped: state.stats.bugsShipped,
+          v1EndingId: endingId,
+        }
+      : state.stats;
+  const withEnding: GameState = { ...state, ending, stats };
   const epilogue = mergeResult(
-    events,
+    [{ type: "EndingReached", endingId }],
     triggerSquawk(withEnding, { kind: "ending_beat", endingId }),
   );
   return mergeResult(epilogue.events, triggerSquawk(epilogue.state, { kind: "v2_hook" }));
