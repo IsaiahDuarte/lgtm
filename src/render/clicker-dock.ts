@@ -1,8 +1,9 @@
 /**
  * The single-spot Clicker Dock (`div.dock`): one big primary button that Space always presses
- * (Prompt Code → LGTM → Commit & Open PR → Merge PR …), the Review / Auto-scan secondary right beside
- * it, an optional calm offer chip above, and floating `+$` / `+XP` pops on every paid click.
- * Hold the primary to keep prompting. Guarded writes only; an idle update performs zero DOM work.
+ * (Prompt Code → LGTM → Commit & Open PR → Merge PR …), the 1-step `Review` secondary right beside it
+ * (R runs a real timed scan, then dispatches `SkimHunk`), an optional calm offer chip above, and
+ * floating `+$` / `+XP` pops on every paid click. Hold the primary to keep prompting. Guarded writes
+ * only; an idle update performs zero DOM work.
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
@@ -19,19 +20,23 @@ import {
 } from "./dom";
 import { buildDockModel, hasPrRoom } from "./dock-model";
 import type { DockModel } from "./dock-model";
-import { compactDollars } from "./objective-model";
+import { DockPops } from "./dock-pops";
+import { isScannable, scanDurationMs } from "./dock-review";
+import { DockScan } from "./dock-scan";
+import { findActiveHunk } from "./hunk-meta";
 import { canOpenPullRequest } from "./pipeline-status-model";
 import type { RenderContext, RenderView } from "./view";
 
+export { popText } from "./dock-pops";
+
 const HOLD_REPEAT_DELAY_MS = 380;
 const HOLD_REPEAT_INTERVAL_MS = 220;
-const POP_LIFETIME_MS = 900;
-const MAX_LIVE_POPS = 5;
-const POP_LANES = 3;
 
 /** The dock view; `anchor` is the primary button (the fx canvas sparks from it). */
 export interface ClickerDockView extends RenderView {
   readonly anchor: HTMLButtonElement;
+  /** Hunk the Review scan is reading right now (the editor marks its card), or null. */
+  readonly scanningHunkId: () => string | null;
 }
 
 interface DockNodes {
@@ -44,7 +49,6 @@ interface DockNodes {
   readonly secondaryLabel: HTMLSpanElement;
   readonly secondarySub: HTMLSpanElement;
   readonly secondaryKey: HTMLElement;
-  readonly pops: HTMLDivElement;
 }
 
 function buildPrimary(): Pick<DockNodes, "primary" | "label" | "sub"> {
@@ -67,18 +71,20 @@ function buildSecondary(): Pick<
   "secondary" | "secondaryLabel" | "secondarySub" | "secondaryKey"
 > {
   const secondary = button("dock-secondary");
+  const fill = el("span", "dock-fill");
+  fill.setAttribute("aria-hidden", "true");
   const text = el("span", "dock-text");
   const secondaryLabel = el("span", "dock-lbl");
   const secondarySub = el("span", "dock-sub");
   text.append(secondaryLabel, secondarySub);
   const secondaryKey = el("kbd", "kbd-hint");
   secondaryKey.setAttribute("aria-hidden", "true");
-  secondary.append(icon("eye", "icon-sm"), text, secondaryKey);
+  secondary.append(fill, icon("eye", "icon-sm"), text, secondaryKey);
   secondary.hidden = true;
   return { secondary, secondaryLabel, secondarySub, secondaryKey };
 }
 
-function buildNodes(): DockNodes {
+function buildNodes(pops: HTMLElement): DockNodes {
   const root = el("div", "dock");
   root.setAttribute("role", "group");
   root.setAttribute("aria-label", "Actions");
@@ -87,11 +93,9 @@ function buildNodes(): DockNodes {
   const row = el("div", "dock-row");
   const main = buildPrimary();
   const side = buildSecondary();
-  const pops = el("div", "dock-pops");
-  pops.setAttribute("aria-hidden", "true");
   row.append(main.primary, side.secondary, pops);
   root.append(offer, row);
-  return { root, offer, ...main, ...side, pops };
+  return { root, offer, ...main, ...side };
 }
 
 function renderModel(nodes: DockNodes, model: DockModel): void {
@@ -104,36 +108,29 @@ function renderModel(nodes: DockNodes, model: DockModel): void {
   writeStyle(nodes.primary, "--p", (primary.progress ?? 0).toFixed(3));
   writeAttr(nodes.primary, "data-progress", primary.progress === null ? null : "true");
   writeHidden(nodes.secondary, secondary === null);
+  writeAttr(nodes.secondary, "data-scanning", secondary?.progress != null ? "true" : null);
+  writeStyle(nodes.secondary, "--p", (secondary?.progress ?? 0).toFixed(3));
   if (secondary) {
     writeText(nodes.secondaryLabel, secondary.label);
     writeText(nodes.secondarySub, secondary.sub);
     writeText(nodes.secondaryKey, secondary.key);
     writeAttr(nodes.secondary, "aria-keyshortcuts", secondary.key);
-    writeAttr(nodes.secondary, "aria-label", `${secondary.label}. ${secondary.sub}`);
+    writeAttr(nodes.secondary, "aria-label", secondary.ariaLabel);
   }
   writeHidden(nodes.offer, offer === null);
   writeText(nodes.offer, offer?.label ?? "");
 }
 
-/** Text of the floating reward pop for an event, or null when the event pays nothing visible. */
-export function popText(event: DomainEvent): string | null {
-  if (event.type === "HunkAccepted" && event.bountyDollars > 0) {
-    return `+${compactDollars(event.bountyDollars)}`;
-  }
-  if ((event.type === "BugCaught" || event.type === "ReviewCompletedClean") && event.xpEarned > 0) {
-    return `+${String(Math.round(event.xpEarned))} XP`;
-  }
-  return null;
-}
-
 class ClickerDockController {
-  readonly nodes = buildNodes();
+  private readonly pops = new DockPops();
+  readonly nodes = buildNodes(this.pops.element);
+  readonly scan = new DockScan((hunkId) => {
+    this.finishScan(hunkId);
+  });
   private state: GameState | null = null;
   private model: DockModel | null = null;
-  private popCount = 0;
   private delayTimer: ReturnType<typeof setTimeout> | undefined;
   private repeatTimer: ReturnType<typeof setInterval> | undefined;
-  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(private readonly ctx: RenderContext) {
     this.bindPrimary();
@@ -149,26 +146,35 @@ class ClickerDockController {
 
   update(state: GameState, events: readonly DomainEvent[]): void {
     this.state = state;
-    this.model = buildDockModel(state);
-    if (this.model.primary.intent.kind !== "prompt") this.stopHold();
-    renderModel(this.nodes, this.model);
-    for (const event of events) {
-      const text = popText(event);
-      if (text !== null) this.spawnPop(text, event.type === "HunkAccepted" ? "cash" : "xp");
+    const scanning = this.scan.hunkId;
+    if (scanning !== null && !isScannable(findActiveHunk(state.editor.hunks), scanning)) {
+      this.scan.cancel();
     }
+    this.render();
+    if (this.model?.primary.intent.kind !== "prompt") this.stopHold();
+    this.pops.show(events);
   }
 
   destroy(): void {
     this.stopHold();
-    for (const timer of this.timers) clearTimeout(timer);
+    this.scan.cancel();
+    this.pops.destroy();
     document.removeEventListener("keydown", this.onKeyDown);
     this.nodes.root.remove();
+  }
+
+  private render(): void {
+    if (!this.state) return;
+    this.model = buildDockModel(this.state, this.scan.snapshot());
+    renderModel(this.nodes, this.model);
   }
 
   /** Presses the primary action; returns true when it was a prompt (so a hold may repeat it). */
   fire(): boolean {
     const intent = this.model?.primary.intent;
     if (!intent || intent.kind === "wait") return false;
+    // LGTM mid-scan aborts the scan and ships right away.
+    this.scan.cancel();
     if (intent.kind === "prompt") {
       this.dispatch({ type: "Prompt" });
       return true;
@@ -186,15 +192,19 @@ class ClickerDockController {
     this.ctx.dispatch(command);
   }
 
+  /** Review: start the timed scan (a second press while scanning does nothing). */
   private fireSecondary(): void {
     const secondary = this.model?.secondary;
-    if (!secondary) return;
-    const { hunkId } = secondary;
-    this.dispatch(
-      secondary.kind === "review"
-        ? { type: "StartReviewHunk", hunkId }
-        : { type: "SkimHunk", hunkId },
-    );
+    if (!secondary || !this.state || this.scan.hunkId !== null) return;
+    this.scan.start(secondary.hunkId, scanDurationMs(this.state));
+    this.render();
+  }
+
+  /** The scan ran its full time: dispatch the skim if that hunk is still the one being judged. */
+  private finishScan(hunkId: string): void {
+    const state = this.state;
+    if (!state || !isScannable(findActiveHunk(state.editor.hunks), hunkId)) return;
+    this.dispatch({ type: "SkimHunk", hunkId });
   }
 
   private bindPrimary(): void {
@@ -227,9 +237,10 @@ class ClickerDockController {
     this.repeatTimer = undefined;
   }
 
-  /** Space = primary (unless a keyboard-focused control should get it); R / S = secondary. */
+  /** Space = primary (unless a keyboard-focused control should get it); R = Review scan. */
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || shouldIgnoreShortcut(event)) return;
+    if (this.nodes.root.closest("[inert]") !== null) return;
     if (event.code === "Space") {
       const target = event.target;
       const isKeyboardFocus =
@@ -245,20 +256,6 @@ class ClickerDockController {
       this.fireSecondary();
     }
   };
-
-  private spawnPop(text: string, tone: "cash" | "xp"): void {
-    if (this.nodes.pops.childElementCount >= MAX_LIVE_POPS)
-      this.nodes.pops.firstElementChild?.remove();
-    const pop = el("span", `dock-pop is-${tone}`, text);
-    writeStyle(pop, "--lane", String(this.popCount % POP_LANES));
-    this.popCount += 1;
-    this.nodes.pops.append(pop);
-    const timer = setTimeout(() => {
-      this.timers.delete(timer);
-      pop.remove();
-    }, POP_LIFETIME_MS);
-    this.timers.add(timer);
-  }
 }
 
 /** Creates the Clicker Dock (spec: one fixed thumb spot for every core-loop click). */
@@ -267,6 +264,7 @@ export function createClickerDock(ctx: RenderContext): ClickerDockView {
   return {
     element: controller.nodes.root,
     anchor: controller.nodes.primary,
+    scanningHunkId: () => controller.scan.hunkId,
     update: (state, events) => {
       controller.update(state, events);
     },

@@ -1,0 +1,154 @@
+/*
+ * Next Upgrade quick-buy (src/ui/quick-buy.ts), first in the phone bottom bar (thumb.css): name,
+ * level tag and price over a saving-up fill; lights up with a `Buy` cue when affordable.
+ */
+.quick-buy {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: var(--space-1-5) var(--space-2-5);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  text-align: left;
+  color: var(--fg);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Saving-up fill: a tint plus an accent underline (like a card's NEED pill), visible from 1%. */
+.qb-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--p, 0) * 100%);
+  max-width: 100%;
+  background: var(--accent-bg);
+  box-shadow: inset 0 -3px 0 var(--accent);
+  pointer-events: none;
+}
+.qb-glyph,
+.qb-text,
+.qb-cue {
+  position: relative;
+}
+.qb-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.qb-glyph .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.qb-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: var(--lh-snug);
+}
+.qb-name {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qb-meta {
+  display: flex;
+  gap: var(--space-1-5);
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.qb-price {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  font-variant-numeric: var(--font-num-variant);
+}
+.qb-cue {
+  flex: none;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+  font-variant-numeric: var(--font-num-variant);
+}
+.quick-buy[data-afford="true"] {
+  background: var(--accent-bg);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.quick-buy[data-afford="true"] .qb-fill {
+  opacity: 0;
+}
+.quick-buy[data-afford="true"] .qb-cue {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--fg-on-accent);
+  background: var(--accent-fill);
+  box-shadow: inset 0 1px 0 var(--cmd-highlight);
+}
+.quick-buy[data-afford="true"]:active {
+  transform: scale(calc(1 - 0.015 * var(--motion-scale)));
+}
+.quick-buy[aria-disabled="true"] {
+  cursor: default;
+}
+.quick-buy[data-empty="true"] .qb-glyph {
+  color: var(--ok);
+  box-shadow: inset 0 0 0 1px var(--ok-border);
+}
+.quick-buy [hidden] {
+  display: none;
+}
+/* ≤ 400px: the name gets the full first line; price and a compact `Buy` share the second (the
+   level tag drops while affordable). No glyph, and no ETA cue while saving (fill + price show it),
+   so "Context Boost" and "2 Lessons" never truncate at 360px, Large Text included. */
+@media (max-width: 25rem) {
+  .quick-buy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 0.125rem var(--space-1-5);
+    padding: var(--space-1-5) var(--space-2-5);
+  }
+  .qb-text {
+    display: contents;
+  }
+  .qb-name {
+    grid-column: 1 / -1;
+  }
+  .qb-glyph,
+  .quick-buy:not([data-afford="true"]) .qb-cue,
+  .quick-buy[data-afford="true"] .qb-lvl {
+    display: none;
+  }
+  .qb-price {
+    font-family: var(--font-sans);
+  }
+  .quick-buy[data-afford="true"] .qb-cue {
+    padding: 0.125rem var(--space-2);
+    font-size: var(--fs-xs);
+  }
+}

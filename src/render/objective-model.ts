@@ -1,20 +1,18 @@
 /**
  * Pure "what's going on?" helpers shared by the Clicker Dock and the 1-line ticket status strip:
- * promotion / boss availability, the live LGTM bounty, the ship celebration and the calm status cue
+ * promotion / boss availability, the live LGTM bounty and the calm status cue
  * (only when relevant: first hunks, reviewing, first ship). DOM-free so it runs in Vitest (node).
  */
 import { getStoryTicketsForAct } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
 import { getAvailableBossIds, getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
-import { findActiveHunk, plural } from "./hunk-meta";
-import { ticketHeading } from "./pipeline-status-model";
+import { findActiveHunk } from "./hunk-meta";
 
 /** Accepts + reviews during which the status strip explains LGTM vs Review. */
 export const CHECK_LESSON_HUNKS = 2;
 
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const SECONDS_PER_MINUTE = 60;
 
 /** `$1.2K`-style compact dollars for pops, subtitles and cues. */
 export function compactDollars(amount: number): string {
@@ -109,7 +107,8 @@ export function statusCue(state: GameState): string | null {
     return "Tap the buggy line to squash it (+XP), or mark it clean.";
   }
   if (active && judgedCount(state) < CHECK_LESSON_HUNKS) {
-    return `LGTM ships fast (+${compactDollars(hunkAcceptBounty(state))}) · Review hunts bugs (+XP)`;
+    const bounty = compactDollars(hunkAcceptBounty(state));
+    return `LGTM ships now (+${bounty}) · Review scans for bugs (+XP) · or tap a buggy line`;
   }
   if (active) return null;
   if (isSecondZero(state) && state.editor.hunks.length === 0) {
@@ -123,18 +122,4 @@ export function statusCue(state: GameState): string | null {
     return "Commit and open a PR to ship it to users.";
   }
   return null;
-}
-
-/** One-line celebration after a ticket ships: users gained, income now, escaped bugs. */
-export function shipCue(
-  ticketId: string,
-  usersGained: number,
-  escapedBugs: number,
-  dollarsPerSec: number,
-): string {
-  const heading = ticketHeading(ticketId);
-  const tid = heading === null ? "" : ` ${heading.split(" ")[0] ?? ""}`;
-  const rate = `${compactDollars(dollarsPerSec * SECONDS_PER_MINUTE)}/min`;
-  const bugs = escapedBugs > 0 ? ` ${plural(escapedBugs, "bug")} slipped into prod.` : "";
-  return `Shipped${tid}! +${COMPACT.format(Math.max(0, usersGained))} users, now earning ${rate}.${bugs}`;
 }

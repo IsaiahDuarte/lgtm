@@ -41,18 +41,15 @@ export function pickNotice(state: GameState, toast: ToastItem | null): NoticeIte
   return toast ? { kind: "toast", key: `toast:${toast.id}`, toast } : null;
 }
 
-/** Bar copy for the Golden Prompt: `Golden Prompt · 5× speed · 10s`, or the live burst. */
+/** Bar copy for the Golden Prompt: `Golden Prompt · 5× speed` (compact across both phases). */
 export function goldenTitle(golden: GoldenPromptState): string {
-  const speed = `${String(golden.speedMultiplier)}× speed`;
-  if (golden.phase === "active") return `Golden Prompt active · ${speed}`;
-  const burst = Math.round(EVENTS_TUNING.goldenPrompt.activeDurationSec);
-  return `Golden Prompt · ${speed} · ${String(burst)}s`;
+  return `Golden Prompt · ${String(golden.speedMultiplier)}× speed`;
 }
 
 /** Countdown beside the bar: time left to claim, or time left in the burst. */
 export function goldenTimer(golden: GoldenPromptState): string {
   const clock = formatCountdown(golden.remainingSec);
-  return golden.phase === "active" ? `${clock} left` : `Claim in ${clock}`;
+  return golden.phase === "active" ? `${clock} left` : `Expires ${clock}`;
 }
 
 /** Spoken label of the Claim button. */

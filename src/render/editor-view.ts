@@ -1,12 +1,13 @@
 /**
  * Editor view (`section.editor`): ticket progress header + 1-line status strip + the virtualized hunk
- * buffer (with a calm empty state). The dock below owns every core-loop click. Rows are pooled by key and
- * rebuilt only when their signature changes, so an idle update performs zero DOM mutations.
+ * buffer (with a calm empty state). The dock below owns LGTM / Review; the active hunk's lines are
+ * tappable (Eagle Eye). Rows are pooled by key and rebuilt only when their signature changes, so an
+ * idle update performs zero DOM mutations.
  */
 import { assertNever } from "../core/assert";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
-import { el, icon, writeClass, writeHidden, writeStyle } from "./dom";
+import { el, icon, writeAttr, writeClass, writeHidden, writeStyle } from "./dom";
 import type { AgentStripView } from "./editor-agents";
 import { createAgentStrip } from "./editor-agents";
 import type { ActiveHunkActions } from "./editor-active-hunk";
@@ -21,13 +22,14 @@ import { createStatusStrip } from "./editor-status";
 import { buildStreamingRow } from "./editor-streaming";
 import type { TabStripView } from "./editor-tabstrip";
 import { createTabStrip } from "./editor-tabstrip";
-import { shipCue } from "./objective-model";
+import type { StatusNote } from "./review-feedback";
+import { statusNoteForEvents } from "./review-feedback";
 import type { RenderContext, RenderView } from "./view";
 
 /** How long the Eagle Eye / clean-review note stays inline. */
 const NOTE_VISIBLE_MS = 2500;
-/** How long the status strip celebrates a ship (users gained, income now) before the next cue. */
-const SHIP_NOTE_MS = 5000;
+/** How long a tapped clean line shows its calm "looks fine" state. */
+const LINE_MISS_MS = 700;
 
 function buildEmptyState(): HTMLDivElement {
   const empty = el("div", "editor-empty");
@@ -59,6 +61,8 @@ export interface EditorSlots {
   readonly ticketTrailing?: HTMLElement;
   /** Row between the ticket bar and the code (the PR Progress Strip). */
   readonly belowTicket?: HTMLElement;
+  /** Hunk the dock's Review scan is reading (its card gets `data-scanning="true"`). */
+  readonly scanningHunkId?: () => string | null;
 }
 
 class EditorController {
@@ -74,13 +78,17 @@ class EditorController {
   private activeKey: string | null = null;
   private note: EditorNote | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | undefined;
-  private shipNote: string | null = null;
-  private shipTimer: ReturnType<typeof setTimeout> | undefined;
+  private statusNote: StatusNote | null = null;
+  private statusTimer: ReturnType<typeof setTimeout> | undefined;
+  private missTimer: ReturnType<typeof setTimeout> | undefined;
+  private missLine: Element | null = null;
+  private readonly scanningHunkId: () => string | null;
 
   constructor(
     private readonly ctx: RenderContext,
     slots: EditorSlots,
   ) {
+    this.scanningHunkId = slots.scanningHunkId ?? (() => null);
     this.element.setAttribute("aria-label", "Editor");
     this.host.setAttribute("aria-label", "Hunks");
     this.tabStrip = createTabStrip(ctx.dispatch, slots.ticketTrailing ?? null);
@@ -104,19 +112,18 @@ class EditorController {
     for (const event of events) {
       const note = noteFromEvent(event);
       if (note) this.showNote(note);
-      if (event.type === "TicketShipped") {
-        const { ticketId, usersGained, escapedBugCount } = event;
-        this.showShipNote(
-          shipCue(ticketId, usersGained, escapedBugCount, state.product.dollarsPerSec),
-        );
-      }
     }
+    const status = statusNoteForEvents(events, state);
+    if (status) this.showStatusNote(status);
     this.render(state);
+    const miss = events.find((event) => event.type === "ReviewLineMiss");
+    if (miss) this.flashLineMiss(miss.lineIndex);
   }
 
   destroy(): void {
     clearTimeout(this.noteTimer);
-    clearTimeout(this.shipTimer);
+    clearTimeout(this.statusTimer);
+    clearTimeout(this.missTimer);
     this.list.clear();
     this.element.remove();
   }
@@ -125,9 +132,35 @@ class EditorController {
     const rows = buildEditorRows(state, { note: this.note });
     this.tabStrip.update(state);
     this.agents.update(state);
-    this.status.update(state, this.shipNote);
+    this.status.update(state, this.statusNote);
     writeHidden(this.empty, rows.length > 0);
     if (this.list.sync(rows)) this.revealActive(rows);
+    this.markScanning(rows);
+  }
+
+  /** Guarded write of `data-scanning` on the active card while the dock's Review scan reads it. */
+  private markScanning(rows: readonly EditorRow[]): void {
+    const active = rows.find((row) => row.kind === "active");
+    if (active?.kind !== "active") return;
+    const element = this.list.get(active.key)?.element;
+    if (!element) return;
+    const isScanning = this.scanningHunkId() === active.hunk.id;
+    writeAttr(element, "data-scanning", isScanning ? "true" : null);
+  }
+
+  /** A tapped line that held no spottable bug gets a calm, brief "looks fine" state. */
+  private flashLineMiss(lineIndex: number): void {
+    const selector = `.hunk.is-active button.ln[data-line="${String(lineIndex)}"]`;
+    const line = this.host.querySelector(selector);
+    this.missLine?.classList.remove("is-miss");
+    clearTimeout(this.missTimer);
+    this.missLine = line;
+    if (!line) return;
+    line.classList.add("is-miss");
+    this.missTimer = setTimeout(() => {
+      line.classList.remove("is-miss");
+      this.missLine = null;
+    }, LINE_MISS_MS);
   }
 
   private rerender(): void {
@@ -143,13 +176,13 @@ class EditorController {
     }, NOTE_VISIBLE_MS);
   }
 
-  private showShipNote(text: string): void {
-    this.shipNote = text;
-    clearTimeout(this.shipTimer);
-    this.shipTimer = setTimeout(() => {
-      this.shipNote = null;
+  private showStatusNote(note: StatusNote): void {
+    this.statusNote = note;
+    clearTimeout(this.statusTimer);
+    this.statusTimer = setTimeout(() => {
+      this.statusNote = null;
       this.rerender();
-    }, SHIP_NOTE_MS);
+    }, note.durationMs);
   }
 
   private revealActive(rows: readonly EditorRow[]): void {

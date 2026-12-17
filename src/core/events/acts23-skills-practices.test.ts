@@ -124,7 +124,7 @@ describe("Mid/Senior Skills, Practices, and On-Call Bot offline catch-up", () =>
       editor: { ...senior.editor, hunks: [n1Hunk] },
     };
     const missed = step(withoutPerfEye, { type: "ReviewTapLine", hunkId: "h-n1", lineIndex: 0 });
-    expect(missed.events).toEqual([]);
+    expect(missed.events).toEqual([{ type: "ReviewLineMiss", hunkId: "h-n1", lineIndex: 0 }]);
     const caught = step(
       { ...senior, editor: { ...senior.editor, hunks: [n1Hunk] } },
       { type: "ReviewTapLine", hunkId: "h-n1", lineIndex: 0 },

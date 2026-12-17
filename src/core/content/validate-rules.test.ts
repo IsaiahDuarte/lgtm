@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hunkCount, ratio } from "../units";
+import { hunkCount, ratio, seconds } from "../units";
 import { BUG_TYPE_LIST, BUG_TYPES } from "./bugs";
 import { CHARACTERS } from "./characters";
 import { ACT1_MILESTONE_COPY, ACT1_UPGRADE_COPY } from "./copy";
@@ -133,5 +133,47 @@ describe("content validation edge-case rules", () => {
     expect(errors.some((e) => e.includes("contiguous order 1..2"))).toBe(true);
     expect(errors.some((e) => e.includes("tags match no hunk template"))).toBe(true);
     expect(errors.some((e) => e.includes("story tickets (found 0)"))).toBe(true);
+  });
+
+  it("validates review minSkimDurationSec bounds against > 0 and <= baseSkimDurationSec", () => {
+    const base = makeBaseCatalog();
+    const zeroMin: ContentCatalog = {
+      ...base,
+      coreTuning: {
+        ...CORE_TUNING,
+        review: { ...CORE_TUNING.review, minSkimDurationSec: seconds(0) },
+      },
+    };
+    expect(
+      validateContentCatalog(zeroMin).some((e) => e.includes("minSkimDurationSec must be > 0")),
+    ).toBe(true);
+
+    const aboveBase: ContentCatalog = {
+      ...base,
+      coreTuning: {
+        ...CORE_TUNING,
+        review: {
+          ...CORE_TUNING.review,
+          minSkimDurationSec: seconds(2),
+          baseSkimDurationSec: seconds(1),
+        },
+      },
+    };
+    expect(
+      validateContentCatalog(aboveBase).some((e) =>
+        e.includes("minSkimDurationSec must be <= baseSkimDurationSec"),
+      ),
+    ).toBe(true);
+
+    const zeroBase: ContentCatalog = {
+      ...base,
+      coreTuning: {
+        ...CORE_TUNING,
+        review: { ...CORE_TUNING.review, baseSkimDurationSec: seconds(0) },
+      },
+    };
+    expect(
+      validateContentCatalog(zeroBase).some((e) => e.includes("baseSkimDurationSec must be > 0")),
+    ).toBe(true);
   });
 });

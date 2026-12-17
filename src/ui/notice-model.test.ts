@@ -97,9 +97,10 @@ describe("pickNotice: one notification at a time, by strict priority", () => {
 
 describe("Golden Prompt bar copy", () => {
   it("names the reward and the countdown", () => {
-    expect(goldenTitle(golden("drifting"))).toBe("Golden Prompt · 5× speed · 10s");
-    expect(goldenTitle(golden("active"))).toBe("Golden Prompt active · 5× speed");
-    expect(goldenTimer(golden("drifting"))).toBe("Claim in 0:08");
+    expect(goldenTitle(golden("drifting"))).toBe("Golden Prompt · 5× speed");
+    expect(goldenTitle(golden("active"))).toBe("Golden Prompt · 5× speed");
+    expect(goldenTimer({ ...golden("drifting"), remainingSec: seconds(11) })).toBe("Expires 0:11");
+    expect(goldenTimer(golden("drifting"))).toBe("Expires 0:08");
     expect(goldenTimer(golden("active"))).toBe("0:08 left");
     expect(goldenClaimLabel(golden("drifting"))).toMatch(/^Claim Golden Prompt: 5 times speed/);
   });

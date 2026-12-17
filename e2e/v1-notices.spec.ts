@@ -148,31 +148,115 @@ function goldenState(): GameState {
   return { ...base, events: { ...base.events, activeEvent: golden } };
 }
 
+interface Rect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+async function readBox(page: Page, selector: string): Promise<Rect> {
+  const box = await page.locator(selector).boundingBox();
+  expect(box, `${selector} boundingBox`).not.toBeNull();
+  return box ?? { x: 0, y: 0, width: 0, height: 0 };
+}
+
+function expectInside(child: Rect, parent: Rect, label: string): void {
+  const eps = 0.5;
+  expect(child.x, `${label} left inside`).toBeGreaterThanOrEqual(parent.x - eps);
+  expect(child.y, `${label} top inside`).toBeGreaterThanOrEqual(parent.y - eps);
+  expect(child.x + child.width, `${label} right inside`).toBeLessThanOrEqual(
+    parent.x + parent.width + eps,
+  );
+  expect(child.y + child.height, `${label} bottom inside`).toBeLessThanOrEqual(
+    parent.y + parent.height + eps,
+  );
+}
+
+function expectDisjoint(a: Rect, b: Rect, label: string): void {
+  const eps = 0.5;
+  const separated =
+    a.x + a.width <= b.x + eps ||
+    b.x + b.width <= a.x + eps ||
+    a.y + a.height <= b.y + eps ||
+    b.y + b.height <= a.y + eps;
+  expect(separated, `${label} must not overlap`).toBe(true);
+}
+
+async function assertGoldenGeometry(
+  page: Page,
+  width: number,
+  height: number,
+  hasClaimBtn: boolean,
+): Promise<void> {
+  const viewport: Rect = { x: 0, y: 0, width, height };
+  const docScrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(docScrollWidth, "document scrollWidth").toBeLessThanOrEqual(width);
+
+  const slotBox = await readBox(page, "section.notice-slot");
+  const editorBox = await readBox(page, "section.editor");
+  const parts = [
+    ".notice.is-golden",
+    ".notice.is-golden .notice-msg",
+    ".notice.is-golden .notice-timer",
+  ];
+  if (hasClaimBtn) parts.push(".notice.is-golden .btn-golden");
+
+  for (const selector of parts) {
+    const box = await readBox(page, selector);
+    expectInside(box, viewport, `${selector} vs viewport`);
+    expectInside(box, slotBox, `${selector} vs notice-slot`);
+    expectDisjoint(box, editorBox, `${selector} vs editor`);
+  }
+}
+
+const GOLDEN_CASES = [
+  { file: "v1-golden-docked-360x800.png", width: 360, height: 800, largeText: false },
+  { file: "v1-golden-docked-390x844.png", width: 390, height: 844, largeText: false },
+  { file: "v1-golden-docked-390x844-large-text.png", width: 390, height: 844, largeText: true },
+  { file: "v1-golden-docked-1280x800.png", width: 1280, height: 800, largeText: false },
+] as const;
+
+for (const entry of GOLDEN_CASES) {
+  test(`Golden Prompt docks unclipped with zero overlap: ${entry.file}`, async ({ page }) => {
+    const errors = await boot(page, {
+      state: goldenState(),
+      width: entry.width,
+      height: entry.height,
+      largeText: entry.largeText,
+    });
+    const slot = page.locator("section.notice-slot");
+    const bar = slot.locator(".notice.is-golden");
+    await expect(bar).toBeVisible();
+    await expect(bar.locator(".notice-msg")).toHaveText("Golden Prompt · 5× speed");
+    await expect(bar.locator(".notice-timer")).toHaveText(/^Expires \d+:\d\d$/);
+    await expect(slot.locator(".notice")).toHaveCount(1);
+    await expect(page.locator(".golden-note")).toHaveCount(0);
+    await expectNoOverflow(page, "section.notice-slot");
+    await assertGoldenGeometry(page, entry.width, entry.height, true);
+    await page.screenshot({ path: resolve(SCREENSHOT_DIR, entry.file) });
+
+    await bar.locator(".btn-golden").click();
+    await expect(bar.locator(".notice-msg")).toHaveText("Golden Prompt · 5× speed");
+    await expect(bar.locator(".notice-timer")).toHaveText(/\d:\d\d left/);
+    await assertGoldenGeometry(page, entry.width, entry.height, false);
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const [width, height] of [
   [390, 844],
   [1280, 800],
 ] as const) {
   const size = `${String(width)}x${String(height)}`;
 
-  test(`Golden Prompt docks in the notification slot ${size}`, async ({ page }) => {
-    const errors = await boot(page, { state: goldenState(), width, height });
-    const slot = page.locator("section.notice-slot");
-    const bar = slot.locator(".notice.is-golden");
-    await expect(bar).toBeVisible();
-    await expect(bar).toContainText("Golden Prompt · 5× speed · 10s");
-    await expect(slot.locator(".notice")).toHaveCount(1);
-    await expect(page.locator(".golden-note")).toHaveCount(0);
-    await expectNoOverflow(page, "section.notice-slot");
-    await page.screenshot({ path: resolve(SCREENSHOT_DIR, `v1-golden-docked-${size}.png`) });
-    await bar.getByRole("button", { name: /^Claim Golden Prompt/ }).click();
-    await expect(bar).toContainText("Golden Prompt active");
-    expect(errors).toEqual([]);
-  });
-
   test(`Squawk channel tabs are one tap away ${size}`, async ({ page }) => {
     const errors = await boot(page, { state: squawkState(), width, height });
-    if (width < 1024) await page.locator('nav.tabs button.tab[data-view="squawk"]').click();
-    else await page.locator('.side-tab[data-side="squawk"]').click();
+    if (width < 1024) {
+      await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="squawk"]').click();
+    } else {
+      await page.locator('.side-tab[data-side="squawk"]').click();
+    }
     const tabs = page.locator(".pane-squawk .sq-tabs");
     await expect(tabs).toBeVisible();
     expect(await tabs.locator(".sq-tab").count()).toBeGreaterThanOrEqual(4);

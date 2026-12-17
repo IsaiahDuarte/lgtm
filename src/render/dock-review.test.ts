@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EditorHunk, HunkStatus } from "../core/domain-types";
+import { createInitialState } from "../core/state";
+import type { GameState } from "../core/state";
+import { ratio, seconds } from "../core/units";
+import {
+  buildReviewSecondary,
+  isScannable,
+  lgtmSub,
+  reviewSpoken,
+  reviewSub,
+  scanDurationMs,
+  scanProgress,
+} from "./dock-review";
+import { DockScan } from "./dock-scan";
+
+function hunk(status: HunkStatus, id = "h1"): EditorHunk {
+  return {
+    id,
+    laneIndex: 0,
+    ticketId: "t",
+    templateId: "x",
+    filePath: "src/a.ts",
+    lines: [{ kind: "add", text: "x", lineNumber: 1 }],
+    status,
+    streamProgress: ratio(1),
+    bug: null,
+    reviewedByPlayer: false,
+    createdAtSec: seconds(0),
+  };
+}
+
+const base = createInitialState(1);
+
+function withSkills(skills: Readonly<Record<string, number>>): GameState {
+  return { ...base, upgrades: { ...base.upgrades, skills } };
+}
+
+describe("Review copy: benefit, duration and catch chance up front", () => {
+  it("names the live scan time and catch % at second 0", () => {
+    expect(reviewSub(base)).toBe("1.0s · +XP · 60%");
+    expect(reviewSpoken(base)).toBe("1.0s scan, +XP, 60% catch chance");
+    expect(scanDurationMs(base)).toBe(1000);
+    expect(lgtmSub(base)).toBe("+$1 · Instant");
+  });
+
+  it("gets faster with Speed Reading and sharper with Sharp Skim", () => {
+    const fast = withSkills({ review_speed: 2 });
+    expect(scanDurationMs(fast)).toBeLessThan(1000);
+    expect(reviewSub(fast)).toMatch(/^0\.\ds · /);
+    expect(reviewSub(withSkills({ skim_accuracy: 3 }))).not.toMatch(/ 60%$/);
+  });
+});
+
+describe("buildReviewSecondary", () => {
+  it("offers Review on pending, Scan on a legacy reviewing hunk, nothing without a hunk", () => {
+    expect(buildReviewSecondary(base, undefined, null)).toBeNull();
+    expect(buildReviewSecondary(base, hunk("pending"), null)?.label).toBe("Review");
+    expect(buildReviewSecondary(base, hunk("reviewing"), null)?.label).toBe("Scan");
+  });
+
+  it("shows Scanning… with progress only for the hunk being scanned", () => {
+    const scanning = buildReviewSecondary(base, hunk("pending"), { hunkId: "h1", progress: 0.5 });
+    expect(scanning).toMatchObject({ label: "Scanning…", sub: "Reading for bugs · 50%" });
+    expect(scanning?.ariaLabel).toMatch(/Press LGTM to skip/);
+    const other = buildReviewSecondary(base, hunk("pending"), { hunkId: "h0", progress: 0.5 });
+    expect(other?.progress).toBeNull();
+  });
+});
+
+describe("scan helpers", () => {
+  it("clamps progress to 0..1 and finishes instantly at zero duration", () => {
+    expect(scanProgress(100, 1000, 50)).toBe(0);
+    expect(scanProgress(100, 1000, 600)).toBe(0.5);
+    expect(scanProgress(100, 1000, 5000)).toBe(1);
+    expect(scanProgress(100, 0, 100)).toBe(1);
+  });
+
+  it("only scans the hunk still under judgement", () => {
+    expect(isScannable(hunk("pending"), "h1")).toBe(true);
+    expect(isScannable(hunk("reviewing"), "h1")).toBe(true);
+    expect(isScannable(hunk("accepted"), "h1")).toBe(false);
+    expect(isScannable(hunk("pending", "h2"), "h1")).toBe(false);
+    expect(isScannable(undefined, "h1")).toBe(false);
+  });
+});
+
+describe("DockScan", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reports live progress, then completes once after the scan time", () => {
+    let now = 0;
+    const done: string[] = [];
+    const scan = new DockScan(
+      (id) => done.push(id),
+      () => now,
+    );
+    scan.start("h1", 1000);
+    scan.start("h2", 1000);
+    now = 250;
+    expect(scan.snapshot()).toEqual({ hunkId: "h1", progress: 0.25 });
+    vi.advanceTimersByTime(1000);
+    expect(done).toEqual(["h1"]);
+    expect(scan.hunkId).toBeNull();
+    expect(scan.snapshot()).toBeNull();
+  });
+
+  it("cancels cleanly without completing", () => {
+    const done: string[] = [];
+    const scan = new DockScan((id) => done.push(id));
+    scan.start("h1", 500);
+    scan.cancel();
+    scan.cancel();
+    vi.advanceTimersByTime(1000);
+    expect(done).toEqual([]);
+  });
+});

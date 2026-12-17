@@ -220,15 +220,22 @@ export function nextBuyInCategory(state: GameState, category: UpgradeCategory): 
   return rankCandidates(buildUpgradeRows(state, category))[0] ?? null;
 }
 
-/** Top `count` Quick-Buy candidates across Tools/Skills/Practices (first one is the Next Buy). */
-export function topQuickBuys(state: GameState, count: number): readonly UpgradeRow[] {
-  const rows = UPGRADE_CATEGORIES.flatMap((category) => buildUpgradeRows(state, category));
+/** Top `count` Quick-Buy candidates across `categories` (first one is the Next Upgrade). */
+export function topQuickBuys(
+  state: GameState,
+  count: number,
+  categories: readonly UpgradeCategory[] = UPGRADE_CATEGORIES,
+): readonly UpgradeRow[] {
+  const rows = categories.flatMap((category) => buildUpgradeRows(state, category));
   return rankCandidates(rows).slice(0, Math.max(0, count));
 }
 
-/** Cheapest affordable upgrade across all categories, else the closest-to-affordable one. */
-export function nextBuy(state: GameState): UpgradeRow | null {
-  return topQuickBuys(state, 1)[0] ?? null;
+/** Cheapest affordable upgrade across `categories`, else the closest-to-affordable one. */
+export function nextBuy(
+  state: GameState,
+  categories: readonly UpgradeCategory[] = UPGRADE_CATEGORIES,
+): UpgradeRow | null {
+  return topQuickBuys(state, 1, categories)[0] ?? null;
 }
 
 function cheapestPurchase(

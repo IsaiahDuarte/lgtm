@@ -1,8 +1,9 @@
 /**
- * App navigation: the phone's native-feeling 3-tab bottom bar (`Code · Upgrades · Squawk`) and the
- * side panel (`aside.side`). On phones the side panel is a full-height view that replaces the Code
- * workspace above the bottom bar (✕ / Esc / Code go back); on desktop (≥ 64rem) it is the calm right
- * column with its own `Upgrades | Squawk` tabs. Writes `data-view` / `data-side` on the layout root.
+ * App navigation: the phone's chunky Rico's Haul–style bottom bar (`Next Upgrade` quick-buy ·
+ * `Upgrades` · `Squawk`) and the side panel (`aside.side`). On phones the side panel is a full-height
+ * view that replaces the Code workspace above the bar (tap its button again, ✕ or Esc go back); on
+ * desktop (≥ 64rem) it is the calm right column with its own `Upgrades | Squawk` tabs and the bar
+ * hides. Writes `data-view` / `data-side` on the layout root.
  */
 import type { SquawkChannelId } from "../core/squawk-types";
 import type { GameState } from "../core/state";
@@ -27,6 +28,8 @@ export interface AppNavPanels {
   readonly workspace: HTMLElement;
   readonly upgrades: HTMLElement;
   readonly squawk: HTMLElement;
+  /** The Next Upgrade quick-buy button, mounted first in the phone bar. */
+  readonly quickBuy: HTMLElement;
   /** Called whenever Squawk becomes visible, so its open channel is marked read. */
   readonly onSquawkShown: (channelId?: SquawkChannelId) => void;
 }
@@ -81,8 +84,8 @@ function isDesktop(): boolean {
 
 class AppNavController {
   readonly side = el("aside", "side");
-  readonly bottomNav = el("nav", "tabs");
-  private readonly navTabs: Readonly<Record<AppView, NavTab>>;
+  readonly bottomNav = el("nav", "tabs app-bar");
+  private readonly navTabs: Readonly<Record<SideTab, NavTab>>;
   private readonly sideTabs: Readonly<Record<SideTab, NavTab>>;
   private readonly title = el("h2", "side-title");
   private readonly panes: Readonly<Record<SideTab, HTMLDivElement>>;
@@ -95,9 +98,8 @@ class AppNavController {
 
   constructor(private readonly panels: AppNavPanels) {
     this.navTabs = {
-      code: buildNavTab("tab", "Code", "prompt", false),
-      upgrades: buildNavTab("tab", "Upgrades", "up", false),
-      squawk: buildNavTab("tab", "Squawk", "squawk", true),
+      upgrades: buildNavTab("tab bar-btn", "Upgrades", "up", false),
+      squawk: buildNavTab("tab bar-btn", "Squawk", "squawk", true),
     };
     this.sideTabs = {
       upgrades: buildNavTab("side-tab", "Upgrades", "up", false),
@@ -114,12 +116,20 @@ class AppNavController {
   }
 
   show(view: AppView, channelId?: SquawkChannelId): void {
-    const wasCode = this.view === "code";
+    const previous = this.view;
     this.view = view;
     if (view !== "code") this.sideTab = view;
     this.sync();
     if (view === "squawk") this.panels.onSquawkShown(channelId);
-    if (view === "code" && !wasCode && !isDesktop()) this.navTabs.code.button.focus();
+    // Back on Code: keep keyboard focus on the bar button that opened the view.
+    if (view === "code" && previous !== "code" && !isDesktop()) {
+      this.navTabs[previous].button.focus();
+    }
+  }
+
+  /** Bar button: opens its view, or (tapped again) returns to Code. */
+  private toggle(view: SideTab): void {
+    this.show(this.view === view ? "code" : view);
   }
 
   selectSideTab(tab: SideTab): void {
@@ -133,12 +143,14 @@ class AppNavController {
     const affordable = affordableTotal(state);
     const unread = unreadTotal(state.squawk);
     writeBadge(this.navTabs.upgrades, affordable, "affordable");
+    writeAttr(this.navTabs.upgrades.button, "data-afford", affordable > 0 ? "true" : null);
     writeBadge(this.sideTabs.upgrades, affordable, "affordable");
     writeBadge(this.navTabs.squawk, unread, "unread");
     writeBadge(this.sideTabs.squawk, unread, "unread");
   }
 
   destroy(): void {
+    this.panels.workspace.inert = false;
     this.desktopMedia.removeEventListener("change", this.onMediaChange);
     document.removeEventListener("keydown", this.onKeyDown);
     this.side.remove();
@@ -146,12 +158,13 @@ class AppNavController {
   }
 
   private buildChrome(): void {
-    this.bottomNav.setAttribute("aria-label", "Views");
-    for (const view of ["code", "upgrades", "squawk"] as const) {
+    this.bottomNav.setAttribute("aria-label", "Upgrades and Squawk");
+    this.bottomNav.append(this.panels.quickBuy);
+    for (const view of ["upgrades", "squawk"] as const) {
       const tab = this.navTabs[view];
       tab.button.dataset["view"] = view;
       tab.button.addEventListener("click", () => {
-        this.show(view);
+        this.toggle(view);
       });
       this.bottomNav.append(tab.button);
     }
@@ -182,7 +195,7 @@ class AppNavController {
     writeAttr(layout, "data-view", this.view);
     writeAttr(layout, "data-side", this.sideTab);
     writeText(this.title, TITLES[this.sideTab]);
-    for (const view of ["code", "upgrades", "squawk"] as const) {
+    for (const view of ["upgrades", "squawk"] as const) {
       writeAttr(this.navTabs[view].button, "aria-current", view === this.view ? "page" : null);
     }
     for (const tab of ["upgrades", "squawk"] as const) {

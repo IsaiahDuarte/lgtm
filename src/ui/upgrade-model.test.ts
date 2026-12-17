@@ -240,6 +240,13 @@ describe("next buy, quick buys and counts", () => {
     expect(quick.slice(0, 2).every((row) => row.affordable)).toBe(true);
     expect(topQuickBuys(state, 0)).toHaveLength(0);
   });
+
+  it("limits the next buy to the given categories", () => {
+    const state = makeState({ lessons: 500 });
+    expect(nextBuy(state)?.def.category).not.toBe("tools");
+    expect(nextBuy(state, ["tools"])?.def.category).toBe("tools");
+    expect(nextBuy(state, [])).toBeNull();
+  });
 });
 
 describe("buyAllPlan", () => {

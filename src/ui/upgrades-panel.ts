@@ -1,15 +1,18 @@
 /**
- * Upgrades panel body (`div.panel-body`): currency tabs, the single filled Next Buy CTA and the flat
- * upgrade list grouped Affordable → Saving up → Locked → Owned. The list DOM is rebuilt only when the
+ * Upgrades panel body (`div.panel-body`): big currency tabs, a 1-line plain-English explainer of the
+ * selected currency, and roomy Rico's Haul–style cards grouped Affordable (with `Buy all`) → Saving up
+ * → Locked → Owned. Tap a card to buy, hold to keep buying. The list DOM is rebuilt only when the
  * keyed row signature changes; every other frame performs guarded writes only.
  */
 import type { UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
 import { clampSelectedCategory } from "./disclosure";
-import { button, el, icon, writeAttr, writeHidden, writeText } from "./dom";
+import { button, el, writeAttr, writeHidden, writeText } from "./dom";
+import { bindHoldToRepeat } from "./hold-repeat";
+import type { HoldStep } from "./hold-repeat";
 import type { UpgradeRow, UpgradeRowStatus } from "./upgrade-model";
-import { buildUpgradeRows, buyAllPlan, nextBuyInCategory } from "./upgrade-model";
-import { buyAllLabel, formatPrice, nextBuyCaption, nextBuyLabel } from "./upgrades-format";
+import { buildUpgradeRows, buyAllPlan } from "./upgrade-model";
+import { buyAllLabel, CATEGORY_EXPLAINERS, formatPrice } from "./upgrades-format";
 import { createUpgradeRowView, updateUpgradeRowView, upgradeRowKey } from "./upgrades-row";
 import type { UpgradeRowView } from "./upgrades-row";
 import { createRiskToggles } from "./risk-toggles";
@@ -30,6 +33,8 @@ const GROUP_LABELS: Readonly<Record<UpgradeRowStatus, string>> = {
   locked: "Locked",
   maxed: "Owned",
 };
+/** `Buy all` appears from two affordable buys up (one is just a tap on its card). */
+const BUY_ALL_MIN_COUNT = 2;
 const CATEGORY_LABELS: Readonly<Record<UpgradeCategory, string>> = {
   tools: "Tools",
   skills: "Skills",
@@ -41,17 +46,10 @@ interface GroupHeader {
   readonly count: HTMLElement;
 }
 
-interface NextBuyNodes {
-  readonly element: HTMLButtonElement;
-  readonly caption: HTMLElement;
-  readonly what: HTMLElement;
-  readonly price: HTMLElement;
-}
-
 interface PanelDom {
   readonly element: HTMLDivElement;
   readonly tabs: CurrencyTabsView;
-  readonly nextBuy: NextBuyNodes;
+  readonly explainer: HTMLParagraphElement;
   readonly list: HTMLUListElement;
   readonly headers: ReadonlyMap<UpgradeRowStatus, GroupHeader>;
   readonly buyAll: HTMLButtonElement;
@@ -65,7 +63,6 @@ interface PanelModel {
   lastState: GameState | null;
   signature: string;
   rowsById: ReadonlyMap<string, UpgradeRow>;
-  next: UpgradeRow | null;
   showLocked: boolean;
   readonly pool: Map<string, UpgradeRowView>;
 }
@@ -77,24 +74,13 @@ function buildGroupHeader(status: UpgradeRowStatus): GroupHeader {
   return { element, count };
 }
 
-function buildNextBuy(): NextBuyNodes {
-  const element = button("next-buy");
-  const caption = el("span", "lbl");
-  const what = el("span", "what");
-  const txt = el("span", "txt");
-  txt.append(caption, what);
-  const price = el("span", "btn btn-primary");
-  element.append(icon("up"), txt, price);
-  return { element, caption, what, price };
-}
-
 function buildPanelDom(
   onSelect: (category: UpgradeCategory) => void,
   dispatch: Dispatch,
 ): PanelDom {
   const element = el("div", "panel-body upg-panel");
   const tabs = createCurrencyTabs(onSelect);
-  const nextBuy = buildNextBuy();
+  const explainer = el("p", "upg-explainer");
   const list = el("ul", "upg-list");
   const headers = new Map(GROUP_ORDER.map((status) => [status, buildGroupHeader(status)]));
   const buyAll = button("btn btn-ghost buy-all", "Buy all");
@@ -104,18 +90,10 @@ function buildPanelDom(
   const lockedToggle = button("btn btn-ghost locked-toggle", "Show");
   headers.get("locked")?.element.append(lockedToggle);
   const risk = createRiskToggles(dispatch);
-  element.append(tabs.element, risk.element, nextBuy.element, list);
-  return { element, tabs, nextBuy, list, headers, buyAll, buyAllTotal, lockedToggle, risk };
-}
-
-/** The filled Next Buy CTA only appears when it can actually be bought (no "saving up" duplicate). */
-function updateNextBuy(nodes: NextBuyNodes, row: UpgradeRow | null): void {
-  writeHidden(nodes.element, !row?.affordable);
-  if (!row?.affordable) return;
-  writeText(nodes.caption, nextBuyCaption(row));
-  writeText(nodes.what, row.name);
-  writeText(nodes.price, formatPrice(row.cost, row.def.currency));
-  writeAttr(nodes.element, "aria-label", nextBuyLabel(row));
+  const head = el("div", "upg-head");
+  head.append(tabs.element, explainer);
+  element.append(head, risk.element, list);
+  return { element, tabs, explainer, list, headers, buyAll, buyAllTotal, lockedToggle, risk };
 }
 
 function groupRows(rows: readonly UpgradeRow[]): Map<UpgradeRowStatus, UpgradeRow[]> {
@@ -158,7 +136,7 @@ function rebuildList(dom: PanelDom, model: PanelModel, rows: readonly UpgradeRow
     if (!model.rowsById.has(id)) model.pool.delete(id);
   }
   dom.list.replaceChildren(...children);
-  if (focusedId) model.pool.get(focusedId)?.price.focus();
+  if (focusedId) model.pool.get(focusedId)?.card.focus();
 }
 
 function updateHeaders(
@@ -175,7 +153,7 @@ function updateHeaders(
   const currency = rows[0]?.def.currency ?? "dollars";
   writeText(dom.buyAllTotal, formatPrice(plan.total, currency));
   writeAttr(dom.buyAll, "aria-label", buyAllLabel(plan.count, plan.total, currency));
-  writeHidden(dom.buyAll, plan.count === 0);
+  writeHidden(dom.buyAll, plan.count < BUY_ALL_MIN_COUNT);
   writeText(dom.lockedToggle, model.showLocked ? "Hide" : "Show");
   writeAttr(dom.lockedToggle, "aria-expanded", model.showLocked ? "true" : "false");
   writeAttr(
@@ -189,10 +167,9 @@ function renderPanel(dom: PanelDom, model: PanelModel, state: GameState): void {
   model.selected = clampSelectedCategory(state, model.selected);
   const rows = buildUpgradeRows(state, model.selected);
   model.rowsById = new Map(rows.map((row) => [row.def.id, row]));
-  model.next = nextBuyInCategory(state, model.selected);
   dom.tabs.update(state, model.selected);
   dom.risk.update(state, model.selected === "tools");
-  updateNextBuy(dom.nextBuy, model.next);
+  writeText(dom.explainer, CATEGORY_EXPLAINERS[model.selected]);
   writeAttr(dom.list, "aria-label", `${CATEGORY_LABELS[model.selected]} upgrades`);
   const signature = `${model.selected}|${String(model.showLocked)}|${rows.map(upgradeRowKey).join("|")}`;
   if (signature !== model.signature) rebuildList(dom, model, rows);
@@ -204,9 +181,17 @@ function renderPanel(dom: PanelDom, model: PanelModel, state: GameState): void {
   updateHeaders(dom, model, state, rows);
 }
 
-function dispatchBuy(dispatch: Dispatch, row: UpgradeRow | null | undefined): void {
-  if (!row?.affordable) return;
-  dispatch({ type: "BuyUpgrade", category: row.def.category, upgradeId: row.def.id });
+/** Tap / hold step for the card under `target` (by upgrade id, so a rebuilt card keeps buying). */
+function cardStep(dispatch: Dispatch, model: PanelModel, target: Element): HoldStep | null {
+  const id = target.closest<HTMLElement>(".upg-card")?.dataset["upgradeId"];
+  if (id === undefined) return null;
+  return () => {
+    const row = model.rowsById.get(id);
+    if (!row?.affordable) return false;
+    // The shell re-renders synchronously, so `rowsById` is fresh on the next step.
+    dispatch({ type: "BuyUpgrade", category: row.def.category, upgradeId: row.def.id });
+    return true;
+  };
 }
 
 function handleClick(
@@ -221,9 +206,9 @@ function handleClick(
   if (target === dom.lockedToggle) {
     model.showLocked = !model.showLocked;
     if (model.lastState) renderPanel(dom, model, model.lastState);
-  } else if (target === dom.nextBuy.element) dispatchBuy(dispatch, model.next);
-  else if (target === dom.buyAll) dispatch({ type: "BuyAllAffordable", category: model.selected });
-  else dispatchBuy(dispatch, model.rowsById.get(target.dataset["upgradeId"] ?? ""));
+  } else if (target === dom.buyAll) {
+    dispatch({ type: "BuyAllAffordable", category: model.selected });
+  }
 }
 
 /** Creates the Upgrades panel body. */
@@ -233,7 +218,6 @@ export function createUpgradesPanel(ctx: UiContext): UpgradesPanelView {
     lastState: null,
     signature: "",
     rowsById: new Map(),
-    next: null,
     showLocked: false,
     pool: new Map(),
   };
@@ -246,6 +230,7 @@ export function createUpgradesPanel(ctx: UiContext): UpgradesPanelView {
     handleClick(ctx.dispatch, dom, model, event);
   };
   dom.element.addEventListener("click", onClick);
+  const unbindHold = bindHoldToRepeat(dom.list, (target) => cardStep(ctx.dispatch, model, target));
   return {
     element: dom.element,
     update(state) {
@@ -255,6 +240,7 @@ export function createUpgradesPanel(ctx: UiContext): UpgradesPanelView {
     selectCategory,
     destroy() {
       dom.element.removeEventListener("click", onClick);
+      unbindHold();
       dom.tabs.destroy();
       model.pool.clear();
       dom.element.remove();

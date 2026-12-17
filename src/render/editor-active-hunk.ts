@@ -1,11 +1,12 @@
 /**
  * The hunk under judgement as a pure, readable diff card: file header (`+N −M`) and crisp
- * syntax-highlighted lines. Pending = read it (the dock below says LGTM / Review); reviewing = every
- * line is a 44px button, tap the buggy one. No in-card buttons and no gestures.
+ * syntax-highlighted lines. Every line is a 44px button: spot the bug and tap it for an instant
+ * Eagle Eye (the dock below says LGTM / Review). While the dock's Review scan runs, the editor marks
+ * the card `data-scanning="true"` and the hidden `Scanning…` chip shows. No gestures.
  */
 import type { EditorHunk } from "../core/domain-types";
 import { el, icon } from "./dom";
-import { buildCodeLine, buildReviewLine } from "./editor-code";
+import { buildReviewLine } from "./editor-code";
 import type { RowView } from "./editor-list";
 import type { EditorRow } from "./editor-model";
 import { buildDiffStat, buildFileLabel } from "./editor-rows";
@@ -24,7 +25,8 @@ function articleLabel(hunk: EditorHunk, path: string, stat: DiffStat): string {
     return `Reviewing ${path}. Tap the line with the bug, or press Looks Clean below.`;
   }
   const removed = stat.removed > 0 ? `, ${String(stat.removed)} removed` : "";
-  return `Hunk: ${path}, ${plural(stat.added, "line")} added${removed}. Press LGTM or Review below.`;
+  const lead = `Hunk: ${path}, ${plural(stat.added, "line")} added${removed}.`;
+  return `${lead} Tap a line you think is buggy, or press LGTM or Review below.`;
 }
 
 function chip(className: string, iconId: string, label: string): HTMLSpanElement {
@@ -42,6 +44,7 @@ function buildHead(row: ActiveRow, path: string, stat: DiffStat): HTMLDivElement
     head.append(sense);
   }
   if (row.hunk.status === "reviewing") head.append(chip("chip-info", "eye", "Reviewing"));
+  head.append(chip("chip-info chip-scan", "eye", "Scanning…"));
   return head;
 }
 
@@ -51,13 +54,10 @@ function buildCode(row: ActiveRow, actions: ActiveHunkActions): HTMLDivElement {
   const code = el("ol", "code");
   const sensedIndex = row.hasBugSense ? (hunk.bug?.lineIndex ?? -1) : -1;
   hunk.lines.forEach((line, index) => {
-    const isSensed = index === sensedIndex;
     code.append(
-      hunk.status === "reviewing"
-        ? buildReviewLine(line, isSensed, () => {
-            actions.tapLine(hunk.id, index);
-          })
-        : buildCodeLine(line, { isSensed, isTyping: false }),
+      buildReviewLine(line, index, index === sensedIndex, () => {
+        actions.tapLine(hunk.id, index);
+      }),
     );
   });
   scroll.append(code);

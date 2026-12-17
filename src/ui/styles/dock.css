@@ -1,7 +1,8 @@
 /*
  * Clicker Dock (src/render/clicker-dock.ts): ONE big indigo primary that Space always presses, the
- * Review / Auto-scan secondary right beside it, a calm offer chip above, and "+$" / "+XP" pops that
- * float up from the button. Waiting states go dark and fill with indigo (streaming, token refill).
+ * 1-step XP-tinted Review secondary right beside it (R runs a timed scan that fills left → right),
+ * a calm offer chip above, and "+$" / "+XP" pops that float up from the button. Waiting states go
+ * dark and fill with indigo (streaming, token refill).
  */
 .dock {
   display: grid;
@@ -33,7 +34,7 @@
     transform var(--dur-instant) var(--ease-out);
 }
 .dock-primary {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   padding: var(--space-2) var(--space-4);
   color: var(--fg-on-accent);
@@ -92,12 +93,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Subtitles carry the trade-off ("+$1 · Instant", "1.0s · +XP · 60%"): one line at 360px; longer
+   ones ("All 3 changes ready — send PR to ship") wrap at word gaps to 2 lines, never clip. */
 .dock-sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   font-size: var(--fs-xs);
   line-height: var(--lh-snug);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 .dock-primary[aria-disabled="true"] .dock-sub,
 .dock-primary[data-focus="streaming"] .dock-sub {
@@ -110,16 +116,31 @@
 }
 
 .dock-secondary {
-  flex: 0 0 auto;
+  flex: 1 1 0;
   gap: var(--space-2);
-  min-width: 7rem;
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
   color: var(--fg-strong);
   background: var(--bg-raised);
-  box-shadow: inset 0 0 0 1px var(--border);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 .dock-secondary:hover {
   background: var(--bg-hover);
+}
+.dock-secondary > .icon,
+.dock-secondary .dock-text {
+  position: relative;
+}
+/* Scanning…: an XP-tinted fill grows left → right with the live scan (--p written every frame). */
+.dock-secondary .dock-fill {
+  background: var(--cur-xp);
+  transition: none;
+}
+.dock-secondary[data-scanning="true"] .dock-fill {
+  opacity: 0.22;
+}
+.dock-secondary[data-scanning="true"] {
+  cursor: progress;
 }
 .dock-secondary > .icon {
   flex: none;
@@ -190,12 +211,16 @@
   }
 }
 
-/* Smallest phones / large text: the secondary drops its subtitle before anything clips. */
-@container app (max-width: 23rem) {
+/* Phones (360–400px, Large Text too): tighter padding; the Review eye still fits beside its 1-line sub. */
+@container app (max-width: 25rem) {
+  .dock-primary,
   .dock-secondary {
-    min-width: 5.5rem;
+    padding-inline: var(--space-2-5);
   }
-  .dock-secondary .dock-sub {
+}
+/* Below 320px only: drop the decorative eye so the sub keeps its one line. */
+@container app (max-width: 20rem) {
+  .dock-secondary > .icon {
     display: none;
   }
 }

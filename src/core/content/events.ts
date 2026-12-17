@@ -23,6 +23,7 @@ export const CORE_TUNING = {
   },
   review: {
     baseSkimDurationSec: seconds(1),
+    minSkimDurationSec: seconds(0.35),
     baseSkimCatchRate: ratio(0.6),
     maxSkimCatchRate: ratio(0.95),
     eagleEyeBaseXp: xp(15),

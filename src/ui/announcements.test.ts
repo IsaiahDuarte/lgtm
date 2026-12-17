@@ -69,15 +69,34 @@ describe("announcementForEvent", () => {
     expect(text).toBe("Incident resolved, tier A, +3 Lessons, +20 XP");
   });
 
-  it("announces Eagle Eye catches with XP", () => {
-    const text = textFor({
+  it("announces Eagle Eye taps and review-scan catches with the bug and XP", () => {
+    const caught = {
       type: "BugCaught",
       hunkId: "h-1",
       bugType: "off_by_one",
       source: "review",
       xpEarned: xp(12),
-    });
-    expect(text).toBe("Eagle Eye! +12 XP");
+    } as const;
+    expect(textFor(caught)).toBe("Eagle Eye! Fixed off-by-one, +12 XP");
+    expect(textFor({ ...caught, source: "skim" })).toBe("Review fixed off-by-one, +12 XP");
+    expect(textFor({ type: "ReviewCompletedClean", hunkId: "h-1", xpEarned: xp(4) })).toBe(
+      "Code clean, +4 XP",
+    );
+  });
+
+  it("speaks a tapped clean line and a scan that missed, but not a plain LGTM", () => {
+    expect(textFor({ type: "ReviewLineMiss", hunkId: "gone", lineIndex: 2 })).toBe(
+      "Line 3 looks fine. Tap another line or press Review.",
+    );
+    const accepted = {
+      type: "HunkAccepted",
+      hunkId: "h-1",
+      viaLgtm: false,
+      hadBug: true,
+      bountyDollars: dollars(1),
+    } as const;
+    expect(textFor(accepted)).toBe("Scan missed a bug. It may bounce in CI.");
+    expect(textFor({ ...accepted, viaLgtm: true })).toBeNull();
   });
 
   it("uses milestone copy titles and dollar rewards", () => {

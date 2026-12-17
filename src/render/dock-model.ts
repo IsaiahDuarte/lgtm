@@ -1,7 +1,7 @@
 /**
- * Pure model of the single-spot Clicker Dock: ONE primary action (Prompt / LGTM / Looks clean /
- * Commit & Open PR / Merge PR / …) that Space always presses, the Review / Auto-scan secondary
- * beside it, and an optional calm offer (promotion, boss). DOM-free so it runs in Vitest (node).
+ * Pure model of the single-spot Clicker Dock: ONE primary action (Prompt / LGTM / Commit & Open PR /
+ * Merge PR / …) that Space always presses, the 1-step `Review` scan secondary beside LGTM, and an
+ * optional calm offer (promotion, boss). DOM-free so it runs in Vitest (node).
  */
 import type { Command } from "../core/commands";
 import { getActBoss } from "../core/content/act23/bosses-endings";
@@ -10,14 +10,14 @@ import { CORE_TUNING } from "../core/content/events";
 import type { EditorHunk, PullRequest } from "../core/domain-types";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
+import type { DockSecondary, ScanSnapshot } from "./dock-review";
+import { buildReviewSecondary, lgtmSub } from "./dock-review";
 import { findActiveHunk, modelDisplayName, plural, shouldOfferCommit } from "./hunk-meta";
 import {
   availableBossId,
   canPromoteToAct2,
   changeOf,
   changeProgress,
-  compactDollars,
-  hunkAcceptBounty,
   isTicketFullyPrompted,
 } from "./objective-model";
 import { formatShortDuration, pickActionPrId, prNumberOf } from "./pipeline-model";
@@ -58,13 +58,7 @@ export interface DockPrimary {
   readonly progress: number | null;
 }
 
-export interface DockSecondary {
-  readonly kind: "review" | "skim";
-  readonly hunkId: string;
-  readonly label: string;
-  readonly sub: string;
-  readonly key: string;
-}
+export type { DockSecondary, ScanSnapshot } from "./dock-review";
 
 export interface DockOffer {
   readonly label: string;
@@ -119,16 +113,14 @@ function commitPrimary(state: GameState): DockPrimary {
 }
 
 function hunkPrimary(state: GameState, hunk: EditorHunk): DockPrimary {
-  const { nextAccept, required } = changeProgress(state);
-  const change = changeOf(nextAccept, required);
   if (hunk.status === "reviewing") {
+    // Legacy saves can still hold a hunk mid tap-review: approve it as before.
+    const { nextAccept, required } = changeProgress(state);
     const command: Command = { type: "ReviewMarkClean", hunkId: hunk.id };
-    const sub = `Tap a buggy line, or approve ${change} (+XP)`;
+    const sub = `Tap a buggy line, or approve ${changeOf(nextAccept, required)} (+XP)`;
     return primary("reviewing", "Looks Clean", sub, run([command]));
   }
-  const bounty = compactDollars(hunkAcceptBounty(state));
-  const sub = `+${bounty} · Accept ${change}`;
-  return primary("lgtm", "LGTM", sub, run([{ type: "AcceptHunk", hunkId: hunk.id }]));
+  return primary("lgtm", "LGTM", lgtmSub(state), run([{ type: "AcceptHunk", hunkId: hunk.id }]));
 }
 
 const MANUAL_COPY: Readonly<Record<PullRequest["stage"], { verb: string; sub: string }>> = {
@@ -244,19 +236,13 @@ export function buildDockPrimary(state: GameState): DockPrimary {
   return pipelinePrimary(state) ?? writePrimary(state);
 }
 
-function buildSecondary(state: GameState, focus: DockFocus): DockSecondary | null {
-  const hunk = findActiveHunk(state.editor.hunks);
-  if (!hunk || (focus !== "lgtm" && focus !== "reviewing")) return null;
-  if (hunk.status === "pending") {
-    return { kind: "review", hunkId: hunk.id, label: "Review", sub: "Hunt bugs (+XP)", key: "R" };
-  }
-  return {
-    kind: "skim",
-    hunkId: hunk.id,
-    label: "Auto-scan",
-    sub: "Skim for bugs (+XP)",
-    key: "S",
-  };
+function buildSecondary(
+  state: GameState,
+  focus: DockFocus,
+  scan: ScanSnapshot | null,
+): DockSecondary | null {
+  if (focus !== "lgtm" && focus !== "reviewing") return null;
+  return buildReviewSecondary(state, findActiveHunk(state.editor.hunks), scan);
 }
 
 /** Calm moments where the dock may offer a boss (never mid-judgement or mid-ship-blocker). */
@@ -278,12 +264,12 @@ function buildOffer(state: GameState, focus: DockFocus): DockOffer | null {
   return { label: `Start ${boss.name}`, command: { type: "StartBoss", bossId } };
 }
 
-/** Full dock snapshot for the current state. */
-export function buildDockModel(state: GameState): DockModel {
+/** Full dock snapshot for the current state (plus the dock's running Review scan, if any). */
+export function buildDockModel(state: GameState, scan: ScanSnapshot | null = null): DockModel {
   const main = buildDockPrimary(state);
   return {
     primary: main,
-    secondary: buildSecondary(state, main.focus),
+    secondary: buildSecondary(state, main.focus, scan),
     offer: buildOffer(state, main.focus),
   };
 }

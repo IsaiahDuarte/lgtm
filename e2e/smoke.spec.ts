@@ -86,8 +86,12 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await expect(page.locator(".bal-rate")).not.toHaveText("+$0/min");
   await expect(page.locator(".bal-amount")).not.toHaveText("$0");
 
-  // 2. Open the full-height Upgrades view and buy the first affordable upgrade (Context Boost)
-  await page.locator('nav.tabs button.tab[data-view="upgrades"]').click();
+  // 2. Open the full-height Upgrades view from the phone bar and buy Context Boost (full-row card)
+  const nav = page.locator("nav.tabs.app-bar");
+  await expect(nav.locator("button.quick-buy")).toBeVisible();
+  await expect(nav.locator('[data-view="code"]')).toHaveCount(0);
+  const upgradesTab = nav.locator('button.tab.bar-btn[data-view="upgrades"]');
+  await upgradesTab.click();
   const upgradesPane = page.locator(".pane-upgrades");
   await expect(upgradesPane).toHaveAttribute("data-open", "true");
 
@@ -95,16 +99,24 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await expect(contextBoostRow).toBeVisible();
   await expect(contextBoostRow).toHaveAttribute("data-afford", "yes");
   const balanceBeforeBuy = await page.locator(".bal-amount").textContent();
-  await contextBoostRow.locator("button.price-btn").click();
+  await contextBoostRow.locator("button.upg-card[data-upgrade-id]").click();
 
-  await expect(contextBoostRow.locator(".upg-lv")).toHaveText("Lv 1");
+  await expect(contextBoostRow.locator(".upg-lv")).toHaveText("Lv 1/15");
   await expect(page.locator(".bal-amount")).not.toHaveText(balanceBeforeBuy ?? "");
+  // Tapping the active bar button returns to Code (same as ✕ / Esc)
+  await upgradesTab.click();
+  await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
+  await expect(page.locator(".side")).toBeHidden();
+
+  // Re-open and close with ✕ ("Back to code")
+  await upgradesTab.click();
+  await expect(upgradesPane).toHaveAttribute("data-open", "true");
   await page.getByRole("button", { name: "Back to code" }).click();
   await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
   await expect(page.locator(".side")).toBeHidden();
 
   // 3. Open Squawk: one-tap channel tabs (no hidden drawer); Esc returns to Code
-  await page.locator('nav.tabs button.tab[data-view="squawk"]').click();
+  await nav.locator('button.tab.bar-btn[data-view="squawk"]').click();
   const squawkPane = page.locator(".pane-squawk");
   await expect(squawkPane).toHaveAttribute("data-open", "true");
   await expect(squawkPane.locator('.sq-tabs .sq-tab[aria-current="page"]')).toBeVisible();
@@ -142,10 +154,10 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   });
   expect(savedUsers).toBeGreaterThan(0);
 
-  await page.locator('nav.tabs button.tab[data-view="upgrades"]').click();
+  await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
   await expect(
     page.locator(".pane-upgrades li.upg", { hasText: "Context Boost" }).locator(".upg-lv"),
-  ).toHaveText("Lv 1");
+  ).toHaveText("Lv 1/15");
 
   expect(await readCspViolations(page)).toEqual([]);
   expect(errors).toEqual([]);

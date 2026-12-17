@@ -144,7 +144,20 @@ const ANNOUNCEMENTS: AnnouncementTable = {
     polite(
       `Incident resolved, tier ${event.tier}, +${formatNumber(event.lessonsEarned)} Lessons, +${formatNumber(event.xpEarned)} XP`,
     ),
-  BugCaught: (event) => polite(`Eagle Eye! +${formatNumber(event.xpEarned)} XP`),
+  BugCaught: (event) => {
+    const xpText = `+${formatNumber(event.xpEarned)} XP`;
+    if (event.source === "review")
+      return polite(`Eagle Eye! Fixed ${bugLabel(event.bugType)}, ${xpText}`);
+    return polite(`Review fixed ${bugLabel(event.bugType)}, ${xpText}`);
+  },
+  ReviewCompletedClean: (event) => polite(`Code clean, +${formatNumber(event.xpEarned)} XP`),
+  ReviewLineMiss: (event, state) => {
+    const hunk = state.editor.hunks.find((item) => item.id === event.hunkId);
+    const lineNo = hunk?.lines[event.lineIndex]?.lineNumber ?? event.lineIndex + 1;
+    return polite(`Line ${String(lineNo)} looks fine. Tap another line or press Review.`);
+  },
+  HunkAccepted: (event) =>
+    !event.viaLgtm && event.hadBug ? polite("Scan missed a bug. It may bounce in CI.") : null,
   MilestoneAchieved: (event) => {
     const title = milestoneCopy(event.milestoneId)?.title ?? "Milestone";
     return polite(`Milestone: ${title}. +${formatDollars(event.rewardDollars)}`);

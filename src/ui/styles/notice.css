@@ -1,9 +1,14 @@
 /* ─────────── Notification Slot: at most ONE calm row under the header ─────────── */
+/* Own stacking layer above the editor (z-editor) and flow scrim, below the header menus, padded on
+   every side so a card's ring and the docked Golden bar are never painted over or clipped. */
 .notice-slot {
+  position: relative;
+  z-index: calc(var(--z-header) - 1);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  padding: var(--space-2) var(--page-gutter) 0;
+  padding: var(--space-2) var(--page-gutter);
+  background: var(--bg-app);
 }
 .notice-slot[hidden] {
   display: none;
@@ -98,11 +103,14 @@
   margin-left: auto;
 }
 
-/* Docked Golden Prompt: one full-width gold bar with a Claim button. */
+/* Docked Golden Prompt: one full-width gold bar with a Claim button. Ring + glow are drawn INSIDE the
+   card (the outer --flow-glow spread was clipped by .app and painted over by the editor). */
 .notice.is-golden {
   color: var(--fg-strong);
   background: var(--flow-bg);
-  box-shadow: var(--flow-glow);
+  box-shadow:
+    inset 0 0 0 1px var(--sense-border),
+    inset 0 0 1.25rem -0.5rem var(--flow);
 }
 .notice.is-golden .notice-icon {
   color: var(--flow);
@@ -113,8 +121,16 @@
   align-items: baseline;
   column-gap: var(--space-2);
 }
+.notice.is-golden .notice-msg,
+.notice.is-golden .notice-timer {
+  overflow-wrap: normal;
+  white-space: normal;
+}
 .notice.is-golden .notice-msg {
   font-weight: var(--fw-semibold);
+}
+.notice.is-golden .btn-golden {
+  flex-shrink: 0;
 }
 .btn-golden {
   flex: none;

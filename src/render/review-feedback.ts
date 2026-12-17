@@ -1,0 +1,124 @@
+/**
+ * Pure DomainEvent → status-strip feedback: one short transient note right above the diff that says
+ * what just happened and why (Eagle Eye, review catch, clean code, a scan that missed, a tapped line
+ * that looked fine, a bounced PR, a ship). DOM-free so it runs in Vitest (node).
+ */
+import type { BugType } from "../core/domain-types";
+import type { DomainEvent } from "../core/events";
+import type { GameState } from "../core/state";
+import { bugTypeLabel } from "./hunk-meta";
+import { compactDollars } from "./objective-model";
+import { prNumber } from "./pipeline-model";
+
+/** Visual tone of the status line (`data-tone`). */
+export type StatusTone = "ok" | "warn" | "info" | "shipped";
+
+/** One transient status-strip note and how long it stays. */
+export interface StatusNote {
+  readonly text: string;
+  readonly tone: StatusTone;
+  readonly durationMs: number;
+}
+
+/** How long a review outcome stays in the strip. */
+export const REVIEW_NOTE_MS = 2800;
+/** How long a ship celebration stays in the strip. */
+export const SHIP_NOTE_MS = 5000;
+
+const SECONDS_PER_MINUTE = 60;
+const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
+type EventMap = { readonly [E in DomainEvent as E["type"]]: E };
+
+interface Ranked {
+  readonly rank: number;
+  readonly note: StatusNote;
+}
+
+function review(text: string, tone: StatusTone): StatusNote {
+  return { text, tone, durationMs: REVIEW_NOTE_MS };
+}
+
+function xpText(xpEarned: number): string {
+  return `+${String(Math.round(xpEarned))} XP`;
+}
+
+function caughtNote(source: "review" | "skim", bugType: BugType, xpEarned: number): StatusNote {
+  const label = bugTypeLabel(bugType);
+  const lead = source === "review" ? `Eagle Eye! Fixed ${label}` : `Review fixed ${label}`;
+  return review(`${lead} · ${xpText(xpEarned)}`, "ok");
+}
+
+function lineMissNote(state: GameState, hunkId: string, lineIndex: number): StatusNote {
+  const hunk = state.editor.hunks.find((item) => item.id === hunkId);
+  const lineNo = hunk?.lines[lineIndex]?.lineNumber ?? lineIndex + 1;
+  return review(`Line ${String(lineNo)} looks fine — tap another line or press Review`, "info");
+}
+
+function bouncedNote(state: GameState, event: EventMap["PrBounced"]): StatusNote {
+  const pr = state.pipeline.pullRequests.find((item) => item.id === event.prId);
+  const n = prNumber(event.prId, pr?.ticketId);
+  const why = event.isFlaky ? "flaky CI" : bugTypeLabel(event.bugType);
+  return review(`PR #${n} bounced (${why}) — fix it below`, "warn");
+}
+
+function shippedNote(state: GameState, event: EventMap["TicketShipped"]): StatusNote {
+  const n = prNumber(event.prId, event.ticketId);
+  const users = COMPACT.format(Math.max(0, event.usersGained));
+  const rate = compactDollars(state.product.dollarsPerSec * SECONDS_PER_MINUTE);
+  const escaped = event.escapedBugCount;
+  const bugs = escaped > 0 ? ` · ${String(escaped)} bug${escaped === 1 ? "" : "s"} slipped` : "";
+  return {
+    text: `Shipped PR #${n}! +${users} users · +${rate}/min${bugs}`,
+    tone: "shipped",
+    durationMs: SHIP_NOTE_MS,
+  };
+}
+
+type RankTable = {
+  readonly [K in keyof EventMap]?: (event: EventMap[K], state: GameState) => Ranked | null;
+};
+
+/** Feedback per event type; a higher rank wins within one frame (the player's own action first). */
+const RANKS: RankTable = {
+  BugCaught: (event) =>
+    event.source === "queue"
+      ? null
+      : { rank: 6, note: caughtNote(event.source, event.bugType, event.xpEarned) },
+  ReviewCompletedClean: (event) => ({
+    rank: 6,
+    note: review(`Code clean · ${xpText(event.xpEarned)}`, "ok"),
+  }),
+  HunkAccepted: (event) =>
+    event.viaLgtm || !event.hadBug
+      ? null
+      : { rank: 5, note: review("Scan missed a bug — may bounce in CI", "warn") },
+  ReviewLineMiss: (event, state) => ({
+    rank: 4,
+    note: lineMissNote(state, event.hunkId, event.lineIndex),
+  }),
+  PrBounced: (event, state) => ({ rank: 3, note: bouncedNote(state, event) }),
+  TicketShipped: (event, state) => ({ rank: 2, note: shippedNote(state, event) }),
+};
+
+function rankTyped<K extends keyof EventMap>(
+  type: K,
+  event: EventMap[K],
+  state: GameState,
+): Ranked | null {
+  const toRanked = RANKS[type];
+  return toRanked ? toRanked(event, state) : null;
+}
+
+/** The single most relevant status note for a frame's events (null when nothing is worth saying). */
+export function statusNoteForEvents(
+  events: readonly DomainEvent[],
+  state: GameState,
+): StatusNote | null {
+  let best: Ranked | null = null;
+  for (const event of events) {
+    const ranked = rankTyped(event.type, event, state);
+    if (ranked && (best === null || ranked.rank > best.rank)) best = ranked;
+  }
+  return best?.note ?? null;
+}

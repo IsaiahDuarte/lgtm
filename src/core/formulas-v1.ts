@@ -187,3 +187,10 @@ export function computeBossTarget(state: GameState, boss: BossEventDef): number 
   const raw = Math.round(measureSustainedBasis(state, boss) * boss.powerScaling.targetMultiplier);
   return Math.max(boss.powerScaling.minTarget, Math.min(boss.powerScaling.maxTarget, raw));
 }
+
+/** Effective auto-scan skim duration after Speed Reading upgrades, floored at minSkimDurationSec. */
+export function effectiveSkimDurationSec(state: GameState): Seconds {
+  const speedMult = 1 + sumUpgradeEffect(state, "review_speed_pct");
+  const raw = CORE_TUNING.review.baseSkimDurationSec / speedMult;
+  return seconds(Math.max(CORE_TUNING.review.minSkimDurationSec, raw));
+}

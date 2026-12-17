@@ -50,7 +50,7 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
     expect(started.state.editor.hunks[0]?.status).toBe("reviewing");
 
     const wrong = step(started.state, { type: "ReviewTapLine", hunkId: "hunk-test", lineIndex: 0 });
-    expect(wrong.events).toEqual([]);
+    expect(wrong.events).toEqual([{ type: "ReviewLineMiss", hunkId: "hunk-test", lineIndex: 0 }]);
     expect(wrong.state.editor.hunks[0]?.status).toBe("reviewing");
     expect(wrong.state.editor.hunks[0]?.reviewPenaltySec).toBeGreaterThan(0);
 
@@ -178,82 +178,88 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
     expect(cleanDone.state.reviewQueue).toHaveLength(0);
   });
 
+  it("allows direct ReviewTapLine on pending hunks for Eagle Eye catch and ReviewLineMiss feedback", () => {
+    const base = createInitialState(15);
+    const pendingWithStreak = {
+      ...base,
+      stats: { ...base.stats, eagleEyeStreak: 2 },
+      editor: { ...base.editor, hunks: [makePendingHunk(true)] },
+    };
+
+    const cleanTap = step(pendingWithStreak, {
+      type: "ReviewTapLine",
+      hunkId: "hunk-test",
+      lineIndex: 0,
+    });
+    expect(cleanTap.events).toEqual([
+      { type: "ReviewLineMiss", hunkId: "hunk-test", lineIndex: 0 },
+    ]);
+    expect(cleanTap.state.editor.hunks[0]?.status).toBe("pending");
+    expect(cleanTap.state.editor.hunks[0]?.reviewPenaltySec).toBe(
+      CORE_TUNING.review.wrongTapPenaltySec,
+    );
+    expect(cleanTap.state.stats.eagleEyeStreak).toBe(0);
+
+    const directCatch = step(cleanTap.state, {
+      type: "ReviewTapLine",
+      hunkId: "hunk-test",
+      lineIndex: 1,
+    });
+    expect(directCatch.events.some((e) => e.type === "BugCaught" && e.source === "review")).toBe(
+      true,
+    );
+    expect(directCatch.events.some((e) => e.type === "HunkAccepted" && !e.viaLgtm)).toBe(true);
+    expect(directCatch.state.editor.hunks[0]?.status).toBe("fixed");
+    expect(directCatch.state.editor.hunks[0]?.bug).toBeNull();
+    expect(directCatch.state.editor.hunks[0]?.lines[1]?.text).toBe(
+      "  return record?.status ?? null;",
+    );
+    expect(directCatch.state.currencies.xp).toBeGreaterThan(0);
+    expect(directCatch.state.stats.bugsCaughtByReview).toBe(1);
+    expect(directCatch.state.stats.eagleEyeStreak).toBe(1);
+  });
+
   it("rejects invalid review commands cleanly", () => {
     const base = createInitialState(14);
-    expect(step(base, { type: "StartReviewHunk", hunkId: "nope" }).events[0]).toEqual({
+    const rej = (commandType: string, reason: string) => ({
       type: "CommandRejected",
-      commandType: "StartReviewHunk",
-      reason: "not_found",
+      commandType,
+      reason,
     });
-    expect(step(base, { type: "ReviewTapLine", hunkId: "nope", lineIndex: 0 }).events[0]).toEqual({
-      type: "CommandRejected",
-      commandType: "ReviewTapLine",
-      reason: "not_found",
-    });
-    expect(step(base, { type: "ReviewMarkClean", hunkId: "nope" }).events[0]).toEqual({
-      type: "CommandRejected",
-      commandType: "ReviewMarkClean",
-      reason: "not_found",
-    });
-    expect(step(base, { type: "SkimHunk", hunkId: "nope" }).events[0]).toEqual({
-      type: "CommandRejected",
-      commandType: "SkimHunk",
-      reason: "not_found",
-    });
-    expect(
-      step(base, { type: "ReviewQueuedHunk", itemId: "nope", lineIndex: null }).events[0],
-    ).toEqual({
-      type: "CommandRejected",
-      commandType: "ReviewQueuedHunk",
-      reason: "not_found",
-    });
+    const notFoundCmds = [
+      { type: "StartReviewHunk", hunkId: "nope" },
+      { type: "ReviewTapLine", hunkId: "nope", lineIndex: 0 },
+      { type: "ReviewMarkClean", hunkId: "nope" },
+      { type: "SkimHunk", hunkId: "nope" },
+      { type: "ReviewQueuedHunk", itemId: "nope", lineIndex: null },
+    ] as const;
+    for (const cmd of notFoundCmds) {
+      expect(step(base, cmd).events[0]).toEqual(rej(cmd.type, "not_found"));
+    }
 
-    const streaming = {
+    const withStatus = (status: EditorHunk["status"]) => ({
       ...base,
-      editor: {
-        ...base.editor,
-        hunks: [{ ...makePendingHunk(true), status: "streaming" as const }],
-      },
-    };
-    expect(step(streaming, { type: "StartReviewHunk", hunkId: "hunk-test" }).events[0]).toEqual({
-      type: "CommandRejected",
-      commandType: "StartReviewHunk",
-      reason: "invalid_stage",
+      editor: { ...base.editor, hunks: [{ ...makePendingHunk(true), status }] },
     });
-    expect(step(streaming, { type: "SkimHunk", hunkId: "hunk-test" }).events[0]).toEqual({
-      type: "CommandRejected",
-      commandType: "SkimHunk",
-      reason: "invalid_stage",
-    });
-
-    const pending = { ...base, editor: { ...base.editor, hunks: [makePendingHunk(true)] } };
     expect(
-      step(pending, { type: "ReviewTapLine", hunkId: "hunk-test", lineIndex: 0 }).events[0],
-    ).toEqual({
-      type: "CommandRejected",
-      commandType: "ReviewTapLine",
-      reason: "invalid_stage",
-    });
-    expect(step(pending, { type: "ReviewMarkClean", hunkId: "hunk-test" }).events[0]).toEqual({
-      type: "CommandRejected",
-      commandType: "ReviewMarkClean",
-      reason: "invalid_stage",
-    });
-
-    const reviewing = {
-      ...base,
-      editor: {
-        ...base.editor,
-        hunks: [{ ...makePendingHunk(true), status: "reviewing" as const }],
-      },
-    };
+      step(withStatus("streaming"), { type: "StartReviewHunk", hunkId: "hunk-test" }).events[0],
+    ).toEqual(rej("StartReviewHunk", "invalid_stage"));
     expect(
-      step(reviewing, { type: "ReviewTapLine", hunkId: "hunk-test", lineIndex: 99 }).events[0],
-    ).toEqual({
-      type: "CommandRejected",
-      commandType: "ReviewTapLine",
-      reason: "invalid_state",
-    });
+      step(withStatus("streaming"), { type: "SkimHunk", hunkId: "hunk-test" }).events[0],
+    ).toEqual(rej("SkimHunk", "invalid_stage"));
+    for (const badStatus of ["streaming", "accepted", "fixed"] as const) {
+      expect(
+        step(withStatus(badStatus), { type: "ReviewTapLine", hunkId: "hunk-test", lineIndex: 0 })
+          .events[0],
+      ).toEqual(rej("ReviewTapLine", "invalid_stage"));
+    }
+    expect(
+      step(withStatus("pending"), { type: "ReviewMarkClean", hunkId: "hunk-test" }).events[0],
+    ).toEqual(rej("ReviewMarkClean", "invalid_stage"));
+    expect(
+      step(withStatus("reviewing"), { type: "ReviewTapLine", hunkId: "hunk-test", lineIndex: 99 })
+        .events[0],
+    ).toEqual(rej("ReviewTapLine", "invalid_state"));
 
     const hunk = makePendingHunk(true);
     const bug = hunk.bug;
@@ -275,11 +281,7 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
     };
     expect(
       step(withEdQueue, { type: "ReviewQueuedHunk", itemId: "q-ed", lineIndex: 99 }).events[0],
-    ).toEqual({
-      type: "CommandRejected",
-      commandType: "ReviewQueuedHunk",
-      reason: "invalid_state",
-    });
+    ).toEqual(rej("ReviewQueuedHunk", "invalid_state"));
     const clearedEd = step(withEdQueue, { type: "ReviewQueuedHunk", itemId: "q-ed", lineIndex: 1 });
     expect(clearedEd.state.editor.hunks[0]?.bug).toBeNull();
     expect(clearedEd.state.editor.pendingPrBugs).toHaveLength(0);

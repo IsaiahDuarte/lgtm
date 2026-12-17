@@ -1,62 +1,104 @@
 /** Pure label helpers for upgrade prices, ETAs and accessible names (no DOM). */
 import type { UpgradeCurrency } from "../core/content/schemas";
+import type { UpgradeCategory } from "../core/domain-types";
 import { formatCountdown, formatDollars, formatNumber } from "./format";
 import type { UpgradeRow } from "./upgrade-model";
 
 const ETA_CAP_SEC = 99 * 3600;
 
-const CURRENCY_WORDS: Readonly<Record<UpgradeCurrency, string>> = {
-  dollars: "dollars",
-  xp: "XP",
-  lessons: "lessons",
+function lessonsText(amount: number): string {
+  return `${formatNumber(amount)} ${amount === 1 ? "Lesson" : "Lessons"}`;
+}
+
+/** One plain-English line under the Upgrades tabs: what the currency is and what it buys. */
+export const CATEGORY_EXPLAINERS: Readonly<Record<UpgradeCategory, string>> = {
+  tools: "Spend $ on faster AI, bigger token cap & auto-shipping",
+  skills: "Earned by reviewing & shipping · boosts review & speed",
+  practices: "Earned from incidents · blocks bugs automatically",
 };
 
-/** Visible price text with its currency symbol: `$9.8K`, `120 XP`, `18 L` (Lessons). */
+/** Price or balance with its unit spelled out: `$9.8K`, `120 XP`, `1 Lesson`, `18 Lessons`. */
 export function formatPrice(cost: number, currency: UpgradeCurrency): string {
   if (currency === "dollars") return formatDollars(cost);
   if (currency === "xp") return `${formatNumber(cost)} XP`;
-  return `${formatNumber(cost)} L`;
+  return lessonsText(cost);
 }
 
-/** Spoken price for aria-labels: `$9.8K`, `120 XP`, `18 lessons`. */
+/** Spoken price for aria-labels: `$9.8K`, `120 XP`, `18 Lessons` (same words as the visible text). */
 export function spokenPrice(cost: number, currency: UpgradeCurrency): string {
-  if (currency === "dollars") return formatDollars(cost);
-  return `${formatNumber(cost)} ${CURRENCY_WORDS[currency]}`;
+  return formatPrice(cost, currency);
 }
 
-/** Compact ETA (`in 0:34`, `in 99h+`); empty when there is no passive income. */
-export function formatEta(etaSec: number | null): string {
+/** Bare countdown for tight spots (`0:34`, `99h+`); empty when there is no passive income. */
+export function formatEtaShort(etaSec: number | null): string {
   if (etaSec === null || etaSec <= 0) return "";
-  if (etaSec > ETA_CAP_SEC) return "in 99h+";
-  return `in ${formatCountdown(etaSec)}`;
+  return etaSec > ETA_CAP_SEC ? "99h+" : formatCountdown(etaSec);
 }
 
-/** Accessible name of a row's price button for every buy state. */
-export function priceButtonLabel(row: UpgradeRow): string {
+/** ETA phrase (`in 0:34`, `in 99h+`); empty when there is no passive income. */
+export function formatEta(etaSec: number | null): string {
+  const short = formatEtaShort(etaSec);
+  return short ? `in ${short}` : "";
+}
+
+/** Plain lock line: `Needs Act 2`, `Needs Mid level`, `Buy Plus Plan first`. */
+export function plainLockReason(reason: string): string {
+  const prerequisite = /^Needs (.+)$/.exec(reason)?.[1];
+  if (prerequisite !== undefined) return `Buy ${prerequisite} first`;
+  return reason === "" ? "Locked" : `Needs ${reason}`;
+}
+
+/** Card level badge: `MAX`, `Lv 1/5`, or empty for a one-time upgrade not yet bought. */
+export function levelBadge(row: UpgradeRow): string {
+  if (row.maxed) return "MAX";
+  if (row.def.maxLevel <= 1) return "";
+  return `Lv ${String(row.level)}/${String(row.def.maxLevel)}`;
+}
+
+/** Small word above the price on a card's pill. */
+export function pillLabel(row: UpgradeRow): string {
+  const labels: Readonly<Record<UpgradeRow["status"], string>> = {
+    yes: "Buy",
+    no: "Need",
+    locked: "Locked",
+    maxed: "Owned",
+  };
+  return labels[row.status];
+}
+
+/** Next level as a quick-buy tag: `New` for a first purchase, then `Lv 2`, `Lv 3`, … */
+export function nextLevelTag(row: UpgradeRow): string {
+  return row.level === 0 ? "New" : `Lv ${String(row.level + 1)}`;
+}
+
+function withEffect(text: string, row: UpgradeRow): string {
+  return row.effectText ? `${text}. ${row.effectText}` : text;
+}
+
+/** Accessible name of a whole upgrade card for every buy state. */
+export function upgradeCardLabel(row: UpgradeRow): string {
   const price = spokenPrice(row.cost, row.def.currency);
-  if (row.status === "maxed") return `${row.name}: maxed out`;
-  if (row.status === "locked") return `${row.name}: locked, ${row.lockReason}`;
-  if (row.status === "yes") return `Buy ${row.name} for ${price}`;
+  if (row.status === "maxed") return withEffect(`${row.name}: owned, max level`, row);
+  if (row.status === "locked") {
+    return withEffect(`${row.name}: locked, ${plainLockReason(row.lockReason)}`, row);
+  }
+  if (row.status === "yes") {
+    const hold = row.def.maxLevel > 1 ? ". Hold to keep buying" : "";
+    return `${withEffect(`Buy ${row.name} for ${price}`, row)}${hold}`;
+  }
   const eta = formatEta(row.etaSec);
   const saved = `${String(Math.floor(row.progress * 100))} percent saved`;
-  return eta ? `${row.name}: ${price}, affordable ${eta}` : `${row.name}: ${price}, ${saved}`;
+  return withEffect(`${row.name}: ${price}, ${eta ? `affordable ${eta}` : saved}`, row);
 }
 
-/** Accessible name of the Next Buy CTA. */
+/** Accessible name of the Next Upgrade quick-buy button. */
 export function nextBuyLabel(row: UpgradeRow): string {
   const price = spokenPrice(row.cost, row.def.currency);
   const play = row.def.changesPlay ? " Changes how you play." : "";
-  if (row.affordable) return `Next buy: ${row.name}, ${price}.${play}`;
+  if (row.affordable)
+    return `Next upgrade: ${row.name}, ${price}. Tap to buy, hold to keep buying.${play}`;
   const eta = formatEta(row.etaSec);
   return `Saving up for ${row.name}, ${price}${eta ? `, affordable ${eta}` : ""}.${play}`;
-}
-
-/** Small caption above the Next Buy name. */
-export function nextBuyCaption(row: UpgradeRow): string {
-  const base = row.affordable ? "Next buy" : "Saving up";
-  const eta = row.affordable ? "" : formatEta(row.etaSec);
-  const parts = [base, row.def.changesPlay ? "changes play" : "", eta].filter(Boolean);
-  return parts.join(" · ");
 }
 
 /** Accessible name of the Buy all ghost button. */

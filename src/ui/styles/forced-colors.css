@@ -1,7 +1,10 @@
 /* ───────────────────────── Forced colours (Windows High Contrast) ───────────────────────── */
 @media (forced-colors: active) {
   .btn,
-  .price-btn,
+  .upg-card,
+  .upg-pill,
+  .quick-buy,
+  .bar-btn,
   .dock-primary,
   .dock-secondary,
   .dock-offer,
@@ -25,6 +28,8 @@
   .btn-primary,
   .btn-golden,
   .badge-accent,
+  [data-afford="yes"] .upg-pill,
+  .quick-buy[data-afford="true"] .qb-cue,
   .dock-primary,
   .settings-toggle[aria-checked="true"],
   .seg-btn[aria-pressed="true"] {
@@ -43,7 +48,8 @@
   .segs i.on,
   .pr-steps i.done,
   .pr-steps i.now,
-  .price-btn[aria-disabled="true"]::after,
+  [data-afford="no"] .upg-pill::after,
+  .qb-fill,
   .dock-fill,
   .flow-mug .ring {
     forced-color-adjust: none;

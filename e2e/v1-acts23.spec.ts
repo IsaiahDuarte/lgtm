@@ -92,7 +92,7 @@ test("Act 2 at Bluefin: header identity and the YOLO Mode switch", async ({ page
   await expect(page.locator(".hdr")).toContainText("Act 2");
   await expect(page.locator(".hdr-version")).toHaveText(/^Bluefin v2\.\d+$/);
   await expect(page.locator(".desk-art")).toHaveCount(0);
-  await page.locator('nav.tabs button.tab[data-view="upgrades"]').click();
+  await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
   const yolo = page.getByRole("switch", { name: /YOLO/i });
   await expect(yolo).toBeVisible();
   await expect(page.getByRole("switch", { name: /Friday/i })).toBeHidden();

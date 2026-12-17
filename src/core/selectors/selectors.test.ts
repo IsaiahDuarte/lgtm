@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CORE_TUNING } from "../content/events";
 import { ACT1_UPGRADES } from "../content/upgrades";
 import { createInitialState } from "../state";
 import { dollars, hunkCount, ratio, seconds, tokens } from "../units";
@@ -17,8 +18,27 @@ describe("core read-only selectors", () => {
     const derived = getDerivedStats(base);
     expect(derived.tokenCap).toBe(20);
     expect(derived.linesPerHunk).toBe(1);
+    expect(derived.skimDurationSec).toBe(CORE_TUNING.review.baseSkimDurationSec);
     expect(derived.hasBugSense).toBe(false);
     expect(derived.isOverloaded).toBe(false);
+
+    const speedUpgrade = ACT1_UPGRADES.find((u) => u.id === "review_speed");
+    const perLevel = speedUpgrade?.effectPerLevel ?? 0;
+    const baseSec = CORE_TUNING.review.baseSkimDurationSec;
+    const minSec = CORE_TUNING.review.minSkimDurationSec;
+    const fastReader = {
+      ...base,
+      upgrades: { ...base.upgrades, skills: { review_speed: 2 } },
+    };
+    expect(getDerivedStats(fastReader).skimDurationSec).toBeCloseTo(
+      Math.max(minSec, baseSec / (1 + 2 * perLevel)),
+    );
+    const maxLevels = Math.ceil(baseSec / minSec / Math.max(perLevel, 0.01)) + 2;
+    const maxReader = {
+      ...base,
+      upgrades: { ...base.upgrades, skills: { review_speed: maxLevels } },
+    };
+    expect(getDerivedStats(maxReader).skimDurationSec).toBe(minSec);
     expect(canPrompt(base)).toBe(true);
     expect(canTriggerFlow(base)).toBe(false);
     expect(isDeadTime(base)).toBe(false);

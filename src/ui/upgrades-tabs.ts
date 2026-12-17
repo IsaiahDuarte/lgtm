@@ -1,13 +1,15 @@
 /**
- * Currency tab strip for the Upgrades panel: `$ Tools`, `XP Skills`, `L Practices`. A tab appears
- * once its currency is earned; with only Tools revealed the strip hides entirely.
+ * Currency tab strip for the Upgrades panel: `$ Tools`, `XP Skills`, `L Practices`, each with its
+ * balance in its unit (`$40`, `30 XP`, `2 Lessons`) beside the affordable count. A tab appears once
+ * its currency is earned; with only Tools revealed the strip hides entirely.
  */
 import type { UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
 import { button, el, icon, srOnly, writeAttr, writeHidden, writeText } from "./dom";
-import { formatBadge, formatNumber } from "./format";
+import { formatBadge } from "./format";
 import { isCategoryRevealed } from "./disclosure";
 import { affordableCount, currencyBalance, UPGRADE_CATEGORIES } from "./upgrade-model";
+import { formatPrice } from "./upgrades-format";
 import type { UpgradeCurrency } from "../core/content/schemas";
 
 interface TabSpec {
@@ -136,7 +138,8 @@ function updateTab(
   writeHidden(tabNodes.tab, !isCategoryRevealed(state, category));
   writeAttr(tabNodes.tab, "aria-selected", isSelected ? "true" : "false");
   writeAttr(tabNodes.tab, "tabindex", isSelected ? "0" : "-1");
-  writeText(tabNodes.amount, formatNumber(currencyBalance(state, TAB_SPECS[category].currency)));
+  const { currency } = TAB_SPECS[category];
+  writeText(tabNodes.amount, formatPrice(currencyBalance(state, currency), currency));
   const count = affordableCount(state, category);
   const badge = formatBadge(count);
   writeText(tabNodes.badge, badge);

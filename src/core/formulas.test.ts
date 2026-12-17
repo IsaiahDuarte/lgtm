@@ -28,6 +28,7 @@ import {
   resolveMttrTier,
   upgradeCost,
 } from "./formulas";
+import { effectiveSkimDurationSec } from "./formulas-v1";
 import { createInitialState } from "./state";
 import { arr, ratio, seconds, users } from "./units";
 
@@ -194,5 +195,37 @@ describe("core formulas", () => {
       expect(formatted.length).toBeGreaterThan(0);
       expect(Number.isNaN(Number(formatted))).toBe(false);
     }
+  });
+
+  it("computes effectiveSkimDurationSec from base, Speed Reading levels, and minSkimDurationSec floor", () => {
+    const base = createInitialState(4);
+    const speedUpgrade = ACT1_UPGRADES.find((u) => u.id === "review_speed");
+    expect(speedUpgrade).toBeDefined();
+    const perLevel = speedUpgrade?.effectPerLevel ?? 0;
+    const baseSec = CORE_TUNING.review.baseSkimDurationSec;
+    const minSec = CORE_TUNING.review.minSkimDurationSec;
+    expect(effectiveSkimDurationSec(base)).toBe(baseSec);
+
+    const lvl1 = {
+      ...base,
+      upgrades: { ...base.upgrades, skills: { review_speed: 1 } },
+    };
+    expect(effectiveSkimDurationSec(lvl1)).toBeCloseTo(Math.max(minSec, baseSec / (1 + perLevel)));
+
+    const lvl2 = {
+      ...base,
+      upgrades: { ...base.upgrades, skills: { review_speed: 2 } },
+    };
+    expect(effectiveSkimDurationSec(lvl2)).toBeCloseTo(
+      Math.max(minSec, baseSec / (1 + 2 * perLevel)),
+    );
+    expect(effectiveSkimDurationSec(lvl2)).toBeLessThan(effectiveSkimDurationSec(lvl1));
+
+    const maxLevels = Math.ceil(baseSec / minSec / Math.max(perLevel, 0.01)) + 2;
+    const maxed = {
+      ...base,
+      upgrades: { ...base.upgrades, skills: { review_speed: maxLevels } },
+    };
+    expect(effectiveSkimDurationSec(maxed)).toBe(minSec);
   });
 });

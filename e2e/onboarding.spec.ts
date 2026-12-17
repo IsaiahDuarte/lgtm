@@ -93,7 +93,9 @@ for (const viewport of VIEWPORTS) {
       await expect(lgtm).toBeVisible({ timeout: 10_000 });
       await expect(dock).toHaveAccessibleName(/^LGTM\. \+\$\d/);
       await expect(page.getByRole("button", { name: /^Review/ })).toBeVisible();
-      await expect(status).toContainText("LGTM ships fast");
+      await expect(status).toContainText(
+        /^LGTM ships now \(\+\$\d+[^)]*\) · Review scans for bugs \(\+XP\) · or tap a buggy line$/,
+      );
       expect(await page.locator(".hunk.is-active .ln").count()).toBeGreaterThanOrEqual(5);
       await expect(page.locator(".swipe-progress, .ghost-hand, .hunk-actions, .guide")).toHaveCount(
         0,

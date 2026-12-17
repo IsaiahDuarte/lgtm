@@ -65,9 +65,10 @@ export function buildCodeLine(line: CodeLine, decoration: LineDecoration = PLAIN
   return item;
 }
 
-/** A tappable review line: `li > button.ln` (44px), tapping reports the line index. */
+/** A tappable review line: `li > button.ln[data-line]` (44px), tapping reports the line index. */
 export function buildReviewLine(
   line: CodeLine,
+  lineIndex: number,
   isSensed: boolean,
   onTap: () => void,
 ): HTMLLIElement {
@@ -75,6 +76,7 @@ export function buildReviewLine(
   const control = el("button");
   control.type = "button";
   fillLine(control, line, { isSensed, isTyping: false });
+  control.dataset["line"] = String(lineIndex);
   control.addEventListener("click", onTap);
   item.append(control);
   return item;

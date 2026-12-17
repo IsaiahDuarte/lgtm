@@ -14,7 +14,6 @@ import {
   compactDollars,
   hunkAcceptBounty,
   isTicketFullyPrompted,
-  shipCue,
   statusCue,
 } from "./objective-model";
 
@@ -45,7 +44,7 @@ describe("statusCue", () => {
   it("teaches the loop at second 0, then explains LGTM vs Review on the first hunks", () => {
     expect(statusCue(base)).toMatch(/^Tap Prompt Code/);
     expect(statusCue(withHunks(base, [hunk("pending")]))).toBe(
-      "LGTM ships fast (+$1) · Review hunts bugs (+XP)",
+      "LGTM ships now (+$1) · Review scans for bugs (+XP) · or tap a buggy line",
     );
     const seasoned = withHunks({ ...base, stats: { ...base.stats, hunksAccepted: 5 } }, [
       hunk("pending"),
@@ -105,16 +104,6 @@ describe("helpers", () => {
     const base = createInitialState(1);
     expect(hunkAcceptBounty(base)).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
     expect(compactDollars(1234)).toBe("$1.2K");
-  });
-});
-
-describe("shipCue", () => {
-  it("names users, income and escaped bugs", () => {
-    const ticket = createInitialState(1).sprint.activeTicketId ?? "";
-    expect(shipCue(ticket, 40, 0, 0.5)).toBe("Shipped #1! +40 users, now earning $30/min.");
-    expect(shipCue("unknown", 1200, 2, 100)).toBe(
-      "Shipped! +1.2K users, now earning $6K/min. 2 bugs slipped into prod.",
-    );
   });
 });
 

@@ -64,6 +64,8 @@ export type DomainEvent =
       readonly xpEarned: Xp;
     }
   | { readonly type: "ReviewCompletedClean"; readonly hunkId: string; readonly xpEarned: Xp }
+  /** Emitted when a tapped code line yields no spottable bug (clean or needs higher review tier). */
+  | { readonly type: "ReviewLineMiss"; readonly hunkId: string; readonly lineIndex: number }
   | {
       readonly type: "CommitLanded";
       readonly hash: string;

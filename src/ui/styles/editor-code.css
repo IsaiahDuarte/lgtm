@@ -26,16 +26,56 @@
   color: var(--syn-property);
 }
 
-/* Reviewing: every line is a 44px button */
-[data-state="reviewing"] .ln {
+/* The active hunk (pending or reviewing): every line is a 44px button, tap the buggy one. */
+.hunk.is-active button.ln {
+  width: 100%;
   min-height: var(--hunk-line-h-review);
+  align-content: center;
+  text-align: left;
   cursor: pointer;
 }
-[data-state="reviewing"] .ln:hover {
+.hunk.is-active button.ln:hover {
   background: var(--bg-hover);
 }
-[data-state="reviewing"] li + li .ln {
+.hunk.is-active li + li button.ln {
   box-shadow: inset 0 1px 0 var(--border-subtle);
+}
+/* A tapped line with no spottable bug: a calm, brief info wash (the status strip says why). */
+.hunk.is-active button.ln.is-miss {
+  background: var(--info-bg);
+  box-shadow: inset 0 0 0 1px var(--info-border);
+}
+
+/* Review scan running: a "Scanning…" chip and a soft sweep down the card (static under reduced motion). */
+.chip-scan {
+  display: none;
+}
+.hunk.is-active[data-scanning="true"] .chip-scan {
+  display: inline-flex;
+}
+.hunk.is-active[data-scanning="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.hunk.is-active[data-scanning="true"] > article {
+  position: relative;
+}
+.hunk.is-active[data-scanning="true"] > article::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent, var(--accent-bg) 50%, transparent);
+  background-size: 100% 40%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  animation: hunk-scan 1s var(--ease-in-out) infinite alternate;
+}
+@keyframes hunk-scan {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 100%;
+  }
 }
 
 .done-note {
@@ -89,9 +129,6 @@
   padding-block: var(--space-1) var(--space-3);
   font-size: var(--fs-code-active);
   line-height: var(--hunk-line-h-active);
-}
-.hunk.is-active[data-state="pending"] .ln {
-  min-height: var(--hunk-line-h-active);
 }
 
 /* Accept "settle": the new summary row grows down from the old hunk height, no flash. */

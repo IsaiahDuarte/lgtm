@@ -216,6 +216,16 @@ function validateMttrAndIntervals(catalog: ContentCatalog, errors: string[]): vo
   const pipe = catalog.coreTuning.pipeline;
   if (pipe.baseCiCoverage >= pipe.maxCiCoverage)
     errors.push("pipeline baseCiCoverage < maxCiCoverage");
+  const review = catalog.coreTuning.review;
+  if (!Number.isFinite(review.baseSkimDurationSec) || review.baseSkimDurationSec <= 0) {
+    errors.push("review baseSkimDurationSec must be > 0");
+  }
+  if (!Number.isFinite(review.minSkimDurationSec) || review.minSkimDurationSec <= 0) {
+    errors.push("review minSkimDurationSec must be > 0");
+  }
+  if (review.minSkimDurationSec > review.baseSkimDurationSec) {
+    errors.push("review minSkimDurationSec must be <= baseSkimDurationSec");
+  }
 }
 
 /** Validates hunk template line counts, bug variant indices, tells, and slot keys. */

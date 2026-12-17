@@ -23,12 +23,21 @@
   align-self: center;
   color: var(--accent);
 }
-.status-line[data-tone="shipped"] {
+/* Transient outcome notes: the tone is also carried by the words ("Eagle Eye!", "missed a bug"). */
+.status-line[data-tone] {
   color: var(--fg-strong);
   font-weight: var(--fw-medium);
+  animation: notice-in var(--dur-base) var(--ease-out) 1;
 }
-.status-line[data-tone="shipped"] .status-icon {
+.status-line[data-tone="shipped"] .status-icon,
+.status-line[data-tone="ok"] .status-icon {
   color: var(--ok);
+}
+.status-line[data-tone="warn"] .status-icon {
+  color: var(--sense);
+}
+.status-line[data-tone="info"] .status-icon {
+  color: var(--info);
 }
 
 /* Waiting to Prompt: a calm empty state instead of a dark void. */

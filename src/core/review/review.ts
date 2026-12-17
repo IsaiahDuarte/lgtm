@@ -144,11 +144,13 @@ export function startReviewHunk(state: GameState, hunkId: string): StepResult {
   };
 }
 
-/** Taps a line inside a reviewing hunk: catches bug on match (Eagle Eye!) or records a penalty. */
+/** Taps a line inside a pending or reviewing hunk: catches bug on match (Eagle Eye!) or emits ReviewLineMiss. */
 export function reviewTapLine(state: GameState, hunkId: string, lineIndex: number): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   if (hunk === undefined) return reject(state, "ReviewTapLine", "not_found");
-  if (hunk.status !== "reviewing") return reject(state, "ReviewTapLine", "invalid_stage");
+  if (hunk.status !== "pending" && hunk.status !== "reviewing") {
+    return reject(state, "ReviewTapLine", "invalid_stage");
+  }
   if (!Number.isInteger(lineIndex) || lineIndex < 0 || lineIndex >= hunk.lines.length) {
     return reject(state, "ReviewTapLine", "invalid_state");
   }
@@ -171,7 +173,10 @@ export function reviewTapLine(state: GameState, hunkId: string, lineIndex: numbe
     CORE_TUNING.review.wrongTapPenaltySec,
   );
   const penalized = replaceHunk(state, { ...hunk, reviewPenaltySec: penalty });
-  return { state: { ...penalized, stats: { ...penalized.stats, eagleEyeStreak: 0 } }, events: [] };
+  return {
+    state: { ...penalized, stats: { ...penalized.stats, eagleEyeStreak: 0 } },
+    events: [{ type: "ReviewLineMiss", hunkId, lineIndex }],
+  };
 }
 
 /** Marks a reviewing hunk clean; awards clean XP if bug-free, otherwise accepts with bug intact. */

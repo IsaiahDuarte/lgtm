@@ -31,6 +31,7 @@ export interface CoreTuningDef {
   };
   readonly review: {
     readonly baseSkimDurationSec: Seconds;
+    readonly minSkimDurationSec: Seconds;
     readonly baseSkimCatchRate: Ratio;
     readonly maxSkimCatchRate: Ratio;
     readonly eagleEyeBaseXp: Xp;

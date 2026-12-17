@@ -69,10 +69,10 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     expect(primary.intent.kind).toBe(base.sprint.hunksRequiredForTicket > 1 ? "prompt" : "wait");
   });
 
-  it("turns into LGTM with the live bounty, then Looks Clean while reviewing", () => {
+  it("turns into LGTM with its trade-off, then Looks Clean for a legacy reviewing hunk", () => {
     const lgtm = buildDockPrimary(withHunks(base, [hunk("pending")]));
     expect(lgtm.label).toBe("LGTM");
-    expect(lgtm.sub).toBe("+$1 · Accept change 1 of 1");
+    expect(lgtm.sub).toBe("+$1 · Instant");
     expect(lgtm.ariaLabel).toMatch(/^LGTM/);
     expect(lgtm.intent).toEqual({
       kind: "commands",
@@ -176,16 +176,30 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
 });
 
 describe("buildDockModel: secondary + offers", () => {
-  it("shows Review beside LGTM and Auto-scan while reviewing, nothing otherwise", () => {
+  it("shows a 1-step Review beside LGTM (Scan for a legacy reviewing hunk), nothing otherwise", () => {
     expect(buildDockModel(base).secondary).toBeNull();
-    expect(buildDockModel(withHunks(base, [hunk("pending")])).secondary).toMatchObject({
-      kind: "review",
+    expect(buildDockModel(withHunks(base, [hunk("pending")])).secondary).toEqual({
+      hunkId: "h-pending",
+      label: "Review",
+      sub: "1.0s · +XP · 60%",
       key: "R",
+      ariaLabel: "Review. 1.0s scan, +XP, 60% catch chance",
+      progress: null,
     });
     expect(buildDockModel(withHunks(base, [hunk("reviewing")])).secondary).toMatchObject({
-      kind: "skim",
-      key: "S",
+      label: "Scan",
+      key: "R",
     });
+  });
+
+  it("turns Review into Scanning… with live progress for the scanned hunk only", () => {
+    const state = withHunks(base, [hunk("pending")]);
+    const scanning = buildDockModel(state, { hunkId: "h-pending", progress: 0.42 }).secondary;
+    expect(scanning).toMatchObject({ label: "Scanning…", progress: 0.42 });
+    expect(scanning?.sub).toBe("Reading for bugs · 42%");
+    const stale = buildDockModel(state, { hunkId: "h-gone", progress: 0.5 }).secondary;
+    expect(stale).toMatchObject({ label: "Review", progress: null });
+    expect(buildDockModel(state, { hunkId: "h-pending", progress: 1 }).primary.label).toBe("LGTM");
   });
 
   it("offers promotion and calm-moment bosses above the dock", () => {

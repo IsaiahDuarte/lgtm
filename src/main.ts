@@ -26,6 +26,7 @@ import { prefersReducedMotion } from "./ui/document-prefs";
 import { el, writeAttr } from "./ui/dom";
 import { createHeaderView } from "./ui/header-view";
 import { createNoticeSlot } from "./ui/notice-slot";
+import { createQuickBuy } from "./ui/quick-buy";
 import { createV1Overlay } from "./ui/v1-overlay";
 import { createSoundDispatcher } from "./main-sound";
 import { mountIconSprite } from "./ui/icon-sprite";
@@ -98,16 +99,18 @@ interface Roots {
 function createSidePanels(uiCtx: UiContext, roots: Roots) {
   const squawk = createSquawkPanel(uiCtx);
   const upgrades = createUpgradesPanel(uiCtx);
+  const quickBuy = createQuickBuy(uiCtx.dispatch);
   const nav = createAppNav({
     layout: roots.layoutEl,
     workspace: roots.appEl,
     upgrades: upgrades.element,
     squawk: squawk.element,
+    quickBuy: quickBuy.element,
     onSquawkShown: (channelId) => {
       squawk.selectChannel(channelId ?? squawk.getActiveChannel());
     },
   });
-  return { squawk, upgrades, nav };
+  return { squawk, upgrades, quickBuy, nav };
 }
 
 function createViews(
@@ -134,6 +137,7 @@ function createViews(
     editor: createEditorView(renderCtx, {
       ticketTrailing: pipeline.queuePill,
       belowTicket: pipeline.element,
+      scanningHunkId: dock.scanningHunkId,
     }),
     dock,
     ...side,

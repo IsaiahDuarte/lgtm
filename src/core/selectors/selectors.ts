@@ -25,6 +25,7 @@ import {
   incidentHazardPerMin,
   upgradeCost,
 } from "../formulas";
+import { effectiveSkimDurationSec } from "../formulas-v1";
 import type { GameState } from "../state";
 import type { Dollars, Ratio, Seconds, Tokens, Users } from "../units";
 
@@ -37,6 +38,7 @@ export interface DerivedStatsSnapshot {
   readonly streamDurationSec: Seconds;
   readonly bugChance: Ratio;
   readonly skimAccuracy: Ratio;
+  readonly skimDurationSec: Seconds;
   readonly ciCoverage: Ratio;
   readonly serverCapacity: Users;
   readonly dollarsPerSec: Dollars;
@@ -69,6 +71,7 @@ export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
     streamDurationSec: effectiveStreamDurationSec(state),
     bugChance: effectiveBugChance(state),
     skimAccuracy: effectiveSkimAccuracy(state),
+    skimDurationSec: effectiveSkimDurationSec(state),
     ciCoverage: effectiveCiCoverage(state),
     serverCapacity,
     dollarsPerSec: effectiveDollarsPerSec(state),
