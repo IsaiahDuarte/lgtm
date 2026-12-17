@@ -129,22 +129,30 @@ function validateDiffStat(raw: unknown, path: string): Result<HunkDiffStat, Save
 }
 
 interface HunkOptionalExtras {
+  readonly stallRemainingSec?: Seconds;
   readonly reviewPenaltySec?: Seconds;
   readonly diffStatOverride?: HunkDiffStat;
+}
+
+function readOptionalSeconds(
+  raw: Record<string, unknown>,
+  key: string,
+  path: string,
+): Result<Seconds | undefined, SaveParseError> {
+  const value = raw[key];
+  if (value === undefined) return ok(undefined);
+  if (!isFiniteNumber(value)) return corrupt(`${path}.${key} must be a finite number`);
+  return ok(seconds(Math.max(0, value)));
 }
 
 function validateHunkExtras(
   raw: Record<string, unknown>,
   path: string,
 ): Result<HunkOptionalExtras, SaveParseError> {
-  let reviewPenaltySec: Seconds | undefined;
-  const rawPenalty = raw["reviewPenaltySec"];
-  if (rawPenalty !== undefined) {
-    if (!isFiniteNumber(rawPenalty)) {
-      return corrupt(`${path}.reviewPenaltySec must be a finite number`);
-    }
-    reviewPenaltySec = seconds(Math.max(0, rawPenalty));
-  }
+  const stall = readOptionalSeconds(raw, "stallRemainingSec", path);
+  if (!stall.ok) return stall;
+  const penalty = readOptionalSeconds(raw, "reviewPenaltySec", path);
+  if (!penalty.ok) return penalty;
   let diffStatOverride: HunkDiffStat | undefined;
   if (raw["diffStatOverride"] !== undefined) {
     const parsed = validateDiffStat(raw["diffStatOverride"], `${path}.diffStatOverride`);
@@ -152,7 +160,8 @@ function validateHunkExtras(
     diffStatOverride = parsed.value;
   }
   return ok({
-    ...(reviewPenaltySec !== undefined ? { reviewPenaltySec } : {}),
+    ...(stall.value !== undefined ? { stallRemainingSec: stall.value } : {}),
+    ...(penalty.value !== undefined ? { reviewPenaltySec: penalty.value } : {}),
     ...(diffStatOverride !== undefined ? { diffStatOverride } : {}),
   });
 }

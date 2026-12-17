@@ -1,10 +1,12 @@
-import { ACT1_UPGRADE_COPY } from "../content/copy";
+import { invariant } from "../assert";
+import { ALL_UPGRADES, getUpgradeCopy } from "../content/catalog";
+import type { V1UpgradeDef } from "../content/catalog";
 import { CORE_TUNING } from "../content/events";
-import type { UpgradeCopyDef, UpgradeDef } from "../content/schemas";
-import { ACT1_UPGRADES } from "../content/upgrades";
+import type { UpgradeCopyDef } from "../content/schemas";
 import type { UpgradeCategory } from "../domain-types";
 import { canAffordUpgrade, isUpgradeUnlocked } from "../economy/upgrades";
 import { hunksNeededForNextCommit } from "../editor/commit";
+import { getAvailableBossIds as selectAvailableBossIds } from "../events/boss-availability";
 import {
   effectiveBugChance,
   effectiveCiCoverage,
@@ -26,7 +28,7 @@ import {
 import type { GameState } from "../state";
 import type { Dollars, Ratio, Seconds, Tokens, Users } from "../units";
 
-/** Read-only derived stats snapshot consumed by UI panels and Phase 2 balance sim. */
+/** Read-only derived stats snapshot consumed by UI panels and balance sim. */
 export interface DerivedStatsSnapshot {
   readonly tokenCap: Tokens;
   readonly tokenRefillPerSec: Tokens;
@@ -46,7 +48,7 @@ export interface DerivedStatsSnapshot {
 
 /** Presentation-ready upgrade list row ordered affordable-first (spec-v1.md §4). */
 export interface UpgradeListEntry {
-  readonly def: UpgradeDef;
+  readonly def: V1UpgradeDef;
   readonly copy: UpgradeCopyDef;
   readonly formattedEffectText: string;
   readonly currentLevel: number;
@@ -77,11 +79,9 @@ export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
   };
 }
 
-function buildUpgradeEntry(
-  state: GameState,
-  def: (typeof ACT1_UPGRADES)[number],
-): UpgradeListEntry {
-  const copy = ACT1_UPGRADE_COPY[def.id];
+function buildUpgradeEntry(state: GameState, def: V1UpgradeDef): UpgradeListEntry {
+  const copy = getUpgradeCopy(def.id);
+  invariant(copy !== undefined, `Missing upgrade copy for "${def.id}"`);
   const currentLevel = getUpgradeLevel(state, def);
   const maxed = currentLevel >= def.maxLevel;
   const unlocked = isUpgradeUnlocked(state, def);
@@ -98,12 +98,12 @@ function sortOrderRank(entry: UpgradeListEntry): number {
   return 3;
 }
 
-/** Returns all Act 1 upgrades in a category sorted affordable-first, then cheapest next cost. */
+/** Returns all V1 upgrades in a category sorted affordable-first, then cheapest next cost. */
 export function getUpgradeListForCategory(
   state: GameState,
   category: UpgradeCategory,
 ): readonly UpgradeListEntry[] {
-  const entries = ACT1_UPGRADES.filter((def) => def.category === category).map((def) =>
+  const entries = ALL_UPGRADES.filter((def) => def.category === category).map((def) =>
     buildUpgradeEntry(state, def),
   );
   return [...entries].sort((a, b) => {
@@ -117,7 +117,7 @@ export function getUpgradeListForCategory(
 
 /** Returns the recommended next purchase for the Quick-Buy button under the editor (spec-v1.md §4). */
 export function getNextBuyRecommendation(state: GameState): UpgradeListEntry | null {
-  const all = ACT1_UPGRADES.map((def) => buildUpgradeEntry(state, def)).filter(
+  const all = ALL_UPGRADES.map((def) => buildUpgradeEntry(state, def)).filter(
     (entry) => entry.unlocked && !entry.maxed,
   );
   const affordable = all
@@ -145,6 +145,11 @@ export function canPrompt(state: GameState): boolean {
       state.sprint.hunksRequiredForTicket &&
     state.currencies.tokens >= effectivePromptTokenCost(state)
   );
+}
+
+/** Lists boss IDs eligible to start via StartBoss (including earlier-act bosses & 2nd ending). */
+export function getAvailableBossIds(state: GameState): readonly string[] {
+  return selectAvailableBossIds(state);
 }
 
 /** Returns true when the Flow State coffee mug is full and not already active. */

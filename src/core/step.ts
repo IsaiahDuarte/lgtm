@@ -2,12 +2,23 @@ import { assertNever } from "./assert";
 import type { Command } from "./commands";
 import { tickEconomy } from "./economy/income";
 import { buyAllAffordable, buyUpgrade, selectModel, toggleFeature } from "./economy/upgrades";
+import { tickAgentAndYolo } from "./editor/automation";
 import { commitHunks } from "./editor/commit";
-import { acceptHunk, promptCode, tickEditorStreaming } from "./editor/prompt";
+import { resolveMergeConflict } from "./editor/merge-conflict";
+import { acceptHunk, promptCode, tapThinkingBubble, tickEditorStreaming } from "./editor/prompt";
 import type { DomainEvent } from "./events";
+import {
+  chooseFinaleEnding,
+  enterEndlessMode,
+  startBossById,
+  tickBoss,
+  triggerBossAction,
+} from "./events/bosses";
 import { tapGoldenPrompt, tickEvents, triggerFlowState } from "./events/events";
 import { incidentChooseResolution, incidentTapLogLine } from "./events/incidents";
 import { fixBouncedPr, manualAdvancePr, openPullRequest, tickPipeline } from "./pipeline/pipeline";
+import { evaluateAchievements } from "./progression/achievements";
+import { advanceToAct2, maybePromoteAct1ToAct2 } from "./progression/acts";
 import { dismissTip, jobHop, updateSetting } from "./progression/job-hop";
 import {
   reviewMarkClean,
@@ -20,7 +31,7 @@ import { isDeadTime } from "./selectors/selectors";
 import { answerDm, dismissBanner, markChannelRead, triggerSquawk } from "./squawk/squawk";
 import { DAY_DURATION_SEC } from "./state";
 import type { GameState } from "./state";
-import { reject } from "./step-result";
+import { mergeResult, reject } from "./step-result";
 import type { StepResult } from "./step-result";
 import { addSeconds, seconds } from "./units";
 import type { Seconds } from "./units";
@@ -71,13 +82,19 @@ function applyTick(state: GameState, dt: Seconds): StepResult {
   events.push(...econRes.events);
 
   const streamed = tickEditorStreaming(econRes.state, dt);
-  const pipeRes = tickPipeline(streamed, dt);
+  const autoRes = tickAgentAndYolo(streamed, dt);
+  events.push(...autoRes.events);
+
+  const pipeRes = tickPipeline(autoRes.state, dt);
   events.push(...pipeRes.events);
 
   const eventsRes = tickEvents(pipeRes.state, dt);
   events.push(...eventsRes.events);
 
-  return { state: eventsRes.state, events };
+  const bossRes = tickBoss(eventsRes.state, dt);
+  events.push(...bossRes.events);
+
+  return { state: bossRes.state, events };
 }
 
 type CoreLoopCommand = Extract<
@@ -96,42 +113,19 @@ type CoreLoopCommand = Extract<
   | { readonly type: "FixBouncedPr" }
 >;
 
-type MetaCommand = Exclude<Command, CoreLoopCommand>;
+type V1ProgressionCommand = Extract<
+  Command,
+  | { readonly type: "JobHop" }
+  | { readonly type: "AdvanceToAct2" }
+  | { readonly type: "StartBoss" }
+  | { readonly type: "TriggerBossAction" }
+  | { readonly type: "ChooseFinaleEnding" }
+  | { readonly type: "EnterEndlessMode" }
+  | { readonly type: "TapThinkingBubble" }
+  | { readonly type: "ResolveMergeConflict" }
+>;
 
-function isCoreLoopCommand(command: Command): command is CoreLoopCommand {
-  switch (command.type) {
-    case "Tick":
-    case "Prompt":
-    case "AcceptHunk":
-    case "StartReviewHunk":
-    case "ReviewTapLine":
-    case "ReviewMarkClean":
-    case "SkimHunk":
-    case "ReviewQueuedHunk":
-    case "CommitHunks":
-    case "OpenPullRequest":
-    case "ManualAdvancePr":
-    case "FixBouncedPr":
-      return true;
-    case "SelectModel":
-    case "BuyUpgrade":
-    case "BuyAllAffordable":
-    case "TriggerFlowState":
-    case "TapGoldenPrompt":
-    case "IncidentTapLogLine":
-    case "IncidentChooseResolution":
-    case "SquawkMarkChannelRead":
-    case "SquawkDismissBanner":
-    case "SquawkAnswerDm":
-    case "DismissTip":
-    case "UpdateSetting":
-    case "ToggleFeature":
-    case "JobHop":
-      return false;
-    default:
-      return assertNever(command);
-  }
-}
+type MetaCommand = Exclude<Command, CoreLoopCommand | V1ProgressionCommand>;
 
 function dispatchCoreLoop(state: GameState, command: CoreLoopCommand): StepResult {
   switch (command.type) {
@@ -159,6 +153,29 @@ function dispatchCoreLoop(state: GameState, command: CoreLoopCommand): StepResul
       return manualAdvancePr(state, command.prId);
     case "FixBouncedPr":
       return fixBouncedPr(state, command.prId);
+    default:
+      return assertNever(command);
+  }
+}
+
+function dispatchV1ProgressionCommand(state: GameState, command: V1ProgressionCommand): StepResult {
+  switch (command.type) {
+    case "JobHop":
+      return jobHop(state, command.perkId);
+    case "AdvanceToAct2":
+      return advanceToAct2(state);
+    case "TapThinkingBubble":
+      return tapThinkingBubble(state);
+    case "StartBoss":
+      return startBossById(state, command.bossId);
+    case "TriggerBossAction":
+      return triggerBossAction(state);
+    case "ChooseFinaleEnding":
+      return chooseFinaleEnding(state, command.choice);
+    case "EnterEndlessMode":
+      return enterEndlessMode(state);
+    case "ResolveMergeConflict":
+      return resolveMergeConflict(state, command.choice);
     default:
       return assertNever(command);
   }
@@ -192,8 +209,56 @@ function dispatchMetaCommand(state: GameState, command: MetaCommand): StepResult
       return updateSetting(state, command.patch);
     case "ToggleFeature":
       return toggleFeature(state, command.feature, command.enabled);
+    default:
+      return assertNever(command);
+  }
+}
+
+function isCoreLoopCommand(command: Command): command is CoreLoopCommand {
+  return (
+    command.type === "Tick" ||
+    command.type === "Prompt" ||
+    command.type === "AcceptHunk" ||
+    command.type === "StartReviewHunk" ||
+    command.type === "ReviewTapLine" ||
+    command.type === "ReviewMarkClean" ||
+    command.type === "SkimHunk" ||
+    command.type === "ReviewQueuedHunk" ||
+    command.type === "CommitHunks" ||
+    command.type === "OpenPullRequest" ||
+    command.type === "ManualAdvancePr" ||
+    command.type === "FixBouncedPr"
+  );
+}
+
+function dispatchNonCoreCommand(
+  state: GameState,
+  command: Exclude<Command, CoreLoopCommand>,
+): StepResult {
+  switch (command.type) {
     case "JobHop":
-      return jobHop(state, command.perkId);
+    case "AdvanceToAct2":
+    case "StartBoss":
+    case "TriggerBossAction":
+    case "ChooseFinaleEnding":
+    case "EnterEndlessMode":
+    case "TapThinkingBubble":
+    case "ResolveMergeConflict":
+      return dispatchV1ProgressionCommand(state, command);
+    case "SelectModel":
+    case "BuyUpgrade":
+    case "BuyAllAffordable":
+    case "TriggerFlowState":
+    case "TapGoldenPrompt":
+    case "IncidentTapLogLine":
+    case "IncidentChooseResolution":
+    case "SquawkMarkChannelRead":
+    case "SquawkDismissBanner":
+    case "SquawkAnswerDm":
+    case "DismissTip":
+    case "UpdateSetting":
+    case "ToggleFeature":
+      return dispatchMetaCommand(state, command);
     default:
       return assertNever(command);
   }
@@ -204,7 +269,15 @@ function dispatchMetaCommand(state: GameState, command: MetaCommand): StepResult
  * Randomness is drawn exclusively from `state.rng` via `drawFrom()` so no external RNG can drift.
  */
 export function step(state: GameState, command: Command): StepResult {
-  return isCoreLoopCommand(command)
+  const result = isCoreLoopCommand(command)
     ? dispatchCoreLoop(state, command)
-    : dispatchMetaCommand(state, command);
+    : dispatchNonCoreCommand(state, command);
+  if (result.events.length === 1 && result.events[0]?.type === "CommandRejected") {
+    return result;
+  }
+  const afterPromo =
+    result.state.clock.act === 1 && result.state.currencies.xp > state.currencies.xp
+      ? mergeResult(result.events, maybePromoteAct1ToAct2(result.state))
+      : result;
+  return mergeResult(afterPromo.events, evaluateAchievements(afterPromo.state));
 }

@@ -1,12 +1,35 @@
 import { assertNever } from "../assert";
+import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import { BUG_TYPES } from "../content/bugs";
 import { CORE_TUNING } from "../content/events";
 import type { BugTypeDef } from "../content/schemas";
-import type { BugCatcher, BugType, HunkBug, PullRequest } from "../domain-types";
-import { effectiveCiCoverage, hasUpgradeEffect, ownsPracticeCatcher } from "../formulas";
+import type { BugCatcher, BugType, HunkBug, PrReviewer, PullRequest } from "../domain-types";
+import {
+  effectiveCiCoverage,
+  hasUpgradeEffect,
+  ownsPracticeCatcher,
+  sumUpgradeEffect,
+} from "../formulas";
+import { effectiveReviewBotCatchRate, hasSeniorPerfReview } from "../formulas-v1";
 import { drawFrom } from "../rng";
 import type { RngState } from "../rng";
 import type { GameState } from "../state";
+import { ratio } from "../units";
+import type { Seconds } from "../units";
+
+/** Selects the reviewer assigned to a new PR (Priya in Act 1-2, Review Bot or none after she leaves). */
+export function selectPrReviewer(state: GameState): PrReviewer {
+  if (state.clock.act === 1) return "priya";
+  if (state.clock.act === 2 && state.squawk.roster.priya !== "ooo") return "priya";
+  return hasUpgradeEffect(state, "review_bot_catch_pct") ? "bot" : "none";
+}
+
+/** Returns the review stage duration matching the assigned reviewer. */
+export function reviewDurationFor(reviewer: PrReviewer): Seconds {
+  if (reviewer === "priya") return CORE_TUNING.pipeline.priyaReviewDurationSec;
+  if (reviewer === "bot") return ACT23_TUNING.skills.reviewBotDurationSec;
+  return ACT23_TUNING.skills.noReviewDurationSec;
+}
 
 /** Result of evaluating CI checks or code review against a pull request's bugs. */
 export interface StageCheckResult {
@@ -22,6 +45,19 @@ function caughtByPractices(state: GameState, bug: HunkBug): boolean {
   return def.practiceCatchers.some((catcherId) => ownsPracticeCatcher(state, catcherId));
 }
 
+function rollStagingPerfCatch(
+  state: GameState,
+  rngState: RngState,
+  bug: HunkBug,
+): { readonly caught: boolean; readonly rngState: RngState } | null {
+  if (bug.bugType !== "n_plus_one" || !hasUpgradeEffect(state, "practice_staging_env")) {
+    return null;
+  }
+  const catchRate = ratio(sumUpgradeEffect(state, "practice_staging_env"));
+  const roll = drawFrom(rngState, "ci", (rng) => rng.nextChance(catchRate));
+  return { caught: roll.value, rngState: roll.rngState };
+}
+
 function rollCiBugCatch(
   state: GameState,
   rngState: RngState,
@@ -31,6 +67,10 @@ function rollCiBugCatch(
   const def: BugTypeDef = BUG_TYPES[bug.bugType];
   if (def.ciCatch.mode === "always" || caughtByPractices(state, bug)) {
     return { caught: true, rngState };
+  }
+  const staging = rollStagingPerfCatch(state, rngState, bug);
+  if (staging !== null) {
+    return staging;
   }
   if (!ciEnabled) {
     return { caught: false, rngState };
@@ -55,7 +95,7 @@ function rollCiBugCatch(
   }
 }
 
-/** Evaluates build checks, practices, CI test coverage, and flaky test bounces for a PR. */
+/** Evaluates build checks, practices, staging perf checks, CI coverage, and flaky bounces. */
 export function evaluateCiStage(state: GameState, pr: PullRequest): StageCheckResult {
   const ciEnabled = hasUpgradeEffect(state, "enable_ci");
   let rngState = state.rng;
@@ -93,7 +133,7 @@ export function evaluateCiStage(state: GameState, pr: PullRequest): StageCheckRe
   return { rngState, caughtBug: null, bounceBugType: null, caughtBy: null, isFlaky: false };
 }
 
-/** Evaluates Priya's (or bot's) PR review against remaining bugs using the review RNG stream. */
+/** Evaluates Priya's (or Review Bot's) PR review against remaining bugs using the review RNG stream. */
 export function evaluateReviewStage(state: GameState, pr: PullRequest): StageCheckResult {
   if (pr.reviewer === "none") {
     return {
@@ -104,8 +144,11 @@ export function evaluateReviewStage(state: GameState, pr: PullRequest): StageChe
       isFlaky: false,
     };
   }
-  const hasSeniorReviewer = pr.reviewer === "priya" || state.clock.careerLevel === "senior";
-  const catchRate = CORE_TUNING.pipeline.priyaCatchRate;
+  const hasSeniorReviewer = pr.reviewer === "priya" || hasSeniorPerfReview(state);
+  const catchRate =
+    pr.reviewer === "bot"
+      ? effectiveReviewBotCatchRate(state)
+      : CORE_TUNING.pipeline.priyaCatchRate;
   let rngState = state.rng;
 
   for (const bug of pr.bugs) {

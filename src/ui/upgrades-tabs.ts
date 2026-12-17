@@ -1,8 +1,12 @@
-/** Currency tab strip for the Upgrades panel: `$ Tools`, `XP Skills`, `Lessons Practices`, locked `Perks`. */
+/**
+ * Currency tab strip for the Upgrades panel: `$ Tools`, `XP Skills`, `L Practices`. A tab appears
+ * once its currency is earned; with only Tools revealed the strip hides entirely.
+ */
 import type { UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
 import { button, el, icon, srOnly, writeAttr, writeHidden, writeText } from "./dom";
 import { formatBadge, formatNumber } from "./format";
+import { isCategoryRevealed } from "./disclosure";
 import { affordableCount, currencyBalance, UPGRADE_CATEGORIES } from "./upgrade-model";
 import type { UpgradeCurrency } from "../core/content/schemas";
 
@@ -17,7 +21,7 @@ interface TabSpec {
 const TAB_SPECS: Readonly<Record<UpgradeCategory, TabSpec>> = {
   tools: { label: "Tools", cur: "usd", glyph: "$", iconId: "", currency: "dollars" },
   skills: { label: "Skills", cur: "xp", glyph: "XP", iconId: "", currency: "xp" },
-  practices: { label: "Practices", cur: "lessons", glyph: "", iconId: "book", currency: "lessons" },
+  practices: { label: "Practices", cur: "lessons", glyph: "L", iconId: "", currency: "lessons" },
 };
 
 interface TabNodes {
@@ -58,17 +62,6 @@ function buildTab(category: UpgradeCategory): TabNodes {
   return { tab, amount, badge, sr };
 }
 
-function buildPerksTab(): HTMLButtonElement {
-  const tab = button("cur-tab");
-  tab.setAttribute("role", "tab");
-  tab.setAttribute("aria-selected", "false");
-  tab.setAttribute("aria-disabled", "true");
-  tab.tabIndex = -1;
-  tab.dataset["cur"] = "resume";
-  tab.append(buildTop("", "lock", "Perks"), el("span", "amt", "V1.1"), srOnly(", coming in V1.1"));
-  return tab;
-}
-
 function categoryOf(target: EventTarget | null): UpgradeCategory | undefined {
   if (!(target instanceof Element)) return undefined;
   const id = target.closest<HTMLElement>(".cur-tab")?.dataset["category"];
@@ -81,10 +74,10 @@ export function createCurrencyTabs(
 ): CurrencyTabsView {
   const element = el("div", "cur-tabs");
   element.setAttribute("role", "tablist");
-  element.setAttribute("aria-label", "Currency");
+  element.setAttribute("aria-label", "Upgrade type");
   const nodes = new Map(UPGRADE_CATEGORIES.map((category) => [category, buildTab(category)]));
   for (const tabNodes of nodes.values()) element.append(tabNodes.tab);
-  element.append(buildPerksTab());
+  let revealed: readonly UpgradeCategory[] = UPGRADE_CATEGORIES;
   const onClick = (event: MouseEvent): void => {
     const category = categoryOf(event.target);
     if (category) onSelect(category);
@@ -94,7 +87,7 @@ export function createCurrencyTabs(
     const step = rovingStep(event.key);
     if (!current || step === 0) return;
     event.preventDefault();
-    const next = roveCategory(current, step);
+    const next = roveCategory(revealed, current, step);
     onSelect(next);
     nodes.get(next)?.tab.focus();
   };
@@ -104,6 +97,8 @@ export function createCurrencyTabs(
   return {
     element,
     update(state, selected) {
+      revealed = UPGRADE_CATEGORIES.filter((category) => isCategoryRevealed(state, category));
+      writeHidden(element, revealed.length < 2);
       for (const [category, tabNodes] of nodes) updateTab(state, category, tabNodes, selected);
     },
     destroy() {
@@ -120,10 +115,15 @@ function rovingStep(key: string): number {
   return 0;
 }
 
-function roveCategory(current: UpgradeCategory, step: number): UpgradeCategory {
-  const count = UPGRADE_CATEGORIES.length;
-  const index = (UPGRADE_CATEGORIES.indexOf(current) + step + count) % count;
-  return UPGRADE_CATEGORIES[index] ?? current;
+function roveCategory(
+  revealed: readonly UpgradeCategory[],
+  current: UpgradeCategory,
+  step: number,
+): UpgradeCategory {
+  const count = revealed.length;
+  if (count === 0) return current;
+  const index = (revealed.indexOf(current) + step + count) % count;
+  return revealed[index] ?? current;
 }
 
 function updateTab(
@@ -133,6 +133,7 @@ function updateTab(
   selected: UpgradeCategory,
 ): void {
   const isSelected = category === selected;
+  writeHidden(tabNodes.tab, !isCategoryRevealed(state, category));
   writeAttr(tabNodes.tab, "aria-selected", isSelected ? "true" : "false");
   writeAttr(tabNodes.tab, "tabindex", isSelected ? "0" : "-1");
   writeText(tabNodes.amount, formatNumber(currencyBalance(state, TAB_SPECS[category].currency)));

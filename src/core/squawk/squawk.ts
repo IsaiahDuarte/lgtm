@@ -1,6 +1,6 @@
-import { ACT1_SQUAWK_LINES } from "../content/dialogue";
+import { ALL_SQUAWK_LINES } from "../content/catalog";
+import type { V1SquawkLineDef, V1SquawkTrigger } from "../content/catalog";
 import { CORE_TUNING } from "../content/events";
-import type { SquawkLineDef, SquawkTrigger } from "../content/schemas";
 import type { DomainEvent } from "../events";
 import { effectiveCalmBannerCooldownSec, effectiveReviewXp, effectiveTokenCap } from "../formulas";
 import { drawFrom } from "../rng";
@@ -18,24 +18,32 @@ import type { StepResult } from "../step-result";
 import { addTokensClamped, addXp, ratio, tokens } from "../units";
 import { matchesTriggerExact, matchesTriggerFallback } from "./match-trigger";
 
+function findMatchingCandidates(
+  lines: readonly V1SquawkLineDef[],
+  trigger: V1SquawkTrigger,
+): readonly V1SquawkLineDef[] {
+  const exact = lines.filter((line) => matchesTriggerExact(line.trigger, trigger));
+  if (exact.length > 0) return exact;
+  return lines.filter((line) => matchesTriggerFallback(line.trigger, trigger));
+}
+
 function selectMatchingLines(
   state: GameState,
-  trigger: SquawkTrigger,
-  allLines: readonly SquawkLineDef[],
-): { readonly lines: readonly SquawkLineDef[]; readonly state: GameState } {
+  trigger: V1SquawkTrigger,
+  allLines: readonly V1SquawkLineDef[],
+): { readonly lines: readonly V1SquawkLineDef[]; readonly state: GameState } {
   const unfired = allLines.filter(
     (line) => line.beatId === undefined || !state.story.firedBeatIds.includes(line.beatId),
   );
-  const exact = unfired.filter((line) => matchesTriggerExact(line.trigger, trigger));
+  const currentActLines = unfired.filter((line) => line.act === state.clock.act);
+  const inActMatches = findMatchingCandidates(currentActLines, trigger);
   const candidates =
-    exact.length > 0
-      ? exact
-      : unfired.filter((line) => matchesTriggerFallback(line.trigger, trigger));
+    inActMatches.length > 0 ? inActMatches : findMatchingCandidates(unfired, trigger);
   if (candidates.length === 0) return { lines: [], state };
 
   const firstBeat = candidates.find((line) => line.beatId !== undefined)?.beatId;
   if (firstBeat !== undefined) {
-    const beatLines = candidates
+    const beatLines = unfired
       .filter((line) => line.beatId === firstBeat)
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     const nextState: GameState = {
@@ -51,7 +59,7 @@ function selectMatchingLines(
   return { lines: chosen !== undefined ? [chosen] : [], state: { ...state, rng: draw.rngState } };
 }
 
-function canShowBanner(state: GameState, line: SquawkLineDef): boolean {
+function canShowBanner(state: GameState, line: V1SquawkLineDef): boolean {
   if (!line.isBannerWorthy) return false;
   if (line.priority === "urgent") return true;
   if (state.flow.activeRemainingSec > 0) return false;
@@ -62,7 +70,7 @@ function canShowBanner(state: GameState, line: SquawkLineDef): boolean {
 
 function maybeAttachBanner(
   state: GameState,
-  line: SquawkLineDef,
+  line: V1SquawkLineDef,
   messageId: string,
   vars: SquawkTemplateVars | undefined,
 ): StepResult {
@@ -98,7 +106,7 @@ function maybeAttachBanner(
 
 function maybeAttachDecision(
   state: GameState,
-  line: SquawkLineDef,
+  line: V1SquawkLineDef,
   vars: SquawkTemplateVars | undefined,
 ): GameState {
   if (line.decision === undefined || state.squawk.pendingDmDecision !== null) return state;
@@ -116,9 +124,18 @@ function maybeAttachDecision(
   return { ...dmAlloc.state, squawk: { ...dmAlloc.state.squawk, pendingDmDecision: decision } };
 }
 
+function applyRosterEffects(state: GameState, line: V1SquawkLineDef): GameState {
+  if (!("rosterEffects" in line) || line.rosterEffects.length === 0) return state;
+  let roster = state.squawk.roster;
+  for (const effect of line.rosterEffects) {
+    roster = { ...roster, [effect.target]: effect.status };
+  }
+  return { ...state, squawk: { ...state.squawk, roster } };
+}
+
 function appendMessageToChannel(
   state: GameState,
-  line: SquawkLineDef,
+  line: V1SquawkLineDef,
   message: SquawkMessage,
 ): GameState {
   const existing: SquawkChannelState = state.squawk.channels[line.channelId] ?? {
@@ -143,7 +160,7 @@ function appendMessageToChannel(
 
 function appendLineToState(
   state: GameState,
-  line: SquawkLineDef,
+  line: V1SquawkLineDef,
   vars: SquawkTemplateVars | undefined,
 ): StepResult {
   const msgAlloc = allocateEntityId(state, "msg");
@@ -156,7 +173,8 @@ function appendLineToState(
     reactions: line.reactions ?? {},
   };
   const withMsg = appendMessageToChannel(msgAlloc.state, line, message);
-  const bannerRes = maybeAttachBanner(withMsg, line, message.id, vars);
+  const withRoster = applyRosterEffects(withMsg, line);
+  const bannerRes = maybeAttachBanner(withRoster, line, message.id, vars);
   const finalState = maybeAttachDecision(bannerRes.state, line, vars);
   return {
     state: finalState,
@@ -167,12 +185,12 @@ function appendLineToState(
   };
 }
 
-/** Emits state-driven Squawk messages and optional push banners for a matching trigger. */
+/** Emits state-driven Squawk messages, roster effects, and optional push banners for a trigger. */
 export function triggerSquawk(
   state: GameState,
-  trigger: SquawkTrigger,
+  trigger: V1SquawkTrigger,
   vars?: SquawkTemplateVars,
-  catalogLines: readonly SquawkLineDef[] = ACT1_SQUAWK_LINES,
+  catalogLines: readonly V1SquawkLineDef[] = ALL_SQUAWK_LINES,
 ): StepResult {
   const picked = selectMatchingLines(state, trigger, catalogLines);
   if (picked.lines.length === 0) return { state: picked.state, events: [] };

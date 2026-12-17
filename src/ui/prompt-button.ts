@@ -15,6 +15,11 @@ export interface PromptStatus {
   readonly canAfford: boolean;
   readonly resetInSec: number;
   readonly modelName: string;
+  /** Every hunk the active ticket needs is already written (core rejects further prompts). */
+  readonly isTicketFull: boolean;
+  readonly showModel: boolean;
+  /** The AI is mid-way through writing a hunk. */
+  readonly isStreaming: boolean;
 }
 
 /** Derives the Prompt bar's cost, affordability and rate-limit countdown from state. */
@@ -25,7 +30,27 @@ export function promptStatus(state: GameState): PromptStatus {
   const canAfford = tokens >= cost;
   const missing = Math.max(0, cost - tokens);
   const resetInSec = tokenRefillPerSec > 0 ? missing / tokenRefillPerSec : 0;
-  return { cost, canAfford, resetInSec, modelName: formatModelName(state.model.activeModelId) };
+  const { sprint, editor } = state;
+  const isTicketFull =
+    sprint.activeTicketId === null ||
+    sprint.hunksCommittedInTicket + editor.hunks.length >= sprint.hunksRequiredForTicket;
+  return {
+    cost,
+    canAfford,
+    resetInSec,
+    modelName: formatModelName(state.model.activeModelId),
+    isTicketFull,
+    showModel: state.model.unlockedModelIds.length > 1,
+    isStreaming: editor.hunks.some((hunk) => hunk.status === "streaming"),
+  };
+}
+
+/** Plain-English subtitle under "Prompt": what tapping does right now. */
+export function promptSubtitle(status: PromptStatus, resetText: string): string {
+  if (!status.canAfford) return `Out of tokens · refills in ${resetText}`;
+  if (status.isStreaming) return "AI is writing…";
+  if (status.isTicketFull) return "Ticket's code is written";
+  return status.showModel ? `${status.modelName} writes the code` : "AI writes the code";
 }
 
 /** The dark command-bar Prompt button with hold-to-repeat and the global `Space` shortcut. */
@@ -92,19 +117,21 @@ function renderPrompt(
   const resetText = formatCountdown(status.resetInSec);
   const costText = formatNumber(status.cost);
   writeText(nodes.cost, costText);
-  writeText(
-    nodes.sub,
-    limited ? `Usage limit · resets in ${resetText}` : `${status.modelName} · hold to repeat`,
-  );
+  writeText(nodes.sub, promptSubtitle(status, resetText));
   writeClass(nodes.prompt, "is-limited", limited);
+  writeClass(nodes.prompt, "is-idle", !limited && status.isTicketFull);
   writeAttr(nodes.prompt, "aria-disabled", limited ? "true" : null);
-  writeAttr(
-    nodes.prompt,
-    "aria-label",
-    limited
-      ? `Prompt, out of tokens. Resets in ${resetText}. Review the queue meanwhile.`
-      : `Prompt with ${status.modelName}, costs ${costText} tokens. Hold to keep prompting.`,
-  );
+  writeAttr(nodes.prompt, "aria-label", promptAriaLabel(status, resetText, costText));
+}
+
+function promptAriaLabel(status: PromptStatus, resetText: string, costText: string): string {
+  if (!status.canAfford) {
+    return `Prompt, out of tokens. Resets in ${resetText}. Review the queue meanwhile.`;
+  }
+  if (status.isTicketFull) {
+    return "Prompt. This ticket's code is already written; finish reviewing and shipping it first.";
+  }
+  return `Prompt: the AI writes the next change. Costs ${costText} tokens. Hold to keep prompting.`;
 }
 
 /** Global `Space` → Prompt (ignored while typing, in dialogs, or when a button has focus). */

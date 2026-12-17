@@ -1,7 +1,6 @@
-/** Builders for the quiet buffer rows: accepted summaries, commits, commit action, queued, notes. */
+/** Builders for the quiet buffer rows: accepted summaries, commits, queued hunks, notes. */
 import type { EditorHunk } from "../core/domain-types";
-import type { Dispatch } from "./view";
-import { button, el, icon } from "./dom";
+import { el, icon } from "./dom";
 import type { EditorNote, EditorRow } from "./editor-model";
 import type { RowView } from "./editor-list";
 import type { DiffStat } from "./hunk-meta";
@@ -88,24 +87,6 @@ export function buildCommitRow(row: RowOf<"commit">): RowView {
     el("span", "msgtxt", commit.message),
   );
   if (ticket) item.append(el("span", "num", `#${String(ticket.number)}`));
-  return { element: item, signature: row.signature };
-}
-
-/** Quiet manual commit action (hidden once the auto-commit tool is owned). */
-export function buildCommitActionRow(row: RowOf<"commit-action">, dispatch: Dispatch): RowView {
-  const item = el("li", "commit-action");
-  const action = button("btn btn-ghost commit-btn");
-  const hunks = `${String(row.count)} ${row.count === 1 ? "hunk" : "hunks"}`;
-  action.setAttribute("aria-label", `Commit ${hunks}`);
-  action.append(
-    icon("commit", "icon-sm"),
-    document.createTextNode("Commit"),
-    el("span", "num", hunks),
-  );
-  action.addEventListener("click", () => {
-    dispatch({ type: "CommitHunks" });
-  });
-  item.append(action);
   return { element: item, signature: row.signature };
 }
 

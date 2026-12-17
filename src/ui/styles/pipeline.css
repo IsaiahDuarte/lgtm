@@ -5,6 +5,10 @@
   background: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
 }
+/* Nothing in flight and nothing to review: the strip takes no room at all. */
+.pipeline.is-empty {
+  border-top: 0;
+}
 .stages {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -136,12 +140,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 1.75rem;
-  padding: 0 var(--page-gutter);
-  border-top: 1px solid var(--border-subtle);
+  min-height: 2.5rem;
+  padding: 0 var(--space-2) 0 var(--page-gutter);
   font-size: var(--fs-xs);
   color: var(--fg-muted);
   white-space: nowrap;
+}
+.stages:not([hidden]) + .sprint {
+  border-top: 1px solid var(--border-subtle);
 }
 .sprint .lbl {
   color: var(--fg);
@@ -152,8 +158,9 @@
   font-variant-numeric: var(--font-num-variant);
 }
 .sprint .eta {
-  margin-left: auto;
-  color: var(--fg-subtle);
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--fg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
 }

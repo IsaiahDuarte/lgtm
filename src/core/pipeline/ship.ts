@@ -1,10 +1,12 @@
 import { assertNever } from "../assert";
 import { BUG_TYPES } from "../content/bugs";
-import { CORE_TUNING } from "../content/events";
 import type { BugType, LatentBug, PullRequest, TicketId } from "../domain-types";
 import { syncAvailableModels, syncDerivedEconomy } from "../economy/income";
 import { checkMilestones } from "../economy/milestones";
 import type { DomainEvent } from "../events";
+import { effectiveShipRewards } from "../formulas-v1";
+import type { EffectiveShipRewards } from "../formulas-v1";
+import { checkActProgression } from "../progression/acts";
 import { getTicketDef, makeBugTicketId, makeFillerTicketId } from "../progression/tickets";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
@@ -20,7 +22,7 @@ export function advanceSprintOnPrOpen(state: GameState): GameState["sprint"] {
   let nextTicketId = backlogOrder[nextIndex];
   if (nextTicketId === undefined) {
     const fillerNum = nextIndex - backlogOrder.length + 1 + state.sprint.backlogIndex;
-    nextTicketId = makeFillerTicketId(fillerNum);
+    nextTicketId = makeFillerTicketId(fillerNum, state.clock.act);
     backlogOrder = [...backlogOrder, nextTicketId];
   }
   const nextTicket = getTicketDef(nextTicketId);
@@ -65,7 +67,7 @@ function recordSingleEscape(
     case "bug_ticket": {
       const alloc = allocateEntityId(acc.state, "bugticket");
       acc.state = alloc.state;
-      acc.insertedTickets.push(makeBugTicketId(acc.state.nextEntitySeq - 1));
+      acc.insertedTickets.push(makeBugTicketId(acc.state.nextEntitySeq - 1, acc.state.clock.act));
       break;
     }
     case "latent_incident":
@@ -126,6 +128,7 @@ function emitDeploySquawk(
   ticketTitle: string,
   ticketsShipped: number,
   firstEscapedBugType: BugType | null,
+  isFridayDeploy: boolean,
 ): StepResult {
   let current = state;
   const events: DomainEvent[] = [];
@@ -134,11 +137,13 @@ function emitDeploySquawk(
     current = firstSq.state;
     events.push(...firstSq.events);
   }
-  const deployVars = {
-    ticketTitle,
-    version: `v1.${String(ticketsShipped)}.0`,
-    users: current.product.users,
-  };
+  const version = `v${String(current.clock.act)}.${String(ticketsShipped)}.0`;
+  if (isFridayDeploy) {
+    const fridaySq = triggerSquawk(current, { kind: "friday_deploy" }, { version });
+    current = fridaySq.state;
+    events.push(...fridaySq.events);
+  }
+  const deployVars = { ticketTitle, version, users: current.product.users };
   const deployTrigger =
     firstEscapedBugType !== null
       ? ({ kind: "deploy_buggy", bugType: firstEscapedBugType } as const)
@@ -147,22 +152,49 @@ function emitDeploySquawk(
   return { state: deploySq.state, events: [...events, ...deploySq.events] };
 }
 
-function applyShipRewards(state: GameState, pr: PullRequest, escapedBugCount: number): GameState {
-  const ticket = getTicketDef(pr.ticketId);
-  const baseState: GameState = {
+function wasPrReviewedByPlayer(state: GameState, pr: PullRequest): boolean {
+  if (pr.commitHashes.length === 0) return false;
+  const hashes = new Set(pr.commitHashes);
+  return state.pipeline.gitHistory.some((commit) => hashes.has(commit.hash) && commit.reviewed);
+}
+
+function buildShipStats(
+  state: GameState,
+  pr: PullRequest,
+  rewards: EffectiveShipRewards,
+  escapedBugCount: number,
+): GameState["stats"] {
+  const cleanShipStreak = escapedBugCount === 0 ? state.stats.cleanShipStreak + 1 : 0;
+  const buggyUnreviewed = escapedBugCount > 0 && !wasPrReviewedByPlayer(state, pr);
+  return {
+    ...state.stats,
+    ticketsShipped: state.stats.ticketsShipped + 1,
+    careerTicketsShipped: state.stats.careerTicketsShipped + 1,
+    bugsShipped: state.stats.bugsShipped + escapedBugCount,
+    cleanShipStreak,
+    maxCleanShipStreak: Math.max(state.stats.maxCleanShipStreak, cleanShipStreak),
+    buggyPrsShippedUnreviewed: state.stats.buggyPrsShippedUnreviewed + (buggyUnreviewed ? 1 : 0),
+    fridayDeploysShipped: state.stats.fridayDeploysShipped + (rewards.isFridayDeploy ? 1 : 0),
+  };
+}
+
+function applyShipRewards(
+  state: GameState,
+  pr: PullRequest,
+  rewards: EffectiveShipRewards,
+  escapedBugCount: number,
+): GameState {
+  return syncDerivedEconomy({
     ...state,
-    currencies: {
-      ...state.currencies,
-      xp: addXp(state.currencies.xp, CORE_TUNING.review.ticketShipBaseXp),
-    },
+    currencies: { ...state.currencies, xp: addXp(state.currencies.xp, rewards.xpGained) },
     product: {
       ...state.product,
-      users: addUsers(state.product.users, ticket.baseUsersReward),
-      arr: addArr(state.product.arr, ticket.baseArrReward),
+      users: addUsers(state.product.users, rewards.usersGained),
+      arr: addArr(state.product.arr, rewards.arrGained),
     },
     prestige: {
       ...state.prestige,
-      lifetimeArr: addArr(state.prestige.lifetimeArr, ticket.baseArrReward),
+      lifetimeArr: addArr(state.prestige.lifetimeArr, rewards.arrGained),
     },
     sprint: {
       ...state.sprint,
@@ -174,26 +206,22 @@ function applyShipRewards(state: GameState, pr: PullRequest, escapedBugCount: nu
       pullRequests: state.pipeline.pullRequests.filter((item) => item.id !== pr.id),
     },
     reviewQueue: state.reviewQueue.filter((item) => item.prId !== pr.id),
-    stats: {
-      ...state.stats,
-      ticketsShipped: state.stats.ticketsShipped + 1,
-      bugsShipped: state.stats.bugsShipped + escapedBugCount,
-    },
-  };
-  return syncDerivedEconomy(baseState);
+    stats: buildShipStats(state, pr, rewards, escapedBugCount),
+  });
 }
 
 /** Ships a deployed Pull Request: awards users/ARR/XP, handles escaped bugs, and records shipment. */
 export function shipPullRequest(state: GameState, pr: PullRequest): StepResult {
   const ticket = getTicketDef(pr.ticketId);
+  const rewards = effectiveShipRewards(state, ticket);
   const escaped = applyBugEscapes(state, pr);
-  const rewarded = applyShipRewards(escaped.state, pr, escaped.escapedBugCount);
+  const rewarded = applyShipRewards(escaped.state, pr, rewards, escaped.escapedBugCount);
   const shipEvent: DomainEvent = {
     type: "TicketShipped",
     ticketId: pr.ticketId,
     prId: pr.id,
-    usersGained: ticket.baseUsersReward,
-    arrGained: ticket.baseArrReward,
+    usersGained: rewards.usersGained,
+    arrGained: rewards.arrGained,
     escapedBugCount: escaped.escapedBugCount,
   };
   const modelsRes = mergeResult([shipEvent], syncAvailableModels(rewarded));
@@ -204,7 +232,9 @@ export function shipPullRequest(state: GameState, pr: PullRequest): StepResult {
       ticket.title,
       modelsRes.state.stats.ticketsShipped,
       escaped.firstEscapedBugType,
+      rewards.isFridayDeploy,
     ),
   );
-  return mergeResult(squawkRes.events, checkMilestones(squawkRes.state));
+  const milestonesRes = mergeResult(squawkRes.events, checkMilestones(squawkRes.state));
+  return mergeResult(milestonesRes.events, checkActProgression(milestonesRes.state));
 }

@@ -1,9 +1,11 @@
+import { BUG_TYPES } from "../content/bugs";
 import { CORE_TUNING } from "../content/events";
-import type { BugType, CodeLine, EditorHunk, QueuedReviewItem } from "../domain-types";
+import type { BugType, CodeLine, EditorHunk } from "../domain-types";
 import { checkMilestones } from "../economy/milestones";
 import { maybeAutoCommit } from "../editor/commit";
 import type { DomainEvent } from "../events";
 import { effectiveReviewXp, effectiveSkimAccuracy } from "../formulas";
+import { hasSeniorPerfReview } from "../formulas-v1";
 import { drawFrom } from "../rng";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
@@ -11,6 +13,8 @@ import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { addHunkCount, addSeconds, addXp, hunkCount, seconds, xp } from "../units";
 import type { Xp } from "../units";
+
+export { reviewQueuedHunk } from "./review-queue";
 
 function fixHunkLine(lines: readonly CodeLine[], lineIndex: number): readonly CodeLine[] {
   return lines.map((line, idx) => {
@@ -34,10 +38,36 @@ function replaceHunk(state: GameState, updated: EditorHunk): GameState {
 }
 
 function maybeTriggerFirstBugCaught(state: GameState, bugType: BugType, xpEarned: Xp): StepResult {
-  if (state.stats.bugsCaughtByReview !== 1) {
-    return { state, events: [] };
-  }
+  if (state.stats.bugsCaughtByReview !== 1) return { state, events: [] };
   return triggerSquawk(state, { kind: "first_bug_caught" }, { bugType, xp: xpEarned });
+}
+
+function canPlayerSpotBug(state: GameState, bugType: BugType): boolean {
+  if (state.clock.act === 1) return true;
+  if (BUG_TYPES[bugType].requiresSeniorReview) return hasSeniorPerfReview(state);
+  return true;
+}
+
+function nextEagleStreak(current: number, caughtBug: boolean, resetStreak: boolean): number {
+  if (caughtBug) return current + 1;
+  return resetStreak ? 0 : current;
+}
+
+function buildReviewedStats(
+  stats: GameState["stats"],
+  caughtBug: boolean,
+  resetEagleStreak: boolean,
+): GameState["stats"] {
+  const eagleEyeStreak = nextEagleStreak(stats.eagleEyeStreak, caughtBug, resetEagleStreak);
+  return {
+    ...stats,
+    hunksAccepted: stats.hunksAccepted + 1,
+    hunksReviewed: stats.hunksReviewed + 1,
+    lgtmStreak: 0,
+    eagleEyeStreak,
+    maxEagleEyeStreak: Math.max(stats.maxEagleEyeStreak, eagleEyeStreak),
+    bugsCaughtByReview: stats.bugsCaughtByReview + (caughtBug ? 1 : 0),
+  };
 }
 
 function finalizeReviewedHunk(
@@ -47,6 +77,7 @@ function finalizeReviewedHunk(
   caughtBug: boolean,
   events: readonly DomainEvent[],
   caughtBugType: BugType | null,
+  resetEagleStreak = false,
 ): StepResult {
   const replaced = replaceHunk(state, updatedHunk);
   const next: GameState = {
@@ -59,12 +90,7 @@ function finalizeReviewedHunk(
         hunkCount(1),
       ),
     },
-    stats: {
-      ...replaced.stats,
-      hunksAccepted: replaced.stats.hunksAccepted + 1,
-      hunksReviewed: replaced.stats.hunksReviewed + 1,
-      bugsCaughtByReview: replaced.stats.bugsCaughtByReview + (caughtBug ? 1 : 0),
-    },
+    stats: buildReviewedStats(replaced.stats, caughtBug, resetEagleStreak),
   };
   const sq =
     caughtBug && caughtBugType !== null
@@ -94,8 +120,7 @@ export function reviewTapLine(state: GameState, hunkId: string, lineIndex: numbe
   if (!Number.isInteger(lineIndex) || lineIndex < 0 || lineIndex >= hunk.lines.length) {
     return reject(state, "ReviewTapLine", "invalid_state");
   }
-
-  if (hunk.bug?.lineIndex === lineIndex) {
+  if (hunk.bug?.lineIndex === lineIndex && canPlayerSpotBug(state, hunk.bug.bugType)) {
     const xpEarned = effectiveReviewXp(state, "eagle_eye");
     const fixedHunk: EditorHunk = {
       ...hunk,
@@ -110,12 +135,12 @@ export function reviewTapLine(state: GameState, hunkId: string, lineIndex: numbe
     ];
     return finalizeReviewedHunk(state, fixedHunk, xpEarned, true, events, hunk.bug.bugType);
   }
-
   const penalty = addSeconds(
     hunk.reviewPenaltySec ?? seconds(0),
     CORE_TUNING.review.wrongTapPenaltySec,
   );
-  return { state: replaceHunk(state, { ...hunk, reviewPenaltySec: penalty }), events: [] };
+  const penalized = replaceHunk(state, { ...hunk, reviewPenaltySec: penalty });
+  return { state: { ...penalized, stats: { ...penalized.stats, eagleEyeStreak: 0 } }, events: [] };
 }
 
 /** Marks a reviewing hunk clean; awards clean XP if bug-free, otherwise accepts with bug intact. */
@@ -123,7 +148,6 @@ export function reviewMarkClean(state: GameState, hunkId: string): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   if (hunk === undefined) return reject(state, "ReviewMarkClean", "not_found");
   if (hunk.status !== "reviewing") return reject(state, "ReviewMarkClean", "invalid_stage");
-
   const updatedHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
   if (hunk.bug === null) {
     const xpEarned = effectiveReviewXp(state, "clean");
@@ -133,9 +157,16 @@ export function reviewMarkClean(state: GameState, hunkId: string): StepResult {
     ];
     return finalizeReviewedHunk(state, updatedHunk, xpEarned, false, events, null);
   }
-
   const events: DomainEvent[] = [{ type: "HunkAccepted", hunkId, viaLgtm: false, hadBug: true }];
-  return finalizeReviewedHunk(state, updatedHunk, xp(0), false, events, null);
+  return finalizeReviewedHunk(state, updatedHunk, xp(0), false, events, null, true);
+}
+
+function acceptMissedSkim(state: GameState, hunk: EditorHunk): StepResult {
+  const missedHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
+  const events: DomainEvent[] = [
+    { type: "HunkAccepted", hunkId: hunk.id, viaLgtm: false, hadBug: true },
+  ];
+  return finalizeReviewedHunk(state, missedHunk, xp(0), false, events, null, true);
 }
 
 /** Auto-scans a pending or reviewing hunk against effectiveSkimAccuracy using the review RNG stream. */
@@ -145,7 +176,6 @@ export function skimHunk(state: GameState, hunkId: string): StepResult {
   if (hunk.status !== "pending" && hunk.status !== "reviewing") {
     return reject(state, "SkimHunk", "invalid_stage");
   }
-
   if (hunk.bug === null) {
     const xpEarned = effectiveReviewXp(state, "clean");
     const cleanHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
@@ -155,123 +185,23 @@ export function skimHunk(state: GameState, hunkId: string): StepResult {
     ];
     return finalizeReviewedHunk(state, cleanHunk, xpEarned, false, events, null);
   }
+  if (!canPlayerSpotBug(state, hunk.bug.bugType)) return acceptMissedSkim(state, hunk);
 
-  const accuracy = effectiveSkimAccuracy(state);
-  const roll = drawFrom(state.rng, "review", (rng) => rng.nextChance(accuracy));
+  const roll = drawFrom(state.rng, "review", (rng) => rng.nextChance(effectiveSkimAccuracy(state)));
   const withRng: GameState = { ...state, rng: roll.rngState };
-  if (roll.value) {
-    const xpEarned = effectiveReviewXp(withRng, "skim");
-    const fixedHunk: EditorHunk = {
-      ...hunk,
-      lines: fixHunkLine(hunk.lines, hunk.bug.lineIndex),
-      bug: null,
-      status: "fixed",
-      reviewedByPlayer: true,
-    };
-    const events: DomainEvent[] = [
-      { type: "BugCaught", hunkId, bugType: hunk.bug.bugType, source: "skim", xpEarned },
-      { type: "HunkAccepted", hunkId, viaLgtm: false, hadBug: false },
-    ];
-    return finalizeReviewedHunk(withRng, fixedHunk, xpEarned, true, events, hunk.bug.bugType);
-  }
+  if (!roll.value) return acceptMissedSkim(withRng, hunk);
 
-  const missedHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
-  const events: DomainEvent[] = [{ type: "HunkAccepted", hunkId, viaLgtm: false, hadBug: true }];
-  return finalizeReviewedHunk(withRng, missedHunk, xp(0), false, events, null);
-}
-
-function purgeBugFromPipelineAndEditor(state: GameState, item: QueuedReviewItem): GameState {
-  if (item.bug === null) return state;
-  const bugId = item.bug.id;
-  return {
-    ...state,
-    editor: {
-      ...state.editor,
-      hunks: state.editor.hunks.map((hunk) =>
-        hunk.id === item.hunkId && hunk.bug?.id === bugId ? { ...hunk, bug: null } : hunk,
-      ),
-      pendingPrBugs: state.editor.pendingPrBugs.filter((bug) => bug.id !== bugId),
-    },
-    pipeline: {
-      ...state.pipeline,
-      pullRequests: state.pipeline.pullRequests.map((pr) => ({
-        ...pr,
-        bugs: pr.bugs.filter((bug) => bug.id !== bugId),
-      })),
-    },
-  };
-}
-
-function bugStillExistsInPipelineOrEditor(state: GameState, item: QueuedReviewItem): boolean {
-  if (item.bug === null) return false;
-  const bugId = item.bug.id;
-  const inEditor = state.editor.hunks.some(
-    (hunk) => hunk.id === item.hunkId && hunk.bug?.id === bugId,
-  );
-  if (inEditor) return true;
-  if (state.editor.pendingPrBugs.some((bug) => bug.id === bugId)) return true;
-  return state.pipeline.pullRequests.some((pr) => pr.bugs.some((bug) => bug.id === bugId));
-}
-
-function handleQueuedLineTap(
-  state: GameState,
-  item: QueuedReviewItem,
-  lineIndex: number,
-): StepResult {
-  if (!Number.isInteger(lineIndex) || lineIndex < 0 || lineIndex >= item.lines.length) {
-    return reject(state, "ReviewQueuedHunk", "invalid_state");
-  }
-  const remainingQueue = state.reviewQueue.filter((entry) => entry.id !== item.id);
-  if (item.bug?.lineIndex !== lineIndex || !bugStillExistsInPipelineOrEditor(state, item)) {
-    return {
-      state: {
-        ...state,
-        reviewQueue: remainingQueue,
-        stats: { ...state.stats, hunksReviewed: state.stats.hunksReviewed + 1 },
-      },
-      events: [],
-    };
-  }
-  const bugType = item.bug.bugType;
-  const xpEarned = effectiveReviewXp(state, "queue");
-  const cleaned = purgeBugFromPipelineAndEditor(state, item);
-  const next: GameState = {
-    ...cleaned,
-    currencies: { ...cleaned.currencies, xp: addXp(cleaned.currencies.xp, xpEarned) },
-    reviewQueue: remainingQueue,
-    stats: {
-      ...cleaned.stats,
-      hunksReviewed: cleaned.stats.hunksReviewed + 1,
-      bugsCaughtByReview: cleaned.stats.bugsCaughtByReview + 1,
-    },
+  const xpEarned = effectiveReviewXp(withRng, "skim");
+  const fixedHunk: EditorHunk = {
+    ...hunk,
+    lines: fixHunkLine(hunk.lines, hunk.bug.lineIndex),
+    bug: null,
+    status: "fixed",
+    reviewedByPlayer: true,
   };
   const events: DomainEvent[] = [
-    { type: "BugCaught", hunkId: item.hunkId, bugType, source: "queue", xpEarned },
+    { type: "BugCaught", hunkId, bugType: hunk.bug.bugType, source: "skim", xpEarned },
+    { type: "HunkAccepted", hunkId, viaLgtm: false, hadBug: false },
   ];
-  const afterSq = mergeResult(events, maybeTriggerFirstBugCaught(next, bugType, xpEarned));
-  return mergeResult(afterSq.events, checkMilestones(afterSq.state));
-}
-
-/** Free (0 token) review of an LGTM'd item in the review queue during rate-limit downtime. */
-export function reviewQueuedHunk(
-  state: GameState,
-  itemId: string,
-  lineIndex: number | null,
-): StepResult {
-  const item = state.reviewQueue.find((entry) => entry.id === itemId);
-  if (item === undefined) return reject(state, "ReviewQueuedHunk", "not_found");
-  if (lineIndex !== null) return handleQueuedLineTap(state, item, lineIndex);
-
-  const cleanXp = item.bug === null ? effectiveReviewXp(state, "clean") : xp(0);
-  const next: GameState = {
-    ...state,
-    currencies: { ...state.currencies, xp: addXp(state.currencies.xp, cleanXp) },
-    reviewQueue: state.reviewQueue.filter((entry) => entry.id !== itemId),
-    stats: { ...state.stats, hunksReviewed: state.stats.hunksReviewed + 1 },
-  };
-  const events: DomainEvent[] =
-    item.bug === null
-      ? [{ type: "ReviewCompletedClean", hunkId: item.hunkId, xpEarned: cleanXp }]
-      : [];
-  return mergeResult(events, checkMilestones(next));
+  return finalizeReviewedHunk(withRng, fixedHunk, xpEarned, true, events, hunk.bug.bugType);
 }

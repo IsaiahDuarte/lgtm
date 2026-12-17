@@ -5,6 +5,7 @@
  */
 import type { UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
+import { clampSelectedCategory } from "./disclosure";
 import { button, el, icon, writeAttr, writeHidden, writeText } from "./dom";
 import type { UpgradeRow, UpgradeRowStatus } from "./upgrade-model";
 import { buildUpgradeRows, buyAllPlan, nextBuyInCategory } from "./upgrade-model";
@@ -53,6 +54,7 @@ interface PanelDom {
   readonly headers: ReadonlyMap<UpgradeRowStatus, GroupHeader>;
   readonly buyAll: HTMLButtonElement;
   readonly buyAllTotal: HTMLElement;
+  readonly lockedToggle: HTMLButtonElement;
 }
 
 interface PanelModel {
@@ -61,6 +63,7 @@ interface PanelModel {
   signature: string;
   rowsById: ReadonlyMap<string, UpgradeRow>;
   next: UpgradeRow | null;
+  showLocked: boolean;
   readonly pool: Map<string, UpgradeRowView>;
 }
 
@@ -92,18 +95,20 @@ function buildPanelDom(onSelect: (category: UpgradeCategory) => void): PanelDom 
   const buyAllTotal = el("span", "num");
   buyAll.append(buyAllTotal);
   headers.get("yes")?.element.append(buyAll);
+  const lockedToggle = button("btn btn-ghost locked-toggle", "Show");
+  headers.get("locked")?.element.append(lockedToggle);
   element.append(tabs.element, nextBuy.element, list);
-  return { element, tabs, nextBuy, list, headers, buyAll, buyAllTotal };
+  return { element, tabs, nextBuy, list, headers, buyAll, buyAllTotal, lockedToggle };
 }
 
+/** The filled Next Buy CTA only appears when it can actually be bought (no "saving up" duplicate). */
 function updateNextBuy(nodes: NextBuyNodes, row: UpgradeRow | null): void {
-  writeHidden(nodes.element, row === null);
-  if (row === null) return;
+  writeHidden(nodes.element, !row?.affordable);
+  if (!row?.affordable) return;
   writeText(nodes.caption, nextBuyCaption(row));
   writeText(nodes.what, row.name);
   writeText(nodes.price, formatPrice(row.cost, row.def.currency));
   writeAttr(nodes.element, "aria-label", nextBuyLabel(row));
-  writeAttr(nodes.element, "aria-disabled", row.affordable ? null : "true");
 }
 
 function groupRows(rows: readonly UpgradeRow[]): Map<UpgradeRowStatus, UpgradeRow[]> {
@@ -138,7 +143,9 @@ function rebuildList(dom: PanelDom, model: PanelModel, rows: readonly UpgradeRow
     const groupList = groups.get(status) ?? [];
     const header = dom.headers.get(status);
     if (groupList.length === 0 || !header) continue;
-    children.push(header.element, ...groupList.map((row) => pooledRow(model.pool, row).element));
+    const isCollapsed = status === "locked" && !model.showLocked;
+    const visible = isCollapsed ? [] : groupList;
+    children.push(header.element, ...visible.map((row) => pooledRow(model.pool, row).element));
   }
   for (const id of [...model.pool.keys()]) {
     if (!model.rowsById.has(id)) model.pool.delete(id);
@@ -162,16 +169,24 @@ function updateHeaders(
   writeText(dom.buyAllTotal, formatPrice(plan.total, currency));
   writeAttr(dom.buyAll, "aria-label", buyAllLabel(plan.count, plan.total, currency));
   writeHidden(dom.buyAll, plan.count === 0);
+  writeText(dom.lockedToggle, model.showLocked ? "Hide" : "Show");
+  writeAttr(dom.lockedToggle, "aria-expanded", model.showLocked ? "true" : "false");
+  writeAttr(
+    dom.lockedToggle,
+    "aria-label",
+    model.showLocked ? "Hide locked upgrades" : "Show locked upgrades",
+  );
 }
 
 function renderPanel(dom: PanelDom, model: PanelModel, state: GameState): void {
+  model.selected = clampSelectedCategory(state, model.selected);
   const rows = buildUpgradeRows(state, model.selected);
   model.rowsById = new Map(rows.map((row) => [row.def.id, row]));
   model.next = nextBuyInCategory(state, model.selected);
   dom.tabs.update(state, model.selected);
   updateNextBuy(dom.nextBuy, model.next);
   writeAttr(dom.list, "aria-label", `${CATEGORY_LABELS[model.selected]} upgrades`);
-  const signature = `${model.selected}|${rows.map(upgradeRowKey).join("|")}`;
+  const signature = `${model.selected}|${String(model.showLocked)}|${rows.map(upgradeRowKey).join("|")}`;
   if (signature !== model.signature) rebuildList(dom, model, rows);
   model.signature = signature;
   for (const row of rows) {
@@ -195,7 +210,10 @@ function handleClick(
   if (!(event.target instanceof Element)) return;
   const target = event.target.closest("button");
   if (!target) return;
-  if (target === dom.nextBuy.element) dispatchBuy(dispatch, model.next);
+  if (target === dom.lockedToggle) {
+    model.showLocked = !model.showLocked;
+    if (model.lastState) renderPanel(dom, model, model.lastState);
+  } else if (target === dom.nextBuy.element) dispatchBuy(dispatch, model.next);
   else if (target === dom.buyAll) dispatch({ type: "BuyAllAffordable", category: model.selected });
   else dispatchBuy(dispatch, model.rowsById.get(target.dataset["upgradeId"] ?? ""));
 }
@@ -208,6 +226,7 @@ export function createUpgradesPanel(ctx: UiContext): UpgradesPanelView {
     signature: "",
     rowsById: new Map(),
     next: null,
+    showLocked: false,
     pool: new Map(),
   };
   const selectCategory = (category: UpgradeCategory): void => {

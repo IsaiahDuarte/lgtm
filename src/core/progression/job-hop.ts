@@ -1,17 +1,28 @@
+import { assertNever } from "../assert";
 import type { SettingPatch } from "../commands";
+import { getJobHopPerk } from "../content/act23/bosses-endings";
+import { ALL_UPGRADES, getStoryTicketsForAct, getUpgradeDef } from "../content/catalog";
 import { EVENTS_TUNING } from "../content/events";
 import { ACT1_MODELS } from "../content/models";
-import type { PerkId } from "../domain-types";
+import type { ActNumber, CareerLevel, PerkId } from "../domain-types";
 import { syncDerivedEconomy } from "../economy/income";
+import type { DomainEvent } from "../events";
+import { triggerSquawk } from "../squawk/squawk";
 import type { GameState, SettingsState } from "../state";
-import { reject } from "../step-result";
+import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { arr, dollars, hunkCount, ratio, seconds, users } from "../units";
-import { getAct1StoryTickets, getFirstAct1StoryTicket } from "./tickets";
+import { getFirstStoryTicketForAct } from "./tickets";
 
-function buildFreshSprint(): GameState["sprint"] {
-  const storyTickets = getAct1StoryTickets();
-  const firstTicket = getFirstAct1StoryTicket();
+function careerLevelForAct(act: ActNumber): CareerLevel {
+  if (act === 3) return "senior";
+  if (act === 2) return "mid";
+  return "junior";
+}
+
+function buildFreshSprintForAct(act: ActNumber): GameState["sprint"] {
+  const storyTickets = getStoryTicketsForAct(act);
+  const firstTicket = getFirstStoryTicketForAct(act);
   return {
     activeTicketId: firstTicket.id,
     ticketsCompleted: 0,
@@ -23,19 +34,29 @@ function buildFreshSprint(): GameState["sprint"] {
   };
 }
 
-function buildFreshRunFields(state: GameState) {
-  const starterModelId = ACT1_MODELS[0].id;
+function buildFreshEvents(elapsedSec: GameState["clock"]["elapsedSec"]): GameState["events"] {
   const midpointDelay = seconds(
     (EVENTS_TUNING.goldenPrompt.minIntervalSec + EVENTS_TUNING.goldenPrompt.maxIntervalSec) / 2,
   );
   return {
+    activeEvent: null,
+    pendingWarning: null,
+    nextGoldenPromptAtSec: seconds(elapsedSec + midpointDelay),
+    lastIncidentAtSec: null,
+  };
+}
+
+function buildFreshRunFields(state: GameState, targetAct: ActNumber) {
+  const starterModelId = ACT1_MODELS[0].id;
+  return {
+    clock: { ...state.clock, act: targetAct, careerLevel: careerLevelForAct(targetAct) },
     product: { users: users(0), arr: arr(0), dollarsPerSec: dollars(0) },
     model: {
       activeModelId: starterModelId,
       availableModelIds: [starterModelId],
       unlockedModelIds: [starterModelId],
     },
-    sprint: buildFreshSprint(),
+    sprint: buildFreshSprintForAct(targetAct),
     editor: {
       hunks: [],
       hunksAcceptedSinceLastCommit: hunkCount(0),
@@ -46,27 +67,96 @@ function buildFreshRunFields(state: GameState) {
     reviewQueue: [],
     pipeline: { pullRequests: [], gitHistory: [] },
     prod: { latentBugs: [], rolledBack: [], coverageDebt: ratio(0) },
-    events: {
-      activeEvent: null,
-      pendingWarning: null,
-      nextGoldenPromptAtSec: seconds(state.clock.elapsedSec + midpointDelay),
-      lastIncidentAtSec: null,
-    },
+    events: buildFreshEvents(state.clock.elapsedSec),
     flow: { meter: ratio(0), activeRemainingSec: seconds(0), durationSec: seconds(0) },
     jobHopOffer: null,
+    boss: null,
+    bossRetryCooldownSec: seconds(0),
+    mergeConflict: null,
+    agentAutoPromptCooldownSec: seconds(0),
+    swarmLaneCount: 1,
+    thinkingBubbleText: null,
   };
+}
+
+function applyStartingModelPerk(state: GameState, modelId: string): GameState {
+  const unlockUpg = ALL_UPGRADES.find((u) => u.unlocksModelId === modelId);
+  const nextTools =
+    unlockUpg !== undefined ? { ...state.upgrades.tools, [unlockUpg.id]: 1 } : state.upgrades.tools;
+  const availableModelIds = state.model.availableModelIds.includes(modelId)
+    ? state.model.availableModelIds
+    : [...state.model.availableModelIds, modelId];
+  const unlockedModelIds = state.model.unlockedModelIds.includes(modelId)
+    ? state.model.unlockedModelIds
+    : [...state.model.unlockedModelIds, modelId];
+  return {
+    ...state,
+    model: { activeModelId: modelId, availableModelIds, unlockedModelIds },
+    upgrades: { ...state.upgrades, tools: nextTools },
+  };
+}
+
+function applyJobHopPerk(state: GameState, perkId: PerkId): GameState {
+  const perk = getJobHopPerk(perkId);
+  if (perk === undefined) return state;
+  const { effect } = perk;
+  switch (effect.kind) {
+    case "starting_dollars":
+      return {
+        ...state,
+        currencies: { ...state.currencies, dollars: effect.amount },
+      };
+    case "starting_upgrade": {
+      const def = getUpgradeDef(effect.upgradeId);
+      if (def === undefined) return state;
+      return {
+        ...state,
+        upgrades: {
+          ...state.upgrades,
+          [def.category]: { ...state.upgrades[def.category], [def.id]: 1 },
+        },
+      };
+    }
+    case "starting_model":
+      return applyStartingModelPerk(state, effect.modelId);
+    default:
+      return assertNever(effect);
+  }
+}
+
+function finalizeJobHopEvents(
+  state: GameState,
+  fromAct: ActNumber,
+  toAct: ActNumber,
+  hopNumber: number,
+  perkId: PerkId,
+): StepResult {
+  const events: DomainEvent[] = [{ type: "JobHopCompleted", hopNumber, perkId }];
+  if (toAct !== fromAct) {
+    events.push({
+      type: "ActAdvanced",
+      from: fromAct,
+      to: toAct,
+      careerLevel: state.clock.careerLevel,
+    });
+  }
+  if (toAct !== 3) return { state, events };
+  const welcomeSq = mergeResult(events, triggerSquawk(state, { kind: "act_start", act: 3 }));
+  return mergeResult(
+    welcomeSq.events,
+    triggerSquawk(welcomeSq.state, { kind: "job_hop_accepted", perkId }),
+  );
 }
 
 /**
  * Pure job-hop prestige reset (spec-v1.md §7).
- * Validates perkId against an active jobHopOffer, resets $, Tools, pipeline, editor, product,
- * and act-local ticketsShipped; preserves Skills, Practices, XP, Lessons, and lifetime ARR.
+ * Validates perkId against an active jobHopOffer, promotes to offer.toAct (Act 3 Sprout),
+ * applies the chosen offer perk, resets $/Tools/pipeline/editor/product/act-local ticketsShipped,
+ * and preserves Skills, Practices, XP, Lessons, achievements, and lifetime ARR.
  */
 export function jobHop(state: GameState, perkId: PerkId): StepResult {
   const offer = state.jobHopOffer;
-  if (offer === null) {
-    return reject(state, "JobHop", "invalid_state");
-  }
+  if (offer === null) return reject(state, "JobHop", "invalid_state");
   const trimmedPerk = perkId.trim();
   if (trimmedPerk.length === 0 || !offer.perkChoices.includes(trimmedPerk)) {
     return reject(state, "JobHop", "not_found");
@@ -76,10 +166,9 @@ export function jobHop(state: GameState, perkId: PerkId): StepResult {
   const perks = state.prestige.perks.includes(trimmedPerk)
     ? state.prestige.perks
     : [...state.prestige.perks, trimmedPerk];
-
   const reset: GameState = {
     ...state,
-    ...buildFreshRunFields(state),
+    ...buildFreshRunFields(state, offer.toAct),
     currencies: { ...state.currencies, dollars: dollars(0) },
     prestige: { ...state.prestige, hops: hopNumber, perks },
     upgrades: {
@@ -89,16 +178,12 @@ export function jobHop(state: GameState, perkId: PerkId): StepResult {
     },
     stats: { ...state.stats, ticketsShipped: 0 },
   };
-
-  const synced = syncDerivedEconomy(reset);
+  const synced = syncDerivedEconomy(applyJobHopPerk(reset, trimmedPerk));
   const fullTokens: GameState = {
     ...synced,
     currencies: { ...synced.currencies, tokens: synced.currencies.tokenCap },
   };
-  return {
-    state: fullTokens,
-    events: [{ type: "JobHopCompleted", hopNumber, perkId: trimmedPerk }],
-  };
+  return finalizeJobHopEvents(fullTokens, state.clock.act, offer.toAct, hopNumber, trimmedPerk);
 }
 
 /** Dismisses a one-time tutorial tip idempotently. */

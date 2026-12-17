@@ -9,6 +9,10 @@
 .event-layer [hidden] {
   display: none;
 }
+/* In-game toasts stay inside the playfield column (never across the Upgrades / Squawk panes). */
+.app > .event-layer {
+  position: absolute;
+}
 
 .toast-stack {
   position: absolute;
@@ -18,7 +22,7 @@
   display: grid;
   justify-items: center;
   gap: var(--space-2);
-  width: min(calc(100vw - var(--space-6)), 24rem);
+  width: min(calc(100% - var(--space-6)), 24rem);
 }
 .toast-stack > * {
   pointer-events: auto;

@@ -11,11 +11,11 @@ const CURRENCY_WORDS: Readonly<Record<UpgradeCurrency, string>> = {
   lessons: "lessons",
 };
 
-/** Visible price text: `$9.8K`, `120 XP`, `18` (lessons carry a book glyph next to the number). */
+/** Visible price text with its currency symbol: `$9.8K`, `120 XP`, `18 L` (Lessons). */
 export function formatPrice(cost: number, currency: UpgradeCurrency): string {
   if (currency === "dollars") return formatDollars(cost);
   if (currency === "xp") return `${formatNumber(cost)} XP`;
-  return formatNumber(cost);
+  return `${formatNumber(cost)} L`;
 }
 
 /** Spoken price for aria-labels: `$9.8K`, `120 XP`, `18 lessons`. */

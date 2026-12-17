@@ -1,12 +1,13 @@
 /**
- * Editor view (`section.editor`): tab strip + the virtualized hunk buffer. Rows are pooled by key and
+ * Editor view (`section.editor`): ticket bar + Next-step guide + the virtualized hunk buffer (with a calm
+ * empty state). Rows are pooled by key and
  * rebuilt only when their signature changes, so an idle update performs zero DOM mutations.
  */
 import { assertNever } from "../core/assert";
 import type { EditorHunk } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
-import { el, writeClass, writeStyle } from "./dom";
+import { el, icon, writeClass, writeHidden, writeStyle } from "./dom";
 import type { ActiveHunkActions } from "./editor-active-hunk";
 import { buildActiveHunkRow } from "./editor-active-hunk";
 import {
@@ -19,21 +20,33 @@ import type { KeyedList, RowView } from "./editor-list";
 import { createKeyedList } from "./editor-list";
 import type { EditorNote, EditorRow } from "./editor-model";
 import { GHOST_SWIPE_TIP_ID, buildEditorRows } from "./editor-model";
-import {
-  buildCommitActionRow,
-  buildCommitRow,
-  buildNoteRow,
-  buildQueuedRow,
-  buildSummaryRow,
-} from "./editor-rows";
+import { buildCommitRow, buildNoteRow, buildQueuedRow, buildSummaryRow } from "./editor-rows";
 import { buildStreamingRow } from "./editor-streaming";
+import type { GuideView } from "./editor-guide";
+import { createGuide } from "./editor-guide";
 import type { TabStripView } from "./editor-tabstrip";
 import { createTabStrip } from "./editor-tabstrip";
 import { findActiveHunk } from "./hunk-meta";
+import { buildObjective, shipCue } from "./objective-model";
 import type { RenderContext, RenderView } from "./view";
 
 /** How long the Eagle Eye / clean-review note stays inline. */
 const NOTE_VISIBLE_MS = 2500;
+/** How long the guide celebrates a ship (users gained, income now) before the next cue. */
+const SHIP_NOTE_MS = 5000;
+
+function buildEmptyState(): HTMLDivElement {
+  const empty = el("div", "editor-empty");
+  empty.setAttribute("aria-hidden", "true");
+  const glyph = el("span", "empty-glyph");
+  glyph.append(icon("prompt"));
+  empty.append(
+    glyph,
+    el("p", "empty-title", "No code yet"),
+    el("p", "empty-sub", "Prompt below and the AI writes it here."),
+  );
+  return empty;
+}
 
 function readCommitDistancePx(): number {
   const styles = getComputedStyle(document.documentElement);
@@ -58,6 +71,8 @@ class EditorController {
   readonly element = el("section", "editor");
   private readonly host = el("ol", "hunks");
   private readonly tabStrip: TabStripView;
+  private readonly guide: GuideView;
+  private readonly empty = buildEmptyState();
   private readonly list: KeyedList;
   private readonly actions: ActiveHunkActions;
   private readonly detachShortcuts: () => void;
@@ -66,6 +81,8 @@ class EditorController {
   private activeKey: string | null = null;
   private note: EditorNote | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | undefined;
+  private shipNote: string | null = null;
+  private shipTimer: ReturnType<typeof setTimeout> | undefined;
   private isGhostTipVisible = false;
   private isGhostTipDismissed = false;
 
@@ -73,7 +90,8 @@ class EditorController {
     this.element.setAttribute("aria-label", "Editor");
     this.host.setAttribute("aria-label", "Hunks");
     this.tabStrip = createTabStrip(ctx.dispatch);
-    this.element.append(this.tabStrip.element, this.host);
+    this.guide = createGuide(ctx.dispatch);
+    this.element.append(this.tabStrip.element, this.guide.element, this.host, this.empty);
     this.actions = this.createActions(readCommitDistancePx());
     this.list = createKeyedList(this.host, (row) => this.buildRow(row));
     this.detachShortcuts = attachEditorShortcuts({
@@ -89,12 +107,19 @@ class EditorController {
     for (const event of events) {
       const note = noteFromEvent(event);
       if (note) this.showNote(note);
+      if (event.type === "TicketShipped") {
+        const { ticketId, usersGained, escapedBugCount } = event;
+        this.showShipNote(
+          shipCue(ticketId, usersGained, escapedBugCount, state.product.dollarsPerSec),
+        );
+      }
     }
     this.render(state);
   }
 
   destroy(): void {
     clearTimeout(this.noteTimer);
+    clearTimeout(this.shipTimer);
     this.detachShortcuts();
     this.list.clear();
     this.element.remove();
@@ -104,12 +129,16 @@ class EditorController {
     const { dispatch } = this.ctx;
     return {
       commitDistancePx,
+      // Read the tip flag before dispatching: the shell may re-render synchronously and clear it.
       accept: (hunkId) => {
+        const wasTipVisible = this.isGhostTipVisible;
         dispatch({ type: "AcceptHunk", hunkId });
-        if (this.isGhostTipVisible) this.dismissGhostTip();
+        if (wasTipVisible) this.dismissGhostTip();
       },
       startReview: (hunkId) => {
+        const wasTipVisible = this.isGhostTipVisible;
         dispatch({ type: "StartReviewHunk", hunkId });
+        if (wasTipVisible) this.dismissGhostTip();
       },
       skim: (hunkId) => {
         dispatch({ type: "SkimHunk", hunkId });
@@ -119,9 +148,6 @@ class EditorController {
       },
       markClean: (hunkId) => {
         dispatch({ type: "ReviewMarkClean", hunkId });
-      },
-      dismissGhostTip: () => {
-        this.dismissGhostTip();
       },
     };
   }
@@ -133,7 +159,9 @@ class EditorController {
     });
     this.activeHunk = findActiveHunk(state.editor.hunks);
     this.isGhostTipVisible = rows.some((row) => row.kind === "active" && row.showsGhostTip);
-    this.tabStrip.update(state, this.activeHunk);
+    this.tabStrip.update(state);
+    this.guide.update(state, buildObjective(state), this.shipNote);
+    writeHidden(this.empty, rows.length > 0);
     if (this.list.sync(rows)) this.revealActive(rows);
   }
 
@@ -148,6 +176,15 @@ class EditorController {
       this.note = null;
       this.rerender();
     }, NOTE_VISIBLE_MS);
+  }
+
+  private showShipNote(text: string): void {
+    this.shipNote = text;
+    clearTimeout(this.shipTimer);
+    this.shipTimer = setTimeout(() => {
+      this.shipNote = null;
+      this.rerender();
+    }, SHIP_NOTE_MS);
   }
 
   private dismissGhostTip(): void {
@@ -172,8 +209,6 @@ class EditorController {
         return this.settle(buildSummaryRow(row), row.hunk.id);
       case "commit":
         return buildCommitRow(row);
-      case "commit-action":
-        return buildCommitActionRow(row, this.ctx.dispatch);
       case "active":
         return buildActiveHunkRow(row, this.actions);
       case "streaming":

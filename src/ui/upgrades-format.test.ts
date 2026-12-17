@@ -41,7 +41,7 @@ describe("upgrade labels", () => {
   it("formats prices per currency", () => {
     expect(formatPrice(9800, "dollars")).toBe("$9.80K");
     expect(formatPrice(120, "xp")).toBe("120 XP");
-    expect(formatPrice(18, "lessons")).toBe("18");
+    expect(formatPrice(18, "lessons")).toBe("18 L");
     expect(spokenPrice(18, "lessons")).toBe("18 lessons");
     expect(spokenPrice(5, "xp")).toBe("5 XP");
   });

@@ -31,6 +31,10 @@ svg[hidden] {
   height: 0;
   overflow: hidden;
 }
+/* Progressive disclosure toggles `hidden` everywhere; author display rules must never resurrect it. */
+:where(:not(svg))[hidden] {
+  display: none !important;
+}
 h1,
 h2,
 h3,

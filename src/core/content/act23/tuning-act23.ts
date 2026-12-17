@@ -1,0 +1,75 @@
+import { dollars, ratio, seconds, xp } from "../../units";
+
+/**
+ * Acts 2 and 3 mechanical tuning knobs (spec-v1.md §4-§7).
+ * All Act 2-3 logic reads these named constants so zero magic numbers live in core logic.
+ */
+export const ACT23_TUNING = {
+  autoPrompt: {
+    intervalSec: seconds(1.2),
+  },
+  yolo: {
+    speedMultiplier: 3,
+    bugChanceMultiplier: 2,
+    rmRfChancePerHunk: ratio(0.002),
+    rmRfRecoveryXp: xp(50),
+  },
+  friday: {
+    dayCycleLength: 5,
+    fridayDayIndex: 4,
+    shipRewardMultiplier: 2,
+    incidentHazardMultiplier: 3,
+  },
+  quirks: {
+    wandersBugWeight: 4,
+    deletesTestsBugWeight: 4,
+    conflictsTriggerChance: ratio(0.18),
+    conflictDurationSec: seconds(15),
+    conflictBonusXp: xp(25),
+    reasoningMonologueXp: xp(5),
+    quill3StallChance: ratio(0.35),
+  },
+  ambient: {
+    keyboardCatRatePerMin: 0.06,
+  },
+  progression: {
+    act2CompletionTickets: 20,
+    act2LayoffsTicketCount: 10,
+    maxLayoffBacklogInsert: 20,
+    act3CompletionTickets: 20,
+    act3TheoBeatTicketCount: 5,
+  },
+  skills: {
+    maxChurnResistance: ratio(0.8),
+    maxReviewBotCatchRate: ratio(0.95),
+    reviewBotDurationSec: seconds(4),
+    noReviewDurationSec: seconds(0.5),
+    autoRollbackDelaySec: seconds(3),
+    maxSwarmLanesCap: 8,
+    minTriageMatches: 1,
+    maxRunbookTriageReduction: 2,
+  },
+  offline: {
+    maxOfflineSec: seconds(28800),
+    revenueRateMultiplier: 0.5,
+    incidentUserLossPct: ratio(0.05),
+    maxOfflineUserLossPct: ratio(0.25),
+    baseUnreadPerMinute: 1.5,
+  },
+  boss: {
+    defaultSustainedHunksPerSec: 1.5,
+    defaultSustainedReviewRate: 0.4,
+    defaultSustainedMttrSec: seconds(15),
+    sustainedSmoothingAlpha: 0.15,
+    hunksPowerWindowFactor: 0.35,
+    reviewPowerWindowFactor: 0.35,
+    capacityScaleUnit: 100,
+    capacityMinRatio: 2,
+    capacityLogMultiplier: 3,
+    minSustainedDurationSec: seconds(0.1),
+    manualThroughputFactor: 0.75,
+    automatedThroughputFactor: 1,
+    retryCooldownSec: seconds(30),
+    minRewardDollars: dollars(100),
+  },
+} as const;

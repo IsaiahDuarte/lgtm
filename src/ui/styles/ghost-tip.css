@@ -1,35 +1,22 @@
-/* Ghost-swipe tip (first hunk only) */
-.ghost-stage {
+/*
+ * Ghost-swipe coach (first hunks only): a hand demonstrates the swipe, anchored inside the active
+ * hunk's code block so it never covers the file name, the diffstat or the Review / LGTM buttons
+ * (also under reduced motion and Large Text). The Next-step guide carries the words.
+ */
+.ghost-wrap {
   position: relative;
   overflow: clip;
 }
-.coach {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  padding: var(--space-2-5) var(--page-gutter);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  font-size: var(--fs-sm);
-  color: var(--fg);
-}
-.coach .icon {
-  color: var(--accent);
-}
-.coach small {
-  display: block;
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-}
 .ghost-hand {
   position: absolute;
-  left: 22%;
-  top: 4.75rem;
+  left: var(--space-8);
+  top: 50%;
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2rem;
+  height: 2rem;
+  margin-top: -1rem;
   border-radius: 50%;
   color: var(--fg-strong);
   background: var(--bg-raised);
@@ -40,14 +27,15 @@
   pointer-events: none;
 }
 .ghost-hand .icon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1rem;
+  height: 1rem;
 }
 .ghost-stage:not(.is-dragging) .swipe-progress {
   --swipe: 0.55;
 }
-.coach .coach-dismiss {
-  flex: none;
+/* A one-line hunk is shorter than the hand: give its code block enough room to hold it. */
+.ghost-stage .code {
+  min-height: 2.5rem;
 }
 @keyframes ghost-swipe {
   0%,
@@ -72,11 +60,13 @@
 /* Reduced motion: the hand rests mid-swipe and the swipe hairline sits half full. */
 @media (prefers-reduced-motion: reduce) {
   .ghost-hand {
+    animation: none;
     opacity: 1;
     transform: translateX(4.5rem);
   }
 }
 [data-reduced-motion="true"] .ghost-hand {
+  animation: none;
   opacity: 1;
   transform: translateX(4.5rem);
 }

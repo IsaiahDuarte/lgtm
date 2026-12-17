@@ -3,51 +3,31 @@
   position: relative;
   z-index: var(--z-editor);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   background: var(--bg-editor);
 }
+/* Ticket bar: what you're building (#N + title), how far along it is, and the Flow mug once it fills. */
 .tabstrip {
   display: flex;
-  align-items: stretch;
-  height: var(--tabstrip-h);
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tabstrip-h);
+  padding: 0 var(--page-gutter);
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
   font-size: var(--fs-sm);
   white-space: nowrap;
 }
-.etab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: 0 var(--space-3);
-  color: var(--fg-muted);
-  border-right: 1px solid var(--border-subtle);
-  min-width: 0;
-}
-.etab .icon {
-  color: var(--fg-subtle);
-}
-.etab[aria-current] {
-  color: var(--fg-strong);
-  background: var(--bg-editor);
-  margin-bottom: -1px;
-}
-.etab .mono {
-  font-size: var(--fs-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .ticket {
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
+  align-items: baseline;
+  gap: var(--space-2);
+  flex: 1 1 auto;
   min-width: 0;
-  padding: 0 var(--space-3);
-  color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: var(--fg-strong);
+  font-weight: var(--fw-medium);
 }
 .ticket .ticket-title {
   min-width: 0;
@@ -55,15 +35,29 @@
   text-overflow: ellipsis;
 }
 .ticket .tid {
+  flex: none;
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
   color: var(--fg-subtle);
 }
+.ticket-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+  font-variant-numeric: var(--font-num-variant);
+}
+.ticket-progress .meter {
+  width: 2.5rem;
+}
 .model-chip {
-  display: none;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 0 var(--space-2);
+  flex: none;
   font-size: var(--fs-xs);
   color: var(--fg-muted);
 }
@@ -75,10 +69,10 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
-  height: 100%;
   min-width: var(--touch-min);
+  min-height: var(--tabstrip-h);
+  margin-right: calc(-1 * var(--page-gutter));
   padding: 0 var(--space-3) 0 var(--space-2);
-  margin-left: auto;
   border-left: 1px solid var(--border-subtle);
   font-size: var(--fs-xs);
   color: var(--fg-muted);

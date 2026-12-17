@@ -1,10 +1,11 @@
-import { ACT1_MODELS } from "../content/models";
+import { ALL_MODELS } from "../content/catalog";
 import type { DomainEvent } from "../events";
 import { effectiveDollarsPerSec, effectiveTokenCap, effectiveTokenRefillPerSec } from "../formulas";
+import { effectiveMentorTheoXpPerSec } from "../formulas-v1";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import type { StepResult } from "../step-result";
-import { addDollars, addTokensClamped, dollars, tokens } from "../units";
+import { addDollars, addTokensClamped, addXp, dollars, tokens, xp } from "../units";
 import type { Seconds } from "../units";
 import { checkMilestones } from "./milestones";
 
@@ -29,14 +30,16 @@ export function syncDerivedEconomy(state: GameState): GameState {
   };
 }
 
-/** Unlocks model availability entries when ticket thresholds are met and posts model-drop Squawk. */
+/** Unlocks model availability entries for the current act when ticket thresholds are met. */
 export function syncAvailableModels(state: GameState): StepResult {
   let current = state;
   const events: DomainEvent[] = [];
+  const careerTickets = Math.max(current.stats.ticketsShipped, current.stats.careerTicketsShipped);
 
-  for (const model of ACT1_MODELS) {
+  for (const model of ALL_MODELS) {
+    if (model.act > current.clock.act) continue;
     if (current.model.availableModelIds.includes(model.id)) continue;
-    if (current.stats.ticketsShipped < model.unlockAfterTickets) continue;
+    if (careerTickets < model.unlockAfterTickets) continue;
 
     current = {
       ...current,
@@ -53,7 +56,7 @@ export function syncAvailableModels(state: GameState): StepResult {
   return { state: current, events };
 }
 
-/** Advances passive income, token refill, rollback expiry, model drops, and milestones on Tick. */
+/** Advances passive income, Mentor Theo XP, token refill, rollback expiry, model drops, and milestones. */
 export function tickEconomy(state: GameState, dt: Seconds): StepResult {
   const activeRollbacks = state.prod.rolledBack.filter(
     (entry) => entry.untilSec > state.clock.elapsedSec,
@@ -66,6 +69,11 @@ export function tickEconomy(state: GameState, dt: Seconds): StepResult {
   const synced = syncDerivedEconomy(afterRollback);
   const gainedTokens = tokens(synced.currencies.tokenRefillPerSec * dt);
   const gainedDollars = dollars(synced.product.dollarsPerSec * dt);
+  const passiveXpPerSec = effectiveMentorTheoXpPerSec(synced);
+  const nextXp =
+    passiveXpPerSec > 0
+      ? addXp(synced.currencies.xp, xp(passiveXpPerSec * dt))
+      : synced.currencies.xp;
 
   const accrued: GameState = {
     ...synced,
@@ -73,6 +81,7 @@ export function tickEconomy(state: GameState, dt: Seconds): StepResult {
       ...synced.currencies,
       tokens: addTokensClamped(synced.currencies.tokens, gainedTokens, synced.currencies.tokenCap),
       dollars: addDollars(synced.currencies.dollars, gainedDollars),
+      xp: nextXp,
     },
   };
 

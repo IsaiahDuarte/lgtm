@@ -3,6 +3,7 @@ import type { Result } from "../assert";
 import type { FlowState, SprintState, StatsState, UpgradesState } from "../state";
 import { hunkCount, ratio, seconds } from "../units";
 import {
+  pickLiteral,
   readBool,
   readClampedInt,
   readFinite,
@@ -11,8 +12,10 @@ import {
   readNullableStr,
   readSection,
   readStrArray,
+  validateArray,
 } from "./guard-utils";
 import type { SaveParseError } from "./guard-utils";
+import { INCIDENT_TIER_VALUES } from "./validate-v1-extras";
 
 const SPRINT_COUNT_KEYS = [
   "ticketsCompleted",
@@ -145,6 +148,7 @@ export function validateUpgrades(
 const STAT_INT_KEYS = [
   "hunksAccepted",
   "hunksReviewed",
+  "hunksLgtmed",
   "bugsCaughtByReview",
   "bugsCaughtByCi",
   "bugsShipped",
@@ -152,8 +156,23 @@ const STAT_INT_KEYS = [
   "commitsLanded",
   "prsMerged",
   "ticketsShipped",
+  "careerTicketsShipped",
   "goldenPromptsTapped",
   "flowStatesTriggered",
+  "lgtmStreak",
+  "maxLgtmStreak",
+  "eagleEyeStreak",
+  "maxEagleEyeStreak",
+  "cleanShipStreak",
+  "maxCleanShipStreak",
+  "buggyPrsShippedUnreviewed",
+  "fridayDeploysShipped",
+  "yoloHunksAccepted",
+  "rmRfSurvived",
+  "leakedKeysRotated",
+  "mergeConflictsResolved",
+  "offlineCatchupsClaimed",
+  "catWalkedKeyboard",
 ] as const;
 
 type StatIntKey = (typeof STAT_INT_KEYS)[number];
@@ -165,6 +184,7 @@ function validateStatCounts(
   const counts: Record<StatIntKey, number> = {
     hunksAccepted: defaults.hunksAccepted,
     hunksReviewed: defaults.hunksReviewed,
+    hunksLgtmed: defaults.hunksLgtmed,
     bugsCaughtByReview: defaults.bugsCaughtByReview,
     bugsCaughtByCi: defaults.bugsCaughtByCi,
     bugsShipped: defaults.bugsShipped,
@@ -172,8 +192,23 @@ function validateStatCounts(
     commitsLanded: defaults.commitsLanded,
     prsMerged: defaults.prsMerged,
     ticketsShipped: defaults.ticketsShipped,
+    careerTicketsShipped: defaults.careerTicketsShipped,
     goldenPromptsTapped: defaults.goldenPromptsTapped,
     flowStatesTriggered: defaults.flowStatesTriggered,
+    lgtmStreak: defaults.lgtmStreak,
+    maxLgtmStreak: defaults.maxLgtmStreak,
+    eagleEyeStreak: defaults.eagleEyeStreak,
+    maxEagleEyeStreak: defaults.maxEagleEyeStreak,
+    cleanShipStreak: defaults.cleanShipStreak,
+    maxCleanShipStreak: defaults.maxCleanShipStreak,
+    buggyPrsShippedUnreviewed: defaults.buggyPrsShippedUnreviewed,
+    fridayDeploysShipped: defaults.fridayDeploysShipped,
+    yoloHunksAccepted: defaults.yoloHunksAccepted,
+    rmRfSurvived: defaults.rmRfSurvived,
+    leakedKeysRotated: defaults.leakedKeysRotated,
+    mergeConflictsResolved: defaults.mergeConflictsResolved,
+    offlineCatchupsClaimed: defaults.offlineCatchupsClaimed,
+    catWalkedKeyboard: defaults.catWalkedKeyboard,
   };
   for (const key of STAT_INT_KEYS) {
     const result = readClampedInt(raw, key, defaults[key], `stats.${key}`, 0);
@@ -181,6 +216,67 @@ function validateStatCounts(
     counts[key] = result.value;
   }
   return ok(counts);
+}
+
+type StatExtras = Pick<
+  StatsState,
+  | "deadTimeSec"
+  | "activeTimeSec"
+  | "achievedMilestones"
+  | "achievedIncidentTiers"
+  | "sustainedHunksPerSec"
+  | "thePrOpened"
+>;
+
+function validateStatTiers(
+  raw: Record<string, unknown>,
+  defaults: StatsState,
+): Result<StatsState["achievedIncidentTiers"], SaveParseError> {
+  if (raw["achievedIncidentTiers"] === undefined) return ok(defaults.achievedIncidentTiers);
+  return validateArray(raw["achievedIncidentTiers"], "stats.achievedIncidentTiers", (item, path) =>
+    pickLiteral(item, INCIDENT_TIER_VALUES, path),
+  );
+}
+
+function validateStatExtras(
+  raw: Record<string, unknown>,
+  defaults: StatsState,
+): Result<StatExtras, SaveParseError> {
+  const deadTime = readNonNeg(raw, "deadTimeSec", defaults.deadTimeSec, "stats.deadTimeSec");
+  if (!deadTime.ok) return deadTime;
+  const activeTime = readNonNeg(
+    raw,
+    "activeTimeSec",
+    defaults.activeTimeSec,
+    "stats.activeTimeSec",
+  );
+  if (!activeTime.ok) return activeTime;
+  const ms = readStrArray(
+    raw,
+    "achievedMilestones",
+    defaults.achievedMilestones,
+    "stats.achievedMilestones",
+  );
+  if (!ms.ok) return ms;
+  const tiers = validateStatTiers(raw, defaults);
+  if (!tiers.ok) return tiers;
+  const sustained = readNonNeg(
+    raw,
+    "sustainedHunksPerSec",
+    defaults.sustainedHunksPerSec,
+    "stats.sustainedHunksPerSec",
+  );
+  if (!sustained.ok) return sustained;
+  const thePrOpened = readBool(raw, "thePrOpened", defaults.thePrOpened, "stats.thePrOpened");
+  if (!thePrOpened.ok) return thePrOpened;
+  return ok({
+    deadTimeSec: seconds(deadTime.value),
+    activeTimeSec: seconds(activeTime.value),
+    achievedMilestones: ms.value,
+    achievedIncidentTiers: tiers.value,
+    sustainedHunksPerSec: sustained.value,
+    thePrOpened: thePrOpened.value,
+  });
 }
 
 /** Validates StatsState and clamps all counters and timers >= 0. */
@@ -191,26 +287,7 @@ export function validateStats(
   if (raw === undefined) return ok(defaults);
   const counts = validateStatCounts(raw, defaults);
   if (!counts.ok) return counts;
-  const deadTimeSec = readNonNeg(raw, "deadTimeSec", defaults.deadTimeSec, "stats.deadTimeSec");
-  if (!deadTimeSec.ok) return deadTimeSec;
-  const activeTimeSec = readNonNeg(
-    raw,
-    "activeTimeSec",
-    defaults.activeTimeSec,
-    "stats.activeTimeSec",
-  );
-  if (!activeTimeSec.ok) return activeTimeSec;
-  const milestones = readStrArray(
-    raw,
-    "achievedMilestones",
-    defaults.achievedMilestones,
-    "stats.achievedMilestones",
-  );
-  if (!milestones.ok) return milestones;
-  return ok({
-    ...counts.value,
-    deadTimeSec: seconds(deadTimeSec.value),
-    activeTimeSec: seconds(activeTimeSec.value),
-    achievedMilestones: milestones.value,
-  });
+  const extras = validateStatExtras(raw, defaults);
+  if (!extras.ok) return extras;
+  return ok({ ...counts.value, ...extras.value });
 }

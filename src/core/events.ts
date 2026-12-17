@@ -5,7 +5,9 @@ import type {
   BugSeverity,
   BugType,
   CareerLevel,
+  GameEndingId,
   IncidentResolution,
+  IncidentTier,
   MilestoneId,
   ModelId,
   PerkId,
@@ -31,7 +33,7 @@ export type CommandRejectionReason =
   | "locked";
 
 /** MTTR performance tier awarded after resolving an incident. */
-export type IncidentTier = "S" | "A" | "B" | "C";
+export type { IncidentTier };
 
 /** Discriminated union of all domain events emitted by core.step(). */
 export type DomainEvent =
@@ -155,4 +157,28 @@ export type DomainEvent =
     }
   | { readonly type: "JobHopCompleted"; readonly hopNumber: number; readonly perkId: PerkId }
   | { readonly type: "SettingUpdated"; readonly key: SettingPatch["key"] }
-  | { readonly type: "TipDismissed"; readonly tipId: string };
+  | { readonly type: "TipDismissed"; readonly tipId: string }
+  | { readonly type: "AchievementUnlocked"; readonly achievementId: string }
+  | {
+      readonly type: "BossStarted";
+      readonly bossId: string;
+      readonly target: number;
+      readonly durationSec: Seconds;
+    }
+  | {
+      readonly type: "BossCompleted";
+      readonly bossId: string;
+      readonly victory: boolean;
+      readonly rewardDollars: Dollars;
+      readonly rewardXp: Xp;
+      readonly rewardLessons: Lessons;
+      readonly collectibleId: string | null;
+    }
+  | { readonly type: "EndingReached"; readonly endingId: GameEndingId }
+  | { readonly type: "LayoffsTriggered" }
+  | {
+      readonly type: "MergeConflictTriggered";
+      readonly laneA: number;
+      readonly laneB: number;
+      readonly resolved: boolean;
+    };

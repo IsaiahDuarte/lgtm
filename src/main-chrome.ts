@@ -21,6 +21,7 @@ import type {
 } from "./ui/settings-modal";
 
 const OFFLINE_TOAST_MS = 6500;
+const REVOKE_DELAY_MS = 1000;
 const IDX_TO_SLOT: Readonly<Record<SaveSlotIndex, SaveSlotId>> = { 0: 1, 1: 2, 2: 3 };
 const SLOT_TO_IDX: Readonly<Record<SaveSlotId, SaveSlotIndex>> = { 1: 0, 2: 1, 3: 2 };
 
@@ -53,7 +54,10 @@ function downloadJson(filename: string, payload: string): void {
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  // Safari and Firefox start the download asynchronously; revoking immediately can cancel it.
+  window.setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, REVOKE_DELAY_MS);
 }
 
 function formatRunSummary(
@@ -191,19 +195,17 @@ export function buildPaneWrapper(
   title: string,
   body: HTMLElement,
   onClose: () => void,
-  withMeta: boolean,
-): { readonly pane: HTMLElement; readonly meta: HTMLSpanElement | null } {
+): { readonly pane: HTMLElement } {
   const pane = el("aside", `panel ${className}`);
   pane.setAttribute("aria-label", title);
   const head = el("div", "pane-head");
-  const meta = withMeta ? el("span", "meta num") : null;
   const closeBtn = button("icon-btn pane-close");
   closeBtn.setAttribute("aria-label", `Close ${title}`);
   closeBtn.append(icon("x"));
   closeBtn.addEventListener("click", onClose);
-  head.append(el("h2", "", title), el("span", "spacer"), ...(meta ? [meta] : []), closeBtn);
+  head.append(el("h2", "", title), el("span", "spacer"), closeBtn);
   pane.append(head, body);
-  return { pane, meta };
+  return { pane };
 }
 
 function appendNoticeToast(

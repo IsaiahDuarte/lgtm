@@ -4,13 +4,7 @@
  */
 import type { BugType, EditorHunk, GitCommit } from "../core/domain-types";
 import type { GameState } from "../core/state";
-import {
-  findActiveHunk,
-  hunkHash,
-  isUpgradeOwned,
-  shouldOfferCommit,
-  visibleLineCount,
-} from "./hunk-meta";
+import { findActiveHunk, hunkHash, isUpgradeOwned, visibleLineCount } from "./hunk-meta";
 
 /** Hard cap on live `<li>` nodes inside `ol.hunks`, code lines included (engineering.md §9). */
 export const MAX_LIVE_LIST_ITEMS = 40;
@@ -39,7 +33,6 @@ interface RowBase {
 export type EditorRow =
   | (RowBase & { readonly kind: "summary"; readonly hunk: EditorHunk; readonly hash: string })
   | (RowBase & { readonly kind: "commit"; readonly commit: GitCommit })
-  | (RowBase & { readonly kind: "commit-action"; readonly count: number })
   | (RowBase & {
       readonly kind: "active";
       readonly hunk: EditorHunk;
@@ -133,15 +126,6 @@ function pendingRow(
 
 function presentRows(state: GameState, options: EditorRowOptions): EditorRow[] {
   const rows: EditorRow[] = [];
-  if (shouldOfferCommit(state)) {
-    const count = state.editor.hunksAcceptedSinceLastCommit;
-    rows.push({
-      kind: "commit-action",
-      key: "commit-action",
-      signature: `commit-action|${String(count)}`,
-      count,
-    });
-  }
   const active = findActiveHunk(state.editor.hunks);
   for (const hunk of state.editor.hunks) {
     const row = pendingRow(state, hunk, options, active);
@@ -198,7 +182,7 @@ function trimToBudget(rows: EditorRow[]): EditorRow[] {
   return rows;
 }
 
-/** Ordered rows: settled hunks + commits (by time), commit action, active hunk, then streaming/queued. */
+/** Ordered rows: settled hunks + commits (by time), the active hunk, then streaming/queued. */
 export function buildEditorRows(state: GameState, options: EditorRowOptions): readonly EditorRow[] {
   const rows = insertNote(state, pastRows(state), presentRows(state, options), options.note);
   return trimToBudget(rows);

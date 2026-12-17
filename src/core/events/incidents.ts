@@ -1,10 +1,20 @@
 import { BUG_TYPES } from "../content/bugs";
 import { EVENTS_TUNING } from "../content/events";
-import type { IncidentLogLine, IncidentResolution, IncidentState } from "../domain-types";
+import type {
+  IncidentLogLine,
+  IncidentResolution,
+  IncidentState,
+  IncidentTier,
+} from "../domain-types";
 import { syncDerivedEconomy } from "../economy/income";
 import { checkMilestones } from "../economy/milestones";
 import type { DomainEvent } from "../events";
 import { effectiveIncidentLessons, resolveMttrTier } from "../formulas";
+import {
+  effectiveIncidentMttrSec,
+  effectiveIncidentUserLossPct,
+  effectiveTriageRequiredMatches,
+} from "../formulas-v1";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { allocateEntityId, mergeResult, reject } from "../step-result";
@@ -22,6 +32,7 @@ function buildIncidentEntity(
   target: IncidentTarget,
   startedAtSec: GameState["clock"]["elapsedSec"],
   logLines: readonly IncidentLogLine[],
+  requiredMatches: number,
 ): IncidentState {
   return {
     kind: "incident",
@@ -35,7 +46,7 @@ function buildIncidentEntity(
     elapsedSec: seconds(0),
     logLines,
     matchedCount: 0,
-    requiredMatches: EVENTS_TUNING.incident.triageRequiredMatches,
+    requiredMatches,
     phase: "triage",
   };
 }
@@ -55,6 +66,7 @@ export function spawnIncident(
     target,
     alloc.state.clock.elapsedSec,
     logBuild.lines,
+    effectiveTriageRequiredMatches(alloc.state),
   );
   const next: GameState = {
     ...alloc.state,
@@ -115,10 +127,16 @@ export function incidentTapLogLine(state: GameState, lineIndex: number): StepRes
 
 function buildResolvedIncidentState(
   afterEffect: GameState,
+  incident: IncidentState,
+  tier: IncidentTier,
   lessonsEarned: GameState["currencies"]["lessons"],
   xpEarned: GameState["currencies"]["xp"],
   usersLost: number,
 ): GameState {
+  const tiers = afterEffect.stats.achievedIncidentTiers.includes(tier)
+    ? afterEffect.stats.achievedIncidentTiers
+    : [...afterEffect.stats.achievedIncidentTiers, tier];
+  const rotatedKey = incident.bugType === "hardcoded_secret" ? 1 : 0;
   return syncDerivedEconomy({
     ...afterEffect,
     currencies: {
@@ -135,7 +153,12 @@ function buildResolvedIncidentState(
       activeEvent: null,
       lastIncidentAtSec: afterEffect.clock.elapsedSec,
     },
-    stats: { ...afterEffect.stats, incidentsSurvived: afterEffect.stats.incidentsSurvived + 1 },
+    stats: {
+      ...afterEffect.stats,
+      incidentsSurvived: afterEffect.stats.incidentsSurvived + 1,
+      achievedIncidentTiers: tiers,
+      leakedKeysRotated: afterEffect.stats.leakedKeysRotated + rotatedKey,
+    },
   });
 }
 
@@ -151,22 +174,25 @@ export function incidentChooseResolution(
     return reject(state, "IncidentChooseResolution", "invalid_stage");
   }
 
-  const tierDef = resolveMttrTier(active.elapsedSec);
+  const tierDef = resolveMttrTier(effectiveIncidentMttrSec(state, active.elapsedSec));
   const lessonsEarned = effectiveIncidentLessons(state, tierDef);
-  const xpEarned = tierDef.xpReward;
-  const lossPct =
-    EVENTS_TUNING.incident.userLossPctBySeverity[active.severity] * tierDef.userLossMultiplier;
-  const usersLost = Math.floor(state.product.users * lossPct);
+  const lossPct = effectiveIncidentUserLossPct(state, active.severity, tierDef.userLossMultiplier);
   const afterEffect = applyResolutionSideEffect(state, active, resolution);
-  const resolvedState = buildResolvedIncidentState(afterEffect, lessonsEarned, xpEarned, usersLost);
-
+  const resolvedState = buildResolvedIncidentState(
+    afterEffect,
+    active,
+    tierDef.tier,
+    lessonsEarned,
+    tierDef.xpReward,
+    Math.floor(state.product.users * lossPct),
+  );
   const event: DomainEvent = {
     type: "IncidentResolved",
     incidentId: active.id,
     resolution,
     tier: tierDef.tier,
     lessonsEarned,
-    xpEarned,
+    xpEarned: tierDef.xpReward,
   };
   const sq = triggerSquawk(
     resolvedState,

@@ -1,11 +1,12 @@
 /**
- * Pipeline strip view (`section.pipeline`): four stage columns (CI → Review → Merge → Prod), the
- * sprint progress + Open PR / Review Queue bar underneath, and the modal Review Queue sheet.
- * Every update runs guarded writes only; a brief "✓ Shipped" flash appears in Prod after a ship.
+ * Pipeline strip view (`section.pipeline`): four stage columns (CI → Review → Merge → Prod) that only
+ * appear while a PR is in flight, the Review Queue bar (only with unreviewed commits) and the modal
+ * Review Queue sheet. The whole strip stays hidden until it has something to show. Guarded writes only;
+ * a brief "✓ Shipped" flash appears in Prod after a ship.
  */
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
-import { el } from "./dom";
+import { el, writeClass, writeHidden } from "./dom";
 import {
   STAGE_COLUMNS,
   buildStageColumns,
@@ -13,11 +14,11 @@ import {
   describeShipped,
   pickActionPrId,
 } from "./pipeline-model";
-import { createSprintBar, renderSprintActions, renderSprintBar } from "./pipeline-sprint";
+import { createSprintBar, renderSprintActions } from "./pipeline-sprint";
 import type { SprintBar } from "./pipeline-sprint";
 import { createStageColumn, renderStageColumn } from "./pipeline-stage";
 import type { StageColumn } from "./pipeline-stage";
-import { buildSprintModel, canOpenPullRequest, isRateLimited } from "./pipeline-status-model";
+import { isRateLimited } from "./pipeline-status-model";
 import { createReviewQueueSheet } from "./review-queue-sheet";
 import type { ReviewQueueSheet } from "./review-queue-sheet";
 import type { RenderContext, RenderView } from "./view";
@@ -32,6 +33,7 @@ export interface PipelineView extends RenderView {
 
 class PipelineController {
   readonly element = el("section", "pipeline");
+  private readonly stages = el("ol", "stages");
   private readonly columns: readonly StageColumn[];
   private readonly sprintBar: SprintBar;
   private readonly sheet: ReviewQueueSheet;
@@ -41,7 +43,8 @@ class PipelineController {
 
   constructor(private readonly ctx: RenderContext) {
     this.element.setAttribute("aria-label", "Pipeline");
-    const stages = el("ol", "stages");
+    const { stages } = this;
+    stages.setAttribute("aria-label", "Shipping pipeline");
     this.columns = STAGE_COLUMNS.map((def) =>
       createStageColumn(def, (command) => {
         ctx.dispatch(command);
@@ -72,9 +75,6 @@ class PipelineController {
   }
 
   private bindSprintActions(): void {
-    this.sprintBar.openPrButton.addEventListener("click", () => {
-      this.ctx.dispatch({ type: "OpenPullRequest" });
-    });
     this.sprintBar.queueButton.addEventListener("click", () => {
       this.sheet.open(this.sprintBar.queueButton);
     });
@@ -87,18 +87,23 @@ class PipelineController {
       clearTimeout(this.shippedTimer);
       this.shippedTimer = setTimeout(() => {
         this.shippedPrId = null;
-        if (this.lastState) this.renderStages(this.lastState);
+        if (this.lastState) this.render(this.lastState);
       }, SHIPPED_FLASH_MS);
     }
   }
 
   private render(state: GameState): void {
     this.renderStages(state);
-    renderSprintBar(this.sprintBar, buildSprintModel(state.sprint));
-    const canOpen = canOpenPullRequest(state);
     const queueCount = state.reviewQueue.length;
     const isSuggested = queueCount > 0 && isRateLimited(state);
-    renderSprintActions(this.sprintBar, canOpen, queueCount, isSuggested);
+    renderSprintActions(this.sprintBar, queueCount, isSuggested);
+    this.syncVisibility(state);
+  }
+
+  private syncVisibility(state: GameState): void {
+    const hasStages = state.pipeline.pullRequests.length > 0 || this.shippedPrId !== null;
+    writeHidden(this.stages, !hasStages);
+    writeClass(this.element, "is-empty", !hasStages && state.reviewQueue.length === 0);
   }
 
   private renderStages(state: GameState): void {

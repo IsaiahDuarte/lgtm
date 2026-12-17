@@ -125,8 +125,20 @@ describe("economy upgrades, BuyAllAffordable, models, milestones, and passive in
       step(base, { type: "ToggleFeature", feature: "yoloMode", enabled: true }).events[0],
     ).toEqual({ type: "CommandRejected", commandType: "ToggleFeature", reason: "locked" });
 
-    const act2 = { ...base, clock: { ...base.clock, act: 2 as const } };
-    const toggled = step(act2, { type: "ToggleFeature", feature: "yoloMode", enabled: true });
+    const act2Locked = { ...base, clock: { ...base.clock, act: 2 as const } };
+    expect(
+      step(act2Locked, { type: "ToggleFeature", feature: "yoloMode", enabled: true }).events[0],
+    ).toEqual({ type: "CommandRejected", commandType: "ToggleFeature", reason: "locked" });
+
+    const act2Unlocked = {
+      ...act2Locked,
+      upgrades: { ...act2Locked.upgrades, tools: { yolo_mode_unlock: 1 } },
+    };
+    const toggled = step(act2Unlocked, {
+      type: "ToggleFeature",
+      feature: "yoloMode",
+      enabled: true,
+    });
     expect(toggled.state.upgrades.toggles.yoloMode).toBe(true);
 
     const earning = {

@@ -162,10 +162,10 @@ export function unreadTotal(squawk: SquawkState): number {
   return Object.values(squawk.channels).reduce((sum, channel) => sum + channel.unreadCount, 0);
 }
 
-/** Pane-head meta: `# eng · 5 unread` (total unread), or just the title. */
-export function headerMetaText(channelId: SquawkChannelId, totalUnread: number): string {
+/** Pane-head meta next to the channel title: `5 unread` across all channels, or nothing. */
+export function headerMetaText(totalUnread: number): string {
   const badge = formatBadge(totalUnread);
-  return badge ? `${channelTitle(channelId)} · ${badge} unread` : channelTitle(channelId);
+  return badge ? `${badge} unread` : "";
 }
 
 /** Renders a dialogue line by id (masked unless uncensored); falls back to the raw id. */

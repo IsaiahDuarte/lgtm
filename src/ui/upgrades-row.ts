@@ -54,7 +54,6 @@ function buildPriceContent(row: UpgradeRow, price: HTMLButtonElement, eta: HTMLE
     return;
   }
   const amount = el("span", "price-amt");
-  if (row.def.currency === "lessons") amount.append(icon("book"));
   amount.append(formatPrice(row.cost, row.def.currency));
   price.append(amount);
   if (row.status === "no") price.append(eta);

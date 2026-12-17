@@ -20,7 +20,6 @@ export interface ActiveHunkActions {
   readonly skim: (hunkId: string) => void;
   readonly tapLine: (hunkId: string, lineIndex: number) => void;
   readonly markClean: (hunkId: string) => void;
-  readonly dismissGhostTip: () => void;
 }
 
 function plural(count: number, word: string): string {
@@ -90,11 +89,15 @@ function actionButton(
   return control;
 }
 
-function buildActions(hunk: EditorHunk, actions: ActiveHunkActions): HTMLDivElement {
+function buildActions(
+  hunk: EditorHunk,
+  actions: ActiveHunkActions,
+  showsGhostTip: boolean,
+): HTMLDivElement {
   const bar = el("div", "hunk-actions");
   const hint = el("span", "hint");
   if (hunk.status === "reviewing") {
-    hint.textContent = "Tap the bad line · hold to skim";
+    hint.textContent = "Hold a line to skim";
     bar.append(
       hint,
       actionButton("btn", "check", "Looks clean", "C", () => {
@@ -103,7 +106,8 @@ function buildActions(hunk: EditorHunk, actions: ActiveHunkActions): HTMLDivElem
     );
     return bar;
   }
-  hint.append(icon("arrow-right", "icon-sm"), document.createTextNode("Swipe to LGTM"));
+  hint.append(icon("arrow-right", "icon-sm"), document.createTextNode("Swipe to accept"));
+  hint.hidden = showsGhostTip;
   bar.append(
     hint,
     actionButton("btn", "eye", "Review", "R", () => {
@@ -114,20 +118,6 @@ function buildActions(hunk: EditorHunk, actions: ActiveHunkActions): HTMLDivElem
     }),
   );
   return bar;
-}
-
-function buildCoach(actions: ActiveHunkActions): HTMLParagraphElement {
-  const coach = el("p", "coach");
-  coach.setAttribute("role", "note");
-  const copy = el("span");
-  copy.append(
-    el("b", "", "Swipe right to LGTM."),
-    el("small", "", "Or tap Review to read it first. Your call."),
-  );
-  const gotIt = button("btn btn-ghost coach-dismiss", "Got it");
-  gotIt.addEventListener("click", actions.dismissGhostTip);
-  coach.append(icon("sparkle"), copy, el("span", "spacer"), gotIt);
-  return coach;
 }
 
 function buildGhostHand(): HTMLSpanElement {
@@ -145,11 +135,14 @@ function buildArticle(row: ActiveRow, actions: ActiveHunkActions): HTMLElement {
   article.setAttribute("aria-label", articleLabel(hunk, path, stat));
   const progress = el("div", "swipe-progress");
   progress.setAttribute("aria-hidden", "true");
+  const scroll = buildCode(row, actions);
+  const code = row.showsGhostTip ? el("div", "ghost-wrap") : scroll;
+  if (code !== scroll) code.append(scroll, buildGhostHand());
   article.append(
     buildHead(row, path, stat),
     progress,
-    buildCode(row, actions),
-    buildActions(hunk, actions),
+    code,
+    buildActions(hunk, actions, row.showsGhostTip),
   );
   return article;
 }
@@ -161,9 +154,7 @@ export function buildActiveHunkRow(row: ActiveRow, actions: ActiveHunkActions): 
   item.dataset["state"] = hunk.status;
   writeStyle(item, "--hold-duration", `${String(HOLD_TO_SKIM_MS - HOLD_FEEDBACK_DELAY_MS)}ms`);
   const article = buildArticle(row, actions);
-  if (row.showsGhostTip) item.append(buildCoach(actions));
   item.append(article);
-  if (row.showsGhostTip) item.append(buildGhostHand());
   const isPending = hunk.status === "pending";
   const detach = attachHunkGestures(article, item, {
     commitDistancePx: actions.commitDistancePx,

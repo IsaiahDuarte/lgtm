@@ -16,6 +16,7 @@ import {
   validateRngState,
 } from "./validate-sections";
 import { validateSquawkState } from "./validate-squawk";
+import { validateV1ExtrasSlice } from "./validate-v1-extras";
 import {
   validateEditor,
   validateEvents,
@@ -163,6 +164,8 @@ export function validateGameState(rawState: unknown): Result<GameState, SavePars
   if (!ops.ok) return ops;
   const meta = validateMetaSlice(rawState, defaults);
   if (!meta.ok) return meta;
+  const extras = validateV1ExtrasSlice(rawState, defaults);
+  if (!extras.ok) return extras;
 
   return ok({
     rng: rng.value,
@@ -170,5 +173,6 @@ export function validateGameState(rawState: unknown): Result<GameState, SavePars
     ...sim.value,
     ...ops.value,
     ...meta.value,
+    ...extras.value,
   });
 }

@@ -1,5 +1,7 @@
 import type {
+  FinaleEndingChoice,
   IncidentResolution,
+  MergeConflictSide,
   ModelId,
   PerkId,
   ToggleFeatureKey,
@@ -54,4 +56,11 @@ export type Command =
       readonly feature: ToggleFeatureKey;
       readonly enabled: boolean;
     }
-  | { readonly type: "JobHop"; readonly perkId: PerkId };
+  | { readonly type: "JobHop"; readonly perkId: PerkId }
+  | { readonly type: "StartBoss"; readonly bossId: string }
+  | { readonly type: "TriggerBossAction" }
+  | { readonly type: "ChooseFinaleEnding"; readonly choice: FinaleEndingChoice }
+  | { readonly type: "EnterEndlessMode" }
+  | { readonly type: "TapThinkingBubble" }
+  | { readonly type: "AdvanceToAct2" }
+  | { readonly type: "ResolveMergeConflict"; readonly choice: MergeConflictSide };

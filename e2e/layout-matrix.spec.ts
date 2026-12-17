@@ -156,7 +156,6 @@ for (const entry of MATRIX_CASES) {
     }
     if (entry.stress1e21) {
       await expect(page.locator(".bal-amount")).toContainText("1.23e21");
-      await expect(page.locator(".hdr .badge-accent")).toHaveText("99+");
       await expect(page.locator("nav.tabs .badge-accent")).toHaveText("99+");
     }
 

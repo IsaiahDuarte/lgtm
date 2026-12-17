@@ -33,7 +33,7 @@ async function readCspViolations(page: Page): Promise<readonly string[]> {
 
 async function driveFirstPullRequestToShip(page: Page): Promise<void> {
   const previewTag = page.locator(".preview-tag");
-  const openPrBtn = page.locator("button.open-pr:not([hidden])");
+  const guideCta = page.locator("button.guide-cta:not([hidden])");
   const actionPr = page.locator("section.pipeline button.pr.action:not([hidden])");
   const bouncedPr = page.locator("section.pipeline button.pr.bounced:not([hidden])");
   const deadline = Date.now() + 35_000;
@@ -42,8 +42,8 @@ async function driveFirstPullRequestToShip(page: Page): Promise<void> {
     const version = (await previewTag.textContent())?.trim() ?? "";
     if (version !== "v0.0") return;
 
-    if (await openPrBtn.isVisible()) {
-      await openPrBtn.click();
+    if (await guideCta.isVisible()) {
+      await guideCta.click();
     } else if (await bouncedPr.isVisible()) {
       await bouncedPr.first().click();
     } else if (await actionPr.isVisible()) {
@@ -78,7 +78,9 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await expect(lgtmBtn).toBeVisible({ timeout: 10_000 });
   await lgtmBtn.click();
 
-  const commitBtn = page.locator("button.commit-btn");
+  const commitBtn = page.getByRole("group", { name: "Next step" }).getByRole("button", {
+    name: /^Commit/,
+  });
   await expect(commitBtn).toBeVisible({ timeout: 5_000 });
   await commitBtn.click();
 

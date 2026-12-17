@@ -1,16 +1,22 @@
 import type {
+  AchievementDef,
+  BossEventDef,
+  EndingDef,
+  JobHopPerkDef,
+  QuillMonologueDef,
+} from "./act23/schemas-act23";
+import type { V1SquawkLineDef, V1UpgradeDef } from "./catalog";
+import type {
   BugTypeDef,
   CharacterDef,
   HunkTemplateDef,
   MilestoneCopyDef,
   MilestoneDef,
   ModelDef,
-  SquawkLineDef,
   SquawkTrigger,
   TicketDef,
   TicketDomainSlots,
   UpgradeCopyDef,
-  UpgradeDef,
 } from "./schemas";
 import type { CoreTuningDef, EventsTuningDef } from "./tuning-schemas";
 
@@ -52,16 +58,21 @@ const VALID_SLOT_KEYS: Readonly<Record<keyof TicketDomainSlots, true>> = {
 export interface ContentCatalog {
   readonly models: readonly ModelDef[];
   readonly bugs: readonly BugTypeDef[];
-  readonly upgrades: readonly UpgradeDef[];
+  readonly upgrades: readonly V1UpgradeDef[];
   readonly upgradeCopy: Readonly<Record<string, UpgradeCopyDef | undefined>>;
   readonly milestones: readonly MilestoneDef[];
   readonly milestoneCopy: Readonly<Record<string, MilestoneCopyDef | undefined>>;
   readonly tickets: readonly TicketDef[];
   readonly hunkTemplates: readonly HunkTemplateDef[];
-  readonly squawkLines: readonly SquawkLineDef[];
+  readonly squawkLines: readonly V1SquawkLineDef[];
   readonly characters: Readonly<Record<string, CharacterDef | undefined>>;
   readonly coreTuning: CoreTuningDef;
   readonly eventsTuning: EventsTuningDef;
+  readonly bosses?: readonly BossEventDef[];
+  readonly achievements?: readonly AchievementDef[];
+  readonly jobHopPerks?: readonly JobHopPerkDef[];
+  readonly endings?: readonly EndingDef[];
+  readonly monologues?: readonly QuillMonologueDef[];
 }
 
 function wordCount(text: string): number {
@@ -89,7 +100,7 @@ export function checkUniqueIds(
   }
 }
 
-function hasPrerequisiteCycle(startId: string, byId: ReadonlyMap<string, UpgradeDef>): boolean {
+function hasPrerequisiteCycle(startId: string, byId: ReadonlyMap<string, V1UpgradeDef>): boolean {
   const visited = new Set<string>();
   let current: string | undefined = startId;
   while (current !== undefined) {

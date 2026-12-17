@@ -1,7 +1,9 @@
 /* ───────────────────────── Upgrades (flat list rows) ───────────────────────── */
+/* Currency tabs appear as their currency is earned; columns flow from however many are visible. */
 .cur-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
 }

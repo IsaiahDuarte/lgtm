@@ -1,12 +1,15 @@
 import { invariant } from "./assert";
+import { ACT23_TUNING } from "./content/act23/tuning-act23";
 import { BUG_TYPES } from "./content/bugs";
+import { ALL_UPGRADES, getModelDef } from "./content/catalog";
+import type { V1UpgradeDef, V1UpgradeEffectKind } from "./content/catalog";
 import { CORE_TUNING, EVENTS_TUNING } from "./content/events";
-import { ACT1_MODELS, getAct1Model } from "./content/models";
-import type { ModelDef, PracticeCatcherId, UpgradeDef, UpgradeEffectKind } from "./content/schemas";
+import { ACT1_MODELS } from "./content/models";
+import type { ModelDef, PracticeCatcherId } from "./content/schemas";
 import type { MttrTierDef } from "./content/tuning-schemas";
-import { ACT1_UPGRADES } from "./content/upgrades";
 import type { LatentBug } from "./domain-types";
 import { getTicketDef } from "./progression/tickets";
+import { DAY_DURATION_SEC } from "./state";
 import type { GameState } from "./state";
 import { dollars, lessons, ratio, seconds, tokens, users, xp } from "./units";
 import type { Dollars, Lessons, Ratio, Seconds, Tokens, Users, Xp } from "./units";
@@ -14,7 +17,7 @@ import type { Dollars, Lessons, Ratio, Seconds, Tokens, Users, Xp } from "./unit
 const PERCENT_SCALE = 100;
 const MIN_STREAM_DURATION_SEC = 0.05;
 
-const PERCENT_EFFECT_KINDS: ReadonlySet<UpgradeEffectKind> = new Set<UpgradeEffectKind>([
+const PERCENT_EFFECT_KINDS: ReadonlySet<V1UpgradeEffectKind> = new Set<V1UpgradeEffectKind>([
   "token_refill_pct",
   "token_cost_reduction",
   "stream_speed_pct",
@@ -25,36 +28,43 @@ const PERCENT_EFFECT_KINDS: ReadonlySet<UpgradeEffectKind> = new Set<UpgradeEffe
   "ci_coverage",
   "postmortem_lessons_mult",
   "flow_fill_pct",
+  "cloud_autoscale_pct",
+  "incident_mttr_pct",
+  "arr_per_user_pct",
+  "growth_per_feature_pct",
+  "churn_resistance_pct",
+  "review_bot_catch_pct",
+  "practice_staging_env",
+  "practice_feature_flags",
+  "practice_canary_deploys",
 ]);
 
 /** Category of review XP payout evaluated by effectiveReviewXp(). */
 export type ReviewXpKind = "eagle_eye" | "clean" | "skim" | "queue";
 
-/** Resolves the active ModelDef, falling back to the starter Act 1 model if needed. */
+/** Resolves the active ModelDef across all 6 V1 models, falling back to Tab-complete. */
 export function activeModelDef(state: GameState): ModelDef {
-  return getAct1Model(state.model.activeModelId) ?? ACT1_MODELS[0];
+  return getModelDef(state.model.activeModelId) ?? ACT1_MODELS[0];
 }
 
 /** Returns the owned level (0 if unowned) of an upgrade in state. */
-export function getUpgradeLevel(state: GameState, def: UpgradeDef): number {
+export function getUpgradeLevel(state: GameState, def: V1UpgradeDef): number {
   return state.upgrades[def.category][def.id] ?? 0;
 }
 
-/** Sums `ownedLevel * effectPerLevel` across all Act 1 upgrades matching an effectKind. */
-export function sumUpgradeEffect(state: GameState, effectKind: UpgradeEffectKind): number {
+/** Sums `ownedLevel * effectPerLevel` across all 54 V1 upgrades matching an effectKind. */
+export function sumUpgradeEffect(state: GameState, effectKind: V1UpgradeEffectKind): number {
   let total = 0;
-  for (const def of ACT1_UPGRADES) {
+  for (const def of ALL_UPGRADES) {
     if (def.effectKind !== effectKind) continue;
     const level = getUpgradeLevel(state, def);
-    if (level > 0) {
-      total += level * def.effectPerLevel;
-    }
+    if (level > 0) total += level * def.effectPerLevel;
   }
   return total;
 }
 
 /** Returns true if at least one upgrade with the given effectKind is owned. */
-export function hasUpgradeEffect(state: GameState, effectKind: UpgradeEffectKind): boolean {
+export function hasUpgradeEffect(state: GameState, effectKind: V1UpgradeEffectKind): boolean {
   return sumUpgradeEffect(state, effectKind) > 0;
 }
 
@@ -62,15 +72,13 @@ export function hasUpgradeEffect(state: GameState, effectKind: UpgradeEffectKind
  * Exponential upgrade cost curve (spec-v1.md §8).
  * Guarantees strictly rising integer costs for every level when `costGrowth > 1`.
  */
-export function upgradeCost(def: UpgradeDef, currentLevel: number): number {
+export function upgradeCost(def: V1UpgradeDef, currentLevel: number): number {
   invariant(
     Number.isInteger(currentLevel) && currentLevel >= 0,
     "currentLevel must be a non-negative integer",
   );
   const base = Math.max(1, Math.round(def.baseCost));
-  if (def.costGrowth <= 1 || currentLevel === 0) {
-    return base;
-  }
+  if (def.costGrowth <= 1 || currentLevel === 0) return base;
   let cost = base;
   for (let level = 1; level <= currentLevel; level += 1) {
     const raw = Math.round(def.baseCost * def.costGrowth ** level);
@@ -80,7 +88,7 @@ export function upgradeCost(def: UpgradeDef, currentLevel: number): number {
 }
 
 /** Total cost of purchasing `levels` consecutive levels starting at `currentLevel`. */
-export function bulkUpgradeCost(def: UpgradeDef, currentLevel: number, levels: number): number {
+export function bulkUpgradeCost(def: V1UpgradeDef, currentLevel: number, levels: number): number {
   invariant(Number.isInteger(levels) && levels >= 0, "levels must be a non-negative integer");
   let total = 0;
   for (let offset = 0; offset < levels; offset += 1) {
@@ -94,7 +102,7 @@ export function effectiveTokenCap(state: GameState): Tokens {
   return tokens(CORE_TUNING.tokens.initialCap + sumUpgradeEffect(state, "token_cap"));
 }
 
-/** Effective token refill rate per second including Pro Plan upgrades (spec-v1.md §4). */
+/** Effective token refill rate per second including Pro/Enterprise Plan upgrades (spec-v1.md §4). */
 export function effectiveTokenRefillPerSec(state: GameState): Tokens {
   const refillMult = 1 + sumUpgradeEffect(state, "token_refill_pct");
   return tokens(CORE_TUNING.tokens.initialRefillPerSec * refillMult);
@@ -115,47 +123,41 @@ export function effectiveLinesPerHunk(state: GameState): number {
   return Math.max(1, Math.round(model.linesPerHunk + sumUpgradeEffect(state, "lines_per_hunk")));
 }
 
-/** Effective seconds to stream one hunk after Fast Stream, Flow State, and Golden Prompt (spec-v1.md §5). */
+/** Effective seconds to stream one hunk after Fast Stream, Flow, Golden Prompt, and YOLO. */
 export function effectiveStreamDurationSec(state: GameState): Seconds {
   const model = activeModelDef(state);
   const speedMult = 1 + sumUpgradeEffect(state, "stream_speed_pct");
   const flowMult = state.flow.activeRemainingSec > 0 ? EVENTS_TUNING.flow.speedMultiplier : 1;
+  const yoloMult = state.upgrades.toggles.yoloMode ? ACT23_TUNING.yolo.speedMultiplier : 1;
   const goldenMult =
     state.events.activeEvent?.kind === "golden_prompt" &&
     state.events.activeEvent.phase === "active"
       ? state.events.activeEvent.speedMultiplier
       : 1;
-  return seconds(
-    Math.max(
-      MIN_STREAM_DURATION_SEC,
-      model.streamDurationSec / (speedMult * flowMult * goldenMult),
-    ),
-  );
+  const streamSec = model.streamDurationSec / (speedMult * flowMult * goldenMult * yoloMult);
+  return seconds(Math.max(MIN_STREAM_DURATION_SEC, streamSec));
 }
 
-/** Effective probability a newly streamed hunk contains a bug (0 during active Golden Prompt). */
+/** Effective probability a newly streamed hunk contains a bug (0 during active Golden Prompt; x2 in YOLO). */
 export function effectiveBugChance(state: GameState): Ratio {
   const activeEvent = state.events.activeEvent;
   if (activeEvent?.kind === "golden_prompt" && activeEvent.phase === "active") {
     return ratio(activeModelDef(state).bugChance * EVENTS_TUNING.goldenPrompt.bugChanceMultiplier);
   }
   const reduction = Math.min(1, sumUpgradeEffect(state, "bug_rate_reduction"));
-  return ratio(activeModelDef(state).bugChance * (1 - reduction));
+  const yoloMult = state.upgrades.toggles.yoloMode ? ACT23_TUNING.yolo.bugChanceMultiplier : 1;
+  return ratio(activeModelDef(state).bugChance * (1 - reduction) * yoloMult);
 }
 
 /** Effective XP awarded for a review action (spec-v1.md §2, §4). */
 export function effectiveReviewXp(state: GameState, kind: ReviewXpKind): Xp {
   const eagleMult = 1 + sumUpgradeEffect(state, "eagle_eye_xp_mult");
-  if (kind === "eagle_eye") {
-    return xp(Math.round(CORE_TUNING.review.eagleEyeBaseXp * eagleMult));
-  }
+  if (kind === "eagle_eye") return xp(Math.round(CORE_TUNING.review.eagleEyeBaseXp * eagleMult));
   if (kind === "queue") {
     const base = CORE_TUNING.review.eagleEyeBaseXp * CORE_TUNING.review.queueCatchXpMultiplier;
     return xp(Math.round(base * eagleMult));
   }
-  if (kind === "skim") {
-    return xp(Math.round(CORE_TUNING.review.skimCatchBaseXp * eagleMult));
-  }
+  if (kind === "skim") return xp(Math.round(CORE_TUNING.review.skimCatchBaseXp * eagleMult));
   return CORE_TUNING.review.cleanReviewBaseXp;
 }
 
@@ -174,9 +176,11 @@ export function effectiveCiCoverage(state: GameState): Ratio {
   return ratio(Math.min(CORE_TUNING.pipeline.maxCiCoverage, Math.max(0, raw)));
 }
 
-/** Effective server user capacity before overload penalties apply (spec-v1.md §4). */
+/** Effective server user capacity including More Servers and Cloud Auto-scale (spec-v1.md §4). */
 export function effectiveServerCapacity(state: GameState): Users {
-  return users(CORE_TUNING.economy.baseServerCapacity + sumUpgradeEffect(state, "server_capacity"));
+  const base = CORE_TUNING.economy.baseServerCapacity + sumUpgradeEffect(state, "server_capacity");
+  const scaleMult = 1 + sumUpgradeEffect(state, "cloud_autoscale_pct");
+  return users(Math.round(base * scaleMult));
 }
 
 /** Effective passive dollars/sec from ARR minus active rollbacks and overload penalty. */
@@ -205,19 +209,19 @@ export function eligibleLatentBugs(state: GameState): readonly LatentBug[] {
   });
 }
 
-/**
- * Incident hazard rate lambda/min (spec-v1.md §5):
- * `hazardBasePerMin * sum(severityWeight(eligibleLatent)) * sqrt(users / hazardUsersScale)`
- * scaled by overload multiplier when `users > effectiveServerCapacity(state)`.
- */
+function fridayIncidentMultiplier(state: GameState): number {
+  if (!state.upgrades.toggles.fridayDeploys) return 1;
+  const dayIndex = Math.floor(state.clock.elapsedSec / DAY_DURATION_SEC);
+  const isFriday =
+    dayIndex % ACT23_TUNING.friday.dayCycleLength === ACT23_TUNING.friday.fridayDayIndex;
+  return isFriday ? ACT23_TUNING.friday.incidentHazardMultiplier : 1;
+}
+
+/** Incident hazard rate lambda/min (spec-v1.md §5) with overload, Friday deploys, and Canary deploys. */
 export function incidentHazardPerMin(state: GameState): number {
-  if (state.product.users <= 0) {
-    return 0;
-  }
+  if (state.product.users <= 0) return 0;
   const eligible = eligibleLatentBugs(state);
-  if (eligible.length === 0) {
-    return 0;
-  }
+  if (eligible.length === 0) return 0;
   let severitySum = 0;
   for (const bug of eligible) {
     severitySum += EVENTS_TUNING.incident.severityWeights[bug.severity];
@@ -227,16 +231,16 @@ export function incidentHazardPerMin(state: GameState): number {
     state.product.users > effectiveServerCapacity(state)
       ? CORE_TUNING.economy.overloadHazardMultiplier
       : 1;
-  return EVENTS_TUNING.incident.hazardBasePerMin * severitySum * scale * overloadMult;
+  const canaryMult = Math.max(0, 1 - sumUpgradeEffect(state, "practice_canary_deploys"));
+  const base = EVENTS_TUNING.incident.hazardBasePerMin * severitySum * scale * overloadMult;
+  return base * fridayIncidentMultiplier(state) * canaryMult;
 }
 
 /** Resolves the MTTR tier entry from EVENTS_TUNING.incident.mttrTiers for an incident duration. */
 export function resolveMttrTier(elapsedSec: Seconds): MttrTierDef {
   const tiers: readonly MttrTierDef[] = EVENTS_TUNING.incident.mttrTiers;
   for (const tier of tiers) {
-    if (tier.maxMttrSec === undefined || elapsedSec <= tier.maxMttrSec) {
-      return tier;
-    }
+    if (tier.maxMttrSec === undefined || elapsedSec <= tier.maxMttrSec) return tier;
   }
   const fallback = tiers[tiers.length - 1];
   invariant(fallback !== undefined, "EVENTS_TUNING.incident.mttrTiers must not be empty");
@@ -279,7 +283,7 @@ export function ownsPracticeCatcher(state: GameState, catcherId: PracticeCatcher
 }
 
 /** Formats an upgrade's numeric `effectPerLevel` for `{{effect}}` copy placeholders. */
-export function formatUpgradeEffect(def: UpgradeDef): string {
+export function formatUpgradeEffect(def: V1UpgradeDef): string {
   if (PERCENT_EFFECT_KINDS.has(def.effectKind)) {
     return String(Math.round(def.effectPerLevel * PERCENT_SCALE));
   }

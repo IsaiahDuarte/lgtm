@@ -4,6 +4,7 @@ import type { GitCommit, HunkBug } from "../domain-types";
 import { checkMilestones } from "../economy/milestones";
 import type { DomainEvent } from "../events";
 import { effectiveFlowMeterPerCommit, hasUpgradeEffect } from "../formulas";
+import { effectiveMaxInFlightPrs } from "../formulas-v1";
 import { openPullRequest } from "../pipeline/pipeline";
 import { getTicketDef } from "../progression/tickets";
 import { drawFrom } from "../rng";
@@ -50,7 +51,7 @@ function generateCommitHash(rngState: RngState): {
 function shouldAutoOpenPr(state: GameState): boolean {
   return (
     state.sprint.hunksCommittedInTicket >= state.sprint.hunksRequiredForTicket &&
-    state.pipeline.pullRequests.length < CORE_TUNING.pipeline.initialMaxInFlightPrs &&
+    state.pipeline.pullRequests.length < effectiveMaxInFlightPrs(state) &&
     !state.pipeline.pullRequests.some((pr) => pr.ticketId === state.sprint.activeTicketId)
   );
 }

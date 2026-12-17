@@ -82,13 +82,13 @@
 .tokens .num {
   color: var(--fg);
 }
-.clock {
+.users {
   flex: none;
   color: var(--fg-muted);
-  font-variant-numeric: var(--font-num-variant);
 }
-.clock .icon {
-  color: var(--fg-subtle);
+.users .num {
+  color: var(--fg);
+  font-variant-numeric: var(--font-num-variant);
 }
 @container hdr (max-width: 24.99rem) {
   .tokens .tok-lbl {

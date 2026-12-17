@@ -25,9 +25,8 @@ import { DEFAULT_DEBUG_PARAMS, parseDebugParams, type DebugParams } from "./shel
 import { createGameShell, type GameShell } from "./shell/game-loop";
 import { announceEvents, createAnnouncer, type Announcer } from "./ui/announcer";
 import { prefersReducedMotion } from "./ui/document-prefs";
-import { el, writeAttr, writeText } from "./ui/dom";
+import { el, writeAttr } from "./ui/dom";
 import { createEventToasts } from "./ui/event-toasts";
-import { formatDollars, formatRatePerMin } from "./ui/format";
 import { createHeaderView } from "./ui/header-view";
 import { mountIconSprite } from "./ui/icon-sprite";
 import { createIncidentModal } from "./ui/incident-modal";
@@ -109,12 +108,7 @@ function createViews(
   const desk = createDeskView();
   desk.attachBannerZone(squawk.bannerElement);
   return {
-    header: createHeaderView({
-      onOpenSquawk: () => {
-        onToggleTab("squawk");
-      },
-      onOpenSettings,
-    }),
+    header: createHeaderView({ onOpenSettings }),
     desk,
     editor: createEditorView(renderCtx),
     pipeline: createPipelineView(renderCtx),
@@ -132,7 +126,6 @@ type AppViews = ReturnType<typeof createViews>;
 function createFrameRenderer(
   shell: GameShell,
   layoutEl: HTMLElement,
-  upgradesMeta: HTMLSpanElement | null,
   views: readonly UiView[],
   announcer: Announcer,
   debugPill: HTMLDivElement | null,
@@ -141,10 +134,6 @@ function createFrameRenderer(
     const mode = resolveMode(state);
     writeAttr(document.documentElement, "data-mode", mode);
     writeAttr(layoutEl, "data-mode", mode);
-    if (upgradesMeta) {
-      const rate = formatRatePerMin(state.product.dollarsPerSec);
-      writeText(upgradesMeta, `${formatDollars(state.currencies.dollars)} · ${rate}`);
-    }
     for (const view of views) view.update(state, events);
     announceEvents(announcer, state, events);
     updateDebugPill(debugPill, shell);
@@ -177,24 +166,42 @@ function buildAppTree(
   layoutEl.append(appEl, upgradesPane, squawkPane);
 }
 
+function focusIfConnected(target: HTMLElement | null): void {
+  if (target?.isConnected) target.focus();
+}
+
+/** Mobile bottom sheets: one open at a time, Escape closes, focus returns to whatever opened it. */
 function wireSheets(views: AppViews) {
   let activeSheet: ThumbTab | null = null;
+  let opener: HTMLElement | null = null;
   const close = (): void => {
     setSheet(null);
   };
-  const up = buildPaneWrapper("pane-upgrades", "Upgrades", views.upgrades.element, close, true);
-  const sq = buildPaneWrapper("pane-squawk", "Squawk", views.squawk.element, close, false);
+  const up = buildPaneWrapper("pane-upgrades", "Upgrades", views.upgrades.element, close);
+  const sq = buildPaneWrapper("pane-squawk", "Squawk", views.squawk.element, close);
   const setSheet = (next: ThumbTab | null): void => {
+    const wasOpen = activeSheet !== null;
+    if (!wasOpen && next !== null) {
+      const active = document.activeElement;
+      opener = active instanceof HTMLElement ? active : null;
+    }
     activeSheet = next;
     if (isUpgradeTab(next)) views.upgrades.selectCategory(next);
     if (next === "squawk") views.squawk.selectChannel(views.squawk.getActiveChannel());
     writeAttr(up.pane, "data-open", isUpgradeTab(next) ? "true" : null);
     writeAttr(sq.pane, "data-open", next === "squawk" ? "true" : null);
     views.thumbBar.setActiveTab(next);
+    if (next === null && wasOpen) focusIfConnected(opener);
   };
   const toggleSheet = (tab: ThumbTab): void => {
     setSheet(activeSheet === tab ? null : tab);
   };
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || activeSheet === null) return;
+    if (document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    close();
+  });
   return { up, sq, setSheet, toggleSheet };
 }
 
@@ -248,14 +255,7 @@ function mountApp(root: HTMLElement, debugParams: DebugParams): void {
     }),
   );
   const allViews: readonly UiView[] = [...Object.values(views), settingsModal];
-  const renderFrame = createFrameRenderer(
-    shell,
-    layoutEl,
-    sheets.up.meta,
-    allViews,
-    announcer,
-    notices.debugPill,
-  );
+  const renderFrame = createFrameRenderer(shell, layoutEl, allViews, announcer, notices.debugPill);
   buildAppTree(appEl, layoutEl, views, sheets.up.pane, sheets.sq.pane);
   root.replaceChildren(
     layoutEl,

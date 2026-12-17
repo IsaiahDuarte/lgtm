@@ -1,11 +1,13 @@
 import type {
   ActNumber,
+  BossMinigameKind,
   BugType,
   CareerLevel,
+  GameEndingId,
+  IncidentTier,
   ToggleFeatureKey,
   UpgradeCategory,
 } from "../../domain-types";
-import type { IncidentTier } from "../../events";
 import type {
   CharacterId,
   CharacterStatus,
@@ -86,7 +88,7 @@ export interface QuillMonologueDef {
 export type AchievementCategory = "shipping" | "review" | "chaos" | "career" | "story";
 
 /** Canonical identifier for the two V1 story endings (spec-v1.md §6). */
-export type GameEndingId = "ending_lgtm_chaos" | "ending_review_true";
+export type { GameEndingId };
 
 /** Discriminated trigger condition for unlocking a V1 achievement (spec-v1.md §11). */
 export type AchievementCondition =
@@ -131,13 +133,7 @@ export interface AchievementDef {
 }
 
 /** Minigame archetype driven by each Act boss climax event (spec-v1.md §5). */
-export type BossMinigameKind =
-  | "live_demo_sprint"
-  | "merge_conflict_gauntlet"
-  | "audit_secret_hunt"
-  | "multi_stage_sev1"
-  | "launch_day_traffic"
-  | "the_pr_finale";
+export type { BossMinigameKind };
 
 /**
  * Measured player-power signal used to scale boss targets (spec-v1.md §5, Haul 9ef2cf4 lesson).

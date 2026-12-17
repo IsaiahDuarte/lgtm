@@ -56,6 +56,27 @@ export type ToggleFeatureKey = "yoloMode" | "fridayDeploys";
 /** Player choice after identifying root-cause log lines in an incident. */
 export type IncidentResolution = "rollback" | "hotfix";
 
+/** MTTR performance tier awarded after resolving an incident. */
+export type IncidentTier = "S" | "A" | "B" | "C";
+
+/** Canonical identifier for the two V1 story endings (spec-v1.md §6). */
+export type GameEndingId = "ending_lgtm_chaos" | "ending_review_true";
+
+/** Player's finale decision on The PR (10,482 files changed). */
+export type FinaleEndingChoice = "lgtm" | "review";
+
+/** Interactive ours/theirs choice when Swarm lanes collide on the same file. */
+export type MergeConflictSide = "ours" | "theirs";
+
+/** Minigame archetype driven by each Act boss climax event (spec-v1.md §5). */
+export type BossMinigameKind =
+  | "live_demo_sprint"
+  | "merge_conflict_gauntlet"
+  | "audit_secret_hunt"
+  | "multi_stage_sev1"
+  | "launch_day_traffic"
+  | "the_pr_finale";
+
 /** Single line of syntax-highlighted fake TypeScript inside a hunk. */
 export interface CodeLine {
   readonly lineNumber: number;
@@ -93,6 +114,7 @@ export interface EditorHunk {
   readonly bug: HunkBug | null;
   readonly reviewedByPlayer: boolean;
   readonly createdAtSec: Seconds;
+  readonly stallRemainingSec?: Seconds;
   readonly reviewPenaltySec?: Seconds;
   readonly diffStatOverride?: HunkDiffStat;
 }
@@ -209,4 +231,42 @@ export interface JobHopOfferState {
   readonly toAct: ActNumber;
   readonly perkChoices: readonly PerkId[];
   readonly offeredAtSec: Seconds;
+}
+
+/** Active Act boss climax encounter tracked separately from normal random events. */
+export interface ActiveBossState {
+  readonly bossId: string;
+  readonly act: ActNumber;
+  readonly minigameKind: BossMinigameKind;
+  readonly startedAtSec: Seconds;
+  readonly remainingSec: Seconds;
+  readonly durationSec: Seconds;
+  readonly stage: number;
+  readonly totalStages: number;
+  readonly progress: number;
+  readonly target: number;
+  readonly awaitFinaleChoice: boolean;
+}
+
+/** Finale ending state unlocked after clearing The PR (10,482 files changed). */
+export interface EndingState {
+  readonly chosenEndingId: GameEndingId;
+  readonly unlockedEndingIds: readonly GameEndingId[];
+  readonly endlessUnlocked: boolean;
+  readonly endlessActive: boolean;
+  readonly reachedAtSec: Seconds;
+}
+
+/** Active interactive Swarm ours/theirs merge conflict minigame state. */
+export interface MergeConflictState {
+  readonly id: string;
+  readonly laneA: number;
+  readonly laneB: number;
+  readonly filePath: string;
+  readonly oursSnippet: string;
+  readonly theirsSnippet: string;
+  readonly correctSide: MergeConflictSide;
+  readonly createdAtSec: Seconds;
+  readonly remainingSec: Seconds;
+  readonly durationSec: Seconds;
 }

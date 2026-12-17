@@ -1,7 +1,8 @@
 /**
- * Bottom thumb zone (`div.thumb-bar`, `display: contents`): the 3-slot Quick-Buy strip, the dark
- * Prompt command bar (`prompt-button.ts`), and the 4 mobile bottom tabs (Tools / Skills /
- * Practices / Squawk) with accessible sr-only badge counts. Guarded DOM writes only.
+ * Bottom thumb zone (`div.thumb-bar`, `display: contents`): the Quick-Buy strip (only affordable or
+ * nearly-affordable upgrades, never at second 0), the dark Prompt command bar (`prompt-button.ts`),
+ * and the mobile bottom tabs. Skills / Practices tabs appear once their currency is earned. Guarded
+ * DOM writes only.
  */
 import type { UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
@@ -20,7 +21,8 @@ import { formatBadge } from "./format";
 import { createPromptButton } from "./prompt-button";
 import type { PromptButton } from "./prompt-button";
 import { unreadTotal } from "./squawk-model";
-import { affordableCount, topQuickBuys } from "./upgrade-model";
+import { isCategoryRevealed, quickBuyPicks } from "./disclosure";
+import { affordableCount } from "./upgrade-model";
 import type { UpgradeRow } from "./upgrade-model";
 import { formatPrice } from "./upgrades-format";
 import type { UiContext, UiView } from "./view";
@@ -144,6 +146,7 @@ function updateTabs(tabs: readonly TabNodes[], state: GameState): void {
     if (tab.id === "squawk") {
       updateTabBadge(tab, unreadTotal(state.squawk), "unread");
     } else {
+      writeHidden(tab.button, !isCategoryRevealed(state, tab.id));
       updateTabBadge(tab, affordableCount(state, tab.id), "affordable");
     }
   }
@@ -192,7 +195,8 @@ export function createThumbBar(ctx: UiContext, callbacks: ThumbBarCallbacks): Th
       }
     },
     update(state) {
-      const picks = topQuickBuys(state, QUICKBUY_SLOTS);
+      const picks = quickBuyPicks(state, QUICKBUY_SLOTS);
+      writeHidden(quickBuyBar, picks.length === 0);
       slots.forEach((slot, index) => {
         updateQuickBuySlot(slot, picks[index], index);
       });

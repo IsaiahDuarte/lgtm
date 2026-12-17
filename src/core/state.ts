@@ -1,14 +1,16 @@
 import { CORE_TUNING, EVENTS_TUNING } from "./content/events";
 import type {
+  ActiveBossState,
   ActiveEvent,
   ActNumber,
   CareerLevel,
   EditorHunk,
+  EndingState,
   GitCommit,
   HunkBug,
   JobHopOfferState,
   LatentBug,
-  MilestoneId,
+  MergeConflictState,
   ModelId,
   PendingEventWarning,
   PerkId,
@@ -23,8 +25,12 @@ import { createRngState } from "./rng";
 import type { RngState } from "./rng";
 import { createInitialSquawkState } from "./squawk-types";
 import type { SquawkState } from "./squawk-types";
+import { createInitialStats, createInitialV1Extras } from "./state-stats";
+import type { StatsState } from "./state-stats";
 import { arr, dollars, hunkCount, lessons, ratio, seconds, users, xp } from "./units";
 import type { Arr, Dollars, HunkCount, Lessons, Ratio, Seconds, Tokens, Users, Xp } from "./units";
+
+export type { StatsState } from "./state-stats";
 
 /** Monotonic schema version incremented on every breaking GameState change. */
 export const SAVE_VERSION = 1;
@@ -140,23 +146,6 @@ export interface SettingsState {
   readonly easyMode: boolean;
 }
 
-export interface StatsState {
-  readonly hunksAccepted: number;
-  readonly hunksReviewed: number;
-  readonly bugsCaughtByReview: number;
-  readonly bugsCaughtByCi: number;
-  readonly bugsShipped: number;
-  readonly incidentsSurvived: number;
-  readonly commitsLanded: number;
-  readonly prsMerged: number;
-  readonly ticketsShipped: number;
-  readonly goldenPromptsTapped: number;
-  readonly flowStatesTriggered: number;
-  readonly deadTimeSec: Seconds;
-  readonly activeTimeSec: Seconds;
-  readonly achievedMilestones: readonly MilestoneId[];
-}
-
 /** Root plain JSON-serializable state of an LGTM simulation session. */
 export interface GameState {
   readonly rng: RngState;
@@ -180,6 +169,15 @@ export interface GameState {
   readonly tutorial: TutorialState;
   readonly settings: SettingsState;
   readonly stats: StatsState;
+  readonly achievements: readonly string[];
+  readonly boss: ActiveBossState | null;
+  readonly bossRetryCooldownSec: Seconds;
+  readonly defeatedBossIds: readonly string[];
+  readonly ending: EndingState | null;
+  readonly mergeConflict: MergeConflictState | null;
+  readonly agentAutoPromptCooldownSec: Seconds;
+  readonly swarmLaneCount: number;
+  readonly thinkingBubbleText: string | null;
 }
 
 function createInitialClock(): ClockState {
@@ -238,25 +236,6 @@ function createInitialUpgrades(): UpgradesState {
   };
 }
 
-function createInitialStats(): StatsState {
-  return {
-    hunksAccepted: 0,
-    hunksReviewed: 0,
-    bugsCaughtByReview: 0,
-    bugsCaughtByCi: 0,
-    bugsShipped: 0,
-    incidentsSurvived: 0,
-    commitsLanded: 0,
-    prsMerged: 0,
-    ticketsShipped: 0,
-    goldenPromptsTapped: 0,
-    flowStatesTriggered: 0,
-    deadTimeSec: seconds(0),
-    activeTimeSec: seconds(0),
-    achievedMilestones: [],
-  };
-}
-
 /** Creates a deterministic initial Act 1 GameState for a given numeric seed. */
 export function createInitialState(seed: number): GameState {
   return {
@@ -291,5 +270,6 @@ export function createInitialState(seed: number): GameState {
     tutorial: { dismissedTips: [], ghostSwipeShown: false, firstIncidentScripted: false },
     settings: { easyMode: false },
     stats: createInitialStats(),
+    ...createInitialV1Extras(),
   };
 }

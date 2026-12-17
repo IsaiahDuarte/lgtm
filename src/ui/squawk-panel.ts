@@ -236,7 +236,7 @@ class SquawkPanelController {
   private render(state: GameState): void {
     const total = unreadTotal(state.squawk);
     writeText(this.header.title, channelTitle(this.activeChannel));
-    writeText(this.header.meta, headerMetaText(this.activeChannel, total));
+    writeText(this.header.meta, headerMetaText(total));
 
     const entries = channelEntries(state.squawk);
     const sig = sidebarSignature(entries, this.activeChannel, state.squawk.roster);

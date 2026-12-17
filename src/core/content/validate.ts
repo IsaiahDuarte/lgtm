@@ -1,4 +1,12 @@
 import { BUG_TYPE_LIST, BUG_TYPES } from "./bugs";
+import {
+  ALL_HUNK_TEMPLATES,
+  ALL_MODELS,
+  ALL_SQUAWK_LINES,
+  ALL_TICKETS,
+  ALL_UPGRADES,
+  ALL_UPGRADE_COPY,
+} from "./catalog";
 import { CHARACTERS } from "./characters";
 import { ACT1_MILESTONE_COPY, ACT1_UPGRADE_COPY } from "./copy";
 import { ACT1_SQUAWK_LINES } from "./dialogue";
@@ -19,12 +27,26 @@ import {
   validateModelsAndUpgrades,
 } from "./validate-rules";
 import type { ContentCatalog } from "./validate-rules";
+import { validateV1Completeness } from "./validate-v1";
 
 export type { ContentCatalog } from "./validate-rules";
 
 /** Validation strictness options. */
 export interface ValidateContentOptions {
   readonly requireAct1Completeness?: boolean;
+  readonly requireV1Completeness?: boolean;
+}
+
+function isAllowedMixedBeat(
+  beatId: string,
+  lines: readonly ContentCatalog["squawkLines"][number][],
+): boolean {
+  if (beatId !== "act3_the_pr_open") return false;
+  return lines.every(
+    (line) =>
+      line.trigger.kind === "the_pr_opened" ||
+      (line.trigger.kind === "boss_start" && line.trigger.bossId === "act3_the_pr"),
+  );
 }
 
 function validateBeatGroups(catalog: ContentCatalog, errors: string[]): void {
@@ -37,7 +59,8 @@ function validateBeatGroups(catalog: ContentCatalog, errors: string[]): void {
   }
   for (const [beatId, lines] of byBeat) {
     const firstTrigger = JSON.stringify(lines[0]?.trigger);
-    if (lines.some((line) => JSON.stringify(line.trigger) !== firstTrigger)) {
+    const hasMixed = lines.some((line) => JSON.stringify(line.trigger) !== firstTrigger);
+    if (hasMixed && !isAllowedMixedBeat(beatId, lines)) {
       errors.push(`Beat "${beatId}" mixes mismatched triggers`);
     }
     if (lines.length === 1 && lines[0]?.order === undefined) continue;
@@ -49,10 +72,10 @@ function validateBeatGroups(catalog: ContentCatalog, errors: string[]): void {
 }
 
 function validateAct1Completeness(catalog: ContentCatalog, errors: string[]): void {
-  const storyTicketCount = catalog.tickets.filter((t) => !t.isFiller).length;
-  if (storyTicketCount < MIN_ACT1_TICKETS) {
+  const act1StoryCount = catalog.tickets.filter((t) => t.act === 1 && !t.isFiller).length;
+  if (act1StoryCount < MIN_ACT1_TICKETS) {
     errors.push(
-      `Act 1 requires >= ${String(MIN_ACT1_TICKETS)} story tickets (found ${String(storyTicketCount)})`,
+      `Act 1 requires >= ${String(MIN_ACT1_TICKETS)} story tickets (found ${String(act1StoryCount)})`,
     );
   }
   if (catalog.hunkTemplates.length < MIN_ACT1_TEMPLATES) {
@@ -130,6 +153,9 @@ export function validateContentCatalog(
   if (options.requireAct1Completeness === true) {
     validateAct1Completeness(catalog, errors);
   }
+  if (options.requireV1Completeness === true) {
+    validateV1Completeness(catalog, errors);
+  }
   return errors;
 }
 
@@ -146,6 +172,29 @@ export function validateContent(options: ValidateContentOptions = {}): readonly 
       tickets: ACT1_TICKETS,
       hunkTemplates: ACT1_HUNK_TEMPLATES,
       squawkLines: ACT1_SQUAWK_LINES,
+      characters: CHARACTERS,
+      coreTuning: CORE_TUNING,
+      eventsTuning: EVENTS_TUNING,
+    },
+    options,
+  );
+}
+
+/** Validates the unified Full V1 content catalog across all 3 acts, bosses, perks, endings, and achievements. */
+export function validateV1Content(
+  options: ValidateContentOptions = { requireAct1Completeness: true, requireV1Completeness: true },
+): readonly string[] {
+  return validateContentCatalog(
+    {
+      models: ALL_MODELS,
+      bugs: BUG_TYPE_LIST,
+      upgrades: ALL_UPGRADES,
+      upgradeCopy: ALL_UPGRADE_COPY,
+      milestones: ACT1_MILESTONES,
+      milestoneCopy: ACT1_MILESTONE_COPY,
+      tickets: ALL_TICKETS,
+      hunkTemplates: ALL_HUNK_TEMPLATES,
+      squawkLines: ALL_SQUAWK_LINES,
       characters: CHARACTERS,
       coreTuning: CORE_TUNING,
       eventsTuning: EVENTS_TUNING,

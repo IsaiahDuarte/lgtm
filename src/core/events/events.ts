@@ -1,3 +1,4 @@
+import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import { BUG_TYPES } from "../content/bugs";
 import { EVENTS_TUNING } from "../content/events";
 import type { GoldenPromptState } from "../domain-types";
@@ -7,8 +8,10 @@ import {
   effectiveFlowDurationSec,
   eligibleLatentBugs,
   goldenPromptBonusDollars,
+  hasUpgradeEffect,
   incidentHazardPerMin,
 } from "../formulas";
+import { effectiveIncidentWarningSec } from "../formulas-v1";
 import { drawFrom } from "../rng";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
@@ -16,7 +19,7 @@ import { allocateEntityId, mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { addDollars, addSeconds, ratio, seconds } from "../units";
 import type { Seconds } from "../units";
-import { spawnIncident } from "./incidents";
+import { incidentChooseResolution, spawnIncident } from "./incidents";
 
 const SECONDS_PER_MINUTE = 60;
 
@@ -54,6 +57,9 @@ function spawnGoldenPrompt(state: GameState): StepResult {
 
 function tickFlowState(state: GameState, dt: Seconds): StepResult {
   if (state.flow.activeRemainingSec <= 0) {
+    if (state.flow.meter >= 1 && hasUpgradeEffect(state, "flow_auto_trigger")) {
+      return triggerFlowState(state);
+    }
     return { state, events: [] };
   }
   const remaining = seconds(Math.max(0, state.flow.activeRemainingSec - dt));
@@ -66,17 +72,31 @@ function tickFlowState(state: GameState, dt: Seconds): StepResult {
     : { state: next, events: [] };
 }
 
+function tickActiveIncident(
+  state: GameState,
+  active: Extract<NonNullable<GameState["events"]["activeEvent"]>, { readonly kind: "incident" }>,
+  dt: Seconds,
+): StepResult {
+  const updated = { ...active, elapsedSec: addSeconds(active.elapsedSec, dt) };
+  const nextState: GameState = { ...state, events: { ...state.events, activeEvent: updated } };
+  if (
+    updated.severity === "critical" &&
+    hasUpgradeEffect(nextState, "auto_rollback") &&
+    updated.elapsedSec >= ACT23_TUNING.skills.autoRollbackDelaySec
+  ) {
+    const ready: GameState = {
+      ...nextState,
+      events: { ...nextState.events, activeEvent: { ...updated, phase: "choose_resolution" } },
+    };
+    return incidentChooseResolution(ready, "rollback");
+  }
+  return { state: nextState, events: [] };
+}
+
 function tickActiveEvent(state: GameState, dt: Seconds): StepResult {
   const active = state.events.activeEvent;
   if (active === null) return { state, events: [] };
-
-  if (active.kind === "incident") {
-    const updated = { ...active, elapsedSec: addSeconds(active.elapsedSec, dt) };
-    return {
-      state: { ...state, events: { ...state.events, activeEvent: updated } },
-      events: [],
-    };
-  }
+  if (active.kind === "incident") return tickActiveIncident(state, active, dt);
 
   const remaining = seconds(Math.max(0, active.remainingSec - dt));
   if (remaining > 0) {
@@ -194,7 +214,7 @@ function maybeIssueHazardIncident(state: GameState, dt: Seconds): StepResult {
         pendingWarning: {
           kind: "incident",
           message,
-          remainingSec: EVENTS_TUNING.warningDurationSec,
+          remainingSec: effectiveIncidentWarningSec(next),
           incidentBugId: chosenBug.id,
           incidentScripted: false,
         },
@@ -218,6 +238,9 @@ function maybeIssueWarning(state: GameState, dt: Seconds): StepResult {
 /** Advances Flow State, active events, 3 s warnings, and non-overlapping event scheduling on Tick. */
 export function tickEvents(state: GameState, dt: Seconds): StepResult {
   const flowRes = tickFlowState(state, dt);
+  if (flowRes.state.boss !== null || flowRes.state.mergeConflict !== null) {
+    return flowRes;
+  }
   if (flowRes.state.events.activeEvent !== null) {
     return mergeResult(flowRes.events, tickActiveEvent(flowRes.state, dt));
   }

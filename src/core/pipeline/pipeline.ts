@@ -4,6 +4,7 @@ import type { BugCatcher, BugType, HunkBug, PullRequest } from "../domain-types"
 import { checkMilestones } from "../economy/milestones";
 import type { DomainEvent } from "../events";
 import { hasUpgradeEffect } from "../formulas";
+import { effectiveMaxInFlightPrs } from "../formulas-v1";
 import { getTicketDef } from "../progression/tickets";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
@@ -11,7 +12,12 @@ import { allocateEntityId, mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { seconds, tokens } from "../units";
 import type { Seconds } from "../units";
-import { evaluateCiStage, evaluateReviewStage } from "./ci-checks";
+import {
+  evaluateCiStage,
+  evaluateReviewStage,
+  reviewDurationFor,
+  selectPrReviewer,
+} from "./ci-checks";
 import { advanceSprintOnPrOpen, shipPullRequest } from "./ship";
 
 const FIRST_BOUNCE_BEAT_ID = "first_pr_bounced_seen";
@@ -69,12 +75,13 @@ function completeCiStage(state: GameState, pr: PullRequest): StepResult {
   if (check.caughtBy !== null && (check.bounceBugType !== null || check.isFlaky)) {
     return bouncePr(withRng, pr, check.bounceBugType, check.caughtBy, check.isFlaky);
   }
+  const duration = reviewDurationFor(pr.reviewer);
   const nextPr: PullRequest = {
     ...pr,
     stage: "review",
     ciChecksPassed: pr.ciChecksTotal,
-    stageDurationSec: CORE_TUNING.pipeline.priyaReviewDurationSec,
-    stageRemainingSec: CORE_TUNING.pipeline.priyaReviewDurationSec,
+    stageDurationSec: duration,
+    stageRemainingSec: duration,
   };
   return {
     state: replacePr(withRng, nextPr),
@@ -125,7 +132,7 @@ function canOpenWaitingPr(state: GameState): boolean {
   return (
     state.sprint.activeTicketId !== null &&
     state.sprint.hunksCommittedInTicket >= state.sprint.hunksRequiredForTicket &&
-    state.pipeline.pullRequests.length < CORE_TUNING.pipeline.initialMaxInFlightPrs
+    state.pipeline.pullRequests.length < effectiveMaxInFlightPrs(state)
   );
 }
 
@@ -161,7 +168,7 @@ function createPullRequestEntity(id: string, state: GameState, ticketId: string)
     ciChecksPassed: 0,
     ciChecksTotal: CORE_TUNING.pipeline.ciChecksCount,
     bugs: state.editor.pendingPrBugs,
-    reviewer: "priya",
+    reviewer: selectPrReviewer(state),
     bounce: null,
   };
 }
@@ -175,7 +182,7 @@ export function openPullRequest(state: GameState): StepResult {
   ) {
     return reject(state, "OpenPullRequest", "invalid_state");
   }
-  if (state.pipeline.pullRequests.length >= CORE_TUNING.pipeline.initialMaxInFlightPrs) {
+  if (state.pipeline.pullRequests.length >= effectiveMaxInFlightPrs(state)) {
     return reject(state, "OpenPullRequest", "already_active");
   }
 

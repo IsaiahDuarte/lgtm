@@ -269,6 +269,36 @@ Every animated element has a reduced-motion end state that carries the same info
 - **Badges** cap at **99+**. Header and tab badges hang off the glyph's top-right; currency-tab badges sit beside the amount so the label never collides.
 - **Profanity** is self-censored in Squawk (`f***`).
 
+## 9a. Guidance & progressive disclosure
+
+The first-time player must always be able to answer "what do I do right now?" from one place.
+
+- **Next-step guide** (`render/editor-guide.ts`, model in `render/objective-model.ts`): a four-step loop
+  (Prompt → Check → Commit → Ship), one plain-English cue and at most one action button. It is the only
+  filled indigo (`btn-primary`) button on screen, apart from the Prompt tile when prompting is the next
+  step. Commit, Open PR and manual pipeline moves (Run CI / Approve / Merge / Deploy, Fix / Retry) live
+  here, not as small ghost buttons scattered through the editor.
+- **Hierarchy:** while a hunk is pending, LGTM is the primary action and the guide CTA drops to secondary.
+  When the guide's focus is not `prompt`, the Prompt tile is de-accented (CSS `:has()`), so two indigo
+  targets never compete.
+- **The LGTM vs Review lesson** ("LGTM accepts it fast. Review lets you hunt for bugs first (+XP).") shows
+  for the first 3 checked hunks, then shortens.
+- **Shipping feedback:** a 5 s note in the guide says what shipping earned ("Shipped #1! +40 users, now
+  earning $30/min.", plus escaped bugs).
+- **Reveal rules** (`ui/disclosure.ts`), with nothing shown at 0:
+  - the pipeline stage strip appears only when PRs exist;
+  - the Review Queue bar appears only when the queue has items;
+  - header users and $/min appear only when non-zero;
+  - the model chip appears only with 2 or more unlocked models;
+  - the Flow mug appears only once it charges;
+  - the Skills (XP) and Practices (L) tabs appear once that currency is earned, and the tab strip hides
+    with a single tab;
+  - quick-buys show only affordable picks (or the single closest one after the first income);
+  - the Next Buy CTA shows only when affordable;
+  - Locked upgrades are collapsed behind Show.
+- **Currency symbols** everywhere prices appear: `$` dollars, `XP` skills, `L` lessons.
+- **Empty editor:** a calm "No code yet" state points at Prompt.
+
 ## 9. Icons vs emoji
 
 - **Icons** (UI chrome, state, actions) come from `design/icons.svg`: 24px grid, round strokes (1.75 default, set in CSS), `currentColor`, ids `i-*`. Use them wherever meaning matters: Bug Sense flame, check, ✗, lock, commit, stages, currencies.

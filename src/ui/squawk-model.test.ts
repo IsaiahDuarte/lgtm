@@ -42,7 +42,8 @@ describe("squawk-model", () => {
       },
     };
     expect(unreadTotal(squawk)).toBe(18);
-    expect(headerMetaText("eng", 18)).toBe("# eng · 18 unread");
+    expect(headerMetaText(18)).toBe("18 unread");
+    expect(headerMetaText(0)).toBe("");
     const entries = channelEntries(squawk);
     const incidents = entries.find((e) => e.id === "incidents");
     expect(incidents?.isMention).toBe(true);

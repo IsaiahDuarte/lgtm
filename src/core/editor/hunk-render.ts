@@ -1,4 +1,6 @@
+import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import { BUG_TYPES } from "../content/bugs";
+import { getHunkTemplatesForAct } from "../content/catalog";
 import { ACT1_HUNK_TEMPLATES } from "../content/hunks";
 import type {
   HunkBugVariant,
@@ -6,8 +8,8 @@ import type {
   TicketDef,
   TicketDomainSlots,
 } from "../content/schemas";
-import type { CodeLine, EditorHunk, HunkBug } from "../domain-types";
-import { effectiveBugChance, effectiveLinesPerHunk } from "../formulas";
+import type { BugType, CodeLine, EditorHunk, HunkBug } from "../domain-types";
+import { activeModelDef, effectiveBugChance, effectiveLinesPerHunk } from "../formulas";
 import { drawFrom } from "../rng";
 import type { RngState } from "../rng";
 import type { GameState } from "../state";
@@ -108,6 +110,38 @@ function buildCodeLines(
   });
 }
 
+function quirkFavoredBug(
+  state: GameState,
+): { readonly bugType: BugType; readonly weight: number } | null {
+  const quirk = activeModelDef(state).quirk;
+  if (quirk === "wanders") {
+    return { bugType: "agent_wandered", weight: ACT23_TUNING.quirks.wandersBugWeight };
+  }
+  if (quirk === "deletes_tests") {
+    return { bugType: "deleted_tests", weight: ACT23_TUNING.quirks.deletesTestsBugWeight };
+  }
+  return null;
+}
+
+function pickWeightedVariant(
+  rngState: RngState,
+  variants: readonly HunkBugVariant[],
+  favored: { readonly bugType: BugType; readonly weight: number },
+): { readonly variant: HunkBugVariant | null; readonly rngState: RngState } {
+  const weights = variants.map((v) => (v.bugType === favored.bugType ? favored.weight : 1));
+  const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+  const pick = drawFrom(rngState, "bugs", (rng) => rng.nextInt(0, totalWeight - 1));
+  let cursor = pick.value;
+  for (let i = 0; i < variants.length; i += 1) {
+    const w = weights[i] ?? 1;
+    if (cursor < w) {
+      return { variant: variants[i] ?? null, rngState: pick.rngState };
+    }
+    cursor -= w;
+  }
+  return { variant: variants[0] ?? null, rngState: pick.rngState };
+}
+
 function rollBugVariant(
   state: GameState,
   rngState: RngState,
@@ -120,6 +154,10 @@ function rollBugVariant(
   }
   if (template.bugVariants.length === 1) {
     return { variant: template.bugVariants[0] ?? null, rngState: roll.rngState };
+  }
+  const favored = quirkFavoredBug(state);
+  if (favored !== null && template.bugVariants.some((v) => v.bugType === favored.bugType)) {
+    return pickWeightedVariant(roll.rngState, template.bugVariants, favored);
   }
   const pick = drawFrom(roll.rngState, "bugs", (rng) =>
     rng.nextInt(0, template.bugVariants.length - 1),
@@ -153,7 +191,7 @@ export function renderEditorHunk(
   state: GameState,
   ticket: TicketDef,
   laneIndex: number,
-  templates: readonly HunkTemplateDef[] = ACT1_HUNK_TEMPLATES,
+  templates: readonly HunkTemplateDef[] = getHunkTemplatesForAct(state.clock.act),
 ): { readonly hunk: EditorHunk; readonly state: GameState } {
   const hunkAlloc = allocateEntityId(state, "hunk");
   const picked = pickTemplate(hunkAlloc.state.rng, ticket, templates);
