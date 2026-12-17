@@ -1,9 +1,11 @@
-/** The hunk under judgement: pending (swipe / Review / LGTM) or reviewing (tap the bad line / clean). */
+/**
+ * The hunk under judgement as a pure, readable diff card: file header (`+N −M`) and crisp
+ * syntax-highlighted lines. Pending = read it (the dock below says LGTM / Review); reviewing = every
+ * line is a 44px button, tap the buggy one. No in-card buttons and no gestures.
+ */
 import type { EditorHunk } from "../core/domain-types";
-import { button, el, icon, writeStyle } from "./dom";
+import { el, icon } from "./dom";
 import { buildCodeLine, buildReviewLine } from "./editor-code";
-import { HOLD_FEEDBACK_DELAY_MS, HOLD_TO_SKIM_MS } from "./editor-gesture-math";
-import { attachHunkGestures } from "./editor-gestures";
 import type { RowView } from "./editor-list";
 import type { EditorRow } from "./editor-model";
 import { buildDiffStat, buildFileLabel } from "./editor-rows";
@@ -14,20 +16,15 @@ type ActiveRow = Extract<EditorRow, { kind: "active" }>;
 
 /** Player intents the active hunk can raise (the view maps them to Commands). */
 export interface ActiveHunkActions {
-  readonly commitDistancePx: number;
-  readonly accept: (hunkId: string) => void;
-  readonly startReview: (hunkId: string) => void;
-  readonly skim: (hunkId: string) => void;
   readonly tapLine: (hunkId: string, lineIndex: number) => void;
-  readonly markClean: (hunkId: string) => void;
 }
 
 function articleLabel(hunk: EditorHunk, path: string, stat: DiffStat): string {
   if (hunk.status === "reviewing") {
-    return `Reviewing ${path}. Tap the line with the bug, or mark it clean.`;
+    return `Reviewing ${path}. Tap the line with the bug, or press Looks Clean below.`;
   }
   const removed = stat.removed > 0 ? `, ${String(stat.removed)} removed` : "";
-  return `Hunk: ${path}, ${plural(stat.added, "line")} added${removed}. Swipe right or press LGTM to accept.`;
+  return `Hunk: ${path}, ${plural(stat.added, "line")} added${removed}. Press LGTM or Review below.`;
 }
 
 function chip(className: string, iconId: string, label: string): HTMLSpanElement {
@@ -67,104 +64,16 @@ function buildCode(row: ActiveRow, actions: ActiveHunkActions): HTMLDivElement {
   return scroll;
 }
 
-function actionButton(
-  className: string,
-  iconId: string,
-  label: string,
-  key: string,
-  onClick: () => void,
-): HTMLButtonElement {
-  const control = button(className);
-  control.setAttribute("aria-keyshortcuts", key);
-  control.append(
-    icon(iconId, "icon-sm"),
-    document.createTextNode(label),
-    el("kbd", "kbd-hint", key),
-  );
-  control.addEventListener("click", onClick);
-  return control;
-}
-
-function buildActions(
-  hunk: EditorHunk,
-  actions: ActiveHunkActions,
-  showsGhostTip: boolean,
-): HTMLDivElement {
-  const bar = el("div", "hunk-actions");
-  const hint = el("span", "hint");
-  if (hunk.status === "reviewing") {
-    hint.textContent = "Hold a line to skim";
-    bar.append(
-      hint,
-      actionButton("btn", "check", "Looks clean", "C", () => {
-        actions.markClean(hunk.id);
-      }),
-    );
-    return bar;
-  }
-  hint.append(icon("arrow-right", "icon-sm"), document.createTextNode("Swipe to accept"));
-  hint.hidden = showsGhostTip;
-  bar.append(
-    hint,
-    actionButton("btn", "eye", "Review", "R", () => {
-      actions.startReview(hunk.id);
-    }),
-    actionButton("btn btn-primary", "check", "LGTM", "L", () => {
-      actions.accept(hunk.id);
-    }),
-  );
-  return bar;
-}
-
-function buildGhostHand(): HTMLSpanElement {
-  const hand = el("span", "ghost-hand");
-  hand.setAttribute("aria-hidden", "true");
-  hand.append(icon("hand"));
-  return hand;
-}
-
-function buildArticle(row: ActiveRow, actions: ActiveHunkActions): HTMLElement {
+/** Builds the active hunk row (a readable diff card; review lines dispatch through `actions`). */
+export function buildActiveHunkRow(row: ActiveRow, actions: ActiveHunkActions): RowView {
   const { hunk } = row;
+  const item = el("li", "hunk is-active");
+  item.dataset["state"] = hunk.status;
   const path = resolveHunkFilePath(hunk);
   const stat = hunkDiffStat(hunk);
   const article = el("article");
   article.setAttribute("aria-label", articleLabel(hunk, path, stat));
-  const progress = el("div", "swipe-progress");
-  progress.setAttribute("aria-hidden", "true");
-  const scroll = buildCode(row, actions);
-  const code = row.showsGhostTip ? el("div", "ghost-wrap") : scroll;
-  if (code !== scroll) code.append(scroll, buildGhostHand());
-  article.append(
-    buildHead(row, path, stat),
-    progress,
-    code,
-    buildActions(hunk, actions, row.showsGhostTip),
-  );
-  return article;
-}
-
-/** Builds the active hunk row with gestures attached (detached on destroy). */
-export function buildActiveHunkRow(row: ActiveRow, actions: ActiveHunkActions): RowView {
-  const { hunk } = row;
-  const item = el("li", row.showsGhostTip ? "hunk is-active ghost-stage" : "hunk is-active");
-  item.dataset["state"] = hunk.status;
-  writeStyle(item, "--hold-duration", `${String(HOLD_TO_SKIM_MS - HOLD_FEEDBACK_DELAY_MS)}ms`);
-  const article = buildArticle(row, actions);
+  article.append(buildHead(row, path, stat), buildCode(row, actions));
   item.append(article);
-  const isPending = hunk.status === "pending";
-  const detach = attachHunkGestures(article, item, {
-    commitDistancePx: actions.commitDistancePx,
-    canSwipe: isPending,
-    canTap: isPending,
-    onAccept: () => {
-      actions.accept(hunk.id);
-    },
-    onTap: () => {
-      actions.startReview(hunk.id);
-    },
-    onHold: () => {
-      actions.skim(hunk.id);
-    },
-  });
-  return { element: item, signature: row.signature, destroy: detach };
+  return { element: item, signature: row.signature };
 }

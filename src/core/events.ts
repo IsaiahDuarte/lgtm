@@ -53,6 +53,7 @@ export type DomainEvent =
       readonly hunkId: string;
       readonly viaLgtm: boolean;
       readonly hadBug: boolean;
+      readonly bountyDollars: Dollars;
     }
   | { readonly type: "ReviewStarted"; readonly hunkId: string }
   | {

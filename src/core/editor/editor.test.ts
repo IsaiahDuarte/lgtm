@@ -17,7 +17,7 @@ describe("editor prompt, streaming, accept, and commit loop", () => {
 
     const hunk = prompted.state.editor.hunks[0];
     expect(hunk?.status).toBe("streaming");
-    expect(hunk?.lines.length).toBe(1);
+    expect(hunk?.lines.length).toBeGreaterThanOrEqual(4);
     expect(hunk?.filePath.length).toBeGreaterThan(0);
     expect(hunk?.filePath).not.toContain("{{");
 
@@ -34,7 +34,15 @@ describe("editor prompt, streaming, accept, and commit loop", () => {
 
     const hunkId = done.state.editor.hunks[0]?.id ?? "";
     const accepted = step(done.state, { type: "AcceptHunk", hunkId });
-    expect(accepted.events.some((e) => e.type === "HunkAccepted" && e.viaLgtm)).toBe(true);
+    const acceptEv = accepted.events.find((e) => e.type === "HunkAccepted");
+    expect(acceptEv?.type).toBe("HunkAccepted");
+    if (acceptEv?.type === "HunkAccepted") {
+      expect(acceptEv.viaLgtm).toBe(true);
+      expect(acceptEv.bountyDollars).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+      expect(accepted.state.currencies.dollars).toBe(
+        done.state.currencies.dollars + acceptEv.bountyDollars,
+      );
+    }
     expect(accepted.state.reviewQueue).toHaveLength(1);
 
     const committed = step(accepted.state, { type: "CommitHunks" });

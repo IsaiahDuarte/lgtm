@@ -23,6 +23,7 @@ import {
   effectiveTokenRefillPerSec,
   formatUpgradeEffect,
   goldenPromptBonusDollars,
+  hunkAcceptBountyDollars,
   incidentHazardPerMin,
   resolveMttrTier,
   upgradeCost,
@@ -174,6 +175,11 @@ describe("core formulas", () => {
     expect(incidentHazardPerMin(highUsers)).toBeGreaterThan(0);
     expect(goldenPromptBonusDollars(highUsers)).toBeGreaterThanOrEqual(
       EVENTS_TUNING.goldenPrompt.minBonusDollars,
+    );
+    expect(hunkAcceptBountyDollars(base)).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+    const highArr = { ...base, product: { ...base.product, arr: arr(360_000) } };
+    expect(hunkAcceptBountyDollars(highArr)).toBe(
+      Math.round(effectiveDollarsPerSec(highArr) * CORE_TUNING.economy.hunkAcceptIncomeSeconds),
     );
   });
 

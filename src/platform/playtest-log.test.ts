@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DomainEvent } from "../core/events";
 import { createInitialState } from "../core/state";
-import { arr, lessons, seconds, users, xp } from "../core/units";
+import { arr, dollars, lessons, seconds, users, xp } from "../core/units";
 import { createPlaytestLog, PLAYTEST_LOG_VERSION } from "./playtest-log";
 import { createMemoryStorage } from "./storage";
 import type { StorageLike } from "./storage";
@@ -23,8 +23,20 @@ describe("local playtest telemetry log", () => {
 
     log.record("session_start", 0, 1000);
     const events: readonly DomainEvent[] = [
-      { type: "HunkAccepted", hunkId: "h1", viaLgtm: true, hadBug: false },
-      { type: "HunkAccepted", hunkId: "h2", viaLgtm: false, hadBug: false },
+      {
+        type: "HunkAccepted",
+        hunkId: "h1",
+        viaLgtm: true,
+        hadBug: false,
+        bountyDollars: dollars(1),
+      },
+      {
+        type: "HunkAccepted",
+        hunkId: "h2",
+        viaLgtm: false,
+        hadBug: false,
+        bountyDollars: dollars(1),
+      },
       {
         type: "BugCaught",
         hunkId: "h3",
@@ -176,7 +188,13 @@ describe("local playtest telemetry log", () => {
 
     firstSession.recordDomainEvents(
       [
-        { type: "HunkAccepted", hunkId: "h1", viaLgtm: true, hadBug: false },
+        {
+          type: "HunkAccepted",
+          hunkId: "h1",
+          viaLgtm: true,
+          hadBug: false,
+          bountyDollars: dollars(1),
+        },
         { type: "UpgradePurchased", category: "tools", upgradeId: "context_boost", newLevel: 1 },
         {
           type: "TicketShipped",

@@ -4,14 +4,14 @@ import type { BugType, CodeLine, EditorHunk } from "../domain-types";
 import { checkMilestones } from "../economy/milestones";
 import { maybeAutoCommit } from "../editor/commit";
 import type { DomainEvent } from "../events";
-import { effectiveReviewXp, effectiveSkimAccuracy } from "../formulas";
+import { effectiveReviewXp, effectiveSkimAccuracy, hunkAcceptBountyDollars } from "../formulas";
 import { hasSeniorPerfReview } from "../formulas-v1";
 import { drawFrom } from "../rng";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
-import { addHunkCount, addSeconds, addXp, hunkCount, seconds, xp } from "../units";
+import { addDollars, addHunkCount, addSeconds, addXp, hunkCount, seconds, xp } from "../units";
 import type { Xp } from "../units";
 
 export { reviewQueuedHunk } from "./review-queue";
@@ -70,19 +70,22 @@ function buildReviewedStats(
   };
 }
 
-function finalizeReviewedHunk(
+function applyReviewedHunkState(
   state: GameState,
   updatedHunk: EditorHunk,
   xpEarned: Xp,
+  bountyDollars: ReturnType<typeof hunkAcceptBountyDollars>,
   caughtBug: boolean,
-  events: readonly DomainEvent[],
-  caughtBugType: BugType | null,
-  resetEagleStreak = false,
-): StepResult {
+  resetEagleStreak: boolean,
+): GameState {
   const replaced = replaceHunk(state, updatedHunk);
-  const next: GameState = {
+  return {
     ...replaced,
-    currencies: { ...replaced.currencies, xp: addXp(replaced.currencies.xp, xpEarned) },
+    currencies: {
+      ...replaced.currencies,
+      dollars: addDollars(replaced.currencies.dollars, bountyDollars),
+      xp: addXp(replaced.currencies.xp, xpEarned),
+    },
     editor: {
       ...replaced.editor,
       hunksAcceptedSinceLastCommit: addHunkCount(
@@ -92,11 +95,40 @@ function finalizeReviewedHunk(
     },
     stats: buildReviewedStats(replaced.stats, caughtBug, resetEagleStreak),
   };
-  const sq =
+}
+
+function finalizeReviewedHunk(
+  state: GameState,
+  updatedHunk: EditorHunk,
+  xpEarned: Xp,
+  caughtBug: boolean,
+  events: readonly DomainEvent[],
+  caughtBugType: BugType | null,
+  resetEagleStreak = false,
+): StepResult {
+  const bountyDollars = hunkAcceptBountyDollars(state);
+  const next = applyReviewedHunkState(
+    state,
+    updatedHunk,
+    xpEarned,
+    bountyDollars,
+    caughtBug,
+    resetEagleStreak,
+  );
+  const allEvents: readonly DomainEvent[] = [
+    ...events,
+    {
+      type: "HunkAccepted",
+      hunkId: updatedHunk.id,
+      viaLgtm: false,
+      hadBug: updatedHunk.bug !== null,
+      bountyDollars,
+    },
+  ];
+  const afterSq =
     caughtBug && caughtBugType !== null
-      ? maybeTriggerFirstBugCaught(next, caughtBugType, xpEarned)
-      : { state: next, events: [] };
-  const afterSq = mergeResult(events, sq);
+      ? mergeResult(allEvents, maybeTriggerFirstBugCaught(next, caughtBugType, xpEarned))
+      : { state: next, events: allEvents };
   const afterMilestones = mergeResult(afterSq.events, checkMilestones(afterSq.state));
   return mergeResult(afterMilestones.events, maybeAutoCommit(afterMilestones.state));
 }
@@ -131,7 +163,6 @@ export function reviewTapLine(state: GameState, hunkId: string, lineIndex: numbe
     };
     const events: DomainEvent[] = [
       { type: "BugCaught", hunkId, bugType: hunk.bug.bugType, source: "review", xpEarned },
-      { type: "HunkAccepted", hunkId, viaLgtm: false, hadBug: false },
     ];
     return finalizeReviewedHunk(state, fixedHunk, xpEarned, true, events, hunk.bug.bugType);
   }
@@ -151,22 +182,15 @@ export function reviewMarkClean(state: GameState, hunkId: string): StepResult {
   const updatedHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
   if (hunk.bug === null) {
     const xpEarned = effectiveReviewXp(state, "clean");
-    const events: DomainEvent[] = [
-      { type: "ReviewCompletedClean", hunkId, xpEarned },
-      { type: "HunkAccepted", hunkId, viaLgtm: false, hadBug: false },
-    ];
+    const events: DomainEvent[] = [{ type: "ReviewCompletedClean", hunkId, xpEarned }];
     return finalizeReviewedHunk(state, updatedHunk, xpEarned, false, events, null);
   }
-  const events: DomainEvent[] = [{ type: "HunkAccepted", hunkId, viaLgtm: false, hadBug: true }];
-  return finalizeReviewedHunk(state, updatedHunk, xp(0), false, events, null, true);
+  return finalizeReviewedHunk(state, updatedHunk, xp(0), false, [], null, true);
 }
 
 function acceptMissedSkim(state: GameState, hunk: EditorHunk): StepResult {
   const missedHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
-  const events: DomainEvent[] = [
-    { type: "HunkAccepted", hunkId: hunk.id, viaLgtm: false, hadBug: true },
-  ];
-  return finalizeReviewedHunk(state, missedHunk, xp(0), false, events, null, true);
+  return finalizeReviewedHunk(state, missedHunk, xp(0), false, [], null, true);
 }
 
 /** Auto-scans a pending or reviewing hunk against effectiveSkimAccuracy using the review RNG stream. */
@@ -179,10 +203,7 @@ export function skimHunk(state: GameState, hunkId: string): StepResult {
   if (hunk.bug === null) {
     const xpEarned = effectiveReviewXp(state, "clean");
     const cleanHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
-    const events: DomainEvent[] = [
-      { type: "ReviewCompletedClean", hunkId, xpEarned },
-      { type: "HunkAccepted", hunkId, viaLgtm: false, hadBug: false },
-    ];
+    const events: DomainEvent[] = [{ type: "ReviewCompletedClean", hunkId, xpEarned }];
     return finalizeReviewedHunk(state, cleanHunk, xpEarned, false, events, null);
   }
   if (!canPlayerSpotBug(state, hunk.bug.bugType)) return acceptMissedSkim(state, hunk);
@@ -201,7 +222,6 @@ export function skimHunk(state: GameState, hunkId: string): StepResult {
   };
   const events: DomainEvent[] = [
     { type: "BugCaught", hunkId, bugType: hunk.bug.bugType, source: "skim", xpEarned },
-    { type: "HunkAccepted", hunkId, viaLgtm: false, hadBug: false },
   ];
   return finalizeReviewedHunk(withRng, fixedHunk, xpEarned, true, events, hunk.bug.bugType);
 }

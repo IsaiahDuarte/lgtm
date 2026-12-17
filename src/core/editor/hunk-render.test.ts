@@ -53,6 +53,33 @@ const TEST_TEMPLATES: readonly HunkTemplateDef[] = [
   },
 ];
 
+const LONG_TEMPLATE: HunkTemplateDef = {
+  id: "ht-ui-long",
+  filePathTemplate: "src/ui/{{component}}-panel.tsx",
+  act: 1,
+  tags: ["ui"],
+  cleanLines: [
+    { kind: "context", text: "export function {{component}}Panel() {" },
+    { kind: "add", text: "  const a = '{{entity}}';" },
+    { kind: "add", text: "  const b = '{{field}}';" },
+    { kind: "add", text: "  const c = '{{route}}';" },
+    { kind: "add", text: "  const d = '{{fnName}}';" },
+    { kind: "add", text: "  const e = a.trim();" },
+    { kind: "add", text: "  const f = b.trim();" },
+    { kind: "add", text: "  const g = c.trim();" },
+    { kind: "add", text: "  return <section>{d}{e}{f}{g}</section>;" },
+    { kind: "context", text: "}" },
+  ],
+  bugVariants: [
+    {
+      bugType: "stub",
+      lineIndex: 5,
+      buggyText: "  throw new Error('todo');",
+      tell: "Unfinished stub",
+    },
+  ],
+};
+
 describe("hunk rendering, slot interpolation, and uniform window slicing", () => {
   it("interpolates all 7 ticket domain slots cleanly", () => {
     const slots = ACT1_TICKETS[0].domainSlots;
@@ -65,7 +92,22 @@ describe("hunk rendering, slot interpolation, and uniform window slicing", () =>
     expect(rendered).not.toContain("{{");
   });
 
-  it("produces varying start lineNumbers for clean sliced hunks (no line-1 tell)", () => {
+  it("always renders Act 1 second-0 hunks with >= 4 readable lines and valid bug.lineIndex bounds", () => {
+    let sawBug = false;
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const rendered = renderEditorHunk(createInitialState(seed), ACT1_TICKETS[0], 0);
+      expect(rendered.hunk.lines.length).toBeGreaterThanOrEqual(4);
+      expect(rendered.hunk.lines.length).toBeLessThanOrEqual(8);
+      if (rendered.hunk.bug !== null) {
+        sawBug = true;
+        expect(rendered.hunk.bug.lineIndex).toBeGreaterThanOrEqual(0);
+        expect(rendered.hunk.bug.lineIndex).toBeLessThan(rendered.hunk.lines.length);
+      }
+    }
+    expect(sawBug).toBe(true);
+  });
+
+  it("produces varying start lineNumbers for clean sliced hunks over 8 lines (no line-1 tell)", () => {
     const cleanStarts = new Set<number>();
     const activeGpBase = {
       ...createInitialState(1),
@@ -83,15 +125,15 @@ describe("hunk rendering, slot interpolation, and uniform window slicing", () =>
     };
     for (let seed = 1; seed <= 30; seed += 1) {
       const s = { ...activeGpBase, rng: createInitialState(seed).rng };
-      const rendered = renderEditorHunk(s, ACT1_TICKETS[0], 0, TEST_TEMPLATES.slice(0, 1));
+      const rendered = renderEditorHunk(s, ACT1_TICKETS[0], 0, [LONG_TEMPLATE]);
       expect(rendered.hunk.bug).toBeNull();
-      expect(rendered.hunk.lines).toHaveLength(1);
+      expect(rendered.hunk.lines).toHaveLength(8);
       cleanStarts.add(rendered.hunk.lines[0]?.lineNumber ?? -1);
     }
     expect(cleanStarts.size).toBeGreaterThan(1);
   });
 
-  it("applies multi-variant overrides and slices buggy windows cleanly across 1-line and 2-line caps", () => {
+  it("applies multi-variant overrides and slices buggy >8-line windows cleanly", () => {
     const withQuill = {
       ...createInitialState(44),
       model: { ...createInitialState(44).model, activeModelId: "quill-chat" },
@@ -101,7 +143,7 @@ describe("hunk rendering, slot interpolation, and uniform window slicing", () =>
     for (let seed = 1; seed <= 40; seed += 1) {
       const s = { ...withQuill, rng: createInitialState(seed).rng };
       const rendered = renderEditorHunk(s, ACT1_TICKETS[0], 0, TEST_TEMPLATES);
-      if (rendered.hunk.lines.length >= 3) sawFullSlice = true;
+      if (rendered.hunk.lines.length >= 4) sawFullSlice = true;
       if (rendered.hunk.diffStatOverride !== undefined) {
         sawOverride = true;
         expect(rendered.hunk.filePath).not.toContain("{{");
@@ -110,25 +152,27 @@ describe("hunk rendering, slot interpolation, and uniform window slicing", () =>
     expect(sawFullSlice).toBe(true);
     expect(sawOverride).toBe(true);
 
-    const twoLineState = {
+    const boostedState = {
       ...createInitialState(99),
+      model: { ...createInitialState(99).model, activeModelId: "quill-chat" },
       upgrades: { ...createInitialState(99).upgrades, tools: { context_boost: 1 } },
     };
-    let sawBugTwoLine = false;
+    let sawBugSliced = false;
     for (let seed = 1; seed <= 40; seed += 1) {
       const r = renderEditorHunk(
-        { ...twoLineState, rng: createInitialState(seed).rng },
+        { ...boostedState, rng: createInitialState(seed).rng },
         ACT1_TICKETS[0],
         0,
-        TEST_TEMPLATES.slice(0, 1),
+        [LONG_TEMPLATE],
       );
       if (r.hunk.bug !== null) {
+        expect(r.hunk.lines).toHaveLength(8);
         expect(r.hunk.bug.lineIndex).toBeGreaterThanOrEqual(0);
         expect(r.hunk.bug.lineIndex).toBeLessThan(r.hunk.lines.length);
-        sawBugTwoLine = true;
+        sawBugSliced = true;
         break;
       }
     }
-    expect(sawBugTwoLine).toBe(true);
+    expect(sawBugSliced).toBe(true);
   });
 });

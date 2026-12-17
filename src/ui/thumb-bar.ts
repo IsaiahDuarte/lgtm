@@ -1,7 +1,7 @@
 /**
  * Bottom thumb zone (`div.thumb-bar`, `display: contents`): the Quick-Buy strip (only affordable or
- * nearly-affordable upgrades, never at second 0), the dark Prompt command bar (`prompt-button.ts`),
- * and the mobile bottom tabs. Skills / Practices tabs appear once their currency is earned. Guarded
+ * nearly-affordable upgrades, never at second 0), the single-spot Clicker Dock (built by
+ * `render/clicker-dock.ts` and handed in by the composition root), and the mobile bottom tabs. Skills / Practices tabs appear once their currency is earned. Guarded
  * DOM writes only.
  */
 import type { UpgradeCategory } from "../core/domain-types";
@@ -18,8 +18,6 @@ import {
   writeText,
 } from "./dom";
 import { formatBadge } from "./format";
-import { createPromptButton } from "./prompt-button";
-import type { PromptButton } from "./prompt-button";
 import { unreadTotal } from "./squawk-model";
 import { isCategoryRevealed, quickBuyPicks } from "./disclosure";
 import { affordableCount } from "./upgrade-model";
@@ -172,14 +170,17 @@ function buildQuickBuyBar(
   return { bar, slots };
 }
 
-/** Creates the thumb-zone bar (Quick-Buy + Prompt bar + mobile navigation tabs). */
-export function createThumbBar(ctx: UiContext, callbacks: ThumbBarCallbacks): ThumbBarView {
+/** Creates the thumb-zone bar (Quick-Buy + the Clicker Dock + mobile navigation tabs). */
+export function createThumbBar(
+  ctx: UiContext,
+  callbacks: ThumbBarCallbacks,
+  dock: HTMLElement,
+): ThumbBarView {
   const root = el("div", "thumb-bar");
   const thumb = el("section", "thumb");
   thumb.setAttribute("aria-label", "Actions");
   const { bar: quickBuyBar, slots } = buildQuickBuyBar(ctx, callbacks);
-  const promptButton: PromptButton = createPromptButton(ctx.dispatch);
-  thumb.append(quickBuyBar, promptButton.element);
+  thumb.append(quickBuyBar, dock);
 
   const nav = el("nav", "tabs");
   nav.setAttribute("aria-label", "Panels");
@@ -200,11 +201,9 @@ export function createThumbBar(ctx: UiContext, callbacks: ThumbBarCallbacks): Th
       slots.forEach((slot, index) => {
         updateQuickBuySlot(slot, picks[index], index);
       });
-      promptButton.update(state);
       updateTabs(tabs, state);
     },
     destroy() {
-      promptButton.destroy();
       root.remove();
     },
   };

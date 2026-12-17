@@ -253,6 +253,12 @@ export function goldenPromptBonusDollars(state: GameState): Dollars {
   return dollars(Math.max(EVENTS_TUNING.goldenPrompt.minBonusDollars, Math.round(scaled)));
 }
 
+/** Immediate clicker cash bounty awarded on accepting a hunk. */
+export function hunkAcceptBountyDollars(state: GameState): Dollars {
+  const scaled = effectiveDollarsPerSec(state) * CORE_TUNING.economy.hunkAcceptIncomeSeconds;
+  return dollars(Math.max(CORE_TUNING.economy.hunkAcceptMinDollars, Math.round(scaled)));
+}
+
 /** Effective Flow State duration including Deep Focus upgrades. */
 export function effectiveFlowDurationSec(state: GameState): Seconds {
   return seconds(EVENTS_TUNING.flow.baseDurationSec + sumUpgradeEffect(state, "flow_duration_sec"));

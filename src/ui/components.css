@@ -9,8 +9,8 @@
 @import "./styles/banners.css";
 @import "./styles/editor.css";
 @import "./styles/editor-code.css";
-@import "./styles/ghost-tip.css";
-@import "./styles/guide.css";
+@import "./styles/status.css";
+@import "./styles/dock.css";
 @import "./styles/pipeline.css";
 @import "./styles/review-queue.css";
 @import "./styles/thumb.css";

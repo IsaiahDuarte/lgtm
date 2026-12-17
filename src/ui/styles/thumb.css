@@ -78,79 +78,6 @@
   background: var(--fg-subtle);
 }
 
-.prompt-wrap {
-  padding: var(--space-2) var(--page-gutter);
-}
-.prompt {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  width: 100%;
-  height: var(--touch-hero);
-  padding: 0 var(--space-2) 0 var(--space-2);
-  border-radius: var(--radius-md);
-  color: var(--cmd-fg);
-  background: linear-gradient(180deg, var(--cmd-bg-top), var(--cmd-bg));
-  box-shadow:
-    inset 0 1px 0 var(--cmd-highlight),
-    inset 0 0 0 1px var(--cmd-border),
-    var(--elev-2);
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-instant) var(--ease-out);
-}
-.prompt:hover {
-  background: var(--cmd-bg-hover);
-}
-.prompt:active {
-  background: var(--cmd-bg-pressed);
-  transform: translateY(calc(1px * var(--motion-scale)));
-}
-.prompt .tile {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius-sm);
-  color: var(--fg-on-accent);
-  background: var(--accent-fill);
-  box-shadow: inset 0 1px 0 var(--cmd-highlight);
-  flex: none;
-}
-.prompt .tile .icon {
-  width: 1.125rem;
-  height: 1.125rem;
-  stroke-width: 2;
-}
-.prompt .lbl {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--tracking-tight);
-}
-.prompt .sub {
-  font-size: var(--fs-xs);
-  color: var(--cmd-hint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-.prompt .cost {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-left: auto;
-  padding-right: var(--space-1);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--cmd-hint);
-  font-variant-numeric: var(--font-num-variant);
-  flex: none;
-}
-.prompt .kbd-hint {
-  color: var(--cmd-hint);
-}
-
 /* Bottom tabs */
 /* Tabs appear as their currency is earned, so columns flow from however many are visible. */
 .tabs {
@@ -199,24 +126,10 @@
   font-family: var(--font-sans);
 }
 
-/* Rate-limited: the glyph tile goes quiet and the label explains the reset (never colour alone). */
-.prompt.is-limited .tile {
-  color: var(--cmd-hint);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--cmd-border);
-}
-.prompt.is-limited .lbl {
-  color: var(--cmd-hint);
-}
 .qb.next .name {
   color: var(--fg-strong);
 }
 .qb[hidden],
 .thumb-bar [hidden] {
   display: none;
-}
-/* Ticket's code already written: Prompt steps back so the guide's next step leads. */
-.prompt.is-idle .lbl,
-.prompt.is-idle .sub {
-  color: var(--cmd-hint);
 }

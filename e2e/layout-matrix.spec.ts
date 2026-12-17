@@ -111,6 +111,19 @@ async function assertZeroHorizontalOverflow(page: Page): Promise<void> {
   expect(metrics.appScroll).toBeLessThanOrEqual(metrics.appClient);
 }
 
+/** The primary is ≥ 56px tall and Review sits beside it, both inside the bottom of the viewport. */
+async function assertDockInThumbZone(page: Page, viewportHeight: number): Promise<void> {
+  const primary = await page.locator("button.dock-primary").boundingBox();
+  const review = await page.getByRole("button", { name: /^Review/ }).boundingBox();
+  expect(primary).not.toBeNull();
+  expect(review).not.toBeNull();
+  if (!primary || !review) return;
+  expect(primary.height).toBeGreaterThanOrEqual(56);
+  expect(primary.y + primary.height).toBeLessThanOrEqual(viewportHeight);
+  expect(primary.y).toBeGreaterThan(viewportHeight / 2);
+  expect(Math.abs(review.y - primary.y)).toBeLessThanOrEqual(2);
+}
+
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 for (const entry of MATRIX_CASES) {
@@ -147,9 +160,11 @@ for (const entry of MATRIX_CASES) {
     await page.goto("./");
     await expect(page.locator(".layout")).toBeVisible();
 
-    // Prompt once so the live editor displays a real syntax-highlighted hunk in the screenshot
-    await page.locator("button.prompt").click();
+    // Prompt once (the dock's primary) so the editor shows a real multi-line highlighted diff
+    const dock = page.locator("button.dock-primary");
+    await dock.click();
     await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
+    await assertDockInThumbZone(page, entry.height);
 
     if (entry.largeText) {
       await expect(page.locator("html")).toHaveAttribute("data-text-scale", "large");

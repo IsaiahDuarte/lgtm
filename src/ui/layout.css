@@ -110,7 +110,8 @@
 @media (min-width: 64rem) {
   .layout {
     display: grid;
-    grid-template-columns: minmax(26rem, 34rem) minmax(20rem, 1fr) minmax(20rem, 1fr);
+    /* The game column leads (full TypeScript lines read cleanly); Upgrades and Squawk stay in view. */
+    grid-template-columns: minmax(0, 1.6fr) minmax(17rem, 1fr) minmax(15rem, 0.85fr);
     height: 100dvh;
     overflow: hidden;
   }

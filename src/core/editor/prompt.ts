@@ -5,7 +5,11 @@ import { CORE_TUNING } from "../content/events";
 import type { EditorHunk, QueuedReviewItem } from "../domain-types";
 import { checkMilestones } from "../economy/milestones";
 import type { DomainEvent } from "../events";
-import { effectivePromptTokenCost, effectiveStreamDurationSec } from "../formulas";
+import {
+  effectivePromptTokenCost,
+  effectiveStreamDurationSec,
+  hunkAcceptBountyDollars,
+} from "../formulas";
 import { computeSustainedHunksPerSec } from "../formulas-v1";
 import { getTicketDef } from "../progression/tickets";
 import { drawFrom } from "../rng";
@@ -13,7 +17,7 @@ import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { allocateEntityId, mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
-import { addHunkCount, addXp, hunkCount, ratio, seconds, tokens } from "../units";
+import { addDollars, addHunkCount, addXp, hunkCount, ratio, seconds, tokens } from "../units";
 import type { Seconds } from "../units";
 import { maybeAutoCommit } from "./commit";
 import { renderEditorHunk } from "./hunk-render";
@@ -129,42 +133,19 @@ export function tapThinkingBubble(state: GameState): StepResult {
   };
 }
 
-function clearHunkStall(hunk: EditorHunk): EditorHunk {
-  return {
-    id: hunk.id,
-    laneIndex: hunk.laneIndex,
-    ticketId: hunk.ticketId,
-    templateId: hunk.templateId,
-    filePath: hunk.filePath,
-    lines: hunk.lines,
-    status: hunk.status,
-    streamProgress: hunk.streamProgress,
-    bug: hunk.bug,
-    reviewedByPlayer: hunk.reviewedByPlayer,
-    createdAtSec: hunk.createdAtSec,
-    ...(hunk.reviewPenaltySec !== undefined ? { reviewPenaltySec: hunk.reviewPenaltySec } : {}),
-    ...(hunk.diffStatOverride !== undefined ? { diffStatOverride: hunk.diffStatOverride } : {}),
-  };
-}
-
 function advanceStreamingHunk(hunk: EditorHunk, dt: Seconds, duration: Seconds): EditorHunk {
   if (hunk.status !== "streaming") return hunk;
-  const stall = hunk.stallRemainingSec ?? seconds(0);
-  if (stall > 0) {
-    if (dt < stall) {
-      return { ...hunk, stallRemainingSec: seconds(stall - dt) };
-    }
-    const unstalled = clearHunkStall(hunk);
-    const leftoverDt = seconds(dt - stall);
-    const progress = ratio(unstalled.streamProgress + leftoverDt / duration);
-    return progress >= 1
-      ? { ...unstalled, streamProgress: ratio(1), status: "pending" as const }
-      : { ...unstalled, streamProgress: progress };
+  const { stallRemainingSec, ...base } = hunk;
+  const effectiveDt: number =
+    stallRemainingSec !== undefined && stallRemainingSec > 0 ? dt - stallRemainingSec : dt;
+  if (effectiveDt < 0) {
+    return { ...hunk, stallRemainingSec: seconds(-effectiveDt) };
   }
-  const progress = ratio(hunk.streamProgress + dt / duration);
+  const target = stallRemainingSec !== undefined ? base : hunk;
+  const progress = ratio(target.streamProgress + effectiveDt / duration);
   return progress >= 1
-    ? { ...hunk, streamProgress: ratio(1), status: "pending" as const }
-    : { ...hunk, streamProgress: progress };
+    ? { ...target, streamProgress: ratio(1), status: "pending" as const }
+    : { ...target, streamProgress: progress };
 }
 
 /** Advances streaming progress (and any probabilistic overthink stall) on streaming hunks during Tick. */
@@ -220,16 +201,20 @@ export function acceptHunk(state: GameState, hunkId: string): StepResult {
     return reject(state, "AcceptHunk", "invalid_stage");
   }
 
+  const bountyDollars = hunkAcceptBountyDollars(state);
   const queued = enqueueUnreviewedHunk(state, hunk);
-  const updatedHunks = queued.editor.hunks.map((item) =>
-    item.id === hunkId ? { ...item, status: "accepted" as const } : item,
-  );
   const nextStreak = queued.stats.lgtmStreak + 1;
   const acceptedState: GameState = {
     ...queued,
+    currencies: {
+      ...queued.currencies,
+      dollars: addDollars(queued.currencies.dollars, bountyDollars),
+    },
     editor: {
       ...queued.editor,
-      hunks: updatedHunks,
+      hunks: queued.editor.hunks.map((item) =>
+        item.id === hunkId ? { ...item, status: "accepted" as const } : item,
+      ),
       hunksAcceptedSinceLastCommit: addHunkCount(
         queued.editor.hunksAcceptedSinceLastCommit,
         hunkCount(1),
@@ -246,7 +231,7 @@ export function acceptHunk(state: GameState, hunkId: string): StepResult {
   };
 
   const events: DomainEvent[] = [
-    { type: "HunkAccepted", hunkId, viaLgtm: true, hadBug: hunk.bug !== null },
+    { type: "HunkAccepted", hunkId, viaLgtm: true, hadBug: hunk.bug !== null, bountyDollars },
   ];
   const afterMilestones = mergeResult(events, checkMilestones(acceptedState));
   return mergeResult(afterMilestones.events, maybeAutoCommit(afterMilestones.state));

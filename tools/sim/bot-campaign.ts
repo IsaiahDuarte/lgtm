@@ -3,7 +3,7 @@ import { BUG_TYPES } from "../../src/core/content/bugs";
 import { CORE_TUNING } from "../../src/core/content/events";
 import type { EditorHunk } from "../../src/core/domain-types";
 import { hunksNeededForNextCommit } from "../../src/core/editor/commit";
-import { hasUpgradeEffect } from "../../src/core/formulas";
+import { effectiveLinesPerHunk, hasUpgradeEffect } from "../../src/core/formulas";
 import { effectiveMaxInFlightPrs, hasSeniorPerfReview } from "../../src/core/formulas-v1";
 import { countStoryTicketsShippedInAct } from "../../src/core/progression/acts";
 import { canPrompt, canTriggerFlow, getDerivedStats } from "../../src/core/selectors/selectors";
@@ -80,7 +80,11 @@ function decidePendingHunk(
       bot.busyUntilSec = now + CORE_TUNING.review.baseSkimDurationSec;
       return { type: "SkimHunk", hunkId: hunk.id };
     }
-    const readSec = computeCampaignReviewReadSec(state, hunk.lines.length, config);
+    const readSec = computeCampaignReviewReadSec(
+      state,
+      Math.min(hunk.lines.length, effectiveLinesPerHunk(state)),
+      config,
+    );
     bot.reviewReadyAtSec[hunk.id] = now + readSec;
     bot.busyUntilSec = now + readSec;
     return { type: "StartReviewHunk", hunkId: hunk.id };
@@ -138,7 +142,11 @@ function decideQueueReview(
   if (config.queueMode === "rate_limit" && canPrompt(state)) return null;
 
   const readSec =
-    computeCampaignReviewReadSec(state, item.lines.length, config) * QUEUE_REVIEW_MULTIPLIER;
+    computeCampaignReviewReadSec(
+      state,
+      Math.min(item.lines.length, effectiveLinesPerHunk(state)),
+      config,
+    ) * QUEUE_REVIEW_MULTIPLIER;
   bot.busyUntilSec = state.clock.elapsedSec + readSec;
   if (item.bug === null || !canSpotHunkBug(state, item.bug.bugType)) {
     return { type: "ReviewQueuedHunk", itemId: item.id, lineIndex: null };

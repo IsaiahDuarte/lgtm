@@ -2,7 +2,7 @@ import type { Command } from "../../src/core/commands";
 import { CORE_TUNING } from "../../src/core/content/events";
 import type { EditorHunk } from "../../src/core/domain-types";
 import { hunksNeededForNextCommit } from "../../src/core/editor/commit";
-import { hasUpgradeEffect, sumUpgradeEffect } from "../../src/core/formulas";
+import { effectiveLinesPerHunk, hasUpgradeEffect, sumUpgradeEffect } from "../../src/core/formulas";
 import { createRngState } from "../../src/core/rng";
 import { canPrompt, canTriggerFlow, getDerivedStats } from "../../src/core/selectors/selectors";
 import type { GameState } from "../../src/core/state";
@@ -88,7 +88,11 @@ function decidePendingHunkCommand(
     bot.hunkChoice[hunk.id] = choice;
   }
   if (choice === "review") {
-    const readSec = computeReviewReadSec(state, hunk.lines.length, config);
+    const readSec = computeReviewReadSec(
+      state,
+      Math.min(hunk.lines.length, effectiveLinesPerHunk(state)),
+      config,
+    );
     bot.reviewReadyAtSec[hunk.id] = now + readSec;
     bot.busyUntilSec = now + readSec;
     return { type: "StartReviewHunk", hunkId: hunk.id };
@@ -133,7 +137,9 @@ function decideQueueReviewCommand(
   if (config.queueMode === "empty_tokens_only" && !outOfTokens) return null;
   if (config.queueMode === "rate_limit" && canPrompt(state)) return null;
 
-  const readSec = computeReviewReadSec(state, item.lines.length, config) * QUEUE_REVIEW_MULTIPLIER;
+  const readSec =
+    computeReviewReadSec(state, Math.min(item.lines.length, effectiveLinesPerHunk(state)), config) *
+    QUEUE_REVIEW_MULTIPLIER;
   bot.busyUntilSec = state.clock.elapsedSec + readSec;
   if (item.bug === null) return { type: "ReviewQueuedHunk", itemId: item.id, lineIndex: null };
   const accuracy = hasUpgradeEffect(state, "bug_sense")

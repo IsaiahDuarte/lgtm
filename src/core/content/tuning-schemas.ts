@@ -60,6 +60,8 @@ export interface CoreTuningDef {
     readonly overloadHazardMultiplier: number;
     readonly act1CompletionTickets: number;
     readonly act1PromotionXpRequired: Xp;
+    readonly hunkAcceptMinDollars: Dollars;
+    readonly hunkAcceptIncomeSeconds: number;
   };
   readonly squawk: {
     readonly calmBannerCooldownSec: Seconds;

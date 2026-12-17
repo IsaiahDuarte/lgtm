@@ -16,6 +16,7 @@ import type { GameState } from "../state";
 import { allocateEntityId } from "../step-result";
 import { ratio } from "../units";
 
+const MIN_READABLE_DIFF_LINES = 8;
 const SLOT_PATTERN = /\{\{(entity|entityType|entityPlural|field|route|component|fnName)\}\}/g;
 
 const SLOT_KEYS: Readonly<Record<keyof TicketDomainSlots, true>> = {
@@ -202,7 +203,7 @@ export function renderEditorHunk(
   const window = sliceWindow(
     withRng.rng,
     fullLines,
-    effectiveLinesPerHunk(withRng),
+    Math.max(MIN_READABLE_DIFF_LINES, effectiveLinesPerHunk(withRng)),
     rolled.variant?.lineIndex ?? null,
   );
   const afterWindow: GameState = { ...withRng, rng: window.rngState };

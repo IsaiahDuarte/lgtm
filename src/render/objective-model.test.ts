@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { EditorHunk, HunkStatus, PullRequest } from "../core/domain-types";
+import type { EditorHunk, HunkStatus } from "../core/domain-types";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import { getStoryTicketsForAct } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
-import { hunkCount, ratio, seconds, tokens, xp } from "../core/units";
+import { hunkCount, ratio, seconds, xp } from "../core/units";
 import {
   availableBossId,
-  buildObjective,
+  canPromoteToAct2,
+  compactDollars,
+  hunkAcceptBounty,
   isTicketFullyPrompted,
   shipCue,
-  stepIndex,
+  statusCue,
 } from "./objective-model";
 
 function hunk(status: HunkStatus): EditorHunk {
@@ -30,121 +32,37 @@ function hunk(status: HunkStatus): EditorHunk {
   };
 }
 
-function pr(patch: Partial<PullRequest>): PullRequest {
-  return {
-    id: "pr-8",
-    ticketId: "t-x",
-    commitHashes: [],
-    stage: "merge",
-    stageRemainingSec: seconds(0),
-    stageDurationSec: seconds(1),
-    status: "active",
-    ciChecksPassed: 0,
-    ciChecksTotal: 0,
-    bugs: [],
-    reviewer: "priya",
-    bounce: null,
-    ...patch,
-  };
-}
-
 function withHunks(state: GameState, hunks: readonly EditorHunk[]): GameState {
   return { ...state, editor: { ...state.editor, hunks } };
 }
 
-describe("buildObjective", () => {
+describe("statusCue", () => {
   const base = createInitialState(1);
 
-  it("asks for a prompt at second 0", () => {
-    const objective = buildObjective(base);
-    expect(objective.step).toBe("prompt");
-    expect(objective.focus).toBe("prompt");
-    expect(objective.cue).toMatch(/Tap Prompt/);
-    expect(objective.action).toBeNull();
-  });
-
-  it("explains LGTM vs Review on the first hunks, then shortens the cue", () => {
-    const first = buildObjective(withHunks(base, [hunk("pending")]));
-    expect(first.step).toBe("check");
-    expect(first.cue).toMatch(/LGTM accepts it fast/);
+  it("teaches the loop at second 0, then explains LGTM vs Review on the first hunks", () => {
+    expect(statusCue(base)).toMatch(/^Tap Prompt Code/);
+    expect(statusCue(withHunks(base, [hunk("pending")]))).toBe(
+      "LGTM ships fast (+$1) · Review hunts bugs (+XP)",
+    );
     const seasoned = withHunks({ ...base, stats: { ...base.stats, hunksAccepted: 5 } }, [
       hunk("pending"),
     ]);
-    expect(buildObjective(seasoned).cue).toBe("LGTM to accept, or Review to hunt for bugs.");
+    expect(statusCue(seasoned)).toBeNull();
+    expect(statusCue({ ...base, clock: { ...base.clock, act: 3 } })).toBeNull();
   });
 
   it("guides a review in progress", () => {
-    expect(buildObjective(withHunks(base, [hunk("reviewing")])).focus).toBe("reviewing");
+    expect(statusCue(withHunks(base, [hunk("reviewing")]))).toMatch(/buggy line/);
   });
 
-  it("offers Commit once accepted work is ready", () => {
-    const state = {
+  it("nudges the very first commit, then stays quiet", () => {
+    const accepted = {
       ...base,
+      stats: { ...base.stats, hunksAccepted: 1 },
       editor: { ...base.editor, hunksAcceptedSinceLastCommit: hunkCount(1) },
     };
-    const objective = buildObjective(state);
-    expect(objective.step).toBe("commit");
-    expect(objective.action?.command).toEqual({ type: "CommitHunks" });
-  });
-
-  it("offers Open PR when the ticket is fully committed", () => {
-    const required = base.sprint.hunksRequiredForTicket;
-    const state = { ...base, sprint: { ...base.sprint, hunksCommittedInTicket: required } };
-    const objective = buildObjective(state);
-    expect(objective.focus).toBe("open-pr");
-    expect(objective.action?.command).toEqual({ type: "OpenPullRequest" });
-    expect(objective.cue).toMatch(/ticket #1/);
-  });
-
-  it("surfaces a PR waiting for a manual tap when no hunk needs judging", () => {
-    const state = {
-      ...base,
-      pipeline: { ...base.pipeline, pullRequests: [pr({ status: "waiting_manual" })] },
-    };
-    const objective = buildObjective(state);
-    expect(objective.action?.label).toBe("Merge PR #8");
-    expect(objective.action?.command).toEqual({ type: "ManualAdvancePr", prId: "pr-8" });
-  });
-
-  it("surfaces a bounced PR with a Fix action", () => {
-    const bounce = { bugType: "off_by_one" as const, caughtBy: "ci" as const, isFlaky: false };
-    const state = {
-      ...base,
-      pipeline: { ...base.pipeline, pullRequests: [pr({ status: "bounced", bounce })] },
-    };
-    expect(buildObjective(state).action?.command).toEqual({ type: "FixBouncedPr", prId: "pr-8" });
-  });
-
-  it("lets the active hunk win over a waiting PR", () => {
-    const state = withHunks(
-      { ...base, pipeline: { ...base.pipeline, pullRequests: [pr({ status: "waiting_manual" })] } },
-      [hunk("pending")],
-    );
-    expect(buildObjective(state).step).toBe("check");
-  });
-
-  it("reports streaming and rate limits without an action", () => {
-    expect(buildObjective(withHunks(base, [hunk("streaming")])).focus).toBe("streaming");
-    const limited = { ...base, currencies: { ...base.currencies, tokens: tokens(0) } };
-    expect(buildObjective(limited).focus).toBe("limited");
-  });
-
-  it("says a PR is shipping when the ticket is fully written", () => {
-    const state = {
-      ...base,
-      sprint: { ...base.sprint, activeTicketId: null },
-      pipeline: { ...base.pipeline, pullRequests: [pr({})] },
-    };
-    const shippingLast = buildObjective(state);
-    expect(shippingLast.focus).toBe("shipping");
-    expect(shippingLast.cue).toBe("PR #8 is shipping on its own.");
-    const streamingWhileShipping = withHunks(
-      { ...base, pipeline: { ...base.pipeline, pullRequests: [pr({})] } },
-      [hunk("streaming")],
-    );
-    expect(buildObjective(streamingWhileShipping).focus).toBe("streaming");
-    const done = { ...base, sprint: { ...base.sprint, activeTicketId: null } };
-    expect(buildObjective(done).focus).toBe("done");
+    expect(statusCue(accepted)).toMatch(/open a PR/);
+    expect(statusCue({ ...accepted, stats: { ...accepted.stats, ticketsShipped: 1 } })).toBeNull();
   });
 });
 
@@ -157,9 +75,10 @@ describe("helpers", () => {
     );
   });
 
-  it("orders the steps", () => {
-    expect(stepIndex("prompt")).toBe(0);
-    expect(stepIndex("ship")).toBe(3);
+  it("prices the LGTM click bounty from live income, never below the minimum", () => {
+    const base = createInitialState(1);
+    expect(hunkAcceptBounty(base)).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+    expect(compactDollars(1234)).toBe("$1.2K");
   });
 });
 
@@ -173,21 +92,18 @@ describe("shipCue", () => {
   });
 });
 
-describe("Acts 2-3 guide actions", () => {
+describe("Acts 2-3 offers", () => {
   const base = createInitialState(1);
 
-  it("offers promotion only once Act 1 is shipped and the XP is in", () => {
-    expect(buildObjective(base).focus).not.toBe("promote");
+  it("allows promotion only once Act 1 is shipped and the XP is in", () => {
+    expect(canPromoteToAct2(base)).toBe(false);
     const story = getStoryTicketsForAct(1).map((ticket) => ticket.id);
     const ready: GameState = {
       ...base,
       currencies: { ...base.currencies, xp: xp(CORE_TUNING.economy.act1PromotionXpRequired) },
       sprint: { ...base.sprint, shippedTicketIds: story },
     };
-    const objective = buildObjective(ready);
-    expect(objective.focus).toBe("promote");
-    expect(objective.action?.label).toBe("Get promoted to Act 2");
-    expect(objective.action?.command).toEqual({ type: "AdvanceToAct2" });
+    expect(canPromoteToAct2(ready)).toBe(true);
   });
 
   it("offers a boss once its trigger ticket is reached, never while busy", () => {
@@ -196,11 +112,7 @@ describe("Acts 2-3 guide actions", () => {
       ...base,
       sprint: { ...base.sprint, activeTicketId: "t-20-q4-demo-polish" },
     };
-    const bossId = availableBossId(reached);
-    expect(bossId).toBe("act1_quarter_end_demo");
-    const objective = buildObjective(reached);
-    expect(objective.focus).toBe("boss");
-    expect(objective.action?.command).toEqual({ type: "StartBoss", bossId });
+    expect(availableBossId(reached)).toBe("act1_quarter_end_demo");
     expect(availableBossId({ ...reached, bossRetryCooldownSec: seconds(5) })).toBeNull();
   });
 });

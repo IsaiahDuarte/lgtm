@@ -3,7 +3,7 @@ import type { DomainEvent } from "../src/core/events";
 import { getAct1StoryTickets } from "../src/core/progression/tickets";
 import { createInitialState } from "../src/core/state";
 import type { GameState } from "../src/core/state";
-import { arr, seconds, users, xp } from "../src/core/units";
+import { arr, dollars, seconds, users, xp } from "../src/core/units";
 import { createPlaytestLog } from "../src/platform/playtest-log";
 import { comparePlaytestToSuite, parsePlaytestLog } from "./compare-playtest";
 import { runCampaignSuite, runSingleCampaignSimulation } from "./sim/campaign-runner";
@@ -79,6 +79,7 @@ function buildRealPlaytestExportJson(yoloTicketTimes: readonly number[]): string
       hunkId: `h-lgtm-${String(i)}`,
       viaLgtm: true,
       hadBug: false,
+      bountyDollars: dollars(1),
     });
   }
   for (let i = 0; i < 3; i += 1) {
@@ -154,10 +155,10 @@ describe("Act 1 human-speed balance simulator", () => {
       const yolo101 = suite.yolo.runs[0];
       expect(careful101).toBeDefined();
       expect(yolo101).toBeDefined();
-      expect(Math.round(careful101?.completionTimeSec ?? 0)).toBe(1715);
-      expect(Math.round(yolo101?.completionTimeSec ?? 0)).toBe(1710);
-      expect(careful101?.incidentCount).toBe(2);
-      expect(yolo101?.incidentCount).toBe(6);
+      expect(Math.round(careful101?.completionTimeSec ?? 0)).toBe(1711);
+      expect(Math.round(yolo101?.completionTimeSec ?? 0)).toBe(1614);
+      expect(careful101?.incidentCount).toBe(1);
+      expect(yolo101?.incidentCount).toBe(5);
       expect(careful101?.firstIncidentSec).toBeCloseTo(723.0, 1);
       expect(yolo101?.firstIncidentSec).toBeCloseTo(723.0, 1);
       expect(suite.yoloToCarefulIncidentRatio).toBeGreaterThanOrEqual(2.0);

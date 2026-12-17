@@ -1,4 +1,4 @@
-/* Editor code lines: syntax colours, 44px review lines, swipe hairline, streaming caret, Eagle Eye. */
+/* Editor code lines: syntax colours, 44px review lines, the roomy active diff card, Eagle Eye. */
 /* syntax */
 .src .k {
   color: var(--syn-keyword);
@@ -38,30 +38,6 @@
   box-shadow: inset 0 1px 0 var(--border-subtle);
 }
 
-.hunk-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--page-gutter) var(--space-2-5);
-}
-.hunk-actions .hint {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hunk-actions .hint .icon {
-  color: var(--fg-subtle);
-}
-.hunk-actions .btn-primary {
-  min-width: 5.5rem;
-}
 .done-note {
   display: inline-flex;
   align-items: center;
@@ -71,23 +47,6 @@
 }
 .done-note .icon {
   color: var(--ok);
-}
-
-/* Swipe progress: a hairline that fills under the hunk header (no edge rail). --swipe is 0..1. */
-.swipe-progress {
-  position: relative;
-  height: 2px;
-  margin: 0 var(--page-gutter);
-  background: var(--border-subtle);
-  border-radius: 1px;
-  overflow: hidden;
-}
-.swipe-progress::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(var(--swipe, 0) * 100%);
-  background: var(--accent);
 }
 
 /* Streaming hunk */
@@ -121,48 +80,18 @@
   font-size: var(--fs-xs);
 }
 
-/* Active hunk gestures: vertical scroll stays native, horizontal drags belong to swipe-to-LGTM. */
-.hunk.is-active article {
-  touch-action: pan-y;
+/* The active diff card: generous type and line height so the TypeScript reads like a real review. */
+.hunk.is-active .hunk-head {
+  height: 2.5rem;
+  font-size: var(--fs-sm);
 }
-.hunk.is-active[data-state="pending"] article {
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
+.hunk.is-active .code {
+  padding-block: var(--space-1) var(--space-3);
+  font-size: var(--fs-code-active);
+  line-height: var(--hunk-line-h-active);
 }
-.hunk.is-active[data-state="pending"] .code-scroll {
-  touch-action: pan-y;
-}
-/* Released short of the commit distance: the hairline springs back. */
-.swipe-progress::after {
-  transition: width var(--dur-base) var(--ease-out);
-}
-.hunk.is-dragging .swipe-progress::after {
-  transition: none;
-}
-
-/* Hold to skim: a muted fill under the swipe hairline. Reduced motion: shown full and static. */
-.swipe-progress::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--fg-subtle);
-  transform: scaleX(0);
-  transform-origin: left center;
-  opacity: 0;
-}
-.hunk.is-holding .swipe-progress::before {
-  transform: scaleX(1);
-  opacity: 0.6;
-  animation: hold-fill var(--hold-duration, 850ms) linear both;
-}
-@keyframes hold-fill {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
+.hunk.is-active[data-state="pending"] .ln {
+  min-height: var(--hunk-line-h-active);
 }
 
 /* Accept "settle": the new summary row grows down from the old hunk height, no flash. */
@@ -197,4 +126,21 @@
   min-height: var(--hunk-row-h);
   padding: 0 var(--page-gutter);
   border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Long lines wrap inside the active card instead of hiding behind a fade (phones especially). */
+.hunk.is-active .code-scroll {
+  overflow-x: visible;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.hunk.is-active .code {
+  min-width: 0;
+}
+.hunk.is-active .ln {
+  grid-template-columns: var(--editor-gutter-w) 1.25rem minmax(0, 1fr);
+  align-items: baseline;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-right: var(--page-gutter);
 }

@@ -5,7 +5,8 @@ import type { Page } from "@playwright/test";
 
 /**
  * Onboarding screenshots: second 0, the first active hunk and a mid-run frame (ticket #2 in flight)
- * at phone and desktop sizes in both themes. Every frame also asserts the Next-step guide is present.
+ * at phone and desktop sizes in both themes, driven ONLY through the single-spot Clicker Dock: the
+ * same bottom button prompts, LGTMs, commits + opens the PR and merges. No swipe UI anywhere.
  */
 const SCREENSHOT_DIR = resolve(import.meta.dirname, "screenshots");
 
@@ -31,35 +32,32 @@ async function seedPrefs(page: Page, theme: (typeof THEMES)[number]): Promise<vo
   }, theme);
 }
 
+/** Presses the dock's primary whenever it is actionable (never hunting around the screen). */
+async function pressDockUntil(page: Page, done: () => Promise<boolean>, budgetMs: number) {
+  const dock = page.locator("button.dock-primary");
+  const deadline = Date.now() + budgetMs;
+  while (Date.now() < deadline && !(await done())) {
+    if ((await dock.getAttribute("aria-disabled")) !== "true") await dock.click();
+    await page.waitForTimeout(200);
+  }
+  expect(await done()).toBe(true);
+}
+
 async function shipFirstTicket(page: Page): Promise<void> {
   const previewTag = page.locator(".preview-tag");
-  const guideCta = page.locator("button.guide-cta:not([hidden])");
-  const prAction = page.locator(
-    "section.pipeline button.pr.action:not([hidden]), section.pipeline button.pr.bounced:not([hidden])",
+  await pressDockUntil(
+    page,
+    async () => (await previewTag.textContent())?.trim() !== "v0.0",
+    35_000,
   );
-  const deadline = Date.now() + 35_000;
-  while (Date.now() < deadline && (await previewTag.textContent())?.trim() === "v0.0") {
-    if (await guideCta.isVisible()) await guideCta.click();
-    else if (await prAction.first().isVisible()) await prAction.first().click();
-    await page.waitForTimeout(250);
-  }
-  await expect(previewTag).not.toHaveText("v0.0");
 }
 
 /** Plays ticket #2 until its PR is in the pipeline, then prompts so a fresh hunk is on screen. */
 async function playIntoMidRun(page: Page): Promise<void> {
-  const lgtm = page.getByRole("button", { name: /^LGTM/ });
-  const guideCta = page.locator("button.guide-cta:not([hidden])");
   const prCards = page.locator("section.pipeline button.pr:not([hidden]):not(.shipped)");
-  const deadline = Date.now() + 25_000;
-  while (Date.now() < deadline && (await prCards.count()) === 0) {
-    if (await lgtm.isVisible()) await lgtm.click();
-    else if (await guideCta.isVisible()) await guideCta.click();
-    else await page.locator("button.prompt").click();
-    await page.waitForTimeout(200);
-  }
-  await page.locator("button.prompt").click();
-  await expect(lgtm).toBeVisible({ timeout: 10_000 });
+  await pressDockUntil(page, async () => (await prCards.count()) > 0, 25_000);
+  const lgtm = page.getByRole("button", { name: /^LGTM/ });
+  await pressDockUntil(page, () => lgtm.isVisible(), 15_000);
 }
 
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -78,19 +76,31 @@ for (const viewport of VIEWPORTS) {
         });
 
       await page.goto("./");
-      const guide = page.getByRole("group", { name: "Next step" });
-      await expect(guide).toContainText("Tap Prompt");
+      const dock = page.locator("button.dock-primary");
+      const status = page.locator(".status-line");
+      await expect(dock).toHaveAccessibleName(/^Prompt Code/);
+      await expect(status).toContainText("Tap Prompt Code");
       await expect(page.locator(".editor-empty")).toBeVisible();
       await expect(page.locator("section.pipeline .stages")).toBeHidden();
       await shot("0-second-zero");
 
-      await page.locator("button.prompt").click();
-      await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
-      await expect(guide).toContainText("LGTM accepts it fast");
+      await dock.click();
+      const lgtm = page.getByRole("button", { name: /^LGTM/ });
+      await expect(lgtm).toBeVisible({ timeout: 10_000 });
+      await expect(dock).toHaveAccessibleName(/^LGTM\. \+\$\d/);
+      await expect(page.getByRole("button", { name: /^Review/ })).toBeVisible();
+      await expect(status).toContainText("LGTM ships fast");
+      expect(await page.locator(".hunk.is-active .ln").count()).toBeGreaterThanOrEqual(5);
+      await expect(page.locator(".swipe-progress, .ghost-hand, .hunk-actions, .guide")).toHaveCount(
+        0,
+      );
       await shot("1-active-hunk");
 
-      await page.getByRole("button", { name: /^LGTM/ }).click();
-      await expect(guide.getByRole("button", { name: /^Commit/ })).toBeVisible();
+      await lgtm.click();
+      await expect(page.locator(".dock-pop.is-cash")).toHaveText(/^\+\$\d/);
+      await expect(dock).toHaveAccessibleName(/^Commit & Open PR/);
+      await dock.click();
+      await expect(page.locator("section.pipeline button.pr").first()).toBeVisible();
       await shipFirstTicket(page);
       await playIntoMidRun(page);
       await expect(page.locator("section.pipeline .stages")).toBeVisible();

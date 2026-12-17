@@ -1,10 +1,9 @@
 /**
- * Editor view (`section.editor`): ticket bar + Next-step guide + the virtualized hunk buffer (with a calm
- * empty state). Rows are pooled by key and
+ * Editor view (`section.editor`): ticket progress header + 1-line status strip + the virtualized hunk
+ * buffer (with a calm empty state). The dock below owns every core-loop click. Rows are pooled by key and
  * rebuilt only when their signature changes, so an idle update performs zero DOM mutations.
  */
 import { assertNever } from "../core/assert";
-import type { EditorHunk } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { el, icon, writeClass, writeHidden, writeStyle } from "./dom";
@@ -12,29 +11,22 @@ import type { AgentStripView } from "./editor-agents";
 import { createAgentStrip } from "./editor-agents";
 import type { ActiveHunkActions } from "./editor-active-hunk";
 import { buildActiveHunkRow } from "./editor-active-hunk";
-import {
-  DEFAULT_ROOT_FONT_PX,
-  DEFAULT_SWIPE_COMMIT_PX,
-  parseCssLengthPx,
-} from "./editor-gesture-math";
-import { attachEditorShortcuts } from "./editor-keyboard";
 import type { KeyedList, RowView } from "./editor-list";
 import { createKeyedList } from "./editor-list";
 import type { EditorNote, EditorRow } from "./editor-model";
-import { GHOST_SWIPE_TIP_ID, buildEditorRows } from "./editor-model";
+import { buildEditorRows } from "./editor-model";
 import { buildCommitRow, buildNoteRow, buildQueuedRow, buildSummaryRow } from "./editor-rows";
+import type { StatusStripView } from "./editor-status";
+import { createStatusStrip } from "./editor-status";
 import { buildStreamingRow } from "./editor-streaming";
-import type { GuideView } from "./editor-guide";
-import { createGuide } from "./editor-guide";
 import type { TabStripView } from "./editor-tabstrip";
 import { createTabStrip } from "./editor-tabstrip";
-import { findActiveHunk } from "./hunk-meta";
-import { buildObjective, shipCue } from "./objective-model";
+import { shipCue } from "./objective-model";
 import type { RenderContext, RenderView } from "./view";
 
 /** How long the Eagle Eye / clean-review note stays inline. */
 const NOTE_VISIBLE_MS = 2500;
-/** How long the guide celebrates a ship (users gained, income now) before the next cue. */
+/** How long the status strip celebrates a ship (users gained, income now) before the next cue. */
 const SHIP_NOTE_MS = 5000;
 
 function buildEmptyState(): HTMLDivElement {
@@ -45,17 +37,9 @@ function buildEmptyState(): HTMLDivElement {
   empty.append(
     glyph,
     el("p", "empty-title", "No code yet"),
-    el("p", "empty-sub", "Prompt below and the AI writes it here."),
+    el("p", "empty-sub", "Tap Prompt Code below and the AI writes it here."),
   );
   return empty;
-}
-
-function readCommitDistancePx(): number {
-  const styles = getComputedStyle(document.documentElement);
-  const rootFontPx = Number.parseFloat(styles.fontSize);
-  const fontPx = Number.isFinite(rootFontPx) && rootFontPx > 0 ? rootFontPx : DEFAULT_ROOT_FONT_PX;
-  const token = styles.getPropertyValue("--swipe-commit-distance");
-  return parseCssLengthPx(token, fontPx, DEFAULT_SWIPE_COMMIT_PX);
 }
 
 function noteFromEvent(event: DomainEvent): EditorNote | null {
@@ -73,38 +57,31 @@ class EditorController {
   readonly element = el("section", "editor");
   private readonly host = el("ol", "hunks");
   private readonly tabStrip: TabStripView;
-  private readonly guide: GuideView;
+  private readonly status: StatusStripView;
   private readonly agents: AgentStripView;
   private readonly empty = buildEmptyState();
   private readonly list: KeyedList;
   private readonly actions: ActiveHunkActions;
-  private readonly detachShortcuts: () => void;
   private lastState: GameState | null = null;
-  private activeHunk: EditorHunk | undefined;
   private activeKey: string | null = null;
   private note: EditorNote | null = null;
   private noteTimer: ReturnType<typeof setTimeout> | undefined;
   private shipNote: string | null = null;
   private shipTimer: ReturnType<typeof setTimeout> | undefined;
-  private isGhostTipVisible = false;
-  private isGhostTipDismissed = false;
 
   constructor(private readonly ctx: RenderContext) {
     this.element.setAttribute("aria-label", "Editor");
     this.host.setAttribute("aria-label", "Hunks");
     this.tabStrip = createTabStrip(ctx.dispatch);
-    this.guide = createGuide(ctx.dispatch);
     this.agents = createAgentStrip(ctx.dispatch);
-    this.guide.element.append(this.agents.element);
-    this.element.append(this.tabStrip.element, this.guide.element, this.host, this.empty);
-    this.actions = this.createActions(readCommitDistancePx());
+    this.status = createStatusStrip(this.agents.element);
+    this.element.append(this.tabStrip.element, this.status.element, this.host, this.empty);
+    this.actions = {
+      tapLine: (hunkId, lineIndex) => {
+        ctx.dispatch({ type: "ReviewTapLine", hunkId, lineIndex });
+      },
+    };
     this.list = createKeyedList(this.host, (row) => this.buildRow(row));
-    this.detachShortcuts = attachEditorShortcuts({
-      activeHunk: () => this.activeHunk,
-      accept: this.actions.accept,
-      startReview: this.actions.startReview,
-      markClean: this.actions.markClean,
-    });
   }
 
   update(state: GameState, events: readonly DomainEvent[]): void {
@@ -125,48 +102,15 @@ class EditorController {
   destroy(): void {
     clearTimeout(this.noteTimer);
     clearTimeout(this.shipTimer);
-    this.detachShortcuts();
     this.list.clear();
     this.element.remove();
   }
 
-  private createActions(commitDistancePx: number): ActiveHunkActions {
-    const { dispatch } = this.ctx;
-    return {
-      commitDistancePx,
-      // Read the tip flag before dispatching: the shell may re-render synchronously and clear it.
-      accept: (hunkId) => {
-        const wasTipVisible = this.isGhostTipVisible;
-        dispatch({ type: "AcceptHunk", hunkId });
-        if (wasTipVisible) this.dismissGhostTip();
-      },
-      startReview: (hunkId) => {
-        const wasTipVisible = this.isGhostTipVisible;
-        dispatch({ type: "StartReviewHunk", hunkId });
-        if (wasTipVisible) this.dismissGhostTip();
-      },
-      skim: (hunkId) => {
-        dispatch({ type: "SkimHunk", hunkId });
-      },
-      tapLine: (hunkId, lineIndex) => {
-        dispatch({ type: "ReviewTapLine", hunkId, lineIndex });
-      },
-      markClean: (hunkId) => {
-        dispatch({ type: "ReviewMarkClean", hunkId });
-      },
-    };
-  }
-
   private render(state: GameState): void {
-    const rows = buildEditorRows(state, {
-      note: this.note,
-      ghostTipDismissed: this.isGhostTipDismissed,
-    });
-    this.activeHunk = findActiveHunk(state.editor.hunks);
-    this.isGhostTipVisible = rows.some((row) => row.kind === "active" && row.showsGhostTip);
+    const rows = buildEditorRows(state, { note: this.note });
     this.tabStrip.update(state);
-    this.guide.update(state, buildObjective(state), this.shipNote);
     this.agents.update(state);
+    this.status.update(state, this.shipNote);
     writeHidden(this.empty, rows.length > 0);
     if (this.list.sync(rows)) this.revealActive(rows);
   }
@@ -191,13 +135,6 @@ class EditorController {
       this.shipNote = null;
       this.rerender();
     }, SHIP_NOTE_MS);
-  }
-
-  private dismissGhostTip(): void {
-    if (this.isGhostTipDismissed) return;
-    this.isGhostTipDismissed = true;
-    this.ctx.dispatch({ type: "DismissTip", tipId: GHOST_SWIPE_TIP_ID });
-    this.rerender();
   }
 
   private revealActive(rows: readonly EditorRow[]): void {
@@ -246,7 +183,7 @@ class EditorController {
   }
 }
 
-/** Creates the editor view: tab strip, pooled hunk buffer, gestures, shortcuts and review feedback. */
+/** Creates the editor view: ticket header, status strip, pooled hunk buffer and review feedback. */
 export function createEditorView(ctx: RenderContext): RenderView {
   const controller = new EditorController(ctx);
   return {

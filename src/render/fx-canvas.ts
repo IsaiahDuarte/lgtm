@@ -36,10 +36,14 @@ const PALETTE_TOKENS = [
   "--fg-strong",
 ] as const;
 
-/** Optional hook for triggering the one-shot incident shake on the `.app` container. */
+/** Optional hooks: the `.app` container for the incident shake, the dock button for click sparks. */
 export interface FxCanvasOptions {
   readonly shakeTarget?: () => HTMLElement | null;
+  readonly sparkAnchor?: () => Element | null;
 }
+
+/** Palette index of `--ok` (the green "+$" spark). */
+const SPARK_COLOR = 1;
 
 function readPalette(): readonly string[] {
   const styles = getComputedStyle(document.documentElement);
@@ -126,10 +130,12 @@ class FxCanvasController {
       this.triggerIncidentShake();
       return;
     }
+    if (event.type === "HunkAccepted" && event.bountyDollars > 0) {
+      this.sparkAtAnchor();
+      return;
+    }
     if (event.type !== "TicketShipped" && event.type !== "CommitLanded") return;
-    this.syncSize();
-    if (this.cssWidth <= 0 || this.cssHeight <= 0) return;
-    this.palette = readPalette();
+    if (!this.prepare()) return;
     if (event.type === "TicketShipped") {
       spawnConfettiBurst(
         this.pool,
@@ -148,6 +154,28 @@ class FxCanvasController {
         0,
       );
     }
+    this.startLoop();
+  }
+
+  /** Syncs size + palette; false when the canvas has no area to draw into. */
+  private prepare(): boolean {
+    this.syncSize();
+    if (this.cssWidth <= 0 || this.cssHeight <= 0) return false;
+    this.palette = readPalette();
+    return true;
+  }
+
+  /** A small ring + sparks from the Clicker Dock's primary button on every paid click. */
+  private sparkAtAnchor(): void {
+    const rect = this.options.sparkAnchor?.()?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || !this.prepare()) return;
+    spawnCommitPulse(
+      this.pool,
+      this.spawn,
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+      SPARK_COLOR,
+    );
     this.startLoop();
   }
 

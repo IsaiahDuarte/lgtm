@@ -10,8 +10,6 @@ import { findActiveHunk, hunkHash, isUpgradeOwned, visibleLineCount } from "./hu
 export const MAX_LIVE_LIST_ITEMS = 40;
 /** Most recent commits interleaved into the buffer. */
 export const MAX_COMMIT_ROWS = 3;
-/** Tutorial tip id for the first-hunk ghost swipe. */
-export const GHOST_SWIPE_TIP_ID = "ghost_swipe";
 
 /** Transient inline feedback after a review outcome (Eagle Eye catch or clean review). */
 export type EditorNote =
@@ -37,7 +35,6 @@ export type EditorRow =
       readonly kind: "active";
       readonly hunk: EditorHunk;
       readonly hasBugSense: boolean;
-      readonly showsGhostTip: boolean;
     })
   | (RowBase & { readonly kind: "streaming"; readonly hunk: EditorHunk })
   | (RowBase & { readonly kind: "queued"; readonly hunk: EditorHunk })
@@ -46,7 +43,6 @@ export type EditorRow =
 /** Render-local inputs that are not part of GameState. */
 export interface EditorRowOptions {
   readonly note: EditorNote | null;
-  readonly ghostTipDismissed: boolean;
 }
 
 interface TimedRow {
@@ -89,34 +85,19 @@ function pastRows(state: GameState): EditorRow[] {
   return [...summaries, ...commits].sort((a, b) => a.timeSec - b.timeSec).map((timed) => timed.row);
 }
 
-function showsGhostTip(state: GameState, hunk: EditorHunk, options: EditorRowOptions): boolean {
-  if (hunk.status !== "pending" || options.ghostTipDismissed) return false;
-  const { tutorial } = state;
-  return !tutorial.ghostSwipeShown && !tutorial.dismissedTips.includes(GHOST_SWIPE_TIP_ID);
-}
-
-function activeRow(state: GameState, hunk: EditorHunk, options: EditorRowOptions): EditorRow {
+function activeRow(state: GameState, hunk: EditorHunk): EditorRow {
   const hasBugSense = isUpgradeOwned(state.upgrades.skills, "bug_sense");
-  const ghost = showsGhostTip(state, hunk, options);
   const key = `a:${hunk.id}`;
-  const flags = `${hunk.status}|${String(hasBugSense)}|${String(ghost)}|${String(hunk.lines.length)}`;
-  return {
-    kind: "active",
-    key,
-    signature: `${key}|${flags}`,
-    hunk,
-    hasBugSense,
-    showsGhostTip: ghost,
-  };
+  const flags = `${hunk.status}|${String(hasBugSense)}|${String(hunk.lines.length)}`;
+  return { kind: "active", key, signature: `${key}|${flags}`, hunk, hasBugSense };
 }
 
 function pendingRow(
   state: GameState,
   hunk: EditorHunk,
-  options: EditorRowOptions,
   active: EditorHunk | undefined,
 ): EditorRow | null {
-  if (hunk === active) return activeRow(state, hunk, options);
+  if (hunk === active) return activeRow(state, hunk);
   if (hunk.status === "streaming")
     return { kind: "streaming", key: `s:${hunk.id}`, signature: `s:${hunk.id}`, hunk };
   if (hunk.status === "pending")
@@ -124,11 +105,11 @@ function pendingRow(
   return null;
 }
 
-function presentRows(state: GameState, options: EditorRowOptions): EditorRow[] {
+function presentRows(state: GameState): EditorRow[] {
   const rows: EditorRow[] = [];
   const active = findActiveHunk(state.editor.hunks);
   for (const hunk of state.editor.hunks) {
-    const row = pendingRow(state, hunk, options, active);
+    const row = pendingRow(state, hunk, active);
     if (row) rows.push(row);
   }
   return rows;
@@ -184,7 +165,7 @@ function trimToBudget(rows: EditorRow[]): EditorRow[] {
 
 /** Ordered rows: settled hunks + commits (by time), the active hunk, then streaming/queued. */
 export function buildEditorRows(state: GameState, options: EditorRowOptions): readonly EditorRow[] {
-  const rows = insertNote(state, pastRows(state), presentRows(state, options), options.note);
+  const rows = insertNote(state, pastRows(state), presentRows(state), options.note);
   return trimToBudget(rows);
 }
 

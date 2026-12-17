@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CORE_TUNING } from "../content/events";
 import type { EditorHunk, PullRequest, QueuedReviewItem } from "../domain-types";
 import { createInitialState } from "../state";
 import { step } from "../step";
@@ -55,6 +56,11 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
 
     const caught = step(wrong.state, { type: "ReviewTapLine", hunkId: "hunk-test", lineIndex: 1 });
     expect(caught.events.some((e) => e.type === "BugCaught" && e.source === "review")).toBe(true);
+    const min = CORE_TUNING.economy.hunkAcceptMinDollars;
+    expect(caught.events.some((e) => e.type === "HunkAccepted" && e.bountyDollars === min)).toBe(
+      true,
+    );
+    expect(caught.state.currencies.dollars).toBe(min + 12);
     expect(caught.state.editor.hunks[0]?.status).toBe("fixed");
     expect(caught.state.editor.hunks[0]?.bug).toBeNull();
     expect(caught.state.editor.hunks[0]?.lines[1]?.text).toBe("  return record?.status ?? null;");
@@ -64,25 +70,19 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
 
   it("handles ReviewMarkClean for both clean and missed-bug hunks", () => {
     const base = createInitialState(11);
-    const cleanState = {
+    const rev = (bug: boolean) => ({
       ...base,
       editor: {
         ...base.editor,
-        hunks: [{ ...makePendingHunk(false), status: "reviewing" as const }],
+        hunks: [{ ...makePendingHunk(bug), status: "reviewing" as const }],
       },
-    };
-    const cleanRes = step(cleanState, { type: "ReviewMarkClean", hunkId: "hunk-test" });
+    });
+    const cleanRes = step(rev(false), { type: "ReviewMarkClean", hunkId: "hunk-test" });
     expect(cleanRes.events.some((e) => e.type === "ReviewCompletedClean")).toBe(true);
     expect(cleanRes.state.currencies.xp).toBeGreaterThan(0);
+    expect(cleanRes.state.currencies.dollars).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
 
-    const missedState = {
-      ...base,
-      editor: {
-        ...base.editor,
-        hunks: [{ ...makePendingHunk(true), status: "reviewing" as const }],
-      },
-    };
-    const missedRes = step(missedState, { type: "ReviewMarkClean", hunkId: "hunk-test" });
+    const missedRes = step(rev(true), { type: "ReviewMarkClean", hunkId: "hunk-test" });
     expect(missedRes.events.some((e) => e.type === "ReviewCompletedClean")).toBe(false);
     expect(missedRes.events.some((e) => e.type === "HunkAccepted" && e.hadBug)).toBe(true);
     expect(missedRes.state.editor.hunks[0]?.bug).not.toBeNull();
@@ -93,6 +93,7 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
     const cleanState = { ...base, editor: { ...base.editor, hunks: [makePendingHunk(false)] } };
     const cleanSkim = step(cleanState, { type: "SkimHunk", hunkId: "hunk-test" });
     expect(cleanSkim.events.some((e) => e.type === "ReviewCompletedClean")).toBe(true);
+    expect(cleanSkim.state.currencies.dollars).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
 
     let sawCatch = false;
     let sawMiss = false;

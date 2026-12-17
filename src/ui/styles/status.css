@@ -1,93 +1,34 @@
 /*
- * Next-step guide (src/render/editor-guide.ts): the loop as four quiet steps, one plain-English cue
- * and at most one action. The current step is named by its accent ring, number and weight (never
- * colour alone); finished steps carry a ✓.
+ * Ticket status strip (src/render/editor-status.ts): one calm line under the ticket header (a ship
+ * celebration, the review cue, a first-hunks tip), the Act 2-3 agent strip, and the empty editor.
  */
-.guide {
+.status-strip {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3) var(--page-gutter) var(--space-2);
+  padding: var(--space-2) var(--page-gutter);
   background: var(--bg-editor);
   border-bottom: 1px solid var(--border-subtle);
 }
-.steps {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-.step {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  flex: 1 1 0;
-  min-width: 0;
-  color: var(--fg-subtle);
-}
-.step:last-child {
-  flex: none;
-}
-.step:not(:last-child)::after {
-  content: "";
-  flex: 1 1 auto;
-  min-width: var(--space-2);
-  height: 1px;
-  background: var(--border);
-}
-.step-dot {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 50%;
-  font-size: var(--fs-2xs);
-  font-variant-numeric: var(--font-num-variant);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-.step[data-state="done"] {
-  color: var(--fg-muted);
-}
-.step[data-state="done"] .step-dot {
-  background: var(--bg-selected);
-  box-shadow: none;
-}
-.step[data-state="current"] {
-  color: var(--fg-strong);
-  font-weight: var(--fw-semibold);
-}
-.step[data-state="current"] .step-dot {
-  color: var(--accent);
-  background: var(--accent-bg);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-.guide-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--touch-min);
-}
-.cue {
+.status-line {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  flex: 1 1 auto;
   min-width: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   line-height: var(--lh-snug);
-  color: var(--fg-strong);
+  color: var(--fg);
 }
-.cue-icon {
+.status-icon {
   flex: none;
   align-self: center;
   color: var(--accent);
 }
-.cue.is-note .cue-icon {
-  color: var(--ok);
+.status-line[data-tone="shipped"] {
+  color: var(--fg-strong);
+  font-weight: var(--fw-medium);
 }
-.guide-cta {
-  flex: none;
+.status-line[data-tone="shipped"] .status-icon {
+  color: var(--ok);
 }
 
 /* Waiting to Prompt: a calm empty state instead of a dark void. */
@@ -127,13 +68,6 @@
 .empty-sub {
   font-size: var(--fs-sm);
   color: var(--fg-muted);
-}
-
-/* The Prompt bar's accent tile only lights up when prompting is the next step. */
-.app:has(.guide:not([data-focus="prompt"])) .prompt:not(.is-limited) .tile {
-  color: var(--cmd-fg);
-  background: var(--cmd-bg-top);
-  box-shadow: inset 0 0 0 1px var(--cmd-border);
 }
 
 /* Act 2-3 agent strip: Swarm lane badges + Quill 3's "Thinking…" bubble (hidden until relevant). */

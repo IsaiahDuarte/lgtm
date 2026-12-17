@@ -1,5 +1,6 @@
+import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
-import { button, el, icon, writeAttr, writeHidden, writeStyle, writeText } from "./dom";
+import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
 import { formatNumber, formatRatePerMin } from "./format";
 import { CAREER_LABELS } from "./labels";
 import { trophiesVisible } from "./v1-model";
@@ -14,6 +15,7 @@ export interface HeaderCallbacks {
 
 interface HeaderNodes {
   readonly balanceGroup: HTMLParagraphElement;
+  readonly amountWrap: HTMLSpanElement;
   readonly amount: HTMLSpanElement;
   readonly rate: HTMLSpanElement;
   readonly act: HTMLSpanElement;
@@ -39,7 +41,7 @@ function dialogButton(label: string, iconId: string, onOpen: (opener: HTMLElemen
 
 function buildRow1(callbacks: HeaderCallbacks): {
   row: HTMLDivElement;
-  nodes: Pick<HeaderNodes, "balanceGroup" | "amount" | "rate" | "trophies">;
+  nodes: Pick<HeaderNodes, "balanceGroup" | "amountWrap" | "amount" | "rate" | "trophies">;
 } {
   const row = el("div", "hdr-row1");
   const balanceGroup = el("p", "bal");
@@ -53,7 +55,7 @@ function buildRow1(callbacks: HeaderCallbacks): {
   const trophies = dialogButton("Trophies", "star", callbacks.onOpenTrophies);
   trophies.hidden = true;
   row.append(balanceGroup, trophies, settings);
-  return { row, nodes: { balanceGroup, amount, rate, trophies } };
+  return { row, nodes: { balanceGroup, amountWrap, amount, rate, trophies } };
 }
 
 function buildRow2(): {
@@ -83,6 +85,15 @@ function updateBalance(nodes: HeaderNodes, state: GameState): void {
   writeHidden(nodes.rate, !earning);
   const income = earning ? `, earning ${rateText}` : ", ship a ticket to start earning";
   writeAttr(nodes.balanceGroup, "aria-label", `Budget $${amountText}${income}`);
+}
+
+/** Restarts the one-shot `$` bump whenever a click paid out (CSS keyframes; 0ms under reduced motion). */
+function bumpOnPayout(amount: HTMLElement, events: readonly DomainEvent[]): void {
+  const paid = events.some((event) => event.type === "HunkAccepted" && event.bountyDollars > 0);
+  if (!paid) return;
+  writeClass(amount, "is-bump", false);
+  amount.getBoundingClientRect();
+  writeClass(amount, "is-bump", true);
 }
 
 function updateRow2(nodes: HeaderNodes, state: GameState): void {
@@ -119,8 +130,9 @@ export function createHeaderView(callbacks: HeaderCallbacks): UiView {
 
   return {
     element,
-    update(state) {
+    update(state, events) {
       updateBalance(nodes, state);
+      bumpOnPayout(nodes.amountWrap, events);
       updateRow2(nodes, state);
       writeHidden(nodes.trophies, !trophiesVisible(state));
     },

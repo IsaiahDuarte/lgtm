@@ -30,6 +30,20 @@
   font-variant-numeric: var(--font-num-variant);
   white-space: nowrap;
 }
+/* Every paid click bumps the balance once (scale is 0 under reduced motion). */
+.bal-amount {
+  display: inline-block;
+  transform-origin: left center;
+}
+.bal-amount.is-bump {
+  animation: bal-bump var(--dur-slow) var(--ease-out) 1;
+}
+@keyframes bal-bump {
+  40% {
+    transform: scale(calc(1 + 0.08 * var(--motion-scale)));
+    color: var(--ok);
+  }
+}
 .bal-amount .cur {
   color: var(--fg-subtle);
   font-weight: var(--fw-regular);

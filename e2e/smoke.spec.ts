@@ -31,24 +31,16 @@ async function readCspViolations(page: Page): Promise<readonly string[]> {
   });
 }
 
+/** Every core-loop click lands on the same dock button (Commit & Open PR, Merge, Fix …). */
 async function driveFirstPullRequestToShip(page: Page): Promise<void> {
   const previewTag = page.locator(".preview-tag");
-  const guideCta = page.locator("button.guide-cta:not([hidden])");
-  const actionPr = page.locator("section.pipeline button.pr.action:not([hidden])");
-  const bouncedPr = page.locator("section.pipeline button.pr.bounced:not([hidden])");
+  const dock = page.locator("button.dock-primary");
   const deadline = Date.now() + 35_000;
 
   while (Date.now() < deadline) {
     const version = (await previewTag.textContent())?.trim() ?? "";
     if (version !== "v0.0") return;
-
-    if (await guideCta.isVisible()) {
-      await guideCta.click();
-    } else if (await bouncedPr.isVisible()) {
-      await bouncedPr.first().click();
-    } else if (await actionPr.isVisible()) {
-      await actionPr.first().click();
-    }
+    if ((await dock.getAttribute("aria-disabled")) !== "true") await dock.click();
     await page.waitForTimeout(250);
   }
   await expect(previewTag).not.toHaveText("v0.0");
@@ -72,17 +64,19 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
     /default-src 'self'.*style-src 'self'/,
   );
 
-  // 1. Prompt → wait for streaming hunk → LGTM → Commit → Open PR → Ship Ticket #1
-  await page.locator("button.prompt").click();
+  // 1. Space prompts → LGTM (+$ pop) → one-click Commit & Open PR → ship Ticket #1, all from the dock
+  const dock = page.locator("button.dock-primary");
+  await expect(dock).toHaveAccessibleName(/^Prompt Code/);
+  await page.keyboard.press("Space");
   const lgtmBtn = page.getByRole("button", { name: /^LGTM/ });
   await expect(lgtmBtn).toBeVisible({ timeout: 10_000 });
-  await lgtmBtn.click();
+  await expect(page.locator(".hunk-actions, .swipe-progress, .ghost-hand")).toHaveCount(0);
+  await page.keyboard.press("Space");
+  await expect(page.locator(".bal-amount")).not.toHaveText("$0");
 
-  const commitBtn = page.getByRole("group", { name: "Next step" }).getByRole("button", {
-    name: /^Commit/,
-  });
-  await expect(commitBtn).toBeVisible({ timeout: 5_000 });
-  await commitBtn.click();
+  await expect(dock).toHaveAccessibleName(/^Commit & Open PR/, { timeout: 5_000 });
+  await dock.click();
+  await expect(page.locator("section.pipeline button.pr").first()).toBeVisible();
 
   await driveFirstPullRequestToShip(page);
 

@@ -15,6 +15,7 @@ import { createBrowserClock } from "./platform/clock";
 import { createPlaytestLog } from "./platform/playtest-log";
 import { createMemoryStorage, createStorageAdapter, type StorageLike } from "./platform/storage";
 import { APP_TARGET, SHOULD_REGISTER_SW } from "./platform/target";
+import { createClickerDock } from "./render/clicker-dock";
 import { createDeskView } from "./render/desk-view";
 import { createEditorView } from "./render/editor-view";
 import { createFxCanvas } from "./render/fx-canvas";
@@ -108,6 +109,7 @@ function createViews(
   const desk = createDeskView();
   desk.attachBannerZone(squawk.bannerElement);
   const v1Overlay = createV1Overlay(uiCtx);
+  const dock = createClickerDock(renderCtx);
   const onOpenTrophies = (opener: HTMLElement): void => {
     v1Overlay.openTrophies(opener);
   };
@@ -116,10 +118,14 @@ function createViews(
     desk,
     editor: createEditorView(renderCtx),
     pipeline: createPipelineView(renderCtx),
-    thumbBar: createThumbBar(uiCtx, { onSelectTab: onToggleTab }),
+    dock,
+    thumbBar: createThumbBar(uiCtx, { onSelectTab: onToggleTab }, dock.element),
     upgrades: createUpgradesPanel(uiCtx),
     squawk,
-    fxCanvas: createFxCanvas(renderCtx, { shakeTarget: () => appEl }),
+    fxCanvas: createFxCanvas(renderCtx, {
+      shakeTarget: () => appEl,
+      sparkAnchor: () => dock.anchor,
+    }),
     eventToasts: createEventToasts(uiCtx),
     incidentModal: createIncidentModal(uiCtx),
     v1Overlay,
