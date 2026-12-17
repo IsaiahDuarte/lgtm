@@ -221,6 +221,7 @@ function applyFeedPlan(
 /** Creates an incremental unified Squawk message feed list (`ol.feed`). */
 export function createSquawkFeed(): SquawkFeedView {
   const element = el("ol", "feed");
+  element.setAttribute("aria-label", "Squawk messages");
   const myReactions = new Set<string>();
   const nodesById = new Map<string, RenderedMsgNodes>();
   let renderedIds: readonly string[] = [];

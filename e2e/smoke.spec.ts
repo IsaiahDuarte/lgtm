@@ -121,7 +121,7 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await expect(squawkPane).toHaveAttribute("data-open", "true");
   await expect(squawkPane.locator(".sq-tabs")).toHaveCount(0);
   await expect(squawkPane.locator('.sq-filters .sq-filter[aria-pressed="true"]')).toContainText(
-    "All",
+    "Unread",
   );
   await expect(squawkPane.getByRole("button", { name: "Mark all read" })).toBeVisible();
   await page.keyboard.press("Escape");

@@ -49,7 +49,11 @@ function sync(overlay: OverlayState, state: GameState): void {
   if (model === null) return;
   writeAttr(dialog, "data-kind", next);
   const rebuilt = renderOverlay(parts, next, model, state, overlay.dispatch);
-  if (!dialog.open && dialog.isConnected) dialog.showModal();
+  if (!dialog.open && dialog.isConnected) {
+    const active = document.activeElement;
+    if (overlay.opener === null && active instanceof HTMLElement) overlay.opener = active;
+    dialog.showModal();
+  }
   if (next === overlay.kind && !rebuilt) return;
   overlay.kind = next;
   const first = next === "trophies" ? parts.close : parts.choices.querySelector("button");

@@ -74,10 +74,8 @@
 }
 .cur-tab[aria-selected="true"] {
   color: var(--fg-strong);
-  background: var(--bg-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--border),
-    inset 0 -3px 0 var(--cur, var(--accent));
+  background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1.5px var(--cur, var(--accent-border));
 }
 .cur-tab[aria-selected="true"] .amt {
   color: var(--fg);

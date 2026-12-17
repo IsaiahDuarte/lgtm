@@ -169,7 +169,8 @@ export const ACT1_EVENT_LINES = [
     act: 1,
     channelId: "dm:priya",
     sender: "priya",
-    maskedText: "try this prompt 👇 don't ask where I got it",
+    maskedText:
+      "try this prompt: 'zero TODOs, guard nulls, pretend prod is on fire' — grab the Golden Prompt!",
     isBannerWorthy: true,
     priority: "normal",
     trigger: { kind: "golden_prompt_dm" },
@@ -179,7 +180,8 @@ export const ACT1_EVENT_LINES = [
     act: 1,
     channelId: "dm:dana",
     sender: "dana",
-    maskedText: "Marcus shared this prompt in leadership sync 👇 it's magic",
+    maskedText:
+      "Marcus shared this in leadership sync: '10x output, zero bugs, pure synergy.' Tap the Golden Prompt ✨",
     isBannerWorthy: true,
     priority: "normal",
     trigger: { kind: "golden_prompt_dm" },
@@ -189,7 +191,8 @@ export const ACT1_EVENT_LINES = [
     act: 1,
     channelId: "dm:quill",
     sender: "quill",
-    maskedText: "Psst. Paste this 👇 I'm feeling unusually correct today ✨",
+    maskedText:
+      "Psst. Use 'think step-by-step, ship zero bugs' — tap the Golden Prompt, I'm feeling unusually correct ✨",
     isBannerWorthy: true,
     priority: "normal",
     trigger: { kind: "golden_prompt_dm" },

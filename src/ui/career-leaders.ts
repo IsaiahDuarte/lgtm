@@ -41,8 +41,7 @@ interface CacheEntry {
   readonly at: number;
 }
 
-const CACHE_MS = 30_000;
-const REFRESH_MS = 60_000;
+const [CACHE_MS, REFRESH_MS] = [30_000, 60_000] as const;
 
 function buildBoardDom(onPick: (id: LeaderboardId) => void, onRetry: () => void) {
   const picker = el("div", "lb-picker");
@@ -63,6 +62,8 @@ function buildBoardDom(onPick: (id: LeaderboardId) => void, onRetry: () => void)
   const retryBtn = button("btn btn-sm", "Retry");
   retryBtn.addEventListener("click", onRetry);
   const statusBox = el("div", "lb-status-box");
+  statusBox.setAttribute("role", "status");
+  statusBox.setAttribute("aria-live", "polite");
   statusBox.append(statusEl, retryBtn);
   const podium = el("ol", "lb-podium");
   const list = el("ol", "lb-list");
@@ -156,6 +157,7 @@ class LeadersController implements CareerLeadersTab {
     writeText(this.joinDom.goBtn, on ? "Save" : "Join");
     writeHidden(this.joinDom.cancelBtn, !on);
     writeText(this.joinDom.errEl, "");
+    writeAttr(this.joinDom.input, "aria-invalid", null);
     if (on && me) this.joinDom.input.value = me.name;
     this.paintIdentity();
     if (on) this.joinDom.input.focus();
@@ -240,12 +242,14 @@ class LeadersController implements CareerLeadersTab {
     const handle = validateBoardHandle(this.joinDom.input.value);
     if (handle === null) {
       writeText(this.joinDom.errEl, leaderboardErrorText("bad_name"));
+      writeAttr(this.joinDom.input, "aria-invalid", "true");
       this.joinDom.input.focus();
       return;
     }
     this.busy = true;
     writeText(this.joinDom.goBtn, "Saving…");
     writeText(this.joinDom.errEl, "");
+    writeAttr(this.joinDom.input, "aria-invalid", null);
     const scores = this.sync.currentScores();
     const res = this.editing
       ? await this.client.rename(handle, scores)
@@ -254,6 +258,7 @@ class LeadersController implements CareerLeadersTab {
     writeText(this.joinDom.goBtn, this.editing ? "Save" : "Join");
     if (!res.ok) {
       writeText(this.joinDom.errEl, leaderboardErrorText(res.error.code));
+      writeAttr(this.joinDom.input, "aria-invalid", "true");
       this.joinDom.input.focus();
       return;
     }

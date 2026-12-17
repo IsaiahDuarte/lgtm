@@ -136,10 +136,13 @@ describe("Squawk messaging, banners, MarkAllRead, no-repeat, roster filter, and 
       decisionId: "dm-1",
       accept: true,
     });
-    expect(acceptedReview.events).toEqual([
-      { type: "SquawkDmAnswered", decisionId: "dm-1", accepted: true },
-    ]);
-    expect(acceptedReview.state.currencies.xp).toBeGreaterThan(0);
+    expect(acceptedReview.events[0]).toEqual({
+      type: "SquawkDmAnswered",
+      decisionId: "dm-1",
+      accepted: true,
+    });
+    expect(acceptedReview.events.some((e) => e.type === "ChallengeStarted")).toBe(true);
+    expect(acceptedReview.state.events.activeChallenge?.kind).toBe("review_sprint");
 
     const withSkipDm = {
       ...readAll.state,
@@ -162,7 +165,7 @@ describe("Squawk messaging, banners, MarkAllRead, no-repeat, roster filter, and 
       decisionId: "dm-2",
       accept: true,
     });
-    expect(acceptedSkip.state.currencies.tokens).toBeGreaterThan(2);
+    expect(acceptedSkip.state.events.activeChallenge?.kind).toBe("skip_tests");
     expect(acceptedSkip.state.prod.coverageDebt).toBeGreaterThan(0);
 
     const withDemoDm = {
@@ -185,14 +188,14 @@ describe("Squawk messaging, banners, MarkAllRead, no-repeat, roster filter, and 
       decisionId: "dm-3",
       accept: true,
     });
-    expect(acceptedDemo.state.currencies.xp).toBe(CORE_TUNING.review.ticketShipBaseXp);
+    expect(acceptedDemo.state.events.activeChallenge?.kind).toBe("eod_demo");
     const declined = step(withDemoDm, {
       type: "SquawkAnswerDm",
       decisionId: "dm-3",
       accept: false,
     });
     expect(declined.state.squawk.pendingDmDecision).toBeNull();
-    expect(declined.state.currencies.xp).toBe(0);
+    expect(declined.state.events.activeChallenge).toBeNull();
   });
 
   it("avoids repeating pool lines until exhausted and filters out ooo / laid_off senders", () => {

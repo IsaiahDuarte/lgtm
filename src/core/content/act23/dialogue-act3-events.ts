@@ -80,7 +80,7 @@ export const ACT3_EVENT_SQUAWK_LINES = [
     "sq-act3-golden-theo",
     "dm:theo",
     "theo",
-    "try this prompt 👇 stole it from a group chat at 2am",
+    "2am group chat prompt: 'ultrathink, strict types, zero slop.' Tap the Golden Prompt!",
     { kind: "golden_prompt_dm" },
     { banner: true },
   ),

@@ -116,7 +116,8 @@ export const ACT1_BANTER_LINES = [
     act: 1,
     channelId: "ai-adoption",
     sender: "quill",
-    maskedText: "Apologies for the confusion! Here's the same code again.",
+    maskedText:
+      "Apologies for the confusion! Here's the exact same code again: `return true; // fixed`.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },

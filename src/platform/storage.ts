@@ -28,6 +28,7 @@ export interface DevicePreferences {
   readonly keyboardVolume: number;
   readonly sfxVolume: number;
   readonly haptics: boolean;
+  readonly keyboardShortcuts: boolean;
   readonly activeSlot: SaveSlotId;
 }
 
@@ -40,6 +41,7 @@ export const DEFAULT_DEVICE_PREFERENCES: DevicePreferences = {
   keyboardVolume: 0.7,
   sfxVolume: 0.8,
   haptics: true,
+  keyboardShortcuts: true,
   activeSlot: 1,
 };
 
@@ -157,6 +159,11 @@ export function normalizePreferences(raw: unknown): DevicePreferences {
     ),
     sfxVolume: clampUnitInterval(raw["sfxVolume"], DEFAULT_DEVICE_PREFERENCES.sfxVolume),
     haptics: readBoolPref(raw, "haptics", DEFAULT_DEVICE_PREFERENCES.haptics),
+    keyboardShortcuts: readBoolPref(
+      raw,
+      "keyboardShortcuts",
+      DEFAULT_DEVICE_PREFERENCES.keyboardShortcuts,
+    ),
     activeSlot:
       slot === 1 || slot === 2 || slot === 3 ? slot : DEFAULT_DEVICE_PREFERENCES.activeSlot,
   };
@@ -260,8 +267,7 @@ function writePreferencesTo(
   const saved = runStorageOp(backend, (s) => {
     s.setItem(PREFS_KEY, payload);
   });
-  if (!saved.ok) return saved;
-  return ok(normalized);
+  return saved.ok ? ok(normalized) : saved;
 }
 
 /** Creates an in-memory StorageLike backend for deterministic unit tests and fallback use. */
@@ -269,12 +275,8 @@ export function createMemoryStorage(): StorageLike {
   const map = new Map<string, string>();
   return {
     getItem: (key) => map.get(key) ?? null,
-    setItem: (key, value) => {
-      map.set(key, value);
-    },
-    removeItem: (key) => {
-      map.delete(key);
-    },
+    setItem: (key, value) => void map.set(key, value),
+    removeItem: (key) => void map.delete(key),
   };
 }
 

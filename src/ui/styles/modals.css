@@ -179,6 +179,9 @@ dialog.modal [hidden] {
 .log-row:hover {
   background: var(--bg-hover);
 }
+.log-row:focus-visible {
+  outline-offset: -2px;
+}
 .log-row[data-state="matched"] {
   background: var(--ok-bg);
   color: var(--fg-strong);

@@ -604,7 +604,11 @@ dialog.career-modal[open] {
   font-size: var(--fs-sm);
   color: var(--fg-strong);
   background: var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  box-shadow: inset 0 0 0 1px var(--border-input);
+}
+.lb-card .btn-sm,
+.lb-status-box .btn-sm {
+  min-height: var(--touch-min);
 }
 .lb-err {
   font-size: var(--fs-xs);
@@ -875,8 +879,19 @@ dialog.career-modal[open] {
   .lb-card,
   .lb-row-item,
   .lb-pick,
+  .lb-chip,
+  .lb-status-box,
+  .lb-chase,
+  .medallion,
   .career-tab {
     border: 1px solid ButtonText;
+  }
+  .lb-input {
+    border: 1px solid FieldText;
+  }
+  .career-dot {
+    forced-color-adjust: none;
+    background: Highlight;
   }
   .career-tab[aria-selected="true"],
   .lb-pick[aria-pressed="true"],

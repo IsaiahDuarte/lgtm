@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState } from "../core/state";
-import { dollars } from "../core/units";
+import { dollars, xp } from "../core/units";
 import { TOAST_ICONS, enqueueToasts, toastsForEvents } from "./event-toast-model";
 
 describe("event-toast-model", () => {
@@ -51,5 +51,37 @@ describe("Acts 2-3 toasts", () => {
     expect(items[0]?.title).toBe("Achievement · Blue Button Energy");
     expect(items[0]?.body).toMatch(/first ticket/);
     expect(TOAST_ICONS.achievement).toBe("check");
+  });
+
+  it("toasts timed challenge outcomes with unmistakable ok / warn tones", () => {
+    const state = createInitialState(1);
+    const items = toastsForEvents(
+      [
+        {
+          type: "ChallengeCompleted",
+          challengeId: "chal-1",
+          kind: "eod_demo",
+          title: "CEO Demo Sprint",
+          rewardDollars: dollars(40),
+          rewardXp: xp(15),
+        },
+        {
+          type: "ChallengeFailed",
+          challengeId: "chal-2",
+          kind: "review_sprint",
+          title: "Priya's Audit",
+        },
+      ],
+      state,
+    );
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({
+      kind: "challenge_ok",
+      title: "Goal met! CEO Demo Sprint · +$40 · +15 XP",
+    });
+    expect(items[1]).toMatchObject({
+      kind: "challenge_fail",
+      title: "Missed goal: Priya's Audit",
+    });
   });
 });

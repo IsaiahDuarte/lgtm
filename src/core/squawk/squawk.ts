@@ -16,8 +16,6 @@ import { allocateEntityId } from "../step-result";
 import type { StepResult } from "../step-result";
 import { matchesTriggerExact, matchesTriggerFallback } from "./match-trigger";
 
-export { answerDm, dismissBanner, markAllChannelsRead, markChannelRead } from "./squawk-actions";
-
 function findMatchingCandidates(
   lines: readonly V1SquawkLineDef[],
   trigger: V1SquawkTrigger,
@@ -106,8 +104,19 @@ function selectMatchingLines(
   return pickFromPool(state, candidates);
 }
 
-function canShowBanner(line: V1SquawkLineDef): boolean {
+function canShowUrgentBanner(line: V1SquawkLineDef): boolean {
   return line.isBannerWorthy && line.priority === "urgent";
+}
+
+function canShowCalmPeek(state: GameState, line: V1SquawkLineDef): boolean {
+  if (line.priority !== "normal" || line.decision !== undefined) return false;
+  if ((state.upgrades.tools["dnd_mode"] ?? 0) > 0 && MUTABLE_BOT_SENDERS.has(line.sender)) {
+    return false;
+  }
+  const cooldown = CORE_TUNING.squawk.calmBannerCooldownSec;
+  const now = state.clock.elapsedSec;
+  const lastAt = state.squawk.lastCalmBannerAtSec;
+  return lastAt === null ? now >= cooldown : now - lastAt >= cooldown;
 }
 
 function maybeAttachBanner(
@@ -116,7 +125,10 @@ function maybeAttachBanner(
   messageId: string,
   vars: SquawkTemplateVars | undefined,
 ): StepResult {
-  if (!canShowBanner(line)) return { state, events: [] };
+  const isUrgent = canShowUrgentBanner(line);
+  const isCalmPeek = !isUrgent && canShowCalmPeek(state, line);
+  if (!isUrgent && !isCalmPeek) return { state, events: [] };
+
   const bannerAlloc = allocateEntityId(state, "banner");
   const banner: SquawkBanner = {
     id: bannerAlloc.id,
@@ -127,14 +139,21 @@ function maybeAttachBanner(
     ...(vars !== undefined ? { vars } : {}),
     count: 1,
     createdAtSec: bannerAlloc.state.clock.elapsedSec,
-    priority: line.priority,
+    priority: isUrgent ? "urgent" : "normal",
   };
+  const existing = bannerAlloc.state.squawk.activeBanners;
+  const nextBanners = isCalmPeek
+    ? [...existing.filter((item) => item.priority !== "normal"), banner]
+    : [...existing, banner];
   return {
     state: {
       ...bannerAlloc.state,
       squawk: {
         ...bannerAlloc.state.squawk,
-        activeBanners: [...bannerAlloc.state.squawk.activeBanners, banner],
+        activeBanners: nextBanners,
+        lastCalmBannerAtSec: isCalmPeek
+          ? bannerAlloc.state.clock.elapsedSec
+          : bannerAlloc.state.squawk.lastCalmBannerAtSec,
       },
     },
     events: [{ type: "SquawkBannerShown", bannerId: banner.id, channelId: line.channelId }],

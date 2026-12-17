@@ -3,6 +3,7 @@ import type {
   BugSeverity,
   BugType,
   CareerLevel,
+  ChallengeKind,
   CodeLineKind,
   UpgradeCategory,
 } from "../domain-types";
@@ -249,7 +250,9 @@ export type SquawkTrigger =
   | { readonly kind: "golden_prompt_dm" }
   | { readonly kind: "perf_review_act1" }
   | { readonly kind: "ambient_banter" }
-  | { readonly kind: "dm_decision"; readonly decisionKind: SquawkDmDecisionKind };
+  | { readonly kind: "dm_decision"; readonly decisionKind: SquawkDmDecisionKind }
+  | { readonly kind: "challenge_completed"; readonly challengeKind?: ChallengeKind }
+  | { readonly kind: "challenge_failed"; readonly challengeKind?: ChallengeKind };
 
 /** Single authored Squawk dialogue line with optional Uncensored variant, vars, and beat ordering. */
 export interface SquawkLineDef {

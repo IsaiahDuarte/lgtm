@@ -107,8 +107,6 @@ function buildDesktopHints(): HTMLDivElement {
 
 function buildNodes(pops: HTMLElement): DockNodes {
   const root = el("div", "dock");
-  root.setAttribute("role", "group");
-  root.setAttribute("aria-label", "Actions");
   const offer = button("btn dock-offer");
   offer.hidden = true;
   const row = el("div", "dock-row");

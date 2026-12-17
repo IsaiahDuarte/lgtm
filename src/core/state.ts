@@ -1,6 +1,7 @@
 import { CORE_TUNING, EVENTS_TUNING } from "./content/events";
 import type {
   ActiveBossState,
+  ActiveChallengeState,
   ActiveEvent,
   ActNumber,
   CareerLevel,
@@ -108,6 +109,7 @@ export interface ProdState {
 export interface EventsState {
   readonly activeEvent: ActiveEvent;
   readonly pendingWarning: PendingEventWarning | null;
+  readonly activeChallenge: ActiveChallengeState | null;
   readonly nextGoldenPromptAtSec: Seconds;
   readonly lastIncidentAtSec: Seconds | null;
 }
@@ -222,6 +224,7 @@ function createInitialEvents(): EventsState {
   return {
     activeEvent: null,
     pendingWarning: null,
+    activeChallenge: null,
     nextGoldenPromptAtSec: midpointSec,
     lastIncidentAtSec: null,
   };

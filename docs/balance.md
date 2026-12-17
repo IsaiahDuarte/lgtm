@@ -322,3 +322,46 @@ Commands: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 30
 | **Full V1 Holdout** parity / incident ratio   | `<= 15%` / `2.0x–4.5x`                    | `3.1%` → **`4.8%`** / `3.22x` → **`3.93x`**       | —                                                 | **PASS (29/29)** |
 
 **Decision:** Keep `v2-token-review` knobs. All **28 / 28 Act 1** + **29 / 29 Full V1 training** + **29 / 29 Full V1 holdout** targets pass cleanly with token-costing AI Review (`1` token), visible early token pressure (`cap 10`, `0.85/s`, `tab-complete 2` tokens), live Squawk DM/banter cadence, and functional Focus Filter (`+8%` Flow fill/lv).
+
+---
+
+# V3 LGTM vs AI Review Push-Your-Luck Gap, Timed DM Challenges & Calm Feed Peeks
+
+## Diagnosis from Real 11-Minute Playtest (`lgtm-playtest-log.json`)
+
+Real player telemetry (`658.2 s` active, 9 tickets shipped) revealed a **`0.02` Swipe LGTM ratio** (`3` LGTMs vs. `143` AI Reviews) with `0` incidents:
+
+1. Once the player bought _Speed Reading_ (`review_speed` Lv 2–3), AI Review scan time collapsed from `1.0 s` to `0.55 s` (floored at `0.35 s`) — nearly as fast as tapping LGTM while paying identical `$` + `+XP` + bug protection.
+2. Accepting coworker DM decisions (`eod_demo`, `review_request`, `skip_tests`) previously gave invisible instant payouts instead of visible timed challenges with Pass/Fail stakes.
+
+### Knobs Changed (`v2-token-review` → `v3-decisions-balance`)
+
+- `src/core/content/events.ts`:
+  - `CORE_TUNING.review`: `baseSkimDurationSec: 1.0 → 1.8 s`, `minSkimDurationSec: 0.35 → 0.8 s` so even upgraded _Speed Reading_ AI Review stays meaningfully slower than instant LGTM.
+  - `CORE_TUNING.economy`: added `lgtmBountyMultiplier: 2.0`, `lgtmStreakBonusPerStep: 0.05`, `lgtmStreakBonusMax: 0.25` (LGTM pays **2× → 2.5×** instant cash at `0` tokens while AI Review pays **1×** cash + `+XP` + bug catch at `-1` token); tuned `act1PromotionXpRequired: 155 → 195` to absorb completed `eod_demo`/`review_sprint` challenge XP cleanly.
+  - `CORE_TUNING.squawk`: `calmBannerCooldownSec: 20 → 40 s` for rate-capped calm feed peeks (max 1 normal banner at a time, replacing any prior normal banner).
+  - `CORE_TUNING.challenges`: added timed DM challenge specs (`eod_demo` 45 s / 1 PR / 5 s income min `$10` + `18 XP`, `review_sprint` 40 s / 2 clean reviews or 1 bug catch / 4 s income min `$8` + `22 XP`, `skip_tests` 45 s / 1 PR skipping CI / `2×` × 4 s income min `$12` + `5%` coverage debt).
+  - `EVENTS_TUNING.goldenPrompt`: `minIntervalSec: 90 → 120 s`, `maxIntervalSec: 180 → 185 s` (keeping `bonusSecondsOfIncome: 22 s` so first Golden Prompt lands cleanly after early buys while preserving `11.7–12.8%` income share).
+- `src/core/content/milestones.ts`: `m_ten_commits: 14 → 10`, `m_five_tickets: 20 → 12` to offset `2×` LGTM cash on early `quill-chat` timing.
+- `src/core/content/tickets-early.ts`: shifted `$950` ARR from `t-02..t-05` (`500/600/800/1100 → 350/400/550/750`) into `t-08` (`4500 → 5450`), keeping total Act 1 ARR unchanged while rewarding active LGTM clicking in minutes 0–3.
+- `tools/sim/bot-campaign.ts`: updated Act 2–3 Careful skim wait from hardcoded `CORE_TUNING.review.baseSkimDurationSec` to `effectiveSkimDurationSec(state)` so the campaign bot honors purchased _Speed Reading_ levels identically to the live UI (`dock-review.ts`).
+
+### Before (`v2-token-review`) → After (`v3-decisions-balance`)
+
+Commands: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 303, 404, 505]`) and `MODE=campaign HOLDOUT=1 VARIANT=v3-holdout npm run sim` (unseen holdout seeds `[606, 707, 808]`).
+
+| Suite / Metric                                | Target                                    | Before Careful → After Careful                    | Before YOLO → After YOLO                          | Status           |
+| --------------------------------------------- | ----------------------------------------- | ------------------------------------------------- | ------------------------------------------------- | ---------------- |
+| **Act 1** completion (20 tickets)             | `1500–1800 s`                             | `1718.8s` → **`1732.1s`**                         | `1581.8s` → **`1512.8s`**                         | **PASS**         |
+| **Act 1** first buy / max dry spell           | `<= 5s` / `<= 90s`                        | `4.2s / 49.8s` → **`4.2s / 55.5s`**               | `2.8s / 53.4s` → **`2.8s / 57.8s`**               | **PASS**         |
+| **Act 1** `quill-chat` / `auto_commit`        | `180–330s` / `180–300s`                   | `203.5 / 266.7s` → **`216.9 / 276.2s`**           | `185.5 / 234.2s` → **`187.2 / 212.2s`**           | **PASS**         |
+| **Act 1** dead time % / Golden Prompt share   | `< 10 %` / `10–15 %`                      | `0.5% / 13.2%` → **`0.6% / 12.8%`**               | `0.0% / 12.2%` → **`0.0% / 11.7%`**               | **PASS**         |
+| **Act 1** parity / incident ratio             | `<= 15%` / `2.0x–4.0x`                    | `8.3%` → **`13.5%`** / `3.14x` → **`2.86x`**      | —                                                 | **PASS (28/28)** |
+| **Full V1 Training** Act 1 / Act 2 / Act 3    | `1500–1860` / `2700–3300` / `3600–4500 s` | `1778 / 3263 / 4440s` → **`1819 / 3251 / 4372s`** | `1755 / 3181 / 4145s` → **`1692 / 3216 / 4100s`** | **PASS**         |
+| **Full V1 Training** Total time (2.5–3.0 h)   | `9000–10800 s`                            | `9480.6s` → **`9442.0s`**                         | `9081.2s` → **`9008.9s`**                         | **PASS**         |
+| **Full V1 Training** Act 2 / Act 3 dry spells | `<= 90 s`                                 | `78.5 / 85.2s` → **`77.6 / 84.2s`**               | `70.5 / 71.1s` → **`73.0 / 72.4s`**               | **PASS**         |
+| **Full V1 Training** parity / incident ratio  | `<= 15%` / `2.0x–4.5x`                    | `4.3%` → **`4.7%`** / `3.31x` → **`2.77x`**       | —                                                 | **PASS (29/29)** |
+| **Full V1 Holdout** Total time (2.5–3.0 h)    | `9000–10800 s`                            | `9483.3s` → **`9481.8s`**                         | `9035.4s` → **`9022.0s`**                         | **PASS**         |
+| **Full V1 Holdout** parity / incident ratio   | `<= 15%` / `2.0x–4.5x`                    | `4.8%` → **`5.0%`** / `3.93x` → **`2.89x`**       | —                                                 | **PASS (29/29)** |
+
+**Decision:** Keep `v3-decisions-balance` knobs. All **28 / 28 Act 1** + **29 / 29 Full V1 training** + **29 / 29 Full V1 holdout** targets pass cleanly with a crisp **2×–2.5×** LGTM instant cash advantage vs. **1× / 1.8 s → 0.8 s / −1 token / +XP** AI Review, timed DM challenges with explicit Pass/Fail outcomes, and 40 s rate-capped calm Squawk feed peeks.

@@ -104,10 +104,15 @@ function buildHistoryWrap(): {
   readonly body: HTMLTableSectionElement;
 } {
   const wrap = el("div", "run-table-wrap");
+  wrap.tabIndex = 0;
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", "Run history");
   const table = el("table", "run-table");
   const tr = el("tr");
   for (const col of ["Ending", "Time", "ARR", "Tickets", "Inc.", "Rev%", "Date"]) {
-    tr.append(el("th", "", col));
+    const th = el("th", "", col);
+    th.scope = "col";
+    tr.append(th);
   }
   const thead = el("thead");
   thead.append(tr);

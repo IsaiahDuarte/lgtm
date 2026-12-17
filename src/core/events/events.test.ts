@@ -32,7 +32,10 @@ describe("events, Flow State, Golden Prompt, and incidents", () => {
 
   it("spawns Golden Prompt after 3s warning, awards bonus on tap, and reschedules after expiry", () => {
     const base = createInitialState(2);
-    const warned = step(base, { type: "Tick", dt: seconds(140) });
+    const warned = step(base, {
+      type: "Tick",
+      dt: seconds(base.events.nextGoldenPromptAtSec + 1),
+    });
     expect(
       warned.events.some((e) => e.type === "EventWarningIssued" && e.kind === "golden_prompt"),
     ).toBe(true);

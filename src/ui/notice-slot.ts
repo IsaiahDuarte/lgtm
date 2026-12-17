@@ -11,20 +11,25 @@ import { el, writeHidden } from "./dom";
 import { enqueueToasts, toastsForEvents } from "./event-toast-model";
 import type { ToastItem } from "./event-toast-model";
 import {
+  buildChallengeCard,
   buildDmCard,
   buildGoldenCard,
+  buildPeekCard,
   buildToastCard,
   buildUrgentCard,
   buildWarningCard,
+  updateChallengeCard,
   updateGoldenCard,
 } from "./notice-cards";
-import type { GoldenCard } from "./notice-cards";
+import type { ChallengeCard, GoldenCard } from "./notice-cards";
 import { pickNotice } from "./notice-model";
 import type { NoticeItem } from "./notice-model";
 import type { UiContext, UiView } from "./view";
 
 /** Celebration toasts auto-dismiss after this long on screen. */
 export const TOAST_VISIBLE_MS = 4000;
+/** Calm Squawk feed peeks auto-dismiss after this long on screen. */
+export const PEEK_VISIBLE_MS = 4500;
 
 /** Hooks the composition root passes (open Squawk on an urgent alert tap). */
 export interface NoticeSlotCallbacks {
@@ -41,8 +46,11 @@ class NoticeSlotController {
   private queue: readonly ToastItem[] = [];
   private activeToast: ToastItem | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
+  private peekTimer: ReturnType<typeof setTimeout> | undefined;
+  private peekBannerId: string | null = null;
   private renderedKey = "";
   private golden: GoldenCard | null = null;
+  private challenge: ChallengeCard | null = null;
   private lastState: GameState | null = null;
 
   constructor(
@@ -66,6 +74,7 @@ class NoticeSlotController {
 
   destroy(): void {
     clearTimeout(this.toastTimer);
+    clearTimeout(this.peekTimer);
     this.element.remove();
   }
 
@@ -95,11 +104,16 @@ class NoticeSlotController {
     if (key !== this.renderedKey) {
       this.renderedKey = key;
       this.golden = null;
+      this.challenge = null;
       this.element.replaceChildren(...(item ? [this.buildCard(item, uncensored)] : []));
       writeHidden(this.element, item === null);
     }
     if (item?.kind === "golden" && this.golden) updateGoldenCard(this.golden, item.golden);
+    if (item?.kind === "challenge" && this.challenge) {
+      updateChallengeCard(this.challenge, item.challenge);
+    }
     this.syncToastTimer(item);
+    this.syncPeekTimer(item);
   }
 
   /** The visible toast's timer runs only while it is actually on screen (pauses under DMs etc.). */
@@ -116,6 +130,25 @@ class NoticeSlotController {
     }, TOAST_VISIBLE_MS);
   }
 
+  /** Calm Squawk peeks auto-dismiss after 4.5s on screen via `SquawkDismissBanner`. */
+  private syncPeekTimer(item: NoticeItem | null): void {
+    if (item?.kind !== "peek") {
+      clearTimeout(this.peekTimer);
+      this.peekTimer = undefined;
+      this.peekBannerId = null;
+      return;
+    }
+    const { id } = item.banner;
+    if (this.peekBannerId === id && this.peekTimer !== undefined) return;
+    clearTimeout(this.peekTimer);
+    this.peekBannerId = id;
+    this.peekTimer = setTimeout(() => {
+      this.peekTimer = undefined;
+      this.peekBannerId = null;
+      this.ctx.dispatch({ type: "SquawkDismissBanner", bannerId: id });
+    }, PEEK_VISIBLE_MS);
+  }
+
   private buildCard(item: NoticeItem, uncensored: boolean): HTMLElement {
     const { dispatch } = this.ctx;
     switch (item.kind) {
@@ -125,6 +158,9 @@ class NoticeSlotController {
           dispatch({ type: "SquawkAnswerDm", decisionId, accept });
         });
       }
+      case "challenge":
+        this.challenge = buildChallengeCard();
+        return this.challenge.element;
       case "golden":
         this.golden = buildGoldenCard(() => {
           dispatch({ type: "TapGoldenPrompt" });
@@ -133,28 +169,33 @@ class NoticeSlotController {
       case "warning":
         return buildWarningCard(item.warning);
       case "urgent":
-        return this.buildUrgent(item.banner, uncensored);
+        return this.buildBanner(item.banner, uncensored, "urgent");
       case "toast":
         return buildToastCard(item.toast, () => {
           this.dismissToast();
         });
+      case "peek":
+        return this.buildBanner(item.banner, uncensored, "peek");
     }
   }
 
-  private buildUrgent(banner: SquawkBanner, uncensored: boolean): HTMLElement {
+  private buildBanner(
+    banner: SquawkBanner,
+    uncensored: boolean,
+    kind: "urgent" | "peek",
+  ): HTMLElement {
     const { dispatch } = this.ctx;
-    return buildUrgentCard(
-      banner,
-      uncensored,
-      () => {
-        dispatch({ type: "SquawkDismissBanner", bannerId: banner.id });
-        dispatch({ type: "SquawkMarkChannelRead", channelId: banner.channelId });
-        this.callbacks.onOpenChannel?.(banner.channelId);
-      },
-      () => {
-        dispatch({ type: "SquawkDismissBanner", bannerId: banner.id });
-      },
-    );
+    const onOpen = (): void => {
+      dispatch({ type: "SquawkDismissBanner", bannerId: banner.id });
+      dispatch({ type: "SquawkMarkChannelRead", channelId: banner.channelId });
+      this.callbacks.onOpenChannel?.(banner.channelId);
+    };
+    const onDismiss = (): void => {
+      dispatch({ type: "SquawkDismissBanner", bannerId: banner.id });
+    };
+    return kind === "urgent"
+      ? buildUrgentCard(banner, uncensored, onOpen, onDismiss)
+      : buildPeekCard(banner, uncensored, onOpen, onDismiss);
   }
 }
 

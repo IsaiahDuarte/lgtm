@@ -22,6 +22,7 @@ import {
   formatUpgradeEffect,
   getUpgradeLevel,
   hasUpgradeEffect,
+  hunkAcceptBountyDollars,
   incidentHazardPerMin,
   upgradeCost,
 } from "../formulas";
@@ -55,6 +56,8 @@ export interface DerivedStatsSnapshot {
   readonly bugChance: Ratio;
   readonly skimAccuracy: Ratio;
   readonly skimDurationSec: Seconds;
+  readonly lgtmBountyDollars: Dollars;
+  readonly reviewBountyDollars: Dollars;
   readonly ciCoverage: Ratio;
   readonly serverCapacity: Users;
   readonly dollarsPerSec: Dollars;
@@ -104,6 +107,8 @@ export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
     bugChance: effectiveBugChance(state),
     skimAccuracy: effectiveSkimAccuracy(state),
     skimDurationSec: effectiveSkimDurationSec(state),
+    lgtmBountyDollars: hunkAcceptBountyDollars(state, true),
+    reviewBountyDollars: hunkAcceptBountyDollars(state, false),
     ciCoverage: effectiveCiCoverage(state),
     serverCapacity,
     dollarsPerSec: effectiveDollarsPerSec(state),

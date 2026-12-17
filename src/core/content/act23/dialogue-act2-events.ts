@@ -131,7 +131,7 @@ export const ACT2_EVENT_SQUAWK_LINES = [
     "sq-act2-golden-dana",
     "dm:dana",
     "dana",
-    "Found this prompt in an exec newsletter 👇 try it!",
+    "Exec newsletter prompt of the week: 'ship enterprise diffs with zero defects.' Tap the Golden Prompt!",
     { kind: "golden_prompt_dm" },
     { banner: true },
   ),

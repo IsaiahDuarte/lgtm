@@ -267,13 +267,13 @@ for (const [width, height] of [
     await expect(streamRoot.locator(".sq-tabs")).toHaveCount(0);
     const filters = streamRoot.locator(".sq-filters");
     await expect(filters.locator(".sq-filter")).toHaveCount(3);
-    await expect(filters.locator('.sq-filter[aria-pressed="true"]')).toContainText("All");
-    await expect(streamRoot.locator(".msg-origin").first()).toBeVisible();
-
-    await filters.locator(".sq-filter", { hasText: "Unread" }).click();
     await expect(filters.locator('.sq-filter[aria-pressed="true"]')).toContainText("Unread");
+    await expect(streamRoot.locator(".msg-origin").first()).toBeVisible();
     await expectNoOverflow(page, width < 1024 ? ".pane-squawk" : ".ops-rail");
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, `v1-squawk-tabs-${size}.png`) });
+
+    await filters.locator(".sq-filter", { hasText: "All" }).click();
+    await expect(filters.locator('.sq-filter[aria-pressed="true"]')).toContainText("All");
 
     await streamRoot.getByRole("button", { name: "Mark all read" }).click();
     await expect(streamRoot.getByRole("button", { name: "Mark all read" })).toBeDisabled();

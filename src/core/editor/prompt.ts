@@ -202,7 +202,7 @@ export function acceptHunk(state: GameState, hunkId: string): StepResult {
     return reject(state, "AcceptHunk", "invalid_stage");
   }
 
-  const bountyDollars = hunkAcceptBountyDollars(state);
+  const bountyDollars = hunkAcceptBountyDollars(state, true);
   const queued = enqueueUnreviewedHunk(state, hunk);
   const nextStreak = queued.stats.lgtmStreak + 1;
   const acceptedState: GameState = {

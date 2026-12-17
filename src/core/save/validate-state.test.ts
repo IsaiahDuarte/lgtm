@@ -69,6 +69,18 @@ describe("validateGameState complex state and section rejection", () => {
           phase: "triage",
         },
         pendingWarning: null,
+        activeChallenge: {
+          id: "chal-1",
+          kind: "review_sprint",
+          title: "Priya's Audit",
+          description: "Review 2 hunks cleanly or catch 1 bug!",
+          remainingSec: 25,
+          durationSec: 40,
+          progress: 9,
+          target: 2,
+          rewardDollars: 12,
+          rewardXp: 22,
+        },
         nextGoldenPromptAtSec: 250,
         lastIncidentAtSec: null,
       },
@@ -130,6 +142,15 @@ describe("validateGameState complex state and section rejection", () => {
       expect(result.value.events.activeEvent.matchedCount).toBe(3);
       expect(result.value.events.activeEvent.ticketId).toBe("t-1");
     }
+    expect(result.value.events.activeChallenge?.kind).toBe("review_sprint");
+    expect(result.value.events.activeChallenge?.progress).toBe(2);
+    // Backwards compatibility: v1 saves omitting events.activeChallenge default to null
+    const legacy = validateGameState({
+      rng: { seed: 7, counter: 0, streams: {} },
+      events: { activeEvent: null, pendingWarning: null, nextGoldenPromptAtSec: 120 },
+    });
+    expect(legacy.ok).toBe(true);
+    if (legacy.ok) expect(legacy.value.events.activeChallenge).toBeNull();
     expect(result.value.squawk.activeBanners[0]?.count).toBe(1);
     expect(result.value.squawk.roster.priya).toBe("ooo");
     expect(result.value.squawk.roster.dana).toBe("online");
@@ -192,6 +213,8 @@ describe("validateGameState complex state and section rejection", () => {
       { ...base, stats: { deadTimeSec: "bad" } },
       { ...base, stats: { activeTimeSec: "bad" } },
       { ...base, stats: { achievedMilestones: "bad" } },
+      { ...base, events: { ...base.events, activeChallenge: "bad" } },
+      { ...base, events: { ...base.events, activeChallenge: { id: "c1", kind: "bogus" } } },
     ];
     for (const payload of badPayloads) {
       expect(validateGameState(payload).ok).toBe(false);

@@ -22,7 +22,27 @@
   dialog.review-queue,
   .settings-toggle,
   .incident-choice,
-  .log-row {
+  .incident-status,
+  .incident-log,
+  .log-row,
+  .ops-pr,
+  .ops-mug,
+  .flow-mug,
+  .pr-badge,
+  .pr-pip,
+  .pr-dual-meter,
+  .payout-fri,
+  .sq-filter,
+  .sq-decision,
+  .msg-origin,
+  .v1-choice,
+  .slot-row,
+  .starter-card,
+  .think,
+  .lane,
+  .hdr-pill,
+  .role-pill,
+  .qb-glyph {
     border: 1px solid ButtonText;
   }
   .btn-primary,
@@ -32,13 +52,14 @@
   .quick-buy[data-afford="true"] .qb-cue,
   .dock-primary,
   .settings-toggle[aria-checked="true"],
-  .seg-btn[aria-pressed="true"] {
+  .seg-btn[aria-pressed="true"],
+  .v1-modal[data-kind="boss"] .v1-choice {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
   }
   .cur-tab[aria-selected="true"],
-  .sq-tab[aria-current="page"],
+  .sq-filter[aria-pressed="true"],
   .tab[aria-current="page"],
   .side-tab[aria-pressed="true"] {
     outline: 2px solid Highlight;
@@ -46,14 +67,25 @@
   }
   .meter::after,
   .segs i.on,
+  .ops-pips i.on,
+  .pr-pip[data-pip="done"],
+  .pr-pip[data-pip="gen"],
+  .pr-dual-meter::before,
+  .pr-dual-meter::after,
   .pr-steps i.done,
   .pr-steps i.now,
   [data-afford="no"] .upg-pill::after,
+  .notice.is-challenge::after,
   .qb-fill,
   .dock-fill,
-  .flow-mug .ring {
+  .flow-mug .ring,
+  .hdr-dot,
+  .msg-unread-dot {
     forced-color-adjust: none;
     background: Highlight;
+  }
+  .ops-pips i {
+    border: 1px solid ButtonText;
   }
   .ln.add .sg,
   .ln.del .sg,

@@ -51,7 +51,9 @@ function buildTop(glyph: string, iconId: string, label: string): HTMLElement {
 function buildTab(category: UpgradeCategory): TabNodes {
   const spec = TAB_SPECS[category];
   const tab = button("cur-tab");
+  tab.id = `upg-tab-${category}`;
   tab.setAttribute("role", "tab");
+  tab.setAttribute("aria-controls", "upg-tabpanel");
   tab.dataset["cur"] = spec.cur;
   tab.dataset["category"] = category;
   const amount = el("span", "amt-num");
@@ -86,10 +88,10 @@ export function createCurrencyTabs(
   };
   const onKeyDown = (event: KeyboardEvent): void => {
     const current = categoryOf(event.target);
-    const step = rovingStep(event.key);
-    if (!current || step === 0) return;
+    if (!current) return;
+    const next = nextRovedCategory(revealed, current, event.key);
+    if (next === null) return;
     event.preventDefault();
-    const next = roveCategory(revealed, current, step);
     onSelect(next);
     nodes.get(next)?.tab.focus();
   };
@@ -111,21 +113,25 @@ export function createCurrencyTabs(
   };
 }
 
+function nextRovedCategory(
+  revealed: readonly UpgradeCategory[],
+  current: UpgradeCategory,
+  key: string,
+): UpgradeCategory | null {
+  const count = revealed.length;
+  if (count === 0) return null;
+  if (key === "Home") return revealed[0] ?? null;
+  if (key === "End") return revealed[count - 1] ?? null;
+  const step = rovingStep(key);
+  if (step === 0) return null;
+  const index = (revealed.indexOf(current) + step + count) % count;
+  return revealed[index] ?? current;
+}
+
 function rovingStep(key: string): number {
   if (key === "ArrowRight" || key === "ArrowDown") return 1;
   if (key === "ArrowLeft" || key === "ArrowUp") return -1;
   return 0;
-}
-
-function roveCategory(
-  revealed: readonly UpgradeCategory[],
-  current: UpgradeCategory,
-  step: number,
-): UpgradeCategory {
-  const count = revealed.length;
-  if (count === 0) return current;
-  const index = (revealed.indexOf(current) + step + count) % count;
-  return revealed[index] ?? current;
 }
 
 function updateTab(

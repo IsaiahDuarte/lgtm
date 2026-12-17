@@ -4,17 +4,7 @@ import type { DerivedStatsSnapshot } from "../core/selectors/selectors";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 import { isCategoryRevealed } from "./disclosure";
-import {
-  button,
-  el,
-  icon,
-  srOnly,
-  writeAttr,
-  writeClass,
-  writeHidden,
-  writeStyle,
-  writeText,
-} from "./dom";
+import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
 import { formatNumber, formatRatePerMin } from "./format";
 import { CAREER_LABELS } from "./labels";
 import {
@@ -72,24 +62,30 @@ function buildUtils(callbacks: HeaderCallbacks, onTrophyClicked: () => void) {
   const trophyDot = el("span", "hdr-dot");
   trophyDot.setAttribute("aria-hidden", "true");
   trophyDot.hidden = true;
-  const trophySr = srOnly();
-  trophies.append(trophyDot, trophySr);
+  trophies.append(trophyDot);
   const help = dialogButton("How to play", "help", (opener) => {
     callbacks.onOpenHelp?.(opener);
   });
   const settings = dialogButton("Settings", "settings", callbacks.onOpenSettings);
   utils.append(trophies, help, settings);
-  return { utils, trophyDot, trophySr };
+  return { utils, trophies, trophyDot };
 }
+
+const setHidden = (...nodes: HTMLElement[]): void => {
+  for (const n of nodes) n.setAttribute("aria-hidden", "true");
+};
 
 function buildRow1(callbacks: HeaderCallbacks, onTrophyClicked: () => void) {
   const row = el("div", "hdr-row1");
   const brand = el("span", "hdr-brand", "LGTM");
-  brand.setAttribute("aria-hidden", "true");
-  const balanceGroup = el("p", "bal");
+  const balanceGroup = el("div", "bal");
   const amountWrap = el("span", "bal-amount");
+  amountWrap.setAttribute("role", "img");
+  const amountInner = el("span");
   const amount = el("span");
-  amountWrap.append(el("span", "cur", "$"), amount);
+  amountInner.append(el("span", "cur", "$"), amount);
+  amountWrap.append(amountInner);
+  setHidden(brand, amountInner);
   const rate = el("span", "bal-rate");
   const xpPill = currencyPill("hdr-pill-xp", "XP", null, () => {
     callbacks.onOpenUpgradeCategory?.("skills");
@@ -98,56 +94,50 @@ function buildRow1(callbacks: HeaderCallbacks, onTrophyClicked: () => void) {
     callbacks.onOpenUpgradeCategory?.("practices");
   });
   balanceGroup.append(amountWrap, rate, xpPill.pill, lessonsPill.pill);
-  const { utils, trophyDot, trophySr } = buildUtils(callbacks, onTrophyClicked);
+  const { utils, trophies, trophyDot } = buildUtils(callbacks, onTrophyClicked);
   row.append(brand, balanceGroup, utils);
-  return {
-    row,
-    nodes: { balanceGroup, amountWrap, amount, rate, xpPill, lessonsPill, trophyDot, trophySr },
-  };
+  return { row, nodes: { amountWrap, amount, rate, xpPill, lessonsPill, trophies, trophyDot } };
 }
 
 function buildRow2() {
   const row = el("div", "hdr-row2");
   const act = el("span", "act");
+  act.setAttribute("role", "img");
   const version = el("b", "hdr-version");
   const rolePill = el("span", "role-pill");
   const promo = el("span", "hdr-promo");
   const promoMeter = el("span", "meter meter-accent");
-  promoMeter.setAttribute("aria-hidden", "true");
   const promoLabel = el("span", "hdr-promo-lbl");
   promo.append(promoMeter, promoLabel);
   act.append(version, rolePill, promo);
-
   const users = el("span", "users");
+  users.setAttribute("role", "img");
   const usersCount = el("span", "num");
-  users.append(usersCount, el("span", "users-lbl", "users"));
-
+  const usersLbl = el("span", "users-lbl", "users");
+  users.append(usersCount, usersLbl);
   const tokens = el("span", "tokens");
   tokens.setAttribute("role", "img");
   const tokenMeter = el("span", "meter meter-tokens");
-  tokenMeter.setAttribute("aria-hidden", "true");
   const tokenCount = el("span", "num");
   const tokenRate = el("span", "tok-rate num");
+  setHidden(version, rolePill, promo, usersCount, usersLbl, tokenMeter);
   tokens.append(icon("token", "icon-sm"), tokenCount, tokenRate, tokenMeter);
-
   row.append(act, users, tokens);
-  return {
-    row,
-    nodes: {
-      act,
-      version,
-      rolePill,
-      promo,
-      promoMeter,
-      promoLabel,
-      users,
-      usersCount,
-      tokens,
-      tokenMeter,
-      tokenCount,
-      tokenRate,
-    },
+  const nodes = {
+    act,
+    version,
+    rolePill,
+    promo,
+    promoMeter,
+    promoLabel,
+    users,
+    usersCount,
+    tokens,
+    tokenMeter,
+    tokenCount,
+    tokenRate,
   };
+  return { row, nodes };
 }
 
 type HeaderNodes = ReturnType<typeof buildRow1>["nodes"] & ReturnType<typeof buildRow2>["nodes"];
@@ -161,7 +151,7 @@ function updateCurrencies(nodes: HeaderNodes, state: GameState): void {
   writeClass(nodes.rate, "is-zero", !earning);
   writeAttr(nodes.rate, "title", earning ? `Earning ${rateText}` : "Ship PRs to earn $/min");
   const income = earning ? `, earning ${rateText}` : ", ship a PR to earn per minute";
-  writeAttr(nodes.balanceGroup, "aria-label", `Budget $${amountText}${income}`);
+  writeAttr(nodes.amountWrap, "aria-label", `Budget $${amountText}${income}`);
 
   const xpText = formatNumber(state.currencies.xp);
   writeHidden(nodes.xpPill.pill, !isCategoryRevealed(state, "skills"));
@@ -255,7 +245,11 @@ function updateTrophyIndicator(
   }
   const unread = hasUnread ? hasUnread(state) : tracker.localUnreadTrophy;
   writeHidden(nodes.trophyDot, !unread);
-  writeText(nodes.trophySr, unread ? ", new badge unlocked" : "");
+  writeAttr(
+    nodes.trophies,
+    "aria-label",
+    unread ? "Career and Trophies, new badge unlocked" : "Career and Trophies",
+  );
 }
 
 /** Full-width responsive workbench header (52px desktop row / 2 clean phone rows). */
@@ -270,7 +264,7 @@ export function createHeaderView(callbacks: HeaderCallbacks): UiView {
   const row1 = buildRow1(callbacks, () => {
     tracker.localUnreadTrophy = false;
     writeHidden(nodes.trophyDot, true);
-    writeText(nodes.trophySr, "");
+    writeAttr(nodes.trophies, "aria-label", "Career and Trophies");
   });
   const row2 = buildRow2();
   const nodes: HeaderNodes = { ...row1.nodes, ...row2.nodes };

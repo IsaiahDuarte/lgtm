@@ -1,6 +1,6 @@
 /** Builders for the quiet buffer rows: accepted summaries, commits, queued hunks, notes. */
 import type { EditorHunk } from "../core/domain-types";
-import { el, icon } from "./dom";
+import { el, icon, srOnly } from "./dom";
 import type { EditorNote, EditorRow } from "./editor-model";
 import type { RowView } from "./editor-list";
 import type { DiffStat } from "./hunk-meta";
@@ -57,16 +57,12 @@ export function buildSummaryRow(row: RowOf<"summary">): RowView {
   const { hunk, hash } = row;
   const { name } = splitFilePath(resolveHunkFilePath(hunk));
   const stat = hunkDiffStat(hunk);
-  const texts = formatDiffStat(stat);
   const item = el("li", "hunk");
   item.dataset["state"] = hunk.status;
   const summary = el("div", "hunk-row");
-  summary.setAttribute(
-    "aria-label",
-    `${settledVerb(hunk)} ${name}, ${texts.added} ${texts.removed}, ${hash}`,
-  );
   summary.append(
     icon("check"),
+    srOnly(`${settledVerb(hunk)} `),
     el("span", "file", name),
     buildDiffStat(stat).element,
     el("span", "hash", hash),
@@ -96,8 +92,8 @@ export function buildQueuedRow(row: RowOf<"queued">): RowView {
   const item = el("li", "hunk is-queued");
   item.dataset["state"] = "pending";
   const head = el("div", "hunk-head");
-  head.setAttribute("aria-label", `Queued hunk: ${path}`);
   head.append(
+    srOnly("Queued hunk: "),
     buildFileLabel(path),
     buildDiffStat(hunkDiffStat(row.hunk)).element,
     el("span", "spacer"),

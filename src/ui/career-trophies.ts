@@ -177,6 +177,11 @@ class BadgesTabController implements CareerBadgesTab {
       .join("|");
     if (sig !== this.lastSig) {
       this.lastSig = sig;
+      const active = document.activeElement;
+      const focusedId =
+        active instanceof HTMLElement && this.shelvesWrap.contains(active)
+          ? active.dataset["id"]
+          : null;
       this.shelvesWrap.replaceChildren(
         ...overview.shelves.map((shelf) =>
           buildShelfSection(shelf, (id) => {
@@ -184,6 +189,9 @@ class BadgesTabController implements CareerBadgesTab {
           }),
         ),
       );
+      if (focusedId) {
+        this.shelvesWrap.querySelector<HTMLButtonElement>(`[data-id="${focusedId}"]`)?.focus();
+      }
     }
     if (this.detailId !== null) this.openDetail(this.detailId, false);
   }

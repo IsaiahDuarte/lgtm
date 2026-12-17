@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { GoldenPromptState } from "../core/domain-types";
+import type { ActiveChallengeState, GoldenPromptState } from "../core/domain-types";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import type { SquawkBanner, SquawkDmDecision } from "../core/squawk-types";
-import { seconds } from "../core/units";
+import { dollars, seconds, xp } from "../core/units";
 import type { ToastItem } from "./event-toast-model";
 import {
+  calmPeekBanner,
+  challengeGoalText,
+  challengeProgressRatio,
+  challengeRewardText,
+  challengeTimerText,
   goldenClaimLabel,
   goldenTimer,
   goldenTitle,
@@ -58,6 +63,19 @@ const toast: ToastItem = {
   reward: null,
 };
 
+const challenge: ActiveChallengeState = {
+  id: "chal-1",
+  kind: "eod_demo",
+  title: "CEO Demo Sprint",
+  description: "Ship 1 PR before timer runs out!",
+  remainingSec: seconds(41),
+  durationSec: seconds(45),
+  progress: 0,
+  target: 1,
+  rewardDollars: dollars(40),
+  rewardXp: xp(15),
+};
+
 function withAll(): GameState {
   return {
     ...base,
@@ -68,6 +86,7 @@ function withAll(): GameState {
     },
     events: {
       ...base.events,
+      activeChallenge: challenge,
       activeEvent: golden("drifting"),
       pendingWarning: { kind: "incident", message: "Prod is wobbling", remainingSec: seconds(3) },
     },
@@ -75,10 +94,12 @@ function withAll(): GameState {
 }
 
 describe("pickNotice: one notification at a time, by strict priority", () => {
-  it("walks DM → Golden → warning → urgent → toast", () => {
+  it("walks DM → Challenge → Golden → warning → urgent → toast → calm peek", () => {
     let state = withAll();
     expect(pickNotice(state, toast)?.kind).toBe("dm");
     state = { ...state, squawk: { ...state.squawk, pendingDmDecision: null } };
+    expect(pickNotice(state, toast)).toMatchObject({ kind: "challenge", key: "challenge:chal-1" });
+    state = { ...state, events: { ...state.events, activeChallenge: null } };
     expect(pickNotice(state, toast)?.kind).toBe("golden");
     state = { ...state, events: { ...state.events, activeEvent: null } };
     expect(pickNotice(state, toast)?.kind).toBe("warning");
@@ -86,12 +107,40 @@ describe("pickNotice: one notification at a time, by strict priority", () => {
     expect(pickNotice(state, toast)).toMatchObject({ kind: "urgent", key: "urgent:loud:1" });
     state = { ...state, squawk: { ...state.squawk, activeBanners: [banner("calm", "normal")] } };
     expect(pickNotice(state, toast)).toMatchObject({ kind: "toast", key: "toast:t-1" });
+    expect(pickNotice(state, null)).toMatchObject({ kind: "peek", key: "peek:calm" });
+    state = { ...state, squawk: { ...state.squawk, activeBanners: [] } };
     expect(pickNotice(state, null)).toBeNull();
   });
 
-  it("never surfaces calm chatter", () => {
+  it("separates urgent alerts from calm peeks and mutes peeks during Flow State", () => {
     expect(urgentBanner([banner("a", "normal")])).toBeNull();
     expect(urgentBanner([banner("a", "urgent"), banner("b", "urgent")])?.id).toBe("b");
+    const withPeek: GameState = {
+      ...base,
+      squawk: { ...base.squawk, activeBanners: [banner("calm", "normal")] },
+    };
+    expect(calmPeekBanner(withPeek)?.id).toBe("calm");
+    const inFlow: GameState = {
+      ...withPeek,
+      flow: { ...withPeek.flow, activeRemainingSec: seconds(10) },
+    };
+    expect(calmPeekBanner(inFlow)).toBeNull();
+    expect(pickNotice(inFlow, null)).toBeNull();
+  });
+});
+
+describe("Active challenge formatting", () => {
+  it("formats goal, countdown, progress ratio and reward preview", () => {
+    expect(challengeGoalText(challenge)).toBe("CEO Demo: Ship 1 PR");
+    expect(challengeGoalText({ ...challenge, kind: "review_sprint", progress: 1, target: 2 })).toBe(
+      "Priya's Audit: 1/2 reviews",
+    );
+    expect(challengeGoalText({ ...challenge, kind: "skip_tests", progress: 0, target: 1 })).toBe(
+      "Skip CI Sprint: Ship 1 PR",
+    );
+    expect(challengeTimerText(challenge)).toBe("0:41 left");
+    expect(challengeRewardText(40, 15)).toBe("+$40 · +15 XP");
+    expect(challengeProgressRatio(challenge)).toBeCloseTo(41 / 45, 4);
   });
 });
 

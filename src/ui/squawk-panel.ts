@@ -31,7 +31,7 @@ export interface SquawkPanelView extends UiView {
 
 const EMPTY_COPY: Readonly<Record<SquawkStreamFilter, string>> = {
   all: "No messages yet — ship a PR to get the team talking.",
-  unread: "All caught up — no unread messages.",
+  unread: "All caught up!",
   decisions: "No pending coworker decisions right now.",
 };
 
@@ -108,11 +108,13 @@ class SquawkPanelController {
   readonly element = el("div", "sq sq-pane");
   private readonly feed: SquawkFeedView = createSquawkFeed();
   private readonly decisionSlot = el("div", "sq-decision-slot");
-  private readonly empty = el("p", "sq-empty");
+  private readonly empty = el("div", "sq-empty");
+  private readonly emptyMsg = el("p", "sq-empty-msg");
+  private readonly showAllBtn = button("btn sq-empty-btn", "Show all messages");
   private readonly typing = buildTypingBar();
   private readonly filters: Readonly<Record<SquawkStreamFilter, FilterChip>>;
   private readonly markAllRead: HTMLButtonElement;
-  private filter: SquawkStreamFilter = "all";
+  private filter: SquawkStreamFilter = "unread";
   private activeChannel: SquawkChannelId = "general";
   private lastState: GameState | null = null;
   private lastDecisionKey = "";
@@ -133,6 +135,10 @@ class SquawkPanelController {
     this.markAllRead.addEventListener("click", () => {
       this.ctx.dispatch({ type: "SquawkMarkAllRead" });
     });
+    this.showAllBtn.addEventListener("click", () => {
+      this.setFilter("all");
+    });
+    this.empty.append(this.emptyMsg, this.showAllBtn);
     this.buildLayout();
   }
 
@@ -193,15 +199,20 @@ class SquawkPanelController {
 
   private updateDecisionSlot(decision: SquawkDmDecision | null, uncensored: boolean): void {
     const key = decision ? `${decision.id}:${uncensored ? "u" : "m"}` : "";
+    const hadFocus = this.decisionSlot.contains(document.activeElement);
     writeHidden(this.decisionSlot, decision === null);
     if (key === this.lastDecisionKey) return;
     this.lastDecisionKey = key;
     if (decision === null) {
       this.decisionSlot.replaceChildren();
+      if (hadFocus) this.filters[this.filter].button.focus();
       return;
     }
     const card = buildDecisionCard(decision, uncensored, (accept) => {
       this.ctx.dispatch({ type: "SquawkAnswerDm", decisionId: decision.id, accept });
+      if (this.decisionSlot.contains(document.activeElement)) {
+        this.filters[this.filter].button.focus();
+      }
     });
     this.decisionSlot.replaceChildren(card);
   }
@@ -229,7 +240,8 @@ class SquawkPanelController {
     this.feed.update(items, this.filter, uncensored);
     const showEmpty = items.length === 0 && state.squawk.pendingDmDecision === null;
     writeHidden(this.empty, !showEmpty);
-    writeText(this.empty, EMPTY_COPY[this.filter]);
+    writeText(this.emptyMsg, EMPTY_COPY[this.filter]);
+    writeHidden(this.showAllBtn, this.filter !== "unread");
 
     const typing = typingText(state.squawk.roster);
     writeText(this.typing.label, typing);

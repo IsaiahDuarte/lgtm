@@ -3,7 +3,7 @@
  */
 import type { Result } from "../core/assert";
 import type { GameEndingId } from "../core/domain-types";
-import { button, el, icon, writeHidden } from "./dom";
+import { button, el, icon, srOnly, writeHidden } from "./dom";
 import { formatCountdown, formatDollars, formatNumber } from "./format";
 
 export type LeaderboardId = "arr" | "act1_fast" | "v1_fast" | "bugs";
@@ -218,7 +218,6 @@ function makeBtn(label: string, cls: string, onClick: () => void): HTMLButtonEle
   b.addEventListener("click", onClick);
   return b;
 }
-
 function wrapDiv(cls: string, ...children: HTMLElement[]): HTMLDivElement {
   const d = el("div", cls);
   d.append(...children);
@@ -229,6 +228,7 @@ export function buildJoinCard(onSubmit: () => void, onCancel: () => void) {
   const box = el("section", "lb-card lb-join");
   const title = el("h3", "career-sec-h", "Join the global leaderboard");
   const privacy = el("a", "lb-privacy", "Privacy policy");
+  privacy.append(srOnly(" (opens in new tab)"));
   Object.assign(privacy, { href: "./privacy.html", target: "_blank", rel: "noopener noreferrer" });
   const intro = el("p", "lb-intro");
   intro.append("Opt-in only: shares your handle and career scores. ", privacy, ".");
@@ -241,11 +241,13 @@ export function buildJoinCard(onSubmit: () => void, onCancel: () => void) {
     spellcheck: false,
   });
   input.setAttribute("autocomplete", "nickname");
+  input.setAttribute("aria-describedby", "lb-handle-err");
   const goBtn = button("btn btn-primary", "Join");
   goBtn.type = "submit";
   const cancelBtn = makeBtn("Cancel", "btn", onCancel);
   cancelBtn.hidden = true;
   const errEl = el("p", "lb-err");
+  errEl.id = "lb-handle-err";
   errEl.setAttribute("role", "alert");
   const form = el("form", "lb-form");
   form.noValidate = true;
@@ -266,6 +268,9 @@ export function buildYouCard(onRename: () => void, onLeave: () => void) {
   const nameEl = el("b", "lb-you-name");
   const confirmBox = el("div", "lb-confirm");
   confirmBox.hidden = true;
+  const leaveBtn = makeBtn("Leave", "btn btn-sm", () => {
+    writeHidden(confirmBox, false);
+  });
   confirmBox.append(
     el("p", "", "Remove your handle and scores from the global board?"),
     wrapDiv(
@@ -273,25 +278,20 @@ export function buildYouCard(onRename: () => void, onLeave: () => void) {
       makeBtn("Leave board", "btn btn-sm btn-danger", onLeave),
       makeBtn("Stay", "btn btn-sm", () => {
         writeHidden(confirmBox, true);
+        leaveBtn.focus();
       }),
     ),
   );
   const head = wrapDiv(
     "lb-you-head",
     wrapDiv("lb-you-txt", el("span", "lb-you-lbl", "Playing as"), nameEl),
-    wrapDiv(
-      "lb-you-btns",
-      makeBtn("Rename", "btn btn-sm", onRename),
-      makeBtn("Leave", "btn btn-sm", () => {
-        writeHidden(confirmBox, false);
-      }),
-    ),
+    wrapDiv("lb-you-btns", makeBtn("Rename", "btn btn-sm", onRename), leaveBtn),
   );
   const list = el("ul", "lb-chips");
   const chips = BOARDS.map((b) => {
     const num = el("span", "num", "—");
     const li = el("li", "lb-chip");
-    li.append(icon(b.iconId, "icon-sm"), num);
+    li.append(icon(b.iconId, "icon-sm"), srOnly(`${b.label}: `), num);
     list.append(li);
     return { id: b.id, li, num };
   });

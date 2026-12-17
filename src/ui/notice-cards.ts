@@ -3,12 +3,24 @@
  * Golden Prompt bar, incoming-event warning, urgent Squawk alert and one celebration toast. Each card
  * is one calm full-width row; buttons keep ≥ 44px hit areas.
  */
-import type { GoldenPromptState, PendingEventWarning } from "../core/domain-types";
+import type {
+  ActiveChallengeState,
+  GoldenPromptState,
+  PendingEventWarning,
+} from "../core/domain-types";
 import type { SquawkBanner, SquawkDmDecision } from "../core/squawk-types";
-import { button, el, icon, writeAttr, writeHidden, writeText } from "./dom";
+import { button, el, icon, writeAttr, writeHidden, writeStyle, writeText } from "./dom";
 import type { ToastItem } from "./event-toast-model";
 import { TOAST_ICONS } from "./event-toast-model";
-import { goldenClaimLabel, goldenTimer, goldenTitle } from "./notice-model";
+import {
+  challengeGoalText,
+  challengeProgressRatio,
+  challengeRewardText,
+  challengeTimerText,
+  goldenClaimLabel,
+  goldenTimer,
+  goldenTitle,
+} from "./notice-model";
 import { createAvatar } from "./squawk-feed";
 import { bannerChannelText, bannerLabel, displayName, lineText } from "./squawk-model";
 
@@ -18,6 +30,14 @@ export interface GoldenCard {
   readonly title: HTMLSpanElement;
   readonly timer: HTMLSpanElement;
   readonly claim: HTMLButtonElement;
+}
+
+/** Active timed DM challenge bar nodes updated every frame via guarded writes. */
+export interface ChallengeCard {
+  readonly element: HTMLDivElement;
+  readonly goal: HTMLSpanElement;
+  readonly timer: HTMLSpanElement;
+  readonly reward: HTMLSpanElement;
 }
 
 function card(kind: string): HTMLDivElement {
@@ -100,15 +120,39 @@ export function buildWarningCard(warning: PendingEventWarning): HTMLDivElement {
   return node;
 }
 
-/** Urgent Squawk alert: tap to open the channel, ✕ to dismiss. */
-export function buildUrgentCard(
+/** Live timed DM challenge banner: bolt · goal · countdown · reward preview + `--p` bar. */
+export function buildChallengeCard(): ChallengeCard {
+  const element = card("challenge");
+  element.setAttribute("role", "status");
+  const goal = el("span", "notice-msg challenge-goal");
+  const timer = el("span", "notice-timer num");
+  const txt = el("span", "notice-txt");
+  txt.append(goal, timer);
+  const reward = el("span", "chip chip-ok num challenge-reward");
+  element.append(icon("bolt", "notice-icon"), txt, reward);
+  return { element, goal, timer, reward };
+}
+
+/** Per-frame Active Challenge writes (guarded). */
+export function updateChallengeCard(nodes: ChallengeCard, challenge: ActiveChallengeState): void {
+  writeText(nodes.goal, challengeGoalText(challenge));
+  writeText(nodes.timer, challengeTimerText(challenge));
+  const rewardText = challengeRewardText(challenge.rewardDollars, challenge.rewardXp);
+  writeText(nodes.reward, rewardText);
+  writeHidden(nodes.reward, rewardText === "");
+  writeStyle(nodes.element, "--p", challengeProgressRatio(challenge).toFixed(3));
+}
+
+function buildSquawkBannerCard(
+  kind: "urgent" | "peek",
+  dismissLabel: string,
   banner: SquawkBanner,
   uncensored: boolean,
   onOpen: () => void,
   onDismiss: () => void,
 ): HTMLDivElement {
   const text = lineText(banner.lineId, banner.vars, uncensored);
-  const node = card("urgent");
+  const node = card(kind);
   const main = button("notice-main");
   main.setAttribute("aria-label", bannerLabel(banner, text));
   const meta = el("span", "notice-meta");
@@ -119,13 +163,47 @@ export function buildUrgentCard(
   );
   main.append(createAvatar(banner.sender, true), textBlock(meta, text));
   main.addEventListener("click", onOpen);
-  node.append(main, closeButton("Dismiss alert", onDismiss));
+  node.append(main, closeButton(dismissLabel, onDismiss));
   return node;
 }
 
-/** One celebration toast (milestone / perf review / achievement / offline catch-up). */
+/** Urgent Squawk alert: tap to open the channel, ✕ to dismiss. */
+export function buildUrgentCard(
+  banner: SquawkBanner,
+  uncensored: boolean,
+  onOpen: () => void,
+  onDismiss: () => void,
+): HTMLDivElement {
+  return buildSquawkBannerCard("urgent", "Dismiss alert", banner, uncensored, onOpen, onDismiss);
+}
+
+/** Calm rate-capped Squawk feed peek: tap to open Squawk, ✕ to dismiss (auto-dismisses in 4.5s). */
+export function buildPeekCard(
+  banner: SquawkBanner,
+  uncensored: boolean,
+  onOpen: () => void,
+  onDismiss: () => void,
+): HTMLDivElement {
+  return buildSquawkBannerCard(
+    "peek",
+    "Dismiss message peek",
+    banner,
+    uncensored,
+    onOpen,
+    onDismiss,
+  );
+}
+
+function toastCardKind(kind: ToastItem["kind"]): string {
+  if (kind === "perf_review") return "perf";
+  if (kind === "challenge_ok") return "toast-ok";
+  if (kind === "challenge_fail") return "toast-warn";
+  return "toast";
+}
+
+/** One celebration toast (milestone / perf review / achievement / challenge outcome / offline). */
 export function buildToastCard(toast: ToastItem, onDismiss: () => void): HTMLDivElement {
-  const node = card(toast.kind === "perf_review" ? "perf" : "toast");
+  const node = card(toastCardKind(toast.kind));
   node.setAttribute("role", "status");
   const txt = el("span", "notice-txt");
   txt.append(el("span", "notice-msg notice-title", toast.title));

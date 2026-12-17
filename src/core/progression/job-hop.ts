@@ -41,6 +41,7 @@ function buildFreshEvents(elapsedSec: GameState["clock"]["elapsedSec"]): GameSta
   return {
     activeEvent: null,
     pendingWarning: null,
+    activeChallenge: null,
     nextGoldenPromptAtSec: seconds(elapsedSec + midpointDelay),
     lastIncidentAtSec: null,
   };

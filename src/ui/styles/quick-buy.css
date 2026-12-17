@@ -9,7 +9,8 @@
   gap: var(--space-2);
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 3.5rem;
+  min-height: 3.75rem;
+  height: 3.75rem;
   padding: var(--space-1-5) var(--space-2-5);
   overflow: hidden;
   border-radius: var(--radius-md);
@@ -21,6 +22,10 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+[data-text-scale="large"] .quick-buy {
+  min-height: 4.25rem;
+  height: 4.25rem;
 }
 /* Saving-up fill: a tint plus an accent underline (like a card's NEED pill), visible from 1%. */
 .qb-fill {

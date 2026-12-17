@@ -21,7 +21,11 @@ import {
 } from "./guard-utils";
 import type { SaveParseError } from "./guard-utils";
 import { validateEditorHunk, validateHunkBug } from "./validate-entities";
-import { validateActiveEvent, validatePendingWarning } from "./validate-events";
+import {
+  validateActiveChallenge,
+  validateActiveEvent,
+  validatePendingWarning,
+} from "./validate-events";
 import {
   validateGitCommit,
   validateLatentBug,
@@ -134,6 +138,32 @@ export function validateProd(
   });
 }
 
+type EventScheduleSlice = Pick<EventsState, "nextGoldenPromptAtSec" | "lastIncidentAtSec">;
+
+function validateEventSchedules(
+  raw: Record<string, unknown>,
+  defaults: EventsState,
+): Result<EventScheduleSlice, SaveParseError> {
+  const nextGolden = readNonNeg(
+    raw,
+    "nextGoldenPromptAtSec",
+    defaults.nextGoldenPromptAtSec,
+    "events.nextGoldenPromptAtSec",
+  );
+  if (!nextGolden.ok) return nextGolden;
+  const lastIncident = readNullableNonNeg(
+    raw,
+    "lastIncidentAtSec",
+    defaults.lastIncidentAtSec,
+    "events.lastIncidentAtSec",
+  );
+  if (!lastIncident.ok) return lastIncident;
+  return ok({
+    nextGoldenPromptAtSec: seconds(nextGolden.value),
+    lastIncidentAtSec: lastIncident.value === null ? null : seconds(lastIncident.value),
+  });
+}
+
 /** Validates EventsState. */
 export function validateEvents(
   raw: Record<string, unknown> | undefined,
@@ -150,25 +180,18 @@ export function validateEvents(
       ? ok(defaults.pendingWarning)
       : validatePendingWarning(raw["pendingWarning"], "events.pendingWarning");
   if (!pendingWarning.ok) return pendingWarning;
-  const nextGolden = readNonNeg(
-    raw,
-    "nextGoldenPromptAtSec",
-    defaults.nextGoldenPromptAtSec,
-    "events.nextGoldenPromptAtSec",
-  );
-  if (!nextGolden.ok) return nextGolden;
-  const lastIncident = readNullableNonNeg(
-    raw,
-    "lastIncidentAtSec",
-    defaults.lastIncidentAtSec,
-    "events.lastIncidentAtSec",
-  );
-  if (!lastIncident.ok) return lastIncident;
+  const activeChallenge =
+    raw["activeChallenge"] === undefined
+      ? ok(defaults.activeChallenge)
+      : validateActiveChallenge(raw["activeChallenge"], "events.activeChallenge");
+  if (!activeChallenge.ok) return activeChallenge;
+  const schedules = validateEventSchedules(raw, defaults);
+  if (!schedules.ok) return schedules;
   return ok({
     activeEvent: activeEvent.value,
     pendingWarning: pendingWarning.value,
-    nextGoldenPromptAtSec: seconds(nextGolden.value),
-    lastIncidentAtSec: lastIncident.value === null ? null : seconds(lastIncident.value),
+    activeChallenge: activeChallenge.value,
+    ...schedules.value,
   });
 }
 

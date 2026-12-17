@@ -63,6 +63,7 @@ function updateRow(row: LogRow, line: IncidentLogLine, errorCode: string, isEasy
 /** Creates the triage log list; `onTap(lineIndex)` dispatches IncidentTapLogLine. */
 export function createIncidentLog(onTap: (lineIndex: number) => void): IncidentLog {
   const element = el("ol", "incident-log");
+  element.setAttribute("aria-label", "Incident log lines");
   let rows: LogRow[] = [];
   let signature = "";
 

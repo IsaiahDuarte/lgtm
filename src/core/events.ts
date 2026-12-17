@@ -5,6 +5,7 @@ import type {
   BugSeverity,
   BugType,
   CareerLevel,
+  ChallengeKind,
   GameEndingId,
   IncidentResolution,
   IncidentTier,
@@ -149,6 +150,30 @@ export type DomainEvent =
       readonly channelId: SquawkChannelId;
     }
   | { readonly type: "SquawkDmAnswered"; readonly decisionId: string; readonly accepted: boolean }
+  | {
+      readonly type: "ChallengeStarted";
+      readonly challengeId: string;
+      readonly kind: ChallengeKind;
+      readonly title: string;
+      readonly durationSec: Seconds;
+      readonly target: number;
+      readonly rewardDollars: Dollars;
+      readonly rewardXp: Xp;
+    }
+  | {
+      readonly type: "ChallengeCompleted";
+      readonly challengeId: string;
+      readonly kind: ChallengeKind;
+      readonly title: string;
+      readonly rewardDollars: Dollars;
+      readonly rewardXp: Xp;
+    }
+  | {
+      readonly type: "ChallengeFailed";
+      readonly challengeId: string;
+      readonly kind: ChallengeKind;
+      readonly title: string;
+    }
   | {
       readonly type: "MilestoneAchieved";
       readonly milestoneId: MilestoneId;

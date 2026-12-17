@@ -330,9 +330,6 @@
 .diffstat .d {
   color: var(--danger);
 }
-.hunk-row .diffstat {
-  opacity: 0.85;
-}
 /* Commit row: lands after every 5th accept */
 .commit-row {
   display: flex;

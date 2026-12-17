@@ -199,5 +199,35 @@ describe("Acts 2-3 announcements", () => {
     const conflict = { type: "MergeConflictTriggered", laneA: 0, laneB: 1 } as const;
     expect(textFor({ ...conflict, resolved: false })).toBe("Merge conflict! Pick ours or theirs.");
     expect(textFor({ ...conflict, resolved: true })).toBe("Merge conflict resolved");
+    expect(
+      textFor({
+        type: "ChallengeStarted",
+        challengeId: "chal-1",
+        kind: "eod_demo",
+        title: "CEO Demo Sprint",
+        durationSec: seconds(45),
+        target: 1,
+        rewardDollars: dollars(40),
+        rewardXp: xp(15),
+      }),
+    ).toBe("Challenge started: CEO Demo Sprint. 45 seconds.");
+    expect(
+      textFor({
+        type: "ChallengeCompleted",
+        challengeId: "chal-1",
+        kind: "eod_demo",
+        title: "CEO Demo Sprint",
+        rewardDollars: dollars(40),
+        rewardXp: xp(15),
+      }),
+    ).toBe("Goal met! CEO Demo Sprint. +$40, +15 XP.");
+    expect(
+      textFor({
+        type: "ChallengeFailed",
+        challengeId: "chal-2",
+        kind: "review_sprint",
+        title: "Priya's Audit",
+      }),
+    ).toBe("Missed goal: Priya's Audit.");
   });
 });

@@ -58,7 +58,7 @@ function createSidePanels(renderCtx: RenderContext, uiCtx: UiContext, roots: App
     quickBuy: quickBuy.element,
     desktopOps: desktopOps.element,
     onSquawkShown: (channelId) => {
-      squawk.selectChannel(channelId ?? squawk.getActiveChannel());
+      if (channelId !== undefined) squawk.selectChannel(channelId);
     },
   });
   return { squawk, upgrades, quickBuy, desktopOps, nav };
@@ -160,8 +160,12 @@ export function collectFrameViews(views: AppViews, settingsModal: UiView): reado
   ];
 }
 
-/** Mounts full-width `.layout > .hdr`, optional left `.ops-rail`, center `.app`, right `.side`, and phone bar. */
+/** Mounts skip link, full-width `.layout > .hdr`, center `.app`, optional left `.ops-rail`, right `.side`, and phone bar. */
 export function buildAppTree(roots: AppRoots, views: AppViews): void {
+  const skipLink = el("a", "skip-link", "Skip to playfield");
+  skipLink.href = "#main-playfield";
+  roots.appEl.id = "main-playfield";
+  roots.appEl.tabIndex = -1;
   const flowScrim = el("div", "flow-scrim");
   const incidentFrame = el("div", "incident-frame");
   flowScrim.setAttribute("aria-hidden", "true");
@@ -178,7 +182,7 @@ export function buildAppTree(roots: AppRoots, views: AppViews): void {
     incidentFrame,
     views.fxCanvas.element,
   );
-  roots.layoutEl.append(views.header.element);
+  roots.layoutEl.append(skipLink, views.header.element, roots.appEl);
   if (views.nav.opsRail !== null) roots.layoutEl.append(views.nav.opsRail);
-  roots.layoutEl.append(roots.appEl, views.nav.element, views.nav.bottomNav);
+  roots.layoutEl.append(views.nav.element, views.nav.bottomNav);
 }

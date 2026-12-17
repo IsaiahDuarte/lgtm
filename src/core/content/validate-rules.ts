@@ -19,6 +19,7 @@ import type {
   UpgradeCopyDef,
 } from "./schemas";
 import type { CoreTuningDef, EventsTuningDef } from "./tuning-schemas";
+import { validateEconomyAndChallengeTuning, validateSquawkLineContent } from "./validate-dialogue";
 
 const PLACEHOLDER_REGEX = /\{\{([a-zA-Z0-9_]+)\}\}/g;
 const MIN_HUNK_LINES = 3;
@@ -229,6 +230,7 @@ function validateMttrAndIntervals(catalog: ContentCatalog, errors: string[]): vo
   if (!Number.isFinite(review.aiReviewTokenCost) || review.aiReviewTokenCost < 0) {
     errors.push("review aiReviewTokenCost must be >= 0");
   }
+  validateEconomyAndChallengeTuning(catalog.coreTuning, errors);
 }
 
 /** Validates hunk template line counts, bug variant indices, tells, and slot keys. */
@@ -263,25 +265,7 @@ export function validateHunkTemplate(tpl: HunkTemplateDef, errors: string[]): vo
 /** Validates Squawk dialogue placeholders, grawlix masking, and character metadata. */
 export function validateDialogueAndCharacters(catalog: ContentCatalog, errors: string[]): void {
   checkUniqueIds("squawkLine", catalog.squawkLines, errors);
-  for (const line of catalog.squawkLines) {
-    const declared = new Set(line.vars ?? []);
-    const used = new Set([
-      ...extractPlaceholders(line.maskedText),
-      ...(line.uncensoredText !== undefined ? extractPlaceholders(line.uncensoredText) : []),
-    ]);
-    for (const v of used) {
-      if (!declared.has(v)) errors.push(`Dialogue "${line.id}" uses undeclared var "{{${v}}}"`);
-    }
-    for (const v of declared) {
-      if (!used.has(v)) errors.push(`Dialogue "${line.id}" declares unused var "${v}"`);
-    }
-    if (
-      line.uncensoredText !== undefined &&
-      (!line.maskedText.includes("*") || line.uncensoredText === line.maskedText)
-    ) {
-      errors.push(`Dialogue "${line.id}" violates grawlix masking rule`);
-    }
-  }
+  validateSquawkLineContent(catalog.squawkLines, errors);
   for (const [id, char] of Object.entries(catalog.characters)) {
     if (
       char === undefined ||

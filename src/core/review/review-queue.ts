@@ -1,5 +1,6 @@
 import type { BugType, QueuedReviewItem } from "../domain-types";
 import { checkMilestones } from "../economy/milestones";
+import { advanceChallengeOnReview } from "../events/challenges";
 import type { DomainEvent } from "../events";
 import { effectiveReviewXp } from "../formulas";
 import { triggerSquawk } from "../squawk/squawk";
@@ -94,7 +95,11 @@ function handleQueuedLineTap(
     { type: "BugCaught", hunkId: item.hunkId, bugType, source: "queue", xpEarned },
   ];
   const afterSq = mergeResult(events, maybeTriggerFirstBugCaught(next, bugType, xpEarned));
-  return mergeResult(afterSq.events, checkMilestones(afterSq.state));
+  const afterChal = mergeResult(
+    afterSq.events,
+    advanceChallengeOnReview(afterSq.state, true, true),
+  );
+  return mergeResult(afterChal.events, checkMilestones(afterChal.state));
 }
 
 /** Free (0 token) review of an LGTM'd item in the review queue during rate-limit downtime. */
@@ -118,5 +123,6 @@ export function reviewQueuedHunk(
     item.bug === null
       ? [{ type: "ReviewCompletedClean", hunkId: item.hunkId, xpEarned: cleanXp }]
       : [];
-  return mergeResult(events, checkMilestones(next));
+  const afterChal = mergeResult(events, advanceChallengeOnReview(next, false, item.bug === null));
+  return mergeResult(afterChal.events, checkMilestones(afterChal.state));
 }

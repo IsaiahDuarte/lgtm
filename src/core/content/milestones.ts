@@ -31,7 +31,7 @@ export const ACT1_MILESTONES = [
     id: "m_ten_commits",
     act: 1,
     condition: { kind: "commits_landed", count: 10 },
-    rewardDollars: dollars(14),
+    rewardDollars: dollars(10),
   },
   {
     id: "m_first_ci_catch",
@@ -49,7 +49,7 @@ export const ACT1_MILESTONES = [
     id: "m_five_tickets",
     act: 1,
     condition: { kind: "tickets_shipped", count: 5 },
-    rewardDollars: dollars(20),
+    rewardDollars: dollars(12),
   },
   {
     id: "m_first_flow",

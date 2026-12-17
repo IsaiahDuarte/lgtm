@@ -71,7 +71,7 @@
   transition: width var(--dur-base) linear;
 }
 .dock-primary[data-progress] .dock-fill {
-  opacity: 0.55;
+  opacity: 0.28;
 }
 .dock-text {
   position: relative;
@@ -168,7 +168,7 @@
   transition: none;
 }
 .dock-secondary[data-scanning="true"] .dock-fill {
-  opacity: 0.22;
+  opacity: 0.12;
 }
 .dock-secondary[data-scanning="true"] {
   cursor: progress;

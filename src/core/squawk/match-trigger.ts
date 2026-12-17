@@ -34,6 +34,8 @@ const TRIGGER_MATCH_MODE: Readonly<Record<V1SquawkTrigger["kind"], TriggerMatchM
   milestone: "act1_qualified",
   deploy_buggy: "act1_qualified",
   dm_decision: "act1_qualified",
+  challenge_completed: "act1_qualified",
+  challenge_failed: "act1_qualified",
   act_start: "act23_qualified",
   job_hop_accepted: "act23_qualified",
   boss_start: "act23_qualified",
@@ -41,6 +43,22 @@ const TRIGGER_MATCH_MODE: Readonly<Record<V1SquawkTrigger["kind"], TriggerMatchM
   ending_beat: "act23_qualified",
   offline_catchup: "act23_qualified",
 };
+
+function matchesChallengeTrigger(line: V1SquawkTrigger, query: V1SquawkTrigger): boolean {
+  if (query.kind === "challenge_completed") {
+    return (
+      line.kind === "challenge_completed" &&
+      line.challengeKind !== undefined &&
+      line.challengeKind === query.challengeKind
+    );
+  }
+  return (
+    query.kind === "challenge_failed" &&
+    line.kind === "challenge_failed" &&
+    line.challengeKind !== undefined &&
+    line.challengeKind === query.challengeKind
+  );
+}
 
 function matchesAct1Qualified(line: V1SquawkTrigger, query: V1SquawkTrigger): boolean {
   if (query.kind === "model_drop") {
@@ -68,6 +86,9 @@ function matchesAct1Qualified(line: V1SquawkTrigger, query: V1SquawkTrigger): bo
     return (
       line.kind === "deploy_buggy" && line.bugType !== undefined && line.bugType === query.bugType
     );
+  }
+  if (query.kind === "challenge_completed" || query.kind === "challenge_failed") {
+    return matchesChallengeTrigger(line, query);
   }
   return (
     query.kind === "dm_decision" &&
@@ -141,6 +162,12 @@ export function matchesTriggerFallback(
   }
   if (query.kind === "job_hop_accepted") {
     return lineTrigger.kind === "job_hop_accepted" && lineTrigger.perkId === undefined;
+  }
+  if (query.kind === "challenge_completed") {
+    return lineTrigger.kind === "challenge_completed" && lineTrigger.challengeKind === undefined;
+  }
+  if (query.kind === "challenge_failed") {
+    return lineTrigger.kind === "challenge_failed" && lineTrigger.challengeKind === undefined;
   }
   return false;
 }

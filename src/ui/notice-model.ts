@@ -1,25 +1,39 @@
 /**
  * Pure model of the single Notification Slot under the header: AT MOST ONE item at a time, picked
- * by strict priority (DM decision → Golden Prompt → incoming-event warning → urgent Squawk alert →
- * one celebration toast). Calm Squawk chatter never reaches the slot; it waits in the Squawk tab.
+ * by strict priority (DM decision → Active Timed Challenge → Golden Prompt → incoming-event
+ * warning → urgent Squawk alert → one celebration toast → calm rate-capped Squawk peek).
  */
 import { EVENTS_TUNING } from "../core/content/events";
-import type { GoldenPromptState, PendingEventWarning } from "../core/domain-types";
+import type {
+  ActiveChallengeState,
+  GoldenPromptState,
+  PendingEventWarning,
+} from "../core/domain-types";
 import type { SquawkBanner, SquawkDmDecision } from "../core/squawk-types";
 import type { GameState } from "../core/state";
 import type { ToastItem } from "./event-toast-model";
-import { formatCountdown } from "./format";
+import { formatCountdown, formatDollars, formatNumber } from "./format";
 
 export type NoticeItem =
   | { readonly kind: "dm"; readonly key: string; readonly decision: SquawkDmDecision }
+  | { readonly kind: "challenge"; readonly key: string; readonly challenge: ActiveChallengeState }
   | { readonly kind: "golden"; readonly key: string; readonly golden: GoldenPromptState }
   | { readonly kind: "warning"; readonly key: string; readonly warning: PendingEventWarning }
   | { readonly kind: "urgent"; readonly key: string; readonly banner: SquawkBanner }
-  | { readonly kind: "toast"; readonly key: string; readonly toast: ToastItem };
+  | { readonly kind: "toast"; readonly key: string; readonly toast: ToastItem }
+  | { readonly kind: "peek"; readonly key: string; readonly banner: SquawkBanner };
 
-/** Newest urgent Squawk alert (incident / boss pages); calm banners are never surfaced. */
+/** Newest urgent Squawk alert (incident / boss pages). */
 export function urgentBanner(banners: readonly SquawkBanner[]): SquawkBanner | null {
   return banners.filter((banner) => banner.priority === "urgent").at(-1) ?? null;
+}
+
+/** Newest calm Squawk peek, muted automatically during Flow State and active incidents. */
+export function calmPeekBanner(state: GameState): SquawkBanner | null {
+  if (state.flow.activeRemainingSec > 0) return null;
+  if (state.events.activeEvent?.kind === "incident") return null;
+  if (state.events.pendingWarning?.kind === "incident") return null;
+  return state.squawk.activeBanners.filter((banner) => banner.priority === "normal").at(-1) ?? null;
 }
 
 function goldenEvent(state: GameState): GoldenPromptState | null {
@@ -31,6 +45,8 @@ function goldenEvent(state: GameState): GoldenPromptState | null {
 export function pickNotice(state: GameState, toast: ToastItem | null): NoticeItem | null {
   const decision = state.squawk.pendingDmDecision;
   if (decision) return { kind: "dm", key: `dm:${decision.id}`, decision };
+  const challenge = state.events.activeChallenge;
+  if (challenge) return { kind: "challenge", key: `challenge:${challenge.id}`, challenge };
   const golden = goldenEvent(state);
   if (golden) return { kind: "golden", key: `golden:${golden.id}:${golden.phase}`, golden };
   const warning = state.events.pendingWarning;
@@ -38,7 +54,43 @@ export function pickNotice(state: GameState, toast: ToastItem | null): NoticeIte
     return { kind: "warning", key: `warning:${warning.kind}:${warning.message}`, warning };
   const banner = urgentBanner(state.squawk.activeBanners);
   if (banner) return { kind: "urgent", key: `urgent:${banner.id}:${String(banner.count)}`, banner };
-  return toast ? { kind: "toast", key: `toast:${toast.id}`, toast } : null;
+  if (toast) return { kind: "toast", key: `toast:${toast.id}`, toast };
+  const peek = calmPeekBanner(state);
+  return peek ? { kind: "peek", key: `peek:${peek.id}`, banner: peek } : null;
+}
+
+/** Concise live goal line for an active timed DM challenge. */
+export function challengeGoalText(challenge: ActiveChallengeState): string {
+  if (challenge.kind === "eod_demo") {
+    return challenge.target === 1
+      ? "CEO Demo: Ship 1 PR"
+      : `CEO Demo: ${String(challenge.progress)}/${String(challenge.target)} PRs`;
+  }
+  if (challenge.kind === "review_sprint") {
+    return `Priya's Audit: ${String(challenge.progress)}/${String(challenge.target)} reviews`;
+  }
+  return challenge.target === 1
+    ? "Skip CI Sprint: Ship 1 PR"
+    : `Skip CI Sprint: ${String(challenge.progress)}/${String(challenge.target)} PRs`;
+}
+
+/** Reward preview text (`+$40 · +15 XP`), omitting zero components. */
+export function challengeRewardText(rewardDollars: number, rewardXp: number): string {
+  const parts: string[] = [];
+  if (rewardDollars > 0) parts.push(`+${formatDollars(rewardDollars)}`);
+  if (rewardXp > 0) parts.push(`+${formatNumber(rewardXp)} XP`);
+  return parts.join(" · ");
+}
+
+/** Live countdown beside the active challenge goal (`0:41 left`). */
+export function challengeTimerText(challenge: ActiveChallengeState): string {
+  return `${formatCountdown(challenge.remainingSec)} left`;
+}
+
+/** Remaining-time ratio (0..1) driving the active challenge countdown bar (`--p`). */
+export function challengeProgressRatio(challenge: ActiveChallengeState): number {
+  if (challenge.durationSec <= 0) return 0;
+  return Math.max(0, Math.min(1, challenge.remainingSec / challenge.durationSec));
 }
 
 /** Bar copy for the Golden Prompt: `Golden Prompt · 5× speed` (compact across both phases). */

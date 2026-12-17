@@ -3,6 +3,7 @@ import { BUG_TYPES } from "../content/bugs";
 import type { BugType, LatentBug, PullRequest, TicketId } from "../domain-types";
 import { syncAvailableModels, syncDerivedEconomy } from "../economy/income";
 import { checkMilestones } from "../economy/milestones";
+import { advanceChallengeOnPrShipped } from "../events/challenges";
 import type { DomainEvent } from "../events";
 import { effectiveShipRewards } from "../formulas-v1";
 import type { EffectiveShipRewards } from "../formulas-v1";
@@ -235,6 +236,7 @@ export function shipPullRequest(state: GameState, pr: PullRequest): StepResult {
       rewards.isFridayDeploy,
     ),
   );
-  const milestonesRes = mergeResult(squawkRes.events, checkMilestones(squawkRes.state));
+  const challengeRes = mergeResult(squawkRes.events, advanceChallengeOnPrShipped(squawkRes.state));
+  const milestonesRes = mergeResult(challengeRes.events, checkMilestones(challengeRes.state));
   return mergeResult(milestonesRes.events, checkActProgression(milestonesRes.state));
 }

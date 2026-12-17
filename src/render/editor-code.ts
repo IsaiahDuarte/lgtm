@@ -43,7 +43,7 @@ function buildGutter(line: CodeLine, isSensed: boolean): HTMLSpanElement {
   const gutter = el("span", "no");
   if (isSensed) gutter.append(icon("flame"));
   gutter.append(document.createTextNode(String(line.lineNumber)));
-  if (isSensed) gutter.append(srOnly("Bug Sense: suspicious line"));
+  if (isSensed) gutter.append(srOnly(" Bug Sense: suspicious line"));
   return gutter;
 }
 
@@ -75,6 +75,11 @@ export function buildReviewLine(
   const item = el("li");
   const control = el("button");
   control.type = "button";
+  const hint = isSensed ? ", Bug Sense: suspicious line" : "";
+  control.setAttribute(
+    "aria-label",
+    `Line ${String(line.lineNumber)}${hint}: ${line.text.trim() || "blank"}`,
+  );
   fillLine(control, line, { isSensed, isTyping: false });
   control.dataset["line"] = String(lineIndex);
   control.addEventListener("click", onTap);

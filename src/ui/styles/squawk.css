@@ -40,16 +40,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-1-5);
+  gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-1-5) var(--space-2-5);
+  padding: var(--space-1) var(--space-2);
   background: var(--sq-sidebar-bg);
   border-bottom: 1px solid var(--sq-sidebar-border);
 }
 .sq-filters {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -63,9 +63,9 @@
   flex: none;
   align-items: center;
   gap: var(--space-1);
-  height: 1.75rem;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-md);
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   color: var(--sq-sidebar-fg);
@@ -73,10 +73,8 @@
   white-space: nowrap;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
-.sq-filter::before {
-  content: "";
-  position: absolute;
-  inset: -0.5rem -0.125rem;
+.sq-filter:focus-visible {
+  outline-offset: -2px;
 }
 .sq-filter:hover {
   color: var(--sq-sidebar-fg-strong);
@@ -106,13 +104,9 @@
 .sq-mark-read {
   position: relative;
   flex: none;
-  padding: 0 var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-1-5);
   font-size: var(--fs-2xs);
-}
-.sq-mark-read::before {
-  content: "";
-  position: absolute;
-  inset: -0.45rem -0.125rem;
 }
 .sq-mark-read:disabled {
   opacity: 0.4;
@@ -165,11 +159,20 @@
 .sq-empty {
   grid-row: 2;
   align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
   margin: 0;
   padding: var(--space-6) var(--space-4);
   text-align: center;
   font-size: var(--fs-sm);
   color: var(--fg-subtle);
+}
+.sq-empty-msg {
+  margin: 0;
+}
+.sq-empty-btn {
+  min-height: var(--touch-min);
 }
 
 .bot-tag {

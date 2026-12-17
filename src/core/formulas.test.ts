@@ -187,10 +187,28 @@ describe("core formulas", () => {
       EVENTS_TUNING.goldenPrompt.minBonusDollars,
     );
     expect(hunkAcceptBountyDollars(base)).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+    expect(hunkAcceptBountyDollars(base, true)).toBe(
+      Math.round(
+        CORE_TUNING.economy.hunkAcceptMinDollars * CORE_TUNING.economy.lgtmBountyMultiplier,
+      ),
+    );
     const highArr = { ...base, product: { ...base.product, arr: arr(360_000) } };
-    expect(hunkAcceptBountyDollars(highArr)).toBe(
+    const reviewBounty = hunkAcceptBountyDollars(highArr, false);
+    expect(reviewBounty).toBe(
       Math.round(effectiveDollarsPerSec(highArr) * CORE_TUNING.economy.hunkAcceptIncomeSeconds),
     );
+    expect(hunkAcceptBountyDollars(highArr, true)).toBe(
+      Math.round(reviewBounty * CORE_TUNING.economy.lgtmBountyMultiplier),
+    );
+    const streaking = { ...highArr, stats: { ...highArr.stats, lgtmStreak: 10 } };
+    expect(hunkAcceptBountyDollars(streaking, true)).toBe(
+      Math.round(
+        reviewBounty *
+          CORE_TUNING.economy.lgtmBountyMultiplier *
+          (1 + CORE_TUNING.economy.lgtmStreakBonusMax),
+      ),
+    );
+    expect(hunkAcceptBountyDollars(streaking, false)).toBe(reviewBounty);
   });
 
   it("resolves all four MTTR tiers and formats every upgrade effect cleanly", () => {

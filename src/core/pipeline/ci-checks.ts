@@ -95,8 +95,38 @@ function rollCiBugCatch(
   }
 }
 
+/** Returns initial stage, duration, and CI check count for a newly opened PR (skips CI during skip_tests challenge). */
+export function initialPrStageFor(
+  state: GameState,
+  reviewer: PrReviewer,
+): {
+  readonly stage: PullRequest["stage"];
+  readonly durationSec: Seconds;
+  readonly ciChecksPassed: number;
+} {
+  if (state.events.activeChallenge?.kind === "skip_tests") {
+    return {
+      stage: "review",
+      durationSec: reviewDurationFor(reviewer),
+      ciChecksPassed: CORE_TUNING.pipeline.ciChecksCount,
+    };
+  }
+  return {
+    stage: "ci",
+    durationSec: CORE_TUNING.pipeline.ciStageDurationSec,
+    ciChecksPassed: 0,
+  };
+}
+
+function noCatchResult(rngState: RngState): StageCheckResult {
+  return { rngState, caughtBug: null, bounceBugType: null, caughtBy: null, isFlaky: false };
+}
+
 /** Evaluates build checks, practices, staging perf checks, CI coverage, and flaky bounces. */
 export function evaluateCiStage(state: GameState, pr: PullRequest): StageCheckResult {
+  if (state.events.activeChallenge?.kind === "skip_tests") {
+    return noCatchResult(state.rng);
+  }
   const ciEnabled = hasUpgradeEffect(state, "enable_ci");
   let rngState = state.rng;
 
@@ -130,7 +160,7 @@ export function evaluateCiStage(state: GameState, pr: PullRequest): StageCheckRe
     }
   }
 
-  return { rngState, caughtBug: null, bounceBugType: null, caughtBy: null, isFlaky: false };
+  return noCatchResult(rngState);
 }
 
 /** Evaluates Priya's (or Review Bot's) PR review against remaining bugs using the review RNG stream. */

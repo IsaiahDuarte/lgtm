@@ -16,10 +16,9 @@ import { formatShortDuration, prNumberOf } from "./pipeline-model";
 import { PR_STEPS } from "./pr-strip-model";
 import type { Dispatch, RenderContext, RenderView } from "./view";
 
-const MAX_VISIBLE_PRS = 3;
-const SECONDS_PER_MINUTE = 60;
-const CAPACITY_WARN_RATIO = 0.7;
-const BUGS_DANGER_THRESHOLD = 3;
+const [MAX_VISIBLE_PRS, SECONDS_PER_MINUTE, CAPACITY_WARN_RATIO, BUGS_DANGER_THRESHOLD] = [
+  3, 60, 0.7, 3,
+] as const;
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 const STAGE_STEP: Readonly<Record<PipelineStage, number>> = {
   ci: 0,
@@ -77,18 +76,13 @@ const prPriority = (pr: PullRequest): number => {
 
 function prMovingStatus(pr: PullRequest): string {
   const time = formatShortDuration(pr.stageRemainingSec);
-  switch (pr.stage) {
-    case "ci": {
-      if (pr.ciChecksTotal <= 0) return `CI ${time}`;
-      return `Tests ${String(Math.min(pr.ciChecksPassed, pr.ciChecksTotal))}/${String(pr.ciChecksTotal)}`;
-    }
-    case "review":
-      return pr.reviewer === "priya" ? `Priya ${time}` : `Review ${time}`;
-    case "merge":
-      return `Merging ${time}`;
-    case "deploy":
-      return `Deploy ${time}`;
+  if (pr.stage === "ci") {
+    return pr.ciChecksTotal <= 0
+      ? `CI ${time}`
+      : `Tests ${String(Math.min(pr.ciChecksPassed, pr.ciChecksTotal))}/${String(pr.ciChecksTotal)}`;
   }
+  if (pr.stage === "review") return pr.reviewer === "priya" ? `Priya ${time}` : `Review ${time}`;
+  return pr.stage === "merge" ? `Merging ${time}` : `Deploy ${time}`;
 }
 
 function buildPrItem(state: GameState, pr: PullRequest): OpsPrItem {
@@ -97,18 +91,18 @@ function buildPrItem(state: GameState, pr: PullRequest): OpsPrItem {
   const step = STAGE_STEP[pr.stage];
   if (pr.status === "bounced") {
     const flaky = pr.bounce?.isFlaky === true;
-    const where = pr.bounce ? BOUNCE_BY[pr.bounce.caughtBy] : "in CI";
-    const status = flaky ? "Flaky CI" : `Bug caught ${where}`;
-    const verb = flaky ? "Retry" : "Fix";
+    const status = flaky
+      ? "Flaky CI"
+      : `Bug caught ${pr.bounce ? BOUNCE_BY[pr.bounce.caughtBy] : "in CI"}`;
     const canFix = state.currencies.tokens >= CORE_TUNING.pipeline.bouncedPrFixTokenCost;
-    const command: Command = { type: "FixBouncedPr", prId: pr.id };
-    const action = canFix ? { label: verb, command } : null;
+    const action = canFix
+      ? { label: flaky ? "Retry" : "Fix", command: { type: "FixBouncedPr" as const, prId: pr.id } }
+      : null;
     return { id: pr.id, label, title, status, step, tone: "bounced", action };
   }
   if (pr.status === "waiting_manual") {
     const [status, verb] = MANUAL_STAGE[pr.stage];
-    const command: Command = { type: "ManualAdvancePr", prId: pr.id };
-    const action = { label: verb, command };
+    const action = { label: verb, command: { type: "ManualAdvancePr" as const, prId: pr.id } };
     return { id: pr.id, label, title, status, step, tone: "action", action };
   }
   return {
@@ -127,7 +121,6 @@ function capacityTone(users: number, serverCap: number): "ok" | "warn" | "over" 
   if (users > serverCap) return "over";
   return users / serverCap >= CAPACITY_WARN_RATIO ? "warn" : "ok";
 }
-
 function bugsTone(count: number, hasIncident: boolean): "ok" | "warn" | "danger" {
   if (hasIncident || count >= BUGS_DANGER_THRESHOLD) return "danger";
   return count > 0 ? "warn" : "ok";
@@ -181,6 +174,8 @@ function buildPrRow(item: OpsPrItem, dispatch: Dispatch): HTMLLIElement {
     const cmd = item.action.command;
     const cls = item.tone === "bounced" ? "btn btn-sm btn-danger" : "btn btn-sm btn-primary";
     const actBtn = button(`${cls} ops-pr-act`, item.action.label);
+    actBtn.dataset["prId"] = item.id;
+    actBtn.setAttribute("aria-label", `${item.action.label} ${item.label}: ${item.title}`);
     actBtn.addEventListener("click", () => {
       dispatch(cmd);
     });
@@ -188,13 +183,11 @@ function buildPrRow(item: OpsPrItem, dispatch: Dispatch): HTMLLIElement {
   }
   return li;
 }
-
 function opsHead(title: string, trailing: HTMLElement): HTMLDivElement {
   const head = el("div", "ops-head");
   head.append(el("h2", "ops-title", title), trailing);
   return head;
 }
-
 function buildPrSec() {
   const section = el("div", "ops-sec ops-prs");
   const count = el("span", "ops-pill num");
@@ -203,7 +196,6 @@ function buildPrSec() {
   section.append(opsHead("Shipping / CI", count), list, empty);
   return { section, count, list, empty };
 }
-
 function buildProdSec() {
   const section = el("div", "ops-sec ops-prod");
   const rate = el("span", "ops-rate num");
@@ -220,7 +212,6 @@ function buildProdSec() {
   section.append(opsHead("Prod Health", rate), capRow, bugRow);
   return { section, rate, capRow, usersVal, capMeter, bugRow, bugText, incChip };
 }
-
 function buildAiSec() {
   const section = el("div", "ops-sec ops-ai");
   const modelWrap = el("div", "ops-model");
@@ -262,13 +253,22 @@ function applyProdAndAi(
   writeText(ai.mugText, m.flow.isReady ? "Flow ready" : m.flow.text);
 }
 
+function replacePrRows(
+  list: HTMLUListElement,
+  prs: readonly OpsPrItem[],
+  dispatch: Dispatch,
+): void {
+  const active = document.activeElement;
+  const focusedPr =
+    active instanceof HTMLElement && list.contains(active) ? active.dataset["prId"] : null;
+  list.replaceChildren(...prs.map((item) => buildPrRow(item, dispatch)));
+  if (focusedPr) list.querySelector<HTMLButtonElement>(`[data-pr-id="${focusedPr}"]`)?.focus();
+}
 /** Creates the desktop left-rail Ops card view; guarded DOM writes ensure 0 idle mutations. */
 export function createDesktopOpsView(ctx: RenderContext): RenderView {
   const element = el("section", "ops-card");
   element.setAttribute("aria-label", "Shipping, production health, and AI status");
-  const pr = buildPrSec();
-  const prod = buildProdSec();
-  const ai = buildAiSec();
+  const [pr, prod, ai] = [buildPrSec(), buildProdSec(), buildAiSec()];
   element.append(pr.section, prod.section, ai.section);
   let lastPrSig = "";
   let flowReady = false;
@@ -288,7 +288,7 @@ export function createDesktopOpsView(ctx: RenderContext): RenderView {
         .join("|");
       if (sig !== lastPrSig) {
         lastPrSig = sig;
-        pr.list.replaceChildren(...m.prs.map((item) => buildPrRow(item, ctx.dispatch)));
+        replacePrRows(pr.list, m.prs, ctx.dispatch);
       }
       flowReady = m.flow.isReady;
       applyProdAndAi(prod, ai, m);

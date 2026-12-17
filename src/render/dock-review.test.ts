@@ -39,10 +39,13 @@ function withSkills(skills: Readonly<Record<string, number>>): GameState {
 
 describe("AI Review copy: token cost, duration and catch chance up front", () => {
   it("names the live token cost, scan time and catch % at second 0", () => {
-    expect(reviewSub(base)).toBe("-1 ◆ · 1.0s · 60%");
-    expect(reviewSpoken(base)).toBe("Costs 1 token, 1.0s scan, 60% catch chance");
-    expect(scanDurationMs(base)).toBe(1000);
-    expect(lgtmSub(base)).toBe("+$1 · Instant");
+    expect(reviewSub(base)).toBe("-1 ◆ · 1.8s · 60%");
+    expect(reviewSpoken(base)).toBe("Costs 1 token, 1.8s scan, 60% catch chance");
+    expect(scanDurationMs(base)).toBe(1800);
+    expect(lgtmSub(base)).toBe("+$2 · Instant (2×)");
+    expect(lgtmSub({ ...base, stats: { ...base.stats, lgtmStreak: 3 } })).toBe(
+      "+$2 · Instant (2×+)",
+    );
     expect(canAffordAiReview(base)).toBe(true);
   });
 
@@ -61,8 +64,8 @@ describe("AI Review copy: token cost, duration and catch chance up front", () =>
         },
       },
     };
-    expect(reviewSub(golden)).toBe("Free · 1.0s · 60%");
-    expect(reviewSpoken(golden)).toBe("Free, 1.0s scan, 60% catch chance");
+    expect(reviewSub(golden)).toBe("Free · 1.8s · 60%");
+    expect(reviewSpoken(golden)).toBe("Free, 1.8s scan, 60% catch chance");
     expect(buildReviewSecondary(golden, hunk("pending"), null)?.disabled).toBe(false);
 
     const broke: GameState = {

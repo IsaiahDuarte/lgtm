@@ -15,6 +15,7 @@ import type { Seconds } from "../units";
 import {
   evaluateCiStage,
   evaluateReviewStage,
+  initialPrStageFor,
   reviewDurationFor,
   selectPrReviewer,
 } from "./ci-checks";
@@ -52,7 +53,6 @@ function bouncePr(
     next = { ...next, stats: { ...next.stats, bugsCaughtByCi: next.stats.bugsCaughtByCi + 1 } };
   }
   const events: DomainEvent[] = [{ type: "PrBounced", prId: pr.id, bugType, caughtBy, isFlaky }];
-
   if (!isFlaky && bugType !== null && !next.story.firedBeatIds.includes(FIRST_BOUNCE_BEAT_ID)) {
     next = {
       ...next,
@@ -157,18 +157,20 @@ function completePrStage(state: GameState, pr: PullRequest): StepResult {
 }
 
 function createPullRequestEntity(id: string, state: GameState, ticketId: string): PullRequest {
+  const reviewer = selectPrReviewer(state);
+  const initial = initialPrStageFor(state, reviewer);
   return {
     id,
     ticketId,
     commitHashes: state.editor.pendingPrCommitHashes,
-    stage: "ci",
-    stageDurationSec: CORE_TUNING.pipeline.ciStageDurationSec,
-    stageRemainingSec: CORE_TUNING.pipeline.ciStageDurationSec,
+    stage: initial.stage,
+    stageDurationSec: initial.durationSec,
+    stageRemainingSec: initial.durationSec,
     status: "active",
-    ciChecksPassed: 0,
+    ciChecksPassed: initial.ciChecksPassed,
     ciChecksTotal: CORE_TUNING.pipeline.ciChecksCount,
     bugs: state.editor.pendingPrBugs,
-    reviewer: selectPrReviewer(state),
+    reviewer,
     bounce: null,
   };
 }
@@ -185,7 +187,6 @@ export function openPullRequest(state: GameState): StepResult {
   if (state.pipeline.pullRequests.length >= effectiveMaxInFlightPrs(state)) {
     return reject(state, "OpenPullRequest", "already_active");
   }
-
   const alloc = allocateEntityId(state, "pr");
   const pr = createPullRequestEntity(alloc.id, state, activeTicketId);
   const linkedQueue = alloc.state.reviewQueue.map((item) =>

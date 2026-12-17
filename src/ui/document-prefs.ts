@@ -3,11 +3,12 @@ export interface DocumentPrefs {
   readonly theme: "dark" | "light";
   readonly largeText: boolean;
   readonly reducedMotion: boolean;
+  readonly keyboardShortcuts?: boolean;
 }
 
 /**
- * Writes the token hooks on the root element: `data-theme`, `data-text-scale="large"` and
- * `data-reduced-motion="true"`. Call at boot and whenever a setting changes.
+ * Writes the token hooks on the root element: `data-theme`, `data-text-scale="large"`,
+ * `data-reduced-motion="true"`, and `data-shortcuts="off"`. Call at boot and on setting changes.
  */
 export function applyDocumentPrefs(
   prefs: DocumentPrefs,
@@ -18,6 +19,8 @@ export function applyDocumentPrefs(
   else delete root.dataset["textScale"];
   if (prefs.reducedMotion) root.dataset["reducedMotion"] = "true";
   else delete root.dataset["reducedMotion"];
+  if (prefs.keyboardShortcuts === false) root.dataset["shortcuts"] = "off";
+  else delete root.dataset["shortcuts"];
 }
 
 /** True when the OS asks for reduced motion (combine with the in-game toggle). */

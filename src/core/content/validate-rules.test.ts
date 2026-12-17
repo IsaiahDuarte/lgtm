@@ -187,4 +187,36 @@ describe("content validation edge-case rules", () => {
       validateContentCatalog(negAiCost).some((e) => e.includes("aiReviewTokenCost must be >= 0")),
     ).toBe(true);
   });
+
+  it("rejects Squawk lines with unsupplied trigger vars, unreplaced placeholders, or dangling attachment pointers", () => {
+    const base = makeBaseCatalog();
+    const badDialogue: ContentCatalog = {
+      ...base,
+      squawkLines: [
+        {
+          ...ACT1_SQUAWK_LINES[0],
+          id: "sq-bad-trigger-var",
+          trigger: { kind: "game_start" },
+          maskedText: "Hello {{missingVar}}!",
+          vars: ["missingVar"],
+        },
+        {
+          ...ACT1_SQUAWK_LINES[0],
+          id: "sq-bad-pointer",
+          trigger: { kind: "golden_prompt_dm" },
+          maskedText: "Psst. Paste this 👇",
+        },
+        {
+          ...ACT1_SQUAWK_LINES[0],
+          id: "sq-bad-mustache",
+          trigger: { kind: "game_start" },
+          maskedText: "Broken {{not-valid-key}} token",
+        },
+      ],
+    };
+    const errors = validateContentCatalog(badDialogue);
+    expect(errors.some((e) => e.includes('not supplied by trigger "game_start"'))).toBe(true);
+    expect(errors.some((e) => e.includes("missing attachment/pointer"))).toBe(true);
+    expect(errors.some((e) => e.includes('unreplaced "{{...}}" placeholder'))).toBe(true);
+  });
 });

@@ -17,7 +17,11 @@ function isCalmWindow(state: GameState): boolean {
 }
 
 function maybeTriggerCalmDmDecision(state: GameState): StepResult | null {
-  if (state.squawk.pendingDmDecision !== null || state.stats.careerTicketsShipped < 1) {
+  if (
+    state.squawk.pendingDmDecision !== null ||
+    state.events.activeChallenge !== null ||
+    state.stats.careerTicketsShipped < 1
+  ) {
     return null;
   }
   const cooldown = CORE_TUNING.squawk.dmDecisionCooldownSec;

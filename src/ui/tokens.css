@@ -148,12 +148,13 @@
   --border-subtle: rgb(255 255 255 / 0.07);
   --border: rgb(255 255 255 / 0.11);
   --border-strong: rgb(255 255 255 / 0.18);
+  --border-input: rgb(255 255 255 / 0.38); /* ≥ 3:1 WCAG 1.4.11 input boundary */
 
   /* Text: achromatic */
   --fg-strong: #ededef;
   --fg: #d6d7dc;
   --fg-muted: #a1a4ad; /* ≥ 4.5:1 on every surface: body text OK */
-  --fg-subtle: #8a8f9a; /* ≥ 4.5:1 on every surface: quiet meta text, hashes, labels */
+  --fg-subtle: #8d929d; /* ≥ 4.5:1 on every surface including accent tints */
   --fg-on-accent: #ffffff;
 
   /* The one accent: calm indigo. Text/icon tone + a fill tone for the primary action. */
@@ -202,10 +203,10 @@
   --syn-type: #6fbac4;
   --syn-string: #a5c38a;
   --syn-number: #d4a373;
-  --syn-comment: #858b97;
+  --syn-comment: #8f95a1;
   --syn-punct: #9ba1ac;
   --syn-property: #d98f93;
-  --syn-line-no: #80858f;
+  --syn-line-no: #888d97;
   --syn-line-no-active: #a1a4ad;
 
   /* Diff */
@@ -214,7 +215,7 @@
   --diff-del-fg: #e8b4b6;
 
   /* Bug Sense heat (faint wash + gutter flame; colour is never the only cue) */
-  --sense-heat: linear-gradient(90deg, rgb(214 162 78 / 0.16), rgb(214 162 78 / 0.02) 75%);
+  --sense-heat: linear-gradient(90deg, rgb(214 162 78 / 0.1), rgb(214 162 78 / 0.02) 75%);
 
   /* Pipeline */
   --stage-merge: #6fbac4;
@@ -288,6 +289,7 @@
   --border-subtle: rgb(16 22 35 / 0.07);
   --border: rgb(16 22 35 / 0.11);
   --border-strong: rgb(16 22 35 / 0.2);
+  --border-input: rgb(16 22 35 / 0.45);
 
   --fg-strong: #0f1115;
   --fg: #2b2e35;
@@ -333,11 +335,11 @@
 
   --syn-text: #24272e;
   --syn-keyword: #8a3fb0;
-  --syn-function: #3a5fcf;
+  --syn-function: #2f52ba;
   --syn-type: #1d6c8f;
-  --syn-string: #3c7634;
-  --syn-number: #985619;
-  --syn-comment: #646975;
+  --syn-string: #31662b;
+  --syn-number: #874b12;
+  --syn-comment: #595e6a;
   --syn-punct: #4f5561;
   --syn-property: #b03a4a;
   --syn-line-no: #676c76;
@@ -346,7 +348,7 @@
   --diff-add-bg: rgb(46 125 85 / 0.07);
   --diff-del-bg: rgb(191 63 72 / 0.07);
   --diff-del-fg: #8e2a32;
-  --sense-heat: linear-gradient(90deg, rgb(214 150 40 / 0.18), rgb(214 150 40 / 0.02) 75%);
+  --sense-heat: linear-gradient(90deg, rgb(214 150 40 / 0.11), rgb(214 150 40 / 0.02) 75%);
 
   --stage-merge: #1d6c8f;
   --test-pending: #b4b8c1;
@@ -362,7 +364,7 @@
   --banner-bg: rgb(255 255 255 / 0.96);
   --banner-border: rgb(16 22 35 / 0.14);
 
-  --incident: #bf3f48;
+  --incident: #b53a44;
   --incident-bg: #fdf1f1;
   --incident-fg: #5c1a1f;
   --incident-hazard: repeating-linear-gradient(-45deg, #c98a1a 0 5px, #2a1d0c 5px 10px);

@@ -5,6 +5,7 @@
 import { button, el, writeAttr, writeText } from "./dom";
 
 const VOLUME_SCALE = 100;
+let switchSeq = 0;
 
 export interface SwitchControl {
   readonly row: HTMLDivElement;
@@ -32,13 +33,18 @@ export function buildSwitch(
   hint: string,
   onToggle: (next: boolean) => void,
 ): SwitchControl {
+  switchSeq += 1;
+  const hintId = `settings-hint-${String(switchSeq)}`;
   const row = el("div", "settings-row");
   const txt = el("div", "settings-txt");
-  txt.append(el("span", "settings-lbl", label), el("span", "settings-hint", hint));
+  const hintEl = el("span", "settings-hint", hint);
+  hintEl.id = hintId;
+  txt.append(el("span", "settings-lbl", label), hintEl);
   const toggle = button("settings-toggle", "Off");
   toggle.setAttribute("role", "switch");
   toggle.setAttribute("aria-checked", "false");
   toggle.setAttribute("aria-label", label);
+  toggle.setAttribute("aria-describedby", hintId);
   toggle.addEventListener("click", () => {
     onToggle(toggle.getAttribute("aria-checked") !== "true");
   });
@@ -70,9 +76,12 @@ export function buildSlider(
   input.max = "100";
   input.step = "5";
   const readout = el("span", "settings-val num", "0%");
+  input.setAttribute("aria-valuetext", "0%");
   input.addEventListener("input", () => {
     const pct = Number(input.value);
-    writeText(readout, `${String(pct)}%`);
+    const labelPct = `${String(pct)}%`;
+    writeText(readout, labelPct);
+    writeAttr(input, "aria-valuetext", labelPct);
     onChange(Math.min(1, Math.max(0, pct / VOLUME_SCALE)));
   });
   control.append(input, readout);
@@ -84,8 +93,10 @@ export function buildSlider(
     setValue(unitVolume) {
       const pct = Math.round(Math.min(1, Math.max(0, unitVolume)) * VOLUME_SCALE);
       const str = String(pct);
+      const labelPct = `${str}%`;
       if (input.value !== str) input.value = str;
-      writeText(readout, `${str}%`);
+      writeText(readout, labelPct);
+      writeAttr(input, "aria-valuetext", labelPct);
     },
   };
 }

@@ -130,6 +130,7 @@ interface ModalState {
   isResultOpen: boolean;
   currentView: ModalView | null;
   resultTimer: number | null;
+  opener: HTMLElement | null;
 }
 
 function setView(modal: ModalState, view: ModalView): void {
@@ -148,7 +149,10 @@ function setView(modal: ModalState, view: ModalView): void {
 }
 
 function openDialog(modal: ModalState): void {
-  if (!modal.dialog.open && modal.dialog.isConnected) modal.dialog.showModal();
+  if (modal.dialog.open || !modal.dialog.isConnected) return;
+  const active = document.activeElement;
+  if (modal.opener === null && active instanceof HTMLElement) modal.opener = active;
+  modal.dialog.showModal();
 }
 
 function clearResultTimer(modal: ModalState): void {
@@ -159,6 +163,9 @@ function clearResultTimer(modal: ModalState): void {
 function closeDialog(modal: ModalState): void {
   modal.currentView = null;
   if (modal.dialog.open) modal.dialog.close();
+  const opener = modal.opener;
+  modal.opener = null;
+  if (opener?.isConnected) opener.focus();
 }
 
 function closeResult(modal: ModalState): void {
@@ -175,7 +182,7 @@ function showResult(modal: ModalState, event: Parameters<typeof resolutionSummar
   setView(modal, "result");
   clearResultTimer(modal);
   modal.resultTimer = window.setTimeout(() => {
-    closeResult(modal);
+    if (!modal.dialog.matches(":focus-within, :hover")) closeResult(modal);
   }, RESULT_VISIBLE_MS);
 }
 
@@ -211,6 +218,7 @@ function createModalState(ctx: UiContext): ModalState {
     isResultOpen: false,
     currentView: null,
     resultTimer: null,
+    opener: null,
   };
   return modal;
 }

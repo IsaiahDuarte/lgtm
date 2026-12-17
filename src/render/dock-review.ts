@@ -8,7 +8,7 @@ import type { EditorHunk } from "../core/domain-types";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 import { plural } from "./hunk-meta";
-import { compactDollars, hunkAcceptBounty } from "./objective-model";
+import { compactDollars } from "./objective-model";
 
 const MS_PER_SECOND = 1000;
 const PERCENT = 100;
@@ -92,9 +92,11 @@ export function reviewSpoken(state: GameState): string {
   return `${costText}, ${secs} scan, ${pct} catch chance`;
 }
 
-/** `+$1 · Instant`: LGTM pays now with 0 extra tokens (the contrast to AI Review). */
+/** `+$2 · Instant (2×)`: LGTM pays 2×+ cash now with 0 extra tokens (the contrast to AI Review). */
 export function lgtmSub(state: GameState): string {
-  return `+${compactDollars(hunkAcceptBounty(state))} · Instant`;
+  const { lgtmBountyDollars } = getDerivedStats(state);
+  const mult = state.stats.lgtmStreak >= 2 ? "2×+" : "2×";
+  return `+${compactDollars(lgtmBountyDollars)} · Instant (${mult})`;
 }
 
 function idleSecondary(state: GameState, hunk: EditorHunk): DockSecondary {

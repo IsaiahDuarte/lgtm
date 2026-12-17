@@ -30,6 +30,7 @@ export interface SettingsSnapshot {
   readonly keyboardVolume: number;
   readonly sfxVolume: number;
   readonly haptics: boolean;
+  readonly keyboardShortcuts?: boolean;
   readonly slots: readonly SaveSlotSummary[];
 }
 
@@ -43,6 +44,7 @@ export interface SettingsCallbacks extends SaveSlotCallbacks {
   readonly onKeyboardVolumeChange: (volume: number) => void;
   readonly onSfxVolumeChange: (volume: number) => void;
   readonly onHapticsChange: (enabled: boolean) => void;
+  readonly onKeyboardShortcutsChange?: ((enabled: boolean) => void) | undefined;
   readonly onExportPlaytestLog: () => void;
   readonly onOpenHelp?: ((opener: HTMLElement | null) => void) | undefined;
   readonly onReplayTutorial?: (() => void) | undefined;
@@ -61,6 +63,7 @@ interface SettingsControls {
   readonly reducedMotion: SwitchControl;
   readonly largeText: SwitchControl;
   readonly easyMode: SwitchControl;
+  readonly shortcuts: SwitchControl;
   readonly keyboardVol: SliderControl;
   readonly sfxVol: SliderControl;
   readonly haptics: SwitchControl;
@@ -94,6 +97,10 @@ function createControls(
       "Highlight likely root-cause lines in incidents",
       onEasyMode,
     ),
+    shortcuts: buildSwitch("Keyboard shortcuts", "Enable Space, R and ? hotkeys", (v) => {
+      callbacks.onKeyboardShortcutsChange?.(v);
+      onRefresh();
+    }),
     keyboardVol: buildSlider(`${prefix}-kbd`, "Keyboard volume", callbacks.onKeyboardVolumeChange),
     sfxVol: buildSlider(`${prefix}-sfx`, "SFX volume", callbacks.onSfxVolumeChange),
     haptics: buildSwitch("Haptics", "Subtle vibration on supported devices", (v) => {
@@ -148,6 +155,7 @@ class SettingsController {
     this.slots.resetConfirmState();
     this.refresh();
     this.dialog.showModal();
+    this.closeBtn.focus();
   }
 
   close(): void {
@@ -161,6 +169,7 @@ class SettingsController {
     this.controls.reducedMotion.setChecked(snap.reducedMotion);
     this.controls.largeText.setChecked(snap.largeText);
     this.controls.easyMode.setChecked(this.lastEasyMode);
+    this.controls.shortcuts.setChecked(snap.keyboardShortcuts !== false);
     this.controls.keyboardVol.setValue(snap.keyboardVolume);
     this.controls.sfxVol.setValue(snap.sfxVolume);
     this.controls.haptics.setChecked(snap.haptics);
@@ -183,6 +192,7 @@ class SettingsController {
     const howToPlayBtn = button("btn", "How to Play");
     howToPlayBtn.addEventListener("click", () => {
       const returnFocus = this.opener;
+      this.opener = null;
       this.close();
       this.callbacks.onOpenHelp?.(returnFocus);
     });
@@ -220,6 +230,7 @@ class SettingsController {
         c.reducedMotion.row,
         c.uncensored.row,
         c.easyMode.row,
+        c.shortcuts.row,
       ),
       buildSection("Audio & haptics", c.keyboardVol.row, c.sfxVol.row, c.haptics.row),
       this.buildHelpSection(),

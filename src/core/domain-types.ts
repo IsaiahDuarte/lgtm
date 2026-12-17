@@ -1,4 +1,4 @@
-import type { Ratio, Seconds } from "./units";
+import type { Dollars, Ratio, Seconds, Xp } from "./units";
 
 /** Semantic ID aliases — tightened to derived literal unions when content lands in Phase 1. */
 export type TicketId = string;
@@ -269,4 +269,21 @@ export interface MergeConflictState {
   readonly createdAtSec: Seconds;
   readonly remainingSec: Seconds;
   readonly durationSec: Seconds;
+}
+
+/** Category of timed mini-challenge launched by accepting a coworker DM decision. */
+export type ChallengeKind = "eod_demo" | "review_sprint" | "skip_tests";
+
+/** Active timed mini-challenge started by accepting a coworker Squawk DM decision. */
+export interface ActiveChallengeState {
+  readonly id: string;
+  readonly kind: ChallengeKind;
+  readonly title: string;
+  readonly description: string;
+  readonly remainingSec: Seconds;
+  readonly durationSec: Seconds;
+  readonly progress: number;
+  readonly target: number;
+  readonly rewardDollars: Dollars;
+  readonly rewardXp: Xp;
 }

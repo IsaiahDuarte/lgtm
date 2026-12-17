@@ -1,14 +1,16 @@
 import { ok } from "../assert";
 import type { Result } from "../assert";
 import type {
+  ActiveChallengeState,
   ActiveEvent,
+  ChallengeKind,
   GoldenPromptState,
   IncidentLogLine,
   IncidentState,
   JobHopOfferState,
   PendingEventWarning,
 } from "../domain-types";
-import { seconds } from "../units";
+import { dollars, seconds, xp } from "../units";
 import {
   corrupt,
   isPlainObject,
@@ -28,6 +30,11 @@ import { BUG_SEVERITY_VALUES, BUG_TYPE_VALUES } from "./validate-entities";
 const INCIDENT_PHASES = ["triage", "choose_resolution"] as const;
 const GOLDEN_PROMPT_PHASES = ["drifting", "active"] as const;
 const EVENT_WARNING_KINDS = ["incident", "golden_prompt"] as const;
+const CHALLENGE_KINDS = [
+  "eod_demo",
+  "review_sprint",
+  "skip_tests",
+] as const satisfies readonly ChallengeKind[];
 
 function validateIncidentLogLine(
   raw: unknown,
@@ -197,5 +204,46 @@ export function validateJobHopOffer(
     toAct: toAct.value,
     perkChoices: perkChoices.value,
     offeredAtSec: seconds(offeredAtSec.value),
+  });
+}
+
+/** Validates an ActiveChallengeState or null (backwards-compatible default null). */
+export function validateActiveChallenge(
+  raw: unknown,
+  path: string,
+): Result<ActiveChallengeState | null, SaveParseError> {
+  if (raw === null || raw === undefined) return ok(null);
+  if (!isPlainObject(raw)) return corrupt(`${path} must be an object or null`);
+  const id = requireStr(raw, "id", `${path}.id`);
+  if (!id.ok) return id;
+  const kind = pickLiteral(raw["kind"], CHALLENGE_KINDS, `${path}.kind`);
+  if (!kind.ok) return kind;
+  const title = requireStr(raw, "title", `${path}.title`);
+  if (!title.ok) return title;
+  const description = requireStr(raw, "description", `${path}.description`);
+  if (!description.ok) return description;
+  const remainingSec = readNonNeg(raw, "remainingSec", 0, `${path}.remainingSec`);
+  if (!remainingSec.ok) return remainingSec;
+  const durationSec = readNonNeg(raw, "durationSec", 1, `${path}.durationSec`);
+  if (!durationSec.ok) return durationSec;
+  const progress = readClampedInt(raw, "progress", 0, `${path}.progress`, 0);
+  if (!progress.ok) return progress;
+  const target = readClampedInt(raw, "target", 1, `${path}.target`, 1);
+  if (!target.ok) return target;
+  const rewardDollars = readNonNeg(raw, "rewardDollars", 0, `${path}.rewardDollars`);
+  if (!rewardDollars.ok) return rewardDollars;
+  const rewardXp = readNonNeg(raw, "rewardXp", 0, `${path}.rewardXp`);
+  if (!rewardXp.ok) return rewardXp;
+  return ok({
+    id: id.value,
+    kind: kind.value,
+    title: title.value,
+    description: description.value,
+    remainingSec: seconds(remainingSec.value),
+    durationSec: seconds(Math.max(1, durationSec.value)),
+    progress: Math.min(progress.value, target.value),
+    target: target.value,
+    rewardDollars: dollars(rewardDollars.value),
+    rewardXp: xp(rewardXp.value),
   });
 }

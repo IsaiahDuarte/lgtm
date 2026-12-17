@@ -154,6 +154,7 @@ describe("device preferences persistence and clamping", () => {
       keyboardVolume: 1.5,
       sfxVolume: -0.2,
       haptics: false,
+      keyboardShortcuts: false,
       activeSlot: 3,
     });
     expect(written.ok).toBe(true);
@@ -170,6 +171,7 @@ describe("device preferences persistence and clamping", () => {
       keyboardVolume: 1,
       sfxVolume: 0,
       haptics: false,
+      keyboardShortcuts: false,
       activeSlot: 3,
     });
 

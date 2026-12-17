@@ -89,8 +89,9 @@ export function srOnly(text = ""): HTMLSpanElement {
   return el("span", "sr-only", text);
 }
 
-/** True when a global shortcut should be ignored (typing in a field, modifier chords, open dialog). */
+/** True when a global shortcut should be ignored (shortcuts disabled, field focus, modifier chords, open dialog). */
 export function shouldIgnoreShortcut(event: KeyboardEvent): boolean {
+  if (document.documentElement.dataset["shortcuts"] === "off") return true;
   if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return true;
   if (document.querySelector("dialog[open]")) return true;
   const target = event.target;

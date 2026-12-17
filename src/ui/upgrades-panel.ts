@@ -26,7 +26,7 @@ export interface UpgradesPanelView extends UiView {
   selectCategory(category: UpgradeCategory): void;
 }
 
-const GROUP_ORDER = ["yes", "no", "locked", "maxed"] as const satisfies readonly UpgradeRowStatus[];
+const EXTRA_GROUPS = ["locked", "maxed"] as const satisfies readonly UpgradeRowStatus[];
 const GROUP_LABELS: Readonly<Record<UpgradeRowStatus, string>> = {
   yes: "Affordable",
   no: "Saving up",
@@ -43,6 +43,7 @@ const CATEGORY_LABELS: Readonly<Record<UpgradeCategory, string>> = {
 
 interface GroupHeader {
   readonly element: HTMLLIElement;
+  readonly label: HTMLSpanElement;
   readonly count: HTMLElement;
 }
 
@@ -50,7 +51,9 @@ interface PanelDom {
   readonly element: HTMLDivElement;
   readonly tabs: CurrencyTabsView;
   readonly explainer: HTMLParagraphElement;
+  readonly tabpanel: HTMLDivElement;
   readonly list: HTMLUListElement;
+  readonly topHeader: GroupHeader;
   readonly headers: ReadonlyMap<UpgradeRowStatus, GroupHeader>;
   readonly buyAll: HTMLButtonElement;
   readonly buyAllTotal: HTMLElement;
@@ -67,11 +70,12 @@ interface PanelModel {
   readonly pool: Map<string, UpgradeRowView>;
 }
 
-function buildGroupHeader(status: UpgradeRowStatus): GroupHeader {
-  const element = el("li", "upg-group");
+function buildGroupHeader(status: UpgradeRowStatus, extraClass = ""): GroupHeader {
+  const element = el("li", extraClass ? `upg-group ${extraClass}` : "upg-group");
+  const label = el("span", "upg-group-lbl", GROUP_LABELS[status]);
   const count = el("span", "n");
-  element.append(el("span", "", GROUP_LABELS[status]), count);
-  return { element, count };
+  element.append(label, count);
+  return { element, label, count };
 }
 
 function buildPanelDom(
@@ -81,19 +85,37 @@ function buildPanelDom(
   const element = el("div", "panel-body upg-panel");
   const tabs = createCurrencyTabs(onSelect);
   const explainer = el("p", "upg-explainer");
+  const tabpanel = el("div", "upg-tabpanel");
+  tabpanel.id = "upg-tabpanel";
+  tabpanel.setAttribute("role", "tabpanel");
+  tabpanel.setAttribute("aria-labelledby", "upg-tab-tools");
   const list = el("ul", "upg-list");
-  const headers = new Map(GROUP_ORDER.map((status) => [status, buildGroupHeader(status)]));
-  const buyAll = button("btn btn-ghost buy-all", "Buy all");
+  const topHeader = buildGroupHeader("yes", "upg-group-top");
+  const headers = new Map(EXTRA_GROUPS.map((status) => [status, buildGroupHeader(status)]));
+  const buyAll = button("btn buy-all", "Buy all");
   const buyAllTotal = el("span", "num");
   buyAll.append(buyAllTotal);
-  headers.get("yes")?.element.append(buyAll);
+  topHeader.element.append(buyAll);
   const lockedToggle = button("btn btn-ghost locked-toggle", "Show");
   headers.get("locked")?.element.append(lockedToggle);
   const risk = createRiskToggles(dispatch);
   const head = el("div", "upg-head");
   head.append(tabs.element, explainer);
-  element.append(head, risk.element, list);
-  return { element, tabs, explainer, list, headers, buyAll, buyAllTotal, lockedToggle, risk };
+  tabpanel.append(risk.element, list);
+  element.append(head, tabpanel);
+  return {
+    element,
+    tabs,
+    explainer,
+    tabpanel,
+    list,
+    topHeader,
+    headers,
+    buyAll,
+    buyAllTotal,
+    lockedToggle,
+    risk,
+  };
 }
 
 function groupRows(rows: readonly UpgradeRow[]): Map<UpgradeRowStatus, UpgradeRow[]> {
@@ -114,29 +136,47 @@ function pooledRow(pool: Map<string, UpgradeRowView>, row: UpgradeRow): UpgradeR
   return created;
 }
 
-function focusedUpgradeId(list: HTMLElement): string | undefined {
+function captureListFocus(dom: PanelDom): string | null {
   const active = document.activeElement;
-  if (!(active instanceof HTMLElement) || !list.contains(active)) return undefined;
-  return active.dataset["upgradeId"];
+  if (!(active instanceof HTMLElement) || !dom.list.contains(active)) return null;
+  if (active === dom.lockedToggle) return ":locked";
+  if (active === dom.buyAll) return ":buyAll";
+  return active.dataset["upgradeId"] ?? null;
+}
+
+function restoreListFocus(dom: PanelDom, model: PanelModel, target: string | null): void {
+  if (target === null) return;
+  if (target === ":locked") {
+    if (dom.lockedToggle.isConnected) dom.lockedToggle.focus();
+  } else if (target === ":buyAll") {
+    const dest = !dom.buyAll.hidden && dom.buyAll.isConnected ? dom.buyAll : null;
+    (dest ?? dom.list.querySelector<HTMLButtonElement>(".upg-card"))?.focus();
+  } else {
+    model.pool.get(target)?.card.focus();
+  }
 }
 
 function rebuildList(dom: PanelDom, model: PanelModel, rows: readonly UpgradeRow[]): void {
-  const focusedId = focusedUpgradeId(dom.list);
   const groups = groupRows(rows);
   const children: HTMLLIElement[] = [];
-  for (const status of GROUP_ORDER) {
+  const activeRows = [...(groups.get("yes") ?? []), ...(groups.get("no") ?? [])];
+  if (activeRows.length > 0) {
+    children.push(
+      dom.topHeader.element,
+      ...activeRows.map((row) => pooledRow(model.pool, row).element),
+    );
+  }
+  for (const status of EXTRA_GROUPS) {
     const groupList = groups.get(status) ?? [];
     const header = dom.headers.get(status);
     if (groupList.length === 0 || !header) continue;
-    const isCollapsed = status === "locked" && !model.showLocked;
-    const visible = isCollapsed ? [] : groupList;
+    const visible = status === "locked" && !model.showLocked ? [] : groupList;
     children.push(header.element, ...visible.map((row) => pooledRow(model.pool, row).element));
   }
   for (const id of [...model.pool.keys()]) {
     if (!model.rowsById.has(id)) model.pool.delete(id);
   }
   dom.list.replaceChildren(...children);
-  if (focusedId) model.pool.get(focusedId)?.card.focus();
 }
 
 function updateHeaders(
@@ -146,6 +186,10 @@ function updateHeaders(
   rows: readonly UpgradeRow[],
 ): void {
   const groups = groupRows(rows);
+  const affordCount = groups.get("yes")?.length ?? 0;
+  const savingCount = groups.get("no")?.length ?? 0;
+  writeText(dom.topHeader.label, affordCount > 0 ? GROUP_LABELS.yes : "All caught up · Saving up");
+  writeText(dom.topHeader.count, String(affordCount > 0 ? affordCount : savingCount));
   for (const [status, header] of dom.headers) {
     writeText(header.count, String(groups.get(status)?.length ?? 0));
   }
@@ -155,7 +199,7 @@ function updateHeaders(
   writeAttr(dom.buyAll, "aria-label", buyAllLabel(plan.count, plan.total, currency));
   writeHidden(dom.buyAll, plan.count < BUY_ALL_MIN_COUNT);
   writeText(dom.lockedToggle, model.showLocked ? "Hide" : "Show");
-  writeAttr(dom.lockedToggle, "aria-expanded", model.showLocked ? "true" : "false");
+  writeAttr(dom.lockedToggle, "aria-expanded", String(model.showLocked));
   writeAttr(
     dom.lockedToggle,
     "aria-label",
@@ -170,15 +214,19 @@ function renderPanel(dom: PanelDom, model: PanelModel, state: GameState): void {
   dom.tabs.update(state, model.selected);
   dom.risk.update(state, model.selected === "tools");
   writeText(dom.explainer, CATEGORY_EXPLAINERS[model.selected]);
+  writeAttr(dom.tabpanel, "aria-labelledby", `upg-tab-${model.selected}`);
   writeAttr(dom.list, "aria-label", `${CATEGORY_LABELS[model.selected]} upgrades`);
+  const focusTarget = captureListFocus(dom);
   const signature = `${model.selected}|${String(model.showLocked)}|${rows.map(upgradeRowKey).join("|")}`;
-  if (signature !== model.signature) rebuildList(dom, model, rows);
+  const rebuilt = signature !== model.signature;
+  if (rebuilt) rebuildList(dom, model, rows);
   model.signature = signature;
   for (const row of rows) {
     const rowView = model.pool.get(row.def.id);
     if (rowView) updateUpgradeRowView(rowView, row);
   }
   updateHeaders(dom, model, state, rows);
+  if (rebuilt || focusTarget === ":buyAll") restoreListFocus(dom, model, focusTarget);
 }
 
 /** Tap / hold step for the card under `target` (by upgrade id, so a rebuilt card keeps buying). */

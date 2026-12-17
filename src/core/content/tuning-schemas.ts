@@ -64,6 +64,9 @@ export interface CoreTuningDef {
     readonly act1PromotionXpRequired: Xp;
     readonly hunkAcceptMinDollars: Dollars;
     readonly hunkAcceptIncomeSeconds: number;
+    readonly lgtmBountyMultiplier: number;
+    readonly lgtmStreakBonusPerStep: number;
+    readonly lgtmStreakBonusMax: number;
   };
   readonly squawk: {
     readonly calmBannerCooldownSec: Seconds;
@@ -74,6 +77,24 @@ export interface CoreTuningDef {
     readonly maxChannelMessages: number;
     readonly skipTestsCoverageDebt: Ratio;
     readonly skipTestsTokenCapFraction: Ratio;
+  };
+  readonly challenges: {
+    readonly eodDemoDurationSec: Seconds;
+    readonly eodDemoTargetPrs: number;
+    readonly eodDemoBonusIncomeSec: Seconds;
+    readonly eodDemoMinDollars: Dollars;
+    readonly eodDemoRewardXp: Xp;
+    readonly reviewSprintDurationSec: Seconds;
+    readonly reviewSprintTargetHunks: number;
+    readonly reviewSprintBonusIncomeSec: Seconds;
+    readonly reviewSprintMinDollars: Dollars;
+    readonly reviewSprintRewardXp: Xp;
+    readonly skipTestsDurationSec: Seconds;
+    readonly skipTestsTargetPrs: number;
+    readonly skipTestsCashMultiplier: number;
+    readonly skipTestsBonusIncomeSec: Seconds;
+    readonly skipTestsMinDollars: Dollars;
+    readonly skipTestsRewardXp: Xp;
   };
 }
 

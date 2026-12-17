@@ -93,10 +93,10 @@ test("1-step animated Review scan, direct line tap miss flash, and LGTM/Review t
   const primary = page.locator("button.dock-primary");
   const secondary = page.locator("button.dock-secondary");
   await expect(primary.locator(".dock-lbl")).toHaveText("LGTM", { timeout: 10_000 });
-  await expect(primary.locator(".dock-sub")).toHaveText("+$1 · Instant");
+  await expect(primary.locator(".dock-sub")).toHaveText("+$2 · Instant (2×)");
   await expect(secondary).toBeVisible();
   await expect(secondary.locator(".dock-lbl")).toHaveText("AI Review");
-  await expect(secondary.locator(".dock-sub")).toHaveText("-1 ◆ · 1.0s · 60%");
+  await expect(secondary.locator(".dock-sub")).toHaveText("-1 ◆ · 1.8s · 60%");
 
   const skipBtn = page.locator("button.tut-skip");
   if (await skipBtn.isVisible()) await skipBtn.click();

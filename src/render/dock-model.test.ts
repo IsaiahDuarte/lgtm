@@ -74,7 +74,7 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
   it("turns into LGTM with its trade-off, then Looks Clean for a legacy reviewing hunk", () => {
     const lgtm = buildDockPrimary(withHunks(base, [hunk("pending")]));
     expect(lgtm.label).toBe("LGTM");
-    expect(lgtm.sub).toBe("+$1 · Instant");
+    expect(lgtm.sub).toBe("+$2 · Instant (2×)");
     expect(lgtm.badge).toBeNull();
     expect(lgtm.ariaLabel).toMatch(/^LGTM/);
     expect(lgtm.intent).toEqual({
@@ -185,9 +185,9 @@ describe("buildDockModel: secondary + offers", () => {
     expect(buildDockModel(withHunks(base, [hunk("pending")])).secondary).toEqual({
       hunkId: "h-pending",
       label: "AI Review",
-      sub: "-1 ◆ · 1.0s · 60%",
+      sub: "-1 ◆ · 1.8s · 60%",
       key: "R",
-      ariaLabel: "AI Review. Costs 1 token, 1.0s scan, 60% catch chance",
+      ariaLabel: "AI Review. Costs 1 token, 1.8s scan, 60% catch chance",
       progress: null,
       disabled: false,
     });

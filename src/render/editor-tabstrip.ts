@@ -62,15 +62,19 @@ function buildMug(mugText: HTMLSpanElement): HTMLButtonElement {
 
 function buildPayout(): PayoutParts {
   const root = el("span", "ticket-payout num");
+  root.setAttribute("role", "img");
   const desktop = el("span", "payout-full");
+  desktop.setAttribute("aria-hidden", "true");
   const desktopLead = el("span", "payout-lead");
   const desktopRate = el("span", "payout-rate");
   desktop.append(desktopLead, desktopRate);
   const compact = el("span", "payout-compact");
+  compact.setAttribute("aria-hidden", "true");
   const compactLead = el("span", "payout-lead");
   const compactRate = el("span", "payout-rate");
   compact.append(compactLead, compactRate);
   const friChip = el("span", "payout-fri", "2× Fri");
+  friChip.setAttribute("aria-hidden", "true");
   friChip.hidden = true;
   root.append(desktop, compact, friChip);
   return { root, desktopLead, desktopRate, compactLead, compactRate, friChip };

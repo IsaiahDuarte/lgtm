@@ -54,7 +54,7 @@ function buildHead(
   close: HTMLButtonElement,
 ): HTMLElement {
   const head = el("div", "drawer-head");
-  const title = el("h3", "", "Review Queue");
+  const title = el("h2", "", "Review Queue");
   title.id = titleId;
   title.append(badgeSr);
   badge.setAttribute("aria-hidden", "true");
@@ -208,6 +208,7 @@ export function createReviewQueueSheet(ctx: RenderContext): ReviewQueueSheet {
       if (dialog.open || !dialog.isConnected) return;
       sheet.opener = opener;
       dialog.showModal();
+      sheet.nodes.close.focus();
     },
     update(state) {
       updateSheet(sheet, state);

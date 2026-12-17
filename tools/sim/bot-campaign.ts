@@ -7,6 +7,7 @@ import { effectiveLinesPerHunk, hasUpgradeEffect } from "../../src/core/formulas
 import {
   effectiveAiReviewTokenCost,
   effectiveMaxInFlightPrs,
+  effectiveSkimDurationSec,
   hasSeniorPerfReview,
 } from "../../src/core/formulas-v1";
 import { countStoryTicketsShippedInAct } from "../../src/core/progression/acts";
@@ -86,7 +87,7 @@ function decidePendingHunk(
       state.currencies.tokens >= aiReviewCost &&
       drawBotChance(bot, ACT23_SKIM_SHARE_OF_REVIEWS)
     ) {
-      bot.busyUntilSec = now + CORE_TUNING.review.baseSkimDurationSec;
+      bot.busyUntilSec = now + effectiveSkimDurationSec(state);
       return { type: "SkimHunk", hunkId: hunk.id };
     }
     const readSec = computeCampaignReviewReadSec(

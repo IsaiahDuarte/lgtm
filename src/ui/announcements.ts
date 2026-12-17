@@ -128,6 +128,16 @@ const V1_ANNOUNCEMENTS: AnnouncementTable = {
       ? polite("Merge conflict resolved")
       : { text: "Merge conflict! Pick ours or theirs.", politeness: "assertive" },
   JobHopCompleted: () => polite("Welcome to Sprout. Your skills came with you."),
+  ChallengeStarted: (event) =>
+    polite(`Challenge started: ${event.title}. ${formatNumber(event.durationSec)} seconds.`),
+  ChallengeCompleted: (event) => {
+    const rewards: string[] = [];
+    if (event.rewardDollars > 0) rewards.push(`+${formatDollars(event.rewardDollars)}`);
+    if (event.rewardXp > 0) rewards.push(`+${formatNumber(event.rewardXp)} XP`);
+    const suffix = rewards.length > 0 ? ` ${rewards.join(", ")}.` : "";
+    return polite(`Goal met! ${event.title}.${suffix}`);
+  },
+  ChallengeFailed: (event) => polite(`Missed goal: ${event.title}.`),
 };
 
 const ANNOUNCEMENTS: AnnouncementTable = {

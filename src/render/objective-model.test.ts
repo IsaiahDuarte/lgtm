@@ -46,7 +46,7 @@ describe("statusCue", () => {
   it("teaches the loop at second 0, then explains LGTM vs AI Review on the first hunks", () => {
     expect(statusCue(base)).toMatch(/^Tap Prompt Code/);
     expect(statusCue(withHunks(base, [hunk("pending")]))).toBe(
-      "LGTM ships now (+$1) · AI Review scans for bugs (+XP) · or tap a buggy line",
+      "LGTM ships now (+$2) · AI Review scans for bugs (+XP) · or tap a buggy line",
     );
     const seasoned = withHunks({ ...base, stats: { ...base.stats, hunksAccepted: 5 } }, [
       hunk("pending"),
@@ -129,9 +129,11 @@ describe("helpers", () => {
     );
   });
 
-  it("prices the LGTM click bounty from live income, never below the minimum", () => {
+  it("prices the LGTM click bounty from live income with the 2× LGTM multiplier", () => {
     const base = createInitialState(1);
-    expect(hunkAcceptBounty(base)).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+    expect(hunkAcceptBounty(base)).toBe(
+      CORE_TUNING.economy.hunkAcceptMinDollars * CORE_TUNING.economy.lgtmBountyMultiplier,
+    );
     expect(compactDollars(1234)).toBe("$1.2K");
   });
 });

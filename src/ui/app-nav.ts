@@ -188,6 +188,7 @@ class AppNavController {
       this.bottomNav.append(tab.button);
     }
     const head = el("div", "side-head");
+    this.title.tabIndex = -1;
     const tabs = el("div", "side-tabs");
     tabs.setAttribute("role", "group");
     tabs.setAttribute("aria-label", "Side panel");
@@ -227,6 +228,7 @@ class AppNavController {
     const threePane = this.isThreePane();
     this.syncSquawkHost(threePane);
     writeAttr(layout, "data-workbench", threePane ? "3pane" : null);
+    writeAttr(this.side, "aria-label", threePane ? "Upgrades" : "Upgrades and Squawk");
     writeAttr(layout, "data-view", this.view);
     writeAttr(layout, "data-side", this.sideTab);
     writeText(this.title, TITLES[this.sideTab]);
@@ -239,7 +241,9 @@ class AppNavController {
       writeAttr(this.panes[tab], "data-open", isOn ? "true" : null);
     }
     const coversWorkspace = this.view !== "code" && !this.desktopMedia.matches;
+    const becameOpen = coversWorkspace && !workspace.inert;
     if (workspace.inert !== coversWorkspace) workspace.inert = coversWorkspace;
+    if (becameOpen) this.title.focus();
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {

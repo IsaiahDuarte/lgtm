@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CORE_TUNING } from "../content/events";
+import { hunkAcceptBountyDollars } from "../formulas";
 import { ACT1_MODELS } from "../content/models";
 import { ACT1_TICKETS } from "../content/tickets";
 import { createInitialState } from "../state";
@@ -41,7 +42,7 @@ describe("editor prompt, streaming, accept, and commit loop", () => {
     expect(acceptEv?.type).toBe("HunkAccepted");
     if (acceptEv?.type === "HunkAccepted") {
       expect(acceptEv.viaLgtm).toBe(true);
-      expect(acceptEv.bountyDollars).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+      expect(acceptEv.bountyDollars).toBe(hunkAcceptBountyDollars(done.state, true));
       expect(accepted.state.currencies.dollars).toBe(
         done.state.currencies.dollars + acceptEv.bountyDollars,
       );

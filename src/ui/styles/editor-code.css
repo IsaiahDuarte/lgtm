@@ -79,6 +79,9 @@
 .hunk.is-active button.ln:hover {
   background: var(--bg-hover);
 }
+.hunk.is-active button.ln:focus-visible {
+  outline-offset: -2px;
+}
 .hunk.is-active li + li button.ln {
   box-shadow: inset 0 1px 0 var(--border-subtle);
 }
@@ -135,10 +138,7 @@
   color: var(--ok);
 }
 
-/* Streaming hunk */
-.hunk[data-state="streaming"] .code {
-  opacity: 0.78;
-}
+/* Streaming hunk: keep full syntax contrast while streaming. */
 
 /* Eagle Eye inline annotation (like an inline diagnostic, not a box) */
 .annot {

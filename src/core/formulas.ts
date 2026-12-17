@@ -253,10 +253,18 @@ export function goldenPromptBonusDollars(state: GameState): Dollars {
   return dollars(Math.max(EVENTS_TUNING.goldenPrompt.minBonusDollars, Math.round(scaled)));
 }
 
-/** Immediate clicker cash bounty awarded on accepting a hunk. */
-export function hunkAcceptBountyDollars(state: GameState): Dollars {
-  const scaled = effectiveDollarsPerSec(state) * CORE_TUNING.economy.hunkAcceptIncomeSeconds;
-  return dollars(Math.max(CORE_TUNING.economy.hunkAcceptMinDollars, Math.round(scaled)));
+/** Immediate clicker cash bounty awarded on accepting a hunk (2x + streak momentum on LGTM vs 1x on Review). */
+export function hunkAcceptBountyDollars(state: GameState, viaLgtm = false): Dollars {
+  const eco = CORE_TUNING.economy;
+  const baseScaled = effectiveDollarsPerSec(state) * eco.hunkAcceptIncomeSeconds;
+  const base = Math.max(eco.hunkAcceptMinDollars, Math.round(baseScaled));
+  if (!viaLgtm) return dollars(base);
+  const streakBonus = Math.min(
+    eco.lgtmStreakBonusMax,
+    state.stats.lgtmStreak * eco.lgtmStreakBonusPerStep,
+  );
+  const total = Math.round(base * eco.lgtmBountyMultiplier * (1 + streakBonus));
+  return dollars(Math.max(eco.hunkAcceptMinDollars, total));
 }
 
 /** Effective Flow State duration including Deep Focus upgrades. */

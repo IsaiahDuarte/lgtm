@@ -31,6 +31,7 @@ export function syncDocumentPrefs(prefs: DevicePreferences): void {
     theme: prefs.theme,
     largeText: prefs.textScale === "large",
     reducedMotion: prefs.reducedMotion,
+    keyboardShortcuts: prefs.keyboardShortcuts,
   });
 }
 
@@ -102,6 +103,7 @@ function readSettingsSnapshot(shell: GameShell): SettingsSnapshot {
     keyboardVolume: prefs.keyboardVolume,
     sfxVolume: prefs.sfxVolume,
     haptics: prefs.haptics,
+    keyboardShortcuts: prefs.keyboardShortcuts,
     slots: shell.listSlots().map((item) => describeSlot(item, active, live)),
   };
 }
@@ -175,6 +177,7 @@ export function buildSettingsCallbacks(
     onKeyboardVolumeChange: pref("keyboardVolume"),
     onSfxVolumeChange: pref("sfxVolume"),
     onHapticsChange: pref("haptics"),
+    onKeyboardShortcutsChange: pref("keyboardShortcuts"),
     ...buildSlotActions(shell, storage),
     onExportPlaytestLog: () => {
       downloadJson("lgtm-playtest-log.json", shell.exportPlaytestLog());

@@ -14,6 +14,7 @@ import {
   tickBoss,
   triggerBossAction,
 } from "./events/bosses";
+import { tickChallenge } from "./events/challenges";
 import { tapGoldenPrompt, tickEvents, triggerFlowState } from "./events/events";
 import { incidentChooseResolution, incidentTapLogLine } from "./events/incidents";
 import { fixBouncedPr, manualAdvancePr, openPullRequest, tickPipeline } from "./pipeline/pipeline";
@@ -28,13 +29,13 @@ import {
   startReviewHunk,
 } from "./review/review";
 import { isDeadTime } from "./selectors/selectors";
+import { triggerSquawk } from "./squawk/squawk";
 import {
   answerDm,
   dismissBanner,
   markAllChannelsRead,
   markChannelRead,
-  triggerSquawk,
-} from "./squawk/squawk";
+} from "./squawk/squawk-actions";
 import { tickSquawkAmbient } from "./squawk/squawk-ambient";
 import { DAY_DURATION_SEC } from "./state";
 import type { GameState } from "./state";
@@ -97,13 +98,12 @@ function applyTick(state: GameState, dt: Seconds): StepResult {
 
   const eventsRes = tickEvents(pipeRes.state, dt);
   events.push(...eventsRes.events);
-
-  const bossRes = tickBoss(eventsRes.state, dt);
+  const chalRes = tickChallenge(eventsRes.state, dt);
+  events.push(...chalRes.events);
+  const bossRes = tickBoss(chalRes.state, dt);
   events.push(...bossRes.events);
-
   const squawkRes = tickSquawkAmbient(bossRes.state);
   events.push(...squawkRes.events);
-
   return { state: squawkRes.state, events };
 }
 

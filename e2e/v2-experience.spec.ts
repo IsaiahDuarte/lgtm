@@ -118,9 +118,11 @@ test("Active PR pips, Claude prompt echo, token-costing AI Review, and 0-token f
   await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".hunk.is-active .hunk-prompt")).toBeVisible();
   await expect(page.locator(".hunk.is-active .hunk-reply")).toBeVisible();
+  const primary = page.locator("button.dock-primary");
+  await expect(primary.locator(".dock-sub")).toHaveText("+$2 · Instant (2×)");
   const secondary = page.locator("button.dock-secondary");
   await expect(secondary.locator(".dock-lbl")).toHaveText("AI Review");
-  await expect(secondary.locator(".dock-sub")).toHaveText("-1 ◆ · 1.0s · 60%");
+  await expect(secondary.locator(".dock-sub")).toHaveText("-1 ◆ · 1.8s · 60%");
 
   await assertZeroOverflow(page, 390, 844);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v2-prompt-echo-ai-review-390x844.png") });
@@ -171,7 +173,6 @@ test("Unified unread-first Squawk stream has zero channel tabs and clears unread
   await expect(pane.locator(".msg-origin").first()).toBeVisible();
   await expect(pane.locator(".sq-filters .sq-filter")).toHaveCount(3);
 
-  await pane.locator(".sq-filter", { hasText: "Unread" }).click();
   await expect(pane.locator('.sq-filter[aria-pressed="true"]')).toContainText("Unread");
   await assertZeroOverflow(page, 390, 844);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v2-squawk-unified-390x844.png") });

@@ -26,7 +26,7 @@ export interface SaveSlotCallbacks {
 
 /** Save slots list view inside Settings. */
 export interface SaveSlotsView {
-  readonly element: HTMLUListElement;
+  readonly element: HTMLDivElement;
   update(slots: readonly SaveSlotSummary[]): void;
   resetConfirmState(): void;
   destroy(): void;
@@ -213,12 +213,14 @@ export function createSaveSlotsView(
   callbacks: SaveSlotCallbacks,
   onStatus: (message: string) => void,
 ): SaveSlotsView {
-  const element = el("ul", "slot-list");
+  const element = el("div", "slot-wrap");
+  const list = el("ul", "slot-list");
   let rows: readonly SlotRowNodes[] = [];
   const state = createSlotsState(callbacks, onStatus, () => rows);
   const actions = buildSlotActions(callbacks, onStatus, state);
   rows = SLOT_INDICES.map((slot) => buildSlotRow(slot, actions));
-  element.append(...rows.map((r) => r.item), state.fileInput);
+  list.append(...rows.map((r) => r.item));
+  element.append(list, state.fileInput);
   return {
     element,
     update(slots) {

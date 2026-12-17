@@ -7,12 +7,6 @@
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
-import type {
-  PreferredSide,
-  TutorialProgressState,
-  TutorialPromptView,
-  TutorialTargetId,
-} from "./tutorial-model";
 import {
   advanceTutorialProgress,
   createTutorialProgress,
@@ -21,12 +15,15 @@ import {
   selectTutorialPrompt,
   skipAllTutorial,
 } from "./tutorial-model";
+import type {
+  PreferredSide,
+  TutorialProgressState,
+  TutorialPromptView,
+  TutorialTargetId,
+} from "./tutorial-model";
 import type { UiContext, UiView } from "./view";
 
-const MARGIN = 8;
-const GAP = 14;
-const PAD = 3;
-const ARROW_EDGE = 18;
+const [MARGIN, GAP, PAD, ARROW_EDGE] = [8, 14, 3, 18] as const;
 
 export interface TutorialCoachView extends UiView {
   replay(): void;
@@ -51,24 +48,21 @@ const TARGET_SELECTORS: Readonly<Record<TutorialTargetId, readonly string[]>> = 
   dock_offer: [".dock-offer"],
   risk_switch: [".risk", ".bar-btn[data-view='upgrades']"],
 };
-
 const SIDE_ORDERS: Readonly<Record<PreferredSide, readonly PreferredSide[]>> = {
   top: ["top", "bottom", "right", "left"],
   bottom: ["bottom", "top", "left", "right"],
   left: ["left", "bottom", "top", "right"],
   right: ["right", "top", "bottom", "left"],
 };
-
 const clamp = (v: number, lo: number, hi: number): number =>
   hi < lo ? lo : Math.max(lo, Math.min(hi, v));
 const px = (n: number): string => `${String(Math.round(n))}px`;
 const isVisible = (node: Element | null): node is HTMLElement => {
   if (!(node instanceof HTMLElement) || !node.isConnected || node.hidden) return false;
   if (node.closest("[hidden]") !== null || node.getClientRects().length === 0) return false;
-  const rect = node.getBoundingClientRect();
-  return rect.width >= 2 && rect.height >= 2;
+  const r = node.getBoundingClientRect();
+  return r.width >= 2 && r.height >= 2;
 };
-
 function resolveTarget(target: TutorialTargetId): HTMLElement | null {
   for (const sel of TARGET_SELECTORS[target]) {
     const found = document.querySelector(sel);
@@ -76,7 +70,6 @@ function resolveTarget(target: TutorialTargetId): HTMLElement | null {
   }
   return null;
 }
-
 function pickSide(
   pref: PreferredSide,
   tr: DOMRect,
@@ -127,30 +120,30 @@ function placeAround(
 
 function buildOverlayDom(onGotIt: () => void, onSkip: () => void) {
   const root = el("div", "tut");
-  root.hidden = true;
   const ring = el("div", "tut-ring");
   const arrow = el("span", "tut-arrow");
   const avatar = el("span", "tut-avatar");
-  for (const n of [ring, arrow, avatar]) n.setAttribute("aria-hidden", "true");
+  root.hidden = true;
   ring.hidden = true;
+  for (const n of [ring, arrow, avatar]) n.setAttribute("aria-hidden", "true");
   avatar.append(icon("quill", "icon-sm"));
   const msg = el("p", "tut-msg");
+  msg.setAttribute("role", "status");
+  msg.setAttribute("aria-live", "polite");
   const gotItBtn = button("btn btn-sm btn-primary tut-btn tut-next", "Got it");
   gotItBtn.hidden = true;
   const skipBtn = button("btn btn-sm btn-ghost tut-btn tut-skip", "Skip tips");
-  const onBtn = (b: HTMLButtonElement, fn: () => void): void => {
-    b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      fn();
-    });
-  };
-  onBtn(gotItBtn, onGotIt);
-  onBtn(skipBtn, onSkip);
+  gotItBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onGotIt();
+  });
+  skipBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onSkip();
+  });
   const actions = el("div", "tut-actions");
   actions.append(gotItBtn, skipBtn);
   const bubble = el("div", "tut-bubble");
-  bubble.setAttribute("role", "status");
-  bubble.setAttribute("aria-live", "polite");
   bubble.append(arrow, avatar, msg, actions);
   root.append(ring, bubble);
   return { root, ring, bubble, msg, gotItBtn };
@@ -178,6 +171,7 @@ class TutorialCoachController implements TutorialCoachView {
       },
     );
     this.element = this.dom.root;
+    this.dom.bubble.addEventListener("keydown", this.onBubbleKeyDown);
     window.addEventListener("resize", this.reposition, { passive: true });
     document.addEventListener("scroll", this.onScroll, { capture: true, passive: true });
   }
@@ -207,11 +201,18 @@ class TutorialCoachController implements TutorialCoachView {
   }
   destroy(): void {
     if (this.reposRaf !== 0) window.cancelAnimationFrame(this.reposRaf);
+    this.dom.bubble.removeEventListener("keydown", this.onBubbleKeyDown);
     window.removeEventListener("resize", this.reposition);
     document.removeEventListener("scroll", this.onScroll, { capture: true });
     this.setSpot(null);
     this.dom.root.remove();
   }
+  private readonly onBubbleKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      this.dismiss(false);
+    }
+  };
   private readonly onScroll = (): void => {
     if (!this.isHidden && this.activeTarget !== null) this.reposition();
   };
@@ -223,6 +224,8 @@ class TutorialCoachController implements TutorialCoachView {
   }
   private dismiss(skipAll: boolean): void {
     if (this.progress === null) return;
+    const returnFocus = this.dom.bubble.contains(document.activeElement);
+    const prev = this.activeTarget;
     if (skipAll) {
       if (this.progress.activeTip !== null) {
         this.ctx.dispatch({ type: "DismissTip", tipId: this.progress.activeTip });
@@ -234,6 +237,9 @@ class TutorialCoachController implements TutorialCoachView {
       if (dismissedTipId !== null) this.ctx.dispatch({ type: "DismissTip", tipId: dismissedTipId });
     }
     this.syncDom();
+    if (!returnFocus) return;
+    const fallback = document.querySelector<HTMLElement>(".dock-primary");
+    (prev?.isConnected && prev.tabIndex >= 0 ? prev : fallback)?.focus();
   }
   private hideOverlay(): void {
     if (this.isHidden) return;
@@ -261,20 +267,16 @@ class TutorialCoachController implements TutorialCoachView {
   }
   private syncDom(): void {
     const prompt =
-      this.progress && this.lastState && document.querySelector("dialog[open]") === null
+      document.querySelector("dialog[open]") === null && this.progress && this.lastState
         ? selectTutorialPrompt(this.progress, this.lastState)
         : null;
-    if (prompt === null) {
+    const target = prompt ? resolveTarget(prompt.target) : null;
+    if (prompt === null || target === null) {
       this.hideOverlay();
       return;
     }
     const mounted = prompt.key === this.lastKey && !this.isHidden && this.activeTarget?.isConnected;
     if (mounted && !this.activeTarget?.hidden) return;
-    const target = resolveTarget(prompt.target);
-    if (target === null) {
-      this.hideOverlay();
-      return;
-    }
     this.isHidden = false;
     this.activePrompt = prompt;
     writeHidden(this.dom.root, false);

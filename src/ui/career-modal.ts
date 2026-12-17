@@ -13,7 +13,7 @@ import type { CareerRecordsView, CareerStatsTab, PersonalBestKey } from "./caree
 import { createCareerStatsTab, EMPTY_CAREER_RECORDS } from "./career-stats";
 import type { CareerBadgesTab, CareerEndingsTab } from "./career-trophies";
 import { createCareerBadgesTab, createCareerEndingsTab } from "./career-trophies";
-import { button, el, icon, writeAttr, writeHidden, writeText } from "./dom";
+import { button, el, icon, srOnly, writeAttr, writeHidden, writeText } from "./dom";
 import type { UiContext, UiView } from "./view";
 
 export type CareerTabId = "badges" | "stats" | "endings" | "leaders";
@@ -52,6 +52,7 @@ interface TabEntry {
   readonly btn: HTMLButtonElement;
   readonly labelEl: HTMLSpanElement;
   readonly dot: HTMLSpanElement;
+  readonly newSr: HTMLSpanElement;
   readonly panel: HTMLDivElement;
 }
 
@@ -82,7 +83,8 @@ function buildTabs(onSelect: (id: CareerTabId) => void) {
     const dot = el("span", "career-dot");
     dot.setAttribute("aria-hidden", "true");
     dot.hidden = true;
-    btn.append(icon(spec.iconId, "icon-sm"), labelEl, dot);
+    const newSr = srOnly();
+    btn.append(icon(spec.iconId, "icon-sm"), labelEl, dot, newSr);
     btn.addEventListener("click", () => {
       onSelect(spec.id);
     });
@@ -92,7 +94,7 @@ function buildTabs(onSelect: (id: CareerTabId) => void) {
     panel.setAttribute("aria-labelledby", btn.id);
     panel.hidden = true;
     tablist.append(btn);
-    return { spec, btn, labelEl, dot, panel };
+    return { spec, btn, labelEl, dot, newSr, panel };
   });
   return { tablist, entries };
 }
@@ -156,15 +158,12 @@ class CareerModalController implements CareerModalView {
     this.selectTab(tab ?? this.activeTab);
     this.closeBtn.focus();
   }
-
   close(): void {
     if (this.element.open) this.element.close();
   }
-
   isOpen(): boolean {
     return this.element.open;
   }
-
   unseenCount(): number {
     return this.unseenBadges.size + this.readRecords().unseenPbKeys.length;
   }
@@ -222,10 +221,14 @@ class CareerModalController implements CareerModalView {
       entry.btn.tabIndex = on ? 0 : -1;
       writeHidden(entry.panel, !on);
       if (entry.spec.id === "badges") {
+        const hasNew = !on && this.unseenBadges.size > 0;
         writeText(entry.labelEl, `Badges (${String(count)}/${String(V1_ACHIEVEMENTS.length)})`);
-        writeHidden(entry.dot, on || this.unseenBadges.size === 0);
+        writeHidden(entry.dot, !hasNew);
+        writeText(entry.newSr, hasNew ? ", new items" : "");
       } else if (entry.spec.id === "stats") {
-        writeHidden(entry.dot, on || records.unseenPbKeys.length === 0);
+        const hasNew = !on && records.unseenPbKeys.length > 0;
+        writeHidden(entry.dot, !hasNew);
+        writeText(entry.newSr, hasNew ? ", new items" : "");
       }
     }
   }

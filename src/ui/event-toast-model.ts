@@ -6,9 +6,10 @@ import { getAchievement } from "../core/content/act23/achievements";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { careerLabel, milestoneCopy, perfReviewText } from "./announcements";
-import { formatDollars } from "./format";
+import { formatDollars, formatNumber } from "./format";
 
-export type ToastKind = "milestone" | "perf_review" | "achievement" | "offline";
+export type ToastKind =
+  "milestone" | "perf_review" | "achievement" | "offline" | "challenge_ok" | "challenge_fail";
 
 /** Sprite icon per toast kind. */
 export const TOAST_ICONS: Readonly<Record<ToastKind, string>> = {
@@ -16,6 +17,8 @@ export const TOAST_ICONS: Readonly<Record<ToastKind, string>> = {
   perf_review: "brief",
   achievement: "check",
   offline: "mug",
+  challenge_ok: "check",
+  challenge_fail: "alert",
 };
 
 export interface ToastItem {
@@ -41,6 +44,36 @@ function achievementToast(event: DomainEvent): ToastItem | null {
   };
 }
 
+function challengeRewardSuffix(rewardDollars: number, rewardXp: number): string {
+  const parts: string[] = [];
+  if (rewardDollars > 0) parts.push(`+${formatDollars(rewardDollars)}`);
+  if (rewardXp > 0) parts.push(`+${formatNumber(rewardXp)} XP`);
+  return parts.join(" · ");
+}
+
+function challengeToast(event: DomainEvent): ToastItem | null {
+  if (event.type === "ChallengeCompleted") {
+    const reward = challengeRewardSuffix(event.rewardDollars, event.rewardXp);
+    return {
+      id: `challenge_ok:${event.challengeId}`,
+      kind: "challenge_ok",
+      title: reward ? `Goal met! ${event.title} · ${reward}` : `Goal met! ${event.title}`,
+      body: "",
+      reward: null,
+    };
+  }
+  if (event.type === "ChallengeFailed") {
+    return {
+      id: `challenge_fail:${event.challengeId}`,
+      kind: "challenge_fail",
+      title: `Missed goal: ${event.title}`,
+      body: "",
+      reward: null,
+    };
+  }
+  return null;
+}
+
 function toastForEvent(event: DomainEvent, state: GameState): ToastItem | null {
   if (event.type === "MilestoneAchieved") {
     const copy = milestoneCopy(event.milestoneId);
@@ -61,7 +94,7 @@ function toastForEvent(event: DomainEvent, state: GameState): ToastItem | null {
       reward: null,
     };
   }
-  return achievementToast(event);
+  return challengeToast(event) ?? achievementToast(event);
 }
 
 /** Toast items for one update's events, in event order. */

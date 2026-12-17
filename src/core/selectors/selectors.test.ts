@@ -25,6 +25,12 @@ describe("core read-only selectors", () => {
     expect(derived.activeTicketPreview?.isFridayDeploy).toBe(false);
     expect(derived.linesPerHunk).toBe(1);
     expect(derived.skimDurationSec).toBe(CORE_TUNING.review.baseSkimDurationSec);
+    expect(derived.reviewBountyDollars).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+    expect(derived.lgtmBountyDollars).toBe(
+      Math.round(
+        CORE_TUNING.economy.hunkAcceptMinDollars * CORE_TUNING.economy.lgtmBountyMultiplier,
+      ),
+    );
     expect(derived.hasBugSense).toBe(false);
     expect(derived.isOverloaded).toBe(false);
 

@@ -65,6 +65,9 @@
 .toast-reward {
   flex: none;
 }
+.toast .btn-sm {
+  min-height: var(--touch-min);
+}
 
 .warning-pill {
   display: inline-flex;

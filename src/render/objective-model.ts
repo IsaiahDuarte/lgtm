@@ -27,11 +27,9 @@ export function compactCount(amount: number): string {
   return COMPACT.format(Math.max(0, Math.round(amount)));
 }
 
-/** Live LGTM click bounty (mirrors core's `hunkAcceptBountyDollars`, which render may not import). */
+/** Live LGTM click bounty from core derived stats (2× base + streak bonus). */
 export function hunkAcceptBounty(state: GameState): number {
-  const { hunkAcceptIncomeSeconds, hunkAcceptMinDollars } = CORE_TUNING.economy;
-  const scaled = getDerivedStats(state).dollarsPerSec * hunkAcceptIncomeSeconds;
-  return Math.max(hunkAcceptMinDollars, Math.round(scaled));
+  return getDerivedStats(state).lgtmBountyDollars;
 }
 
 /** True once the ticket already has every hunk it needs written (core rejects further prompts). */
