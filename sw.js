@@ -1,9 +1,9 @@
-const CACHE_NAME = "lgtm-87c3de70eb56";
+const CACHE_NAME = "lgtm-7fdf976f9e4c";
 const PRECACHE_URLS = [
   "./",
   "./assets/icons-Dc7WDKiB.svg",
-  "./assets/index-BuGkLuUK.css",
-  "./assets/index-Bvdodf7V.js",
+  "./assets/index-3nhTHdXb.css",
+  "./assets/index-BoGJ_maZ.js",
   "./icons/app.svg",
   "./index.html",
   "./manifest.webmanifest"
