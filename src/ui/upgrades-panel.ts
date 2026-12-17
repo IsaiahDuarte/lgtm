@@ -12,6 +12,8 @@ import { buildUpgradeRows, buyAllPlan, nextBuyInCategory } from "./upgrade-model
 import { buyAllLabel, formatPrice, nextBuyCaption, nextBuyLabel } from "./upgrades-format";
 import { createUpgradeRowView, updateUpgradeRowView, upgradeRowKey } from "./upgrades-row";
 import type { UpgradeRowView } from "./upgrades-row";
+import { createRiskToggles } from "./risk-toggles";
+import type { RiskTogglesView } from "./risk-toggles";
 import { createCurrencyTabs } from "./upgrades-tabs";
 import type { CurrencyTabsView } from "./upgrades-tabs";
 import type { Dispatch, UiContext, UiView } from "./view";
@@ -55,6 +57,7 @@ interface PanelDom {
   readonly buyAll: HTMLButtonElement;
   readonly buyAllTotal: HTMLElement;
   readonly lockedToggle: HTMLButtonElement;
+  readonly risk: RiskTogglesView;
 }
 
 interface PanelModel {
@@ -85,7 +88,10 @@ function buildNextBuy(): NextBuyNodes {
   return { element, caption, what, price };
 }
 
-function buildPanelDom(onSelect: (category: UpgradeCategory) => void): PanelDom {
+function buildPanelDom(
+  onSelect: (category: UpgradeCategory) => void,
+  dispatch: Dispatch,
+): PanelDom {
   const element = el("div", "panel-body upg-panel");
   const tabs = createCurrencyTabs(onSelect);
   const nextBuy = buildNextBuy();
@@ -97,8 +103,9 @@ function buildPanelDom(onSelect: (category: UpgradeCategory) => void): PanelDom 
   headers.get("yes")?.element.append(buyAll);
   const lockedToggle = button("btn btn-ghost locked-toggle", "Show");
   headers.get("locked")?.element.append(lockedToggle);
-  element.append(tabs.element, nextBuy.element, list);
-  return { element, tabs, nextBuy, list, headers, buyAll, buyAllTotal, lockedToggle };
+  const risk = createRiskToggles(dispatch);
+  element.append(tabs.element, risk.element, nextBuy.element, list);
+  return { element, tabs, nextBuy, list, headers, buyAll, buyAllTotal, lockedToggle, risk };
 }
 
 /** The filled Next Buy CTA only appears when it can actually be bought (no "saving up" duplicate). */
@@ -184,6 +191,7 @@ function renderPanel(dom: PanelDom, model: PanelModel, state: GameState): void {
   model.rowsById = new Map(rows.map((row) => [row.def.id, row]));
   model.next = nextBuyInCategory(state, model.selected);
   dom.tabs.update(state, model.selected);
+  dom.risk.update(state, model.selected === "tools");
   updateNextBuy(dom.nextBuy, model.next);
   writeAttr(dom.list, "aria-label", `${CATEGORY_LABELS[model.selected]} upgrades`);
   const signature = `${model.selected}|${String(model.showLocked)}|${rows.map(upgradeRowKey).join("|")}`;
@@ -233,7 +241,7 @@ export function createUpgradesPanel(ctx: UiContext): UpgradesPanelView {
     model.selected = category;
     if (model.lastState) renderPanel(dom, model, model.lastState);
   };
-  const dom = buildPanelDom(selectCategory);
+  const dom = buildPanelDom(selectCategory, ctx.dispatch);
   const onClick = (event: MouseEvent): void => {
     handleClick(ctx.dispatch, dom, model, event);
   };

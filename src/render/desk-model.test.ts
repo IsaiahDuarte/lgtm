@@ -2,6 +2,17 @@ import { describe, expect, it } from "vitest";
 import { previewFeatures, quantizeLevel } from "./desk-model";
 
 describe("previewFeatures", () => {
+  it("shows Bluefin's enterprise Claims AI in Act 2 and Sprout in Act 3", () => {
+    const act2 = previewFeatures(3, 2);
+    expect(act2.title).toBe("Claims AI");
+    expect(act2.version).toBe("v2.3");
+    expect(act2.ariaLabel).toContain("Bluefin Claims AI");
+    const act3 = previewFeatures(0, 3);
+    expect(act3.title).toBe("Sprout");
+    expect(act3.version).toBe("v1.0");
+    expect(act3.ariaLabel).toContain("Product preview: Sprout v1.0");
+  });
+
   it("starts as a bare grey CRUD page", () => {
     const features = previewFeatures(0);
     expect(features.version).toBe("v0.0");

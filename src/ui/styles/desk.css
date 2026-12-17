@@ -87,23 +87,31 @@
 .desk-art .code-lines rect {
   opacity: 0.85;
 }
-.sky-day-top {
+/* Sky + props follow desk-view's data attrs on the live svg (clock phase, Flow coffee, act). */
+.desk-art .st {
   stop-color: var(--sky-day-top);
 }
-.sky-day-bottom {
+.desk-art .sb {
   stop-color: var(--sky-day-bottom);
 }
-.sky-night-top {
-  stop-color: var(--sky-night-top);
-}
-.sky-night-bottom {
-  stop-color: var(--sky-night-bottom);
-}
-.sky-dusk-top {
+.desk-art[data-sky="dusk"] .st {
   stop-color: var(--sky-dusk-top);
 }
-.sky-dusk-bottom {
+.desk-art[data-sky="dusk"] .sb {
   stop-color: var(--sky-dusk-bottom);
+}
+.desk-art[data-sky="night"] .st {
+  stop-color: var(--sky-night-top);
+}
+.desk-art[data-sky="night"] .sb {
+  stop-color: var(--sky-night-bottom);
+}
+.desk-art[data-sky="night"] .sun,
+.desk-art:not([data-sky="night"]) .night,
+.desk-art:not([data-coffee]) .coffee,
+.desk-art:not([data-steam]) .steam,
+.desk-art:not([data-mug2]) .mug2 {
+  display: none;
 }
 
 .preview-btn {
@@ -201,4 +209,20 @@
 }
 .desk [hidden] {
   display: none;
+}
+
+/* Act 2: Bluefin's enterprise "Claims AI" rewrite (warning chrome, red alert once layoffs hit). */
+.desk[data-act="2"] .preview-bar {
+  background: var(--danger-bg);
+}
+.desk[data-act="2"][data-chaos] .preview-main .cta {
+  background: var(--danger);
+}
+/* Act 3: Sprout, the houseplant startup (leafy green accent). */
+.desk[data-act="3"] .preview-main .cta,
+.desk[data-act="3"] .preview-bar i:first-child {
+  background: var(--ok);
+}
+.desk[data-act="3"] .preview-title {
+  color: var(--ok);
 }

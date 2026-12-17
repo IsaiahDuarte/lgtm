@@ -4,9 +4,13 @@
  * itself offers (Commit, Open PR, Merge/Approve/Deploy, Fix). DOM-free so it runs in Vitest (node).
  */
 import type { Command } from "../core/commands";
+import { getActBoss } from "../core/content/act23/bosses-endings";
+import { getStoryTicketsForAct } from "../core/content/catalog";
+import { CORE_TUNING } from "../core/content/events";
 import type { EditorHunk, PipelineStage, PullRequest } from "../core/domain-types";
+import { getAvailableBossIds } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
-import { findActiveHunk, shouldOfferCommit } from "./hunk-meta";
+import { findActiveHunk, plural, shouldOfferCommit } from "./hunk-meta";
 import { pickActionPrId, prNumber } from "./pipeline-model";
 import { canOpenPullRequest, isRateLimited, ticketHeading } from "./pipeline-status-model";
 
@@ -28,6 +32,7 @@ export const CHECK_LESSON_HUNKS = 3;
 /** The single action the guide offers itself (the editor and Prompt bar own the others). */
 export interface ObjectiveAction {
   readonly label: string;
+  /** Spoken name when it differs from `label` ("" = the visible label is the name). */
   readonly ariaLabel: string;
   readonly command: Command;
 }
@@ -46,10 +51,6 @@ const MANUAL_VERBS: Readonly<Record<PipelineStage, string>> = {
   merge: "Merge",
   deploy: "Deploy",
 };
-
-function plural(count: number, word: string): string {
-  return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
-}
 
 function ticketName(state: GameState): string {
   const id = state.sprint.activeTicketId;
@@ -182,8 +183,57 @@ function pipelineObjective(state: GameState): Objective | null {
   return manual ? manualObjective(manual) : null;
 }
 
-/** The current objective, highest priority first: ship blockers, judgement, then prompting. */
+/** Mirrors core's Act 1 → 2 promotion rule (render may not import core/progression). */
+function canPromoteToAct2(state: GameState): boolean {
+  if (state.clock.act !== 1) return false;
+  const { shippedTicketIds } = state.sprint;
+  const shipped = getStoryTicketsForAct(1).filter((ticket) => shippedTicketIds.includes(ticket.id));
+  const { act1CompletionTickets, act1PromotionXpRequired } = CORE_TUNING.economy;
+  return shipped.length >= act1CompletionTickets && state.currencies.xp >= act1PromotionXpRequired;
+}
+
+const PROMOTE_OBJECTIVE: Objective = {
+  focus: "promote",
+  step: "ship",
+  cue: "Act 1 is done and your XP is in. Time for your perf review.",
+  action: { label: "Get promoted to Act 2", ariaLabel: "", command: { type: "AdvanceToAct2" } },
+};
+
+/** Calm moments where the guide may offer an available Act boss instead of an empty action. */
+const BOSS_OFFER_FOCUSES: ReadonlySet<string> = new Set(["prompt", "limited", "shipping", "done"]);
+
+/** First startable Act boss while nothing else (boss, event, conflict, offer, cooldown) is running. */
+export function availableBossId(state: GameState): string | null {
+  const busy =
+    state.boss !== null ||
+    state.events.activeEvent !== null ||
+    state.events.pendingWarning !== null ||
+    state.mergeConflict !== null ||
+    state.jobHopOffer !== null ||
+    state.bossRetryCooldownSec > 0;
+  return busy ? null : (getAvailableBossIds(state)[0] ?? null);
+}
+
+function withBossOffer(state: GameState, objective: Objective): Objective {
+  const bossId = BOSS_OFFER_FOCUSES.has(objective.focus) ? availableBossId(state) : null;
+  const boss = bossId === null ? undefined : getActBoss(bossId);
+  if (bossId === null || !boss) return objective;
+  const replay = state.defeatedBossIds.includes(bossId) ? " again" : "";
+  return {
+    focus: "boss",
+    step: objective.step,
+    cue: `Boss ready: ${boss.name}. Start it${replay} when you're set, or keep coding.`,
+    action: { label: `Start ${boss.name}`, ariaLabel: "", command: { type: "StartBoss", bossId } },
+  };
+}
+
+/** The current objective: promotion, ship blockers, judgement, prompting, then any Act boss offer. */
 export function buildObjective(state: GameState): Objective {
+  if (canPromoteToAct2(state)) return PROMOTE_OBJECTIVE;
+  return withBossOffer(state, buildLoopObjective(state));
+}
+
+function buildLoopObjective(state: GameState): Objective {
   if (canOpenPullRequest(state)) return openPrObjective(state);
   if (shouldOfferCommit(state)) return commitObjective(state);
   const active = findActiveHunk(state.editor.hunks);

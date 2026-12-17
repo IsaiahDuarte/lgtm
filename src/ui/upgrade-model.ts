@@ -1,10 +1,10 @@
 /**
- * Pure, DOM-free upgrade selectors for the Upgrades panel and the Quick-Buy strip.
- * Kept in one file with a small API so it can be swapped for `src/core/selectors` once core ships them.
+ * Pure, DOM-free upgrade selectors for the Upgrades panel and the Quick-Buy strip, over the unified
+ * V1 catalog (all 54 upgrades across Acts 1-3; later-act rows show as Locked until reached).
  */
-import { ACT1_UPGRADE_COPY } from "../core/content/copy";
-import type { UpgradeCopyDef, UpgradeCurrency, UpgradeDef } from "../core/content/schemas";
-import { ACT1_UPGRADES, getAct1Upgrade } from "../core/content/upgrades";
+import { ALL_UPGRADES, getUpgradeCopy, getUpgradeDef } from "../core/content/catalog";
+import type { V1UpgradeDef as UpgradeDef } from "../core/content/catalog";
+import type { UpgradeCopyDef, UpgradeCurrency } from "../core/content/schemas";
 import type { CareerLevel, UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
 import { formatUpgradeEffectText } from "./format";
@@ -60,8 +60,6 @@ const STATUS_RANK: Readonly<Record<UpgradeRowStatus, number>> = {
 };
 const MAX_PLAN_STEPS = 1000;
 
-const COPY_BY_ID: ReadonlyMap<string, UpgradeCopyDef> = new Map(Object.entries(ACT1_UPGRADE_COPY));
-
 type LevelOf = (category: UpgradeCategory, upgradeId: string) => number;
 
 /**
@@ -108,7 +106,7 @@ export function upgradeLevel(state: GameState, def: Pick<UpgradeDef, "id" | "cat
 function prerequisiteOwned(def: UpgradeDef, levelOf: LevelOf): boolean {
   const prerequisiteId = def.prerequisiteId;
   if (prerequisiteId === undefined) return true;
-  const prerequisite = getAct1Upgrade(prerequisiteId);
+  const prerequisite = getUpgradeDef(prerequisiteId);
   if (prerequisite) return levelOf(prerequisite.category, prerequisiteId) > 0;
   return UPGRADE_CATEGORIES.some((category) => levelOf(category, prerequisiteId) > 0);
 }
@@ -120,7 +118,7 @@ function lockReasonWith(state: GameState, def: UpgradeDef, levelOf: LevelOf): st
   }
   if (prerequisiteOwned(def, levelOf)) return "";
   const prerequisiteId = def.prerequisiteId ?? "";
-  return `Needs ${COPY_BY_ID.get(prerequisiteId)?.name ?? prerequisiteId}`;
+  return `Needs ${getUpgradeCopy(prerequisiteId)?.name ?? prerequisiteId}`;
 }
 
 /** True when career level, act and prerequisite all allow buying the upgrade. */
@@ -153,7 +151,7 @@ function savedFraction(status: UpgradeRowStatus, balance: number, cost: number):
 }
 
 function copyFor(def: UpgradeDef): UpgradeCopyDef {
-  return COPY_BY_ID.get(def.id) ?? { name: def.id, effectText: "", flavorLine: "" };
+  return getUpgradeCopy(def.id) ?? { name: def.id, effectText: "", flavorLine: "" };
 }
 
 /** Derives one row for an upgrade definition. */
@@ -191,9 +189,9 @@ function compareRows(a: UpgradeRow, b: UpgradeRow): number {
   return byStatus === 0 ? a.cost - b.cost : byStatus;
 }
 
-/** Act-gated catalog for a category, in authored order. */
-export function categoryDefs(category: UpgradeCategory): readonly UpgradeDef[] {
-  return ACT1_UPGRADES.filter((def) => def.category === category);
+/** Catalog for a category up to `maxAct` (later acts stay out of sight until reached), in authored order. */
+export function categoryDefs(category: UpgradeCategory, maxAct = 3): readonly UpgradeDef[] {
+  return ALL_UPGRADES.filter((def) => def.category === category && def.act <= maxAct);
 }
 
 /** Rows sorted Affordable (cheapest first) → Saving up (cheapest first) → Locked → Maxed. */
@@ -201,7 +199,7 @@ export function buildUpgradeRows(
   state: GameState,
   category: UpgradeCategory,
 ): readonly UpgradeRow[] {
-  return categoryDefs(category)
+  return categoryDefs(category, state.clock.act)
     .map((def) => buildUpgradeRow(state, def))
     .sort(compareRows);
 }
@@ -252,7 +250,7 @@ function cheapestPurchase(
 
 /** Simulates Buy All: repeatedly buys the cheapest purchasable level while the money lasts. */
 export function buyAllPlan(state: GameState, category: UpgradeCategory): BuyAllPlan {
-  const defs = categoryDefs(category);
+  const defs = categoryDefs(category, state.clock.act);
   const bought = new Map<string, number>();
   const base = stateLevels(state);
   const levelOf: LevelOf = (cat, id) =>

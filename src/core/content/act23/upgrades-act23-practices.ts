@@ -35,9 +35,9 @@ function act23Practice<const Id extends string>(
 export const ACT23_PRACTICE_UPGRADES = [
   act23Practice({
     id: "staging_env",
-    baseCost: 6,
+    baseCost: 5,
     effectKind: "practice_staging_env",
-    effectPerLevel: 0.3,
+    effectPerLevel: 0.55,
   }),
   act23Practice({
     id: "feature_flags",
@@ -47,10 +47,10 @@ export const ACT23_PRACTICE_UPGRADES = [
   }),
   act23Practice({
     id: "canary_deploys",
-    baseCost: 12,
+    baseCost: 8,
     prerequisiteId: "staging_env",
     effectKind: "practice_canary_deploys",
-    effectPerLevel: 0.4,
+    effectPerLevel: 0.94,
   }),
   act23Practice({
     id: "oncall_bot",

@@ -2,10 +2,12 @@
  * Pure DomainEvent → screen-reader announcement mapping (engineering.md §10: ship, incident and
  * promotion are announced through an aria-live region). No DOM access, so it is unit-tested in node.
  */
+import { getAchievement } from "../core/content/act23/achievements";
+import { getActBoss, getGameEnding } from "../core/content/act23/bosses-endings";
 import { getBugTypeDef } from "../core/content/bugs";
-import { ACT1_MILESTONE_COPY, ACT1_UPGRADE_COPY } from "../core/content/copy";
-import type { MilestoneCopyDef, UpgradeCopyDef } from "../core/content/schemas";
-import { ACT1_TICKETS } from "../core/content/tickets";
+import { ALL_TICKETS, getUpgradeCopy } from "../core/content/catalog";
+import { ACT1_MILESTONE_COPY } from "../core/content/copy";
+import type { MilestoneCopyDef } from "../core/content/schemas";
 import type { BugCatcher, BugType, CareerLevel } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import type { GameState, StatsState } from "../core/state";
@@ -25,12 +27,9 @@ type AnnouncementTable = {
 };
 
 const TICKET_BY_ID: ReadonlyMap<string, { readonly number: number; readonly title: string }> =
-  new Map(ACT1_TICKETS.map((ticket) => [ticket.id, ticket]));
+  new Map(ALL_TICKETS.map((ticket) => [ticket.id, ticket]));
 const MILESTONE_COPY: ReadonlyMap<string, MilestoneCopyDef> = new Map(
   Object.entries(ACT1_MILESTONE_COPY),
-);
-const UPGRADE_COPY: ReadonlyMap<string, UpgradeCopyDef> = new Map(
-  Object.entries(ACT1_UPGRADE_COPY),
 );
 
 const BUG_LABELS: Readonly<Record<BugType, string>> = {
@@ -80,9 +79,9 @@ export function milestoneCopy(milestoneId: string): MilestoneCopyDef | null {
   return MILESTONE_COPY.get(milestoneId) ?? null;
 }
 
-/** "#12 Blue button" for known tickets, or null when the id has no Act 1 definition. */
+/** "#12 Blue button" for known Act 1-3 tickets (runtime `id#seq` too), or null when unknown. */
 export function ticketLabel(ticketId: string): string | null {
-  const ticket = TICKET_BY_ID.get(ticketId);
+  const ticket = TICKET_BY_ID.get(ticketId) ?? TICKET_BY_ID.get(ticketId.split("#")[0] ?? "");
   return ticket ? `#${String(ticket.number)} ${ticket.title}` : null;
 }
 
@@ -100,6 +99,36 @@ export function perfReviewText(stats: StatsState): string {
     incidents === 1 ? `1 ${incidentWord}` : `${formatNumber(incidents)} ${incidentWord}`;
   return `Shipped ${formatNumber(shipped)} ${featureWord}. ${incidentText}. ${verdict}`;
 }
+
+const V1_ANNOUNCEMENTS: AnnouncementTable = {
+  AchievementUnlocked: (event) =>
+    polite(
+      `Achievement unlocked: ${getAchievement(event.achievementId)?.title ?? "New achievement"}`,
+    ),
+  BossStarted: (event) => ({
+    text: `Boss: ${getActBoss(event.bossId)?.name ?? "Boss fight"}. Reach ${formatNumber(event.target)} in ${formatNumber(event.durationSec)} seconds.`,
+    politeness: "assertive",
+  }),
+  BossCompleted: (event) => {
+    const name = getActBoss(event.bossId)?.name ?? "Boss";
+    return polite(
+      event.victory
+        ? `${name} cleared! +${formatNumber(event.rewardXp)} XP`
+        : `${name} got away. Try again soon.`,
+    );
+  },
+  EndingReached: (event) =>
+    polite(`Ending reached: ${getGameEnding(event.endingId)?.title ?? "The end"}`),
+  LayoffsTriggered: () => ({
+    text: "Layoffs at Bluefin. The backlog just doubled.",
+    politeness: "assertive",
+  }),
+  MergeConflictTriggered: (event) =>
+    event.resolved
+      ? polite("Merge conflict resolved")
+      : { text: "Merge conflict! Pick ours or theirs.", politeness: "assertive" },
+  JobHopCompleted: () => polite("Welcome to Sprout. Your skills came with you."),
+};
 
 const ANNOUNCEMENTS: AnnouncementTable = {
   TicketShipped: (event) => {
@@ -128,7 +157,7 @@ const ANNOUNCEMENTS: AnnouncementTable = {
     polite(`Flow State for ${formatNumber(event.durationSec)} seconds`),
   GoldenPromptSpawned: () => polite("Golden Prompt appeared. Tap it!"),
   UpgradePurchased: (event) => {
-    const name = UPGRADE_COPY.get(event.upgradeId)?.name ?? "Upgrade";
+    const name = getUpgradeCopy(event.upgradeId)?.name ?? "Upgrade";
     return polite(`Bought ${name}, level ${String(event.newLevel)}`);
   },
   PrBounced: (event) =>
@@ -137,6 +166,7 @@ const ANNOUNCEMENTS: AnnouncementTable = {
         ? `PR bounced by ${CATCHER_LABELS[event.caughtBy]}: flaky test`
         : `PR bounced by ${CATCHER_LABELS[event.caughtBy]}: ${bugLabel(event.bugType)}`,
     ),
+  ...V1_ANNOUNCEMENTS,
 };
 
 function announceTyped<K extends EventType>(

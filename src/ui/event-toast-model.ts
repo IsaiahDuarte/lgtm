@@ -2,12 +2,20 @@
  * Pure helpers for the event toast layer: milestone / perf-review toast items, a calm one-at-a-time
  * queue, and the Golden Prompt note copy + deterministic resting position. No DOM access.
  */
+import { getAchievement } from "../core/content/act23/achievements";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { careerLabel, milestoneCopy, perfReviewText } from "./announcements";
 import { formatCountdown, formatDollars } from "./format";
 
-export type ToastKind = "milestone" | "perf_review";
+export type ToastKind = "milestone" | "perf_review" | "achievement";
+
+/** Sprite icon per toast kind. */
+export const TOAST_ICONS: Readonly<Record<ToastKind, string>> = {
+  milestone: "star",
+  perf_review: "brief",
+  achievement: "check",
+};
 
 export interface ToastItem {
   readonly id: string;
@@ -30,6 +38,18 @@ const FNV_PRIME = 0x01000193;
 const UINT32_RANGE = 4294967296;
 const POSITION_BUCKET = 0x10000;
 
+function achievementToast(event: DomainEvent): ToastItem | null {
+  if (event.type !== "AchievementUnlocked") return null;
+  const def = getAchievement(event.achievementId);
+  return {
+    id: `achievement:${event.achievementId}`,
+    kind: "achievement",
+    title: `Achievement · ${def?.title ?? "Unlocked"}`,
+    body: def?.description ?? "",
+    reward: null,
+  };
+}
+
 function toastForEvent(event: DomainEvent, state: GameState): ToastItem | null {
   if (event.type === "MilestoneAchieved") {
     const copy = milestoneCopy(event.milestoneId);
@@ -50,7 +70,7 @@ function toastForEvent(event: DomainEvent, state: GameState): ToastItem | null {
       reward: null,
     };
   }
-  return null;
+  return achievementToast(event);
 }
 
 /** Toast items for one update's events, in event order. */

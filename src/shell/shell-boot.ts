@@ -3,6 +3,7 @@ import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import type { SaveSlotId, StorageAdapter, StorageError } from "../platform/storage";
 import type { DebugParams } from "./debug-params";
+import { createDevActState } from "./dev-act";
 import { computeOfflineCatchUp } from "./offline";
 import type { OfflineCatchUpSummary } from "./offline";
 import type { CorruptSaveNotice } from "./shell-types";
@@ -23,9 +24,10 @@ function freshSlotResult(
   corruptNotice: CorruptSaveNotice | null,
   storageError: StorageError | null,
   saveLockedForCorruptSlot: boolean,
+  state: GameState = createInitialState(seed),
 ): LoadedSlotResult {
   return {
-    state: createInitialState(seed),
+    state,
     events: [],
     offlineSummary: null,
     corruptNotice,
@@ -33,6 +35,27 @@ function freshSlotResult(
     dirty: false,
     saveLockedForCorruptSlot,
   };
+}
+
+function emptyOrCorrupt(
+  slot: SaveSlotId,
+  readRes: ReturnType<StorageAdapter["readSlot"]>,
+  freshSeed: number,
+): LoadedSlotResult {
+  if (!readRes.ok) {
+    if (readRes.error.kind === "corrupt_save") {
+      const notice: CorruptSaveNotice = {
+        kind: "corrupt_save",
+        slot,
+        backupKey: readRes.error.backupKey,
+        message: readRes.error.message,
+      };
+      return freshSlotResult(freshSeed, notice, readRes.error, true);
+    }
+    return freshSlotResult(freshSeed, null, readRes.error, false);
+  }
+
+  return freshSlotResult(freshSeed, null, null, false);
 }
 
 /**
@@ -49,26 +72,17 @@ export function loadSlotForShell(
 ): LoadedSlotResult {
   const freshSeed = debugParams.seed ?? defaultSeed;
   if (allowDebugJump && (debugParams.seed !== null || debugParams.startAct !== null)) {
-    return freshSlotResult(freshSeed, null, null, false);
+    return freshSlotResult(
+      freshSeed,
+      null,
+      null,
+      false,
+      createDevActState(freshSeed, debugParams.startAct ?? 1),
+    );
   }
 
   const readRes = storage.readSlot(slot);
-  if (!readRes.ok) {
-    if (readRes.error.kind === "corrupt_save") {
-      const notice: CorruptSaveNotice = {
-        kind: "corrupt_save",
-        slot,
-        backupKey: readRes.error.backupKey,
-        message: readRes.error.message,
-      };
-      return freshSlotResult(freshSeed, notice, readRes.error, true);
-    }
-    return freshSlotResult(freshSeed, null, readRes.error, false);
-  }
-
-  if (readRes.value === null) {
-    return freshSlotResult(freshSeed, null, null, false);
-  }
+  if (!readRes.ok || readRes.value === null) return emptyOrCorrupt(slot, readRes, freshSeed);
 
   const elapsedOfflineSec = Math.max(0, (nowMs - readRes.value.savedAt) / 1000);
   const offline = computeOfflineCatchUp(readRes.value.state, elapsedOfflineSec);

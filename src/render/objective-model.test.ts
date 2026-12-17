@@ -2,8 +2,16 @@ import { describe, expect, it } from "vitest";
 import type { EditorHunk, HunkStatus, PullRequest } from "../core/domain-types";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
-import { hunkCount, ratio, seconds, tokens } from "../core/units";
-import { buildObjective, isTicketFullyPrompted, shipCue, stepIndex } from "./objective-model";
+import { getStoryTicketsForAct } from "../core/content/catalog";
+import { CORE_TUNING } from "../core/content/events";
+import { hunkCount, ratio, seconds, tokens, xp } from "../core/units";
+import {
+  availableBossId,
+  buildObjective,
+  isTicketFullyPrompted,
+  shipCue,
+  stepIndex,
+} from "./objective-model";
 
 function hunk(status: HunkStatus): EditorHunk {
   const state = createInitialState(1);
@@ -162,5 +170,37 @@ describe("shipCue", () => {
     expect(shipCue("unknown", 1200, 2, 100)).toBe(
       "Shipped! +1.2K users, now earning $6K/min. 2 bugs slipped into prod.",
     );
+  });
+});
+
+describe("Acts 2-3 guide actions", () => {
+  const base = createInitialState(1);
+
+  it("offers promotion only once Act 1 is shipped and the XP is in", () => {
+    expect(buildObjective(base).focus).not.toBe("promote");
+    const story = getStoryTicketsForAct(1).map((ticket) => ticket.id);
+    const ready: GameState = {
+      ...base,
+      currencies: { ...base.currencies, xp: xp(CORE_TUNING.economy.act1PromotionXpRequired) },
+      sprint: { ...base.sprint, shippedTicketIds: story },
+    };
+    const objective = buildObjective(ready);
+    expect(objective.focus).toBe("promote");
+    expect(objective.action?.label).toBe("Get promoted to Act 2");
+    expect(objective.action?.command).toEqual({ type: "AdvanceToAct2" });
+  });
+
+  it("offers a boss once its trigger ticket is reached, never while busy", () => {
+    expect(availableBossId(base)).toBeNull();
+    const reached: GameState = {
+      ...base,
+      sprint: { ...base.sprint, activeTicketId: "t-20-q4-demo-polish" },
+    };
+    const bossId = availableBossId(reached);
+    expect(bossId).toBe("act1_quarter_end_demo");
+    const objective = buildObjective(reached);
+    expect(objective.focus).toBe("boss");
+    expect(objective.action?.command).toEqual({ type: "StartBoss", bossId });
+    expect(availableBossId({ ...reached, bossRetryCooldownSec: seconds(5) })).toBeNull();
   });
 });

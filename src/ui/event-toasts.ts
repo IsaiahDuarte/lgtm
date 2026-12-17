@@ -11,6 +11,7 @@ import {
   enqueueToasts,
   goldenActiveText,
   goldenNoteCountdown,
+  TOAST_ICONS,
   goldenNotePosition,
   toastsForEvents,
 } from "./event-toast-model";
@@ -89,7 +90,7 @@ function renderToast(nodes: ToastNodes, item: ToastItem | null): void {
   if (item === null) return;
   writeClass(nodes.card, "is-perf", item.kind === "perf_review");
   if (nodes.iconUse) {
-    writeAttr(nodes.iconUse, "href", item.kind === "perf_review" ? "#i-brief" : "#i-star");
+    writeAttr(nodes.iconUse, "href", `#i-${TOAST_ICONS[item.kind]}`);
   }
   writeText(nodes.title, item.title);
   writeText(nodes.body, item.body);

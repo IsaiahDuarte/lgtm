@@ -1,13 +1,10 @@
 /**
  * Incident minigame modal (spec-v1.md §6a): a `<dialog>` that opens while an incident is active,
  * cannot be dismissed with Esc, walks triage → choose resolution, then shows a short result card.
+ * Screen-reader announcements for incidents come from the shared announcer (`announceEvents`).
  */
 import { getBugTypeDef } from "../core/content/bugs";
 import type { IncidentState } from "../core/domain-types";
-import type { DomainEvent } from "../core/events";
-import type { GameState } from "../core/state";
-import { announcementForEvent } from "./announcements";
-import type { Announcer } from "./announcer";
 import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
 import { createIncidentLog } from "./incident-log";
 import type { IncidentLog } from "./incident-log";
@@ -125,18 +122,6 @@ function renderIncident(parts: IncidentParts, incident: IncidentState, isEasy: b
   parts.log.update(incident, isEasy);
 }
 
-function announceIncidentEvents(
-  announcer: Announcer,
-  state: GameState,
-  events: readonly DomainEvent[],
-): void {
-  for (const event of events) {
-    if (event.type !== "IncidentTriggered" && event.type !== "IncidentResolved") continue;
-    const announcement = announcementForEvent(event, state);
-    if (announcement) announcer.announce(announcement.text, announcement.politeness);
-  }
-}
-
 interface ModalState {
   readonly dialog: HTMLDialogElement;
   readonly parts: IncidentParts;
@@ -231,7 +216,7 @@ function createModalState(ctx: UiContext): ModalState {
 }
 
 /** Creates the incident modal; mount `element` anywhere (it opens in the top layer via showModal). */
-export function createIncidentModal(ctx: UiContext, announcer: Announcer): UiView {
+export function createIncidentModal(ctx: UiContext): UiView {
   const modal = createModalState(ctx);
   const { dialog } = modal;
   const onCancel = (event: Event): void => {
@@ -246,7 +231,6 @@ export function createIncidentModal(ctx: UiContext, announcer: Announcer): UiVie
   return {
     element: dialog,
     update(state, events) {
-      announceIncidentEvents(announcer, state, events);
       const incident = activeIncident(state);
       const resolved = findIncidentResolved(events);
       if (incident) showIncident(modal, incident, state.settings.easyMode);

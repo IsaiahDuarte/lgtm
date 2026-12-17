@@ -2,31 +2,22 @@
  * Pure presentation model for the sprint bar, the Open PR affordance and the Review Queue
  * (no DOM, so it runs under Vitest in node).
  */
-import { ACT1_TICKETS } from "../core/content/tickets";
-import { getAct1Model } from "../core/content/models";
+import { getModelDef } from "../core/content/catalog";
 import type { CodeLine, PullRequest, QueuedReviewItem, TicketId } from "../core/domain-types";
 import type { GameState, SprintState } from "../core/state";
+import { findTicket } from "./hunk-meta";
 import { STAGE_COLUMNS, columnForStage, formatShortDuration, prNumber } from "./pipeline-model";
 import type { StageColumnId } from "./pipeline-model";
 
 /** Past this many hunks the segmented bar becomes a continuous meter. */
 export const MAX_SPRINT_SEGMENTS = 12;
 
-/** Token cost assumed when the active model is unknown to Act 1 content. */
+/** Token cost assumed when the active model is unknown to the V1 catalog. */
 const FALLBACK_TOKEN_COST = 1;
-
-interface TicketSummary {
-  readonly number: number;
-  readonly title: string;
-}
-
-const TICKETS_BY_ID: ReadonlyMap<string, TicketSummary> = new Map(
-  ACT1_TICKETS.map((ticket) => [ticket.id, { number: ticket.number, title: ticket.title }]),
-);
 
 /** "#7 Approve claims" for a known ticket id, or null when content does not know it. */
 export function ticketHeading(ticketId: TicketId): string | null {
-  const ticket = TICKETS_BY_ID.get(ticketId);
+  const ticket = findTicket(ticketId);
   return ticket ? `#${String(ticket.number)} ${ticket.title}` : null;
 }
 
@@ -80,7 +71,7 @@ export function canOpenPullRequest(state: GameState): boolean {
 }
 
 function activeTokenCost(state: GameState): number {
-  return getAct1Model(state.model.activeModelId)?.tokenCost ?? FALLBACK_TOKEN_COST;
+  return getModelDef(state.model.activeModelId)?.tokenCost ?? FALLBACK_TOKEN_COST;
 }
 
 /** True while the player cannot afford a single prompt with the active model. */

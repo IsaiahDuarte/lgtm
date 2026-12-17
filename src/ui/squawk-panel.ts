@@ -17,6 +17,7 @@ import {
   isBot,
   typingText,
   unreadTotal,
+  workspaceName,
 } from "./squawk-model";
 import type { ChannelEntry } from "./squawk-model";
 import type { UiContext, UiView } from "./view";
@@ -38,6 +39,7 @@ interface SidebarNodes {
   readonly publicList: HTMLUListElement;
   readonly dmHeading: HTMLHeadingElement;
   readonly dmList: HTMLUListElement;
+  readonly wsLabel: HTMLSpanElement;
 }
 
 interface HeaderNodes {
@@ -64,15 +66,16 @@ function buildSidebar(): SidebarNodes {
   const nav = el("nav", "sq-side");
   nav.setAttribute("aria-label", "Channels");
   const ws = el("div", "sq-ws");
-  const wsName = el("span", "ws-name", "Bluefin");
-  wsName.append(el("small", "", "Squawk"));
+  const wsName = el("span", "ws-name");
+  const wsLabel = el("span", "", "Bluefin");
+  wsName.append(wsLabel, el("small", "", "Squawk"));
   ws.append(createSquawkLogo(24), wsName);
   const publicHeading = el("h4", "sq-sec", "Channels");
   const publicList = el("ul");
   const dmHeading = el("h4", "sq-sec", "Direct messages");
   const dmList = el("ul");
   nav.append(ws, publicHeading, publicList, dmHeading, dmList);
-  return { nav, publicList, dmHeading, dmList };
+  return { nav, publicList, dmHeading, dmList, wsLabel };
 }
 
 function buildTypingBar(): { readonly bar: HTMLParagraphElement; readonly label: HTMLSpanElement } {
@@ -237,6 +240,7 @@ class SquawkPanelController {
     const total = unreadTotal(state.squawk);
     writeText(this.header.title, channelTitle(this.activeChannel));
     writeText(this.header.meta, headerMetaText(total));
+    writeText(this.sidebar.wsLabel, workspaceName(state.clock.act));
 
     const entries = channelEntries(state.squawk);
     const sig = sidebarSignature(entries, this.activeChannel, state.squawk.roster);

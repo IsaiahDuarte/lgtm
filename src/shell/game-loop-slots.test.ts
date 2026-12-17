@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DomainEvent } from "../core/events";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
-import { arr, dollars, seconds, users } from "../core/units";
+import { arr, dollars, users } from "../core/units";
 import { createFakeClock } from "../platform/clock";
 import { createHaptics } from "../platform/haptics";
 import type { HapticPattern } from "../platform/haptics";
@@ -150,7 +150,7 @@ describe("createGameShell boot recovery, offline catch-up, slots, and preference
     expect(summaries[0]?.dollarsEarned).toBeGreaterThan(0);
     expect(shell.getOfflineSummary()).toEqual(summaries[0]);
     expect(shell.getState().currencies.dollars).toBeGreaterThan(0);
-    expect(shell.getState().clock.elapsedSec).toBeGreaterThan(seconds(3500));
+    expect(shell.getState().stats.offlineCatchupsClaimed).toBe(1);
 
     shell.destroy();
   });

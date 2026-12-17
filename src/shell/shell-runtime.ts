@@ -183,6 +183,24 @@ export function switchActiveSlot(
   return loaded.storageError !== null ? err(loaded.storageError) : ok(rt.state);
 }
 
+/** Makes `state` the live, already-saved state (no notices) and re-renders listeners. */
+function installCleanState(rt: ShellRuntime, state: GameState, nowMs: number): void {
+  applyLoadedSlot(
+    rt,
+    {
+      state,
+      events: [],
+      offlineSummary: null,
+      corruptNotice: null,
+      storageError: null,
+      dirty: false,
+      saveLockedForCorruptSlot: false,
+    },
+    true,
+  );
+  rt.lastSaveMs = nowMs;
+}
+
 /** Resets a save slot to a fresh seeded GameState and activates it if currently selected. */
 export function resetTargetSlot(
   rt: ShellRuntime,
@@ -196,18 +214,7 @@ export function resetTargetSlot(
     rt.onStorageError?.({ slot, error: writeRes.error });
     return writeRes;
   }
-  if (slot === rt.activeSlot) {
-    rt.state = nextState;
-    rt.offlineSummary = null;
-    rt.corruptSaveNotice = null;
-    rt.dirty = false;
-    rt.saveLockedForCorruptSlot = false;
-    rt.accumulatorSec = 0;
-    rt.lastSaveMs = nowMs;
-    rt.metrics.reset();
-    rt.replayRecorder.reset(nextState.rng.seed, nextState.clock.tickCount);
-    notifyListeners(rt, []);
-  }
+  if (slot === rt.activeSlot) installCleanState(rt, nextState, nowMs);
   return ok(nextState);
 }
 
@@ -218,16 +225,7 @@ export function importSlotJson(rt: ShellRuntime, rawJson: string): Result<GameSt
     rt.onStorageError?.({ slot: rt.activeSlot, error: imported.error });
     return imported;
   }
-  rt.state = imported.value.state;
-  rt.offlineSummary = null;
-  rt.corruptSaveNotice = null;
-  rt.dirty = false;
-  rt.saveLockedForCorruptSlot = false;
-  rt.accumulatorSec = 0;
-  rt.lastSaveMs = rt.clock.nowMs();
-  rt.metrics.reset();
-  rt.replayRecorder.reset(rt.state.rng.seed, rt.state.clock.tickCount);
-  notifyListeners(rt, []);
+  installCleanState(rt, imported.value.state, rt.clock.nowMs());
   return ok(rt.state);
 }
 

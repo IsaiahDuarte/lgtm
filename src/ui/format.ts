@@ -1,9 +1,5 @@
-import type {
-  SquawkLineDef,
-  UpgradeCopyDef,
-  UpgradeDef,
-  UpgradeEffectKind,
-} from "../core/content/schemas";
+import type { V1UpgradeDef as UpgradeDef } from "../core/content/catalog";
+import type { SquawkLineDef, UpgradeCopyDef, UpgradeEffectKind } from "../core/content/schemas";
 import type { SquawkTemplateVars } from "../core/squawk-types";
 
 const THOUSAND = 1000;
@@ -125,7 +121,7 @@ export function formatSquawkText(
   return interpolate(template, vars);
 }
 
-const PERCENT_EFFECT_KINDS: ReadonlySet<UpgradeEffectKind> = new Set<UpgradeEffectKind>([
+const PERCENT_EFFECT_KINDS: ReadonlySet<string> = new Set<UpgradeEffectKind>([
   "token_refill_pct",
   "token_cost_reduction",
   "stream_speed_pct",
@@ -151,7 +147,11 @@ export function formatUpgradeEffectText(
   def: Pick<UpgradeDef, "effectKind" | "effectPerLevel">,
   copy: Pick<UpgradeCopyDef, "effectText">,
 ): string {
-  return copy.effectText.replaceAll("{{effect}}", formatEffectAmount(def));
+  const isFraction = Math.abs(def.effectPerLevel) < 1 && copy.effectText.includes("{{effect}}%");
+  const amount = isFraction
+    ? String(Math.round(def.effectPerLevel * PERCENT))
+    : formatEffectAmount(def);
+  return copy.effectText.replaceAll("{{effect}}", amount);
 }
 
 // ───────── Lightweight single-line TypeScript tokenizer (mirrors src/render/ts-tokenizer.ts) ─────────

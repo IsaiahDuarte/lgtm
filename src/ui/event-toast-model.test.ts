@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createInitialState } from "../core/state";
 import { dollars } from "../core/units";
 import {
+  TOAST_ICONS,
   enqueueToasts,
   goldenActiveText,
   goldenNoteCountdown,
@@ -50,5 +51,23 @@ describe("event-toast-model", () => {
     expect(pos.y).toBeLessThan(1);
     expect(goldenNoteCountdown(4.2)).toBe("0:05");
     expect(goldenActiveText(9.1)).toBe("Perfect vibes · 0:10");
+  });
+});
+
+describe("Acts 2-3 toasts", () => {
+  it("toasts unlocked achievements with their title and description", () => {
+    const state = createInitialState(1);
+    const items = toastsForEvents(
+      [
+        { type: "AchievementUnlocked", achievementId: "button_is_blue" },
+        { type: "LayoffsTriggered" },
+      ],
+      state,
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0]?.kind).toBe("achievement");
+    expect(items[0]?.title).toBe("Achievement · Blue Button Energy");
+    expect(items[0]?.body).toMatch(/first ticket/);
+    expect(TOAST_ICONS.achievement).toBe("check");
   });
 });

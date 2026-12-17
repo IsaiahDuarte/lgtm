@@ -9,7 +9,7 @@ export const ACT23_TUNING = {
     intervalSec: seconds(1.2),
   },
   yolo: {
-    speedMultiplier: 3,
+    speedMultiplier: 1.5,
     bugChanceMultiplier: 2,
     rmRfChancePerHunk: ratio(0.002),
     rmRfRecoveryXp: xp(50),
@@ -23,11 +23,11 @@ export const ACT23_TUNING = {
   quirks: {
     wandersBugWeight: 4,
     deletesTestsBugWeight: 4,
-    conflictsTriggerChance: ratio(0.18),
+    conflictsTriggerChance: ratio(0.08),
     conflictDurationSec: seconds(15),
     conflictBonusXp: xp(25),
     reasoningMonologueXp: xp(5),
-    quill3StallChance: ratio(0.35),
+    quill3StallChance: ratio(0.4),
   },
   ambient: {
     keyboardCatRatePerMin: 0.06,

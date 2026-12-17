@@ -308,3 +308,9 @@
 [data-maxed="true"] .price-btn {
   font-family: var(--font-sans);
 }
+/* Act 2 risk switches (YOLO Mode, Friday Deploys): hidden until unlocked. */
+.risk {
+  display: grid;
+  padding: 0 var(--page-gutter);
+  border-bottom: 1px solid var(--border-subtle);
+}

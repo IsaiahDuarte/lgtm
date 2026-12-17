@@ -3,6 +3,7 @@
  * how a PR reads (status text, aria label, the command a tap sends) and the one actionable PR.
  */
 import { assertNever } from "../core/assert";
+import { bugTypeLabel } from "./hunk-meta";
 import type { Command } from "../core/commands";
 import type {
   BugCatcher,
@@ -50,19 +51,6 @@ const STATUS_PRIORITY: Readonly<Record<PullRequestStatus, number>> = {
   active: 2,
 };
 
-const BUG_LABELS: Readonly<Record<BugType, string>> = {
-  hallucinated_import: "Hallucinated import",
-  off_by_one: "Off-by-one",
-  null_check: "Missing null check",
-  missing_await: "Missing await",
-  type_escape: "Type escape",
-  deleted_tests: "Deleted tests",
-  hardcoded_secret: "Hardcoded secret",
-  stub: "Stub",
-  n_plus_one: "N+1 query",
-  agent_wandered: "Agent wandered",
-};
-
 const CATCHER_PHRASES: Readonly<Record<BugCatcher, string>> = {
   ci: "caught in CI",
   priya: "caught by Priya",
@@ -91,9 +79,7 @@ export function columnForStage(stage: PipelineStage): StageColumnId {
 }
 
 /** Human label for a bug category; tolerates a missing (null) bug type. */
-export function bugLabel(bugType: BugType | null): string {
-  return bugType === null ? "Bug" : BUG_LABELS[bugType];
-}
+export const bugLabel: (bugType: BugType | null) => string = bugTypeLabel;
 
 /** Display number of a PR id ("pr-44" → "44"); falls back to the raw id. */
 export function prNumber(prId: string): string {

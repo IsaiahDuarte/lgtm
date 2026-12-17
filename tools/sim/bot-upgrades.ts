@@ -1,11 +1,21 @@
 import type { Command } from "../../src/core/commands";
+import { ALL_UPGRADES } from "../../src/core/content/catalog";
+import type { V1UpgradeDef } from "../../src/core/content/catalog";
 import type { UpgradeCategory } from "../../src/core/domain-types";
-import { getDerivedStats, getUpgradeListForCategory } from "../../src/core/selectors/selectors";
-import type { UpgradeListEntry } from "../../src/core/selectors/selectors";
+import { canAffordUpgrade, isUpgradeUnlocked } from "../../src/core/economy/upgrades";
+import { getUpgradeLevel, upgradeCost } from "../../src/core/formulas";
+import { getDerivedStats } from "../../src/core/selectors/selectors";
+import type { DerivedStatsSnapshot } from "../../src/core/selectors/selectors";
 import type { GameState } from "../../src/core/state";
 import type { PersonalityConfig } from "./types";
 
 const CATEGORIES: readonly UpgradeCategory[] = ["tools", "skills", "practices"];
+const UPGRADES_BY_CATEGORY: Readonly<Record<UpgradeCategory, readonly V1UpgradeDef[]>> = {
+  tools: ALL_UPGRADES.filter((def) => def.category === "tools"),
+  skills: ALL_UPGRADES.filter((def) => def.category === "skills"),
+  practices: ALL_UPGRADES.filter((def) => def.category === "practices"),
+};
+
 const EARLY_NO_HOLD_WINDOW_SEC = 35;
 const SAVE_LOOKAHEAD_SEC = 18;
 const SAVE_PROGRESS_THRESHOLD = 0.6;
@@ -13,50 +23,76 @@ const OVERLOAD_SERVER_BONUS = 140;
 const TOKEN_STARVATION_BONUS = 45;
 const DEFAULT_WEIGHT = 50;
 
-function findNextGameChangerTool(tools: readonly UpgradeListEntry[]): UpgradeListEntry | null {
-  let cheapest: UpgradeListEntry | null = null;
-  for (const entry of tools) {
-    if (!entry.unlocked || entry.maxed || entry.affordable) continue;
-    if (!entry.def.changesPlay || entry.nextCost === null) continue;
-    if (cheapest === null || entry.nextCost < (cheapest.nextCost ?? Number.POSITIVE_INFINITY)) {
-      cheapest = entry;
+/** Optional behavior overrides when picking upgrades during a full 3-act campaign run. */
+export interface PickUpgradeOptions {
+  readonly skipSkills?: boolean;
+  readonly minGameChangerWeight?: number;
+  readonly allowAffordableGameChangers?: boolean;
+}
+
+function findNextGameChangerToolCost(
+  state: GameState,
+  config: PersonalityConfig,
+  minWeight: number,
+): number | null {
+  let cheapestCost: number | null = null;
+  for (const def of UPGRADES_BY_CATEGORY.tools) {
+    if (!def.changesPlay) continue;
+    const weight = config.upgradeWeights[def.id] ?? DEFAULT_WEIGHT;
+    if (weight < minWeight) continue;
+    const level = getUpgradeLevel(state, def);
+    if (level >= def.maxLevel || !isUpgradeUnlocked(state, def)) continue;
+    const cost = upgradeCost(def, level);
+    if (state.currencies.dollars >= cost) continue;
+    if (cheapestCost === null || cost < cheapestCost) {
+      cheapestCost = cost;
     }
   }
-  return cheapest;
+  return cheapestCost;
 }
 
-function shouldSaveForGameChanger(state: GameState, target: UpgradeListEntry | null): boolean {
-  if (target === null || target.nextCost === null) return false;
+function shouldSaveForGameChanger(
+  state: GameState,
+  stats: DerivedStatsSnapshot,
+  targetCost: number | null,
+): boolean {
+  if (targetCost === null) return false;
   if (state.clock.elapsedSec < EARLY_NO_HOLD_WINDOW_SEC) return false;
-  const cost = target.nextCost;
   const dollars = state.currencies.dollars;
-  if (dollars >= cost * SAVE_PROGRESS_THRESHOLD) return true;
-  const incomePerSec = getDerivedStats(state).dollarsPerSec;
-  return incomePerSec > 0 && cost - dollars <= incomePerSec * SAVE_LOOKAHEAD_SEC;
+  if (dollars >= targetCost * SAVE_PROGRESS_THRESHOLD) return true;
+  const incomePerSec = stats.dollarsPerSec;
+  return incomePerSec > 0 && targetCost - dollars <= incomePerSec * SAVE_LOOKAHEAD_SEC;
 }
 
-function scoreEntry(state: GameState, entry: UpgradeListEntry, config: PersonalityConfig): number {
-  const baseWeight = config.upgradeWeights[entry.def.id] ?? DEFAULT_WEIGHT;
-  const stats = getDerivedStats(state);
-  let bonus = entry.def.changesPlay ? 25 : 0;
-  if (entry.def.id === "more_servers" && state.product.users >= stats.serverCapacity * 0.85) {
+function isTokenPlanUpgrade(id: string): boolean {
+  return id === "plus_plan" || id === "pro_plan" || id === "max_plan" || id === "enterprise_plan";
+}
+
+function scoreUpgrade(
+  state: GameState,
+  stats: DerivedStatsSnapshot,
+  def: V1UpgradeDef,
+  cost: number,
+  config: PersonalityConfig,
+): number {
+  const baseWeight = config.upgradeWeights[def.id] ?? DEFAULT_WEIGHT;
+  let bonus = def.changesPlay ? 25 : 0;
+  if (
+    (def.id === "more_servers" || def.id === "cloud_autoscale") &&
+    state.product.users >= stats.serverCapacity * 0.85
+  ) {
     bonus += OVERLOAD_SERVER_BONUS;
   }
-  if (
-    (entry.def.id === "plus_plan" || entry.def.id === "pro_plan") &&
-    state.currencies.tokens < stats.promptTokenCost * 2
-  ) {
+  if (isTokenPlanUpgrade(def.id) && state.currencies.tokens < stats.promptTokenCost * 2) {
     bonus += TOKEN_STARVATION_BONUS;
   }
-  const cost = Math.max(1, entry.nextCost ?? 1);
-  return baseWeight + bonus - Math.log10(cost) * 4;
+  return baseWeight + bonus - Math.log10(Math.max(1, cost)) * 4;
 }
 
 /** Returns true when at least one unlocked, non-maxed upgrade is affordable in any category. */
 export function hasAnyAffordableUpgrade(state: GameState): boolean {
-  for (const category of CATEGORIES) {
-    const list = getUpgradeListForCategory(state, category);
-    if (list.some((entry) => entry.affordable)) return true;
+  for (const def of ALL_UPGRADES) {
+    if (canAffordUpgrade(state, def)) return true;
   }
   return false;
 }
@@ -65,29 +101,32 @@ export function hasAnyAffordableUpgrade(state: GameState): boolean {
 export function pickBestUpgradeCommand(
   state: GameState,
   config: PersonalityConfig,
+  options: PickUpgradeOptions = {},
 ): Command | null {
-  const tools = getUpgradeListForCategory(state, "tools");
-  const holdTools = shouldSaveForGameChanger(state, findNextGameChangerTool(tools));
-  let bestEntry: UpgradeListEntry | null = null;
+  const stats = getDerivedStats(state);
+  const nextCost = findNextGameChangerToolCost(state, config, options.minGameChangerWeight ?? 0);
+  const holdTools = shouldSaveForGameChanger(state, stats, nextCost);
+  let bestDef: V1UpgradeDef | null = null;
   let bestScore = Number.NEGATIVE_INFINITY;
+  let bestCost = Number.POSITIVE_INFINITY;
 
   for (const category of CATEGORIES) {
-    if (category === "tools" && holdTools) continue;
-    const list = category === "tools" ? tools : getUpgradeListForCategory(state, category);
-    for (const entry of list) {
-      if (!entry.affordable) continue;
-      const score = scoreEntry(state, entry, config);
-      if (score > bestScore) {
+    if (category === "skills" && options.skipSkills === true) continue;
+    const allowGc = options.allowAffordableGameChangers === true;
+    if (category === "tools" && holdTools && !allowGc) continue;
+    for (const def of UPGRADES_BY_CATEGORY[category]) {
+      if (category === "tools" && holdTools && !def.changesPlay) continue;
+      if (!canAffordUpgrade(state, def)) continue;
+      const cost = upgradeCost(def, getUpgradeLevel(state, def));
+      const score = scoreUpgrade(state, stats, def, cost, config);
+      if (score > bestScore || (score === bestScore && cost < bestCost)) {
         bestScore = score;
-        bestEntry = entry;
+        bestCost = cost;
+        bestDef = def;
       }
     }
   }
 
-  if (bestEntry === null) return null;
-  return {
-    type: "BuyUpgrade",
-    category: bestEntry.def.category,
-    upgradeId: bestEntry.def.id,
-  };
+  if (bestDef === null) return null;
+  return { type: "BuyUpgrade", category: bestDef.category, upgradeId: bestDef.id };
 }

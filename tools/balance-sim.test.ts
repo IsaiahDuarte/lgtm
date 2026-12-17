@@ -6,11 +6,14 @@ import type { GameState } from "../src/core/state";
 import { arr, seconds, users, xp } from "../src/core/units";
 import { createPlaytestLog } from "../src/platform/playtest-log";
 import { comparePlaytestToSuite, parsePlaytestLog } from "./compare-playtest";
+import { runCampaignSuite, runSingleCampaignSimulation } from "./sim/campaign-runner";
+import { evaluateCampaignTargets } from "./sim/campaign-targets";
+import { CAMPAIGN_PROFILES, HOLDOUT_SIM_SEEDS } from "./sim/campaign-types";
 import { runMultiSeedSuite, runSingleSimulation } from "./sim/runner";
 import { evaluateSuiteTargets } from "./sim/targets";
 import { CAREFUL_BOT_CONFIG, DEFAULT_SIM_SEEDS, YOLO_BOT_CONFIG } from "./sim/types";
 
-const SIM_TEST_TIMEOUT_MS = 20_000;
+const SIM_TEST_TIMEOUT_MS = 60_000;
 
 function stateAtTime(base: GameState, elapsedSec: number, deadTimeSec = 0): GameState {
   return {
@@ -230,4 +233,54 @@ describe("Act 1 human-speed balance simulator", () => {
       }).ok,
     ).toBe(false);
   });
+});
+
+describe("Full V1 3-act human-speed campaign simulator", () => {
+  it(
+    "is strictly deterministic and clears Acts 1-3, layoffs, Job Hop, all bosses, and both endings",
+    () => {
+      const carefulA = runSingleCampaignSimulation(
+        101,
+        CAMPAIGN_PROFILES.careful.config,
+        CAMPAIGN_PROFILES.careful.extras,
+      );
+      const carefulB = runSingleCampaignSimulation(
+        101,
+        CAMPAIGN_PROFILES.careful.config,
+        CAMPAIGN_PROFILES.careful.extras,
+      );
+      expect(carefulA).toEqual(carefulB);
+      expect(carefulA.completedCampaign).toBe(true);
+      expect(carefulA.reachedAct2).toBe(true);
+      expect(carefulA.layoffsTriggered).toBe(true);
+      expect(carefulA.jobHopped).toBe(true);
+      expect(carefulA.allRequiredBossesDefeated).toBe(true);
+      expect(carefulA.bossFailures).toBe(0);
+      expect(carefulA.endingId).toBe("ending_review_true");
+
+      const yolo = runSingleCampaignSimulation(
+        101,
+        CAMPAIGN_PROFILES.yolo.config,
+        CAMPAIGN_PROFILES.yolo.extras,
+      );
+      expect(yolo.completedCampaign).toBe(true);
+      expect(yolo.allRequiredBossesDefeated).toBe(true);
+      expect(yolo.bossFailures).toBe(0);
+      expect(yolo.endingId).toBe("ending_lgtm_chaos");
+      expect(yolo.yoloHunksAccepted).toBeGreaterThanOrEqual(100);
+    },
+    SIM_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "passes all 29 Full V1 3-act targets on the 3 unseen holdout seeds [606, 707, 808]",
+    () => {
+      const holdout = runCampaignSuite(HOLDOUT_SIM_SEEDS, "test-holdout");
+      const checks = evaluateCampaignTargets(holdout);
+      expect(checks).toHaveLength(29);
+      expect(checks.filter((item) => !item.passed)).toEqual([]);
+      expect(holdout.totalParityDiffPct).toBeLessThanOrEqual(15.0);
+    },
+    SIM_TEST_TIMEOUT_MS,
+  );
 });

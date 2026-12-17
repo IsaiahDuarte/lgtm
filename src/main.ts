@@ -6,7 +6,6 @@ import {
   buildPaneWrapper,
   buildSettingsCallbacks,
   createNoticeLayer,
-  createSoundDispatcher,
   surfaceBootNotices,
   syncDocumentPrefs,
   updateDebugPill,
@@ -28,6 +27,8 @@ import { prefersReducedMotion } from "./ui/document-prefs";
 import { el, writeAttr } from "./ui/dom";
 import { createEventToasts } from "./ui/event-toasts";
 import { createHeaderView } from "./ui/header-view";
+import { createV1Overlay } from "./ui/v1-overlay";
+import { createSoundDispatcher } from "./main-sound";
 import { mountIconSprite } from "./ui/icon-sprite";
 import { createIncidentModal } from "./ui/incident-modal";
 import { createSettingsModal } from "./ui/settings-modal";
@@ -99,7 +100,6 @@ function createViews(
   renderCtx: RenderContext,
   uiCtx: UiContext,
   appEl: HTMLElement,
-  announcer: Announcer,
   onToggleTab: (tab: ThumbTab) => void,
   onOpenSquawk: () => void,
   onOpenSettings: () => void,
@@ -107,8 +107,12 @@ function createViews(
   const squawk = createSquawkPanel(uiCtx, { onOpenChannel: onOpenSquawk });
   const desk = createDeskView();
   desk.attachBannerZone(squawk.bannerElement);
+  const v1Overlay = createV1Overlay(uiCtx);
+  const onOpenTrophies = (opener: HTMLElement): void => {
+    v1Overlay.openTrophies(opener);
+  };
   return {
-    header: createHeaderView({ onOpenSettings }),
+    header: createHeaderView({ onOpenSettings, onOpenTrophies }),
     desk,
     editor: createEditorView(renderCtx),
     pipeline: createPipelineView(renderCtx),
@@ -117,7 +121,8 @@ function createViews(
     squawk,
     fxCanvas: createFxCanvas(renderCtx, { shakeTarget: () => appEl }),
     eventToasts: createEventToasts(uiCtx),
-    incidentModal: createIncidentModal(uiCtx, announcer),
+    incidentModal: createIncidentModal(uiCtx),
+    v1Overlay,
   };
 }
 
@@ -213,18 +218,12 @@ function buildRootContainers() {
   return { appEl, layoutEl };
 }
 
-function buildMountedViews(
-  shell: GameShell,
-  appEl: HTMLElement,
-  announcer: Announcer,
-  openSettings: () => void,
-) {
+function buildMountedViews(shell: GameShell, appEl: HTMLElement, openSettings: () => void) {
   const { renderCtx, uiCtx } = createContexts(shell);
   const views = createViews(
     renderCtx,
     uiCtx,
     appEl,
-    announcer,
     (tab) => {
       sheets.toggleSheet(tab);
     },
@@ -246,7 +245,7 @@ function mountApp(root: HTMLElement, debugParams: DebugParams): void {
     const active = document.activeElement;
     settingsModal.open(active instanceof HTMLElement ? active : null);
   };
-  const { uiCtx, views, sheets } = buildMountedViews(shell, appEl, announcer, openSettings);
+  const { uiCtx, views, sheets } = buildMountedViews(shell, appEl, openSettings);
   const notices = createNoticeLayer(debugParams.debugOverlay);
   const settingsModal = createSettingsModal(
     uiCtx,
@@ -261,6 +260,7 @@ function mountApp(root: HTMLElement, debugParams: DebugParams): void {
     layoutEl,
     notices.layer,
     views.incidentModal.element,
+    views.v1Overlay.element,
     settingsModal.element,
     announcer.element,
   );
@@ -279,7 +279,7 @@ export function bootApp(): void {
   }
   const root = document.getElementById("app");
   if (!root) return;
-  mountIconSprite();
+  void mountIconSprite();
   const parsed = parseDebugParams(window.location.search, IS_DEV_BUILD);
   mountApp(root, parsed.ok ? parsed.value : { ...DEFAULT_DEBUG_PARAMS });
 }

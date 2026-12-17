@@ -1,13 +1,12 @@
 import type { GameState } from "./core/state";
 import type { AudioEngine } from "./platform/audio-engine";
-import { SOUND_PATCHES } from "./platform/audio-sounds";
 import type {
   DevicePreferences,
   SaveSlotId,
   SlotListItem,
   StorageAdapter,
 } from "./platform/storage";
-import type { GameShell, SoundDispatcher } from "./shell/game-loop";
+import type { GameShell } from "./shell/game-loop";
 import type { Announcer } from "./ui/announcer";
 import { applyDocumentPrefs } from "./ui/document-prefs";
 import { button, el, icon, writeText } from "./ui/dom";
@@ -24,20 +23,6 @@ const OFFLINE_TOAST_MS = 6500;
 const REVOKE_DELAY_MS = 1000;
 const IDX_TO_SLOT: Readonly<Record<SaveSlotIndex, SaveSlotId>> = { 0: 1, 1: 2, 2: 3 };
 const SLOT_TO_IDX: Readonly<Record<SaveSlotId, SaveSlotIndex>> = { 1: 0, 2: 1, 3: 2 };
-
-/** Routes DomainEvents to procedural WebAudio sound patches with a monotonic variation seed. */
-export function createSoundDispatcher(audio: AudioEngine): SoundDispatcher {
-  let variationSeed = 0;
-  return (event) => {
-    const cue =
-      event.type === "GoldenPromptSpawned"
-        ? SOUND_PATCHES.GoldenPromptActivated
-        : SOUND_PATCHES[event.type];
-    if (!cue) return;
-    variationSeed += 1;
-    audio.play(cue.channel, cue.patch, variationSeed);
-  };
-}
 
 /** Applies device theme, text scale, and reduced-motion attributes on `<html>`. */
 export function syncDocumentPrefs(prefs: DevicePreferences): void {
@@ -287,7 +272,10 @@ export function surfaceBootNotices(
   if (offline === null) return;
   const parts = [`+${formatDollars(offline.dollarsEarned)}`];
   if (offline.unreadMessages > 0) parts.push(`${String(offline.unreadMessages)} unread`);
-  if (offline.incidentsHandled > 0) parts.push(`${String(offline.incidentsHandled)} incidents`);
+  if (offline.incidentsHandled > 0) {
+    parts.push(`On-Call Bot fixed ${formatNumber(offline.incidentsHandled)} incidents`);
+  }
+  if (offline.usersLost > 0) parts.push(`-${formatNumber(offline.usersLost)} users`);
   const summary = parts.join(" · ");
   const card = appendNoticeToast(stack, "While you were away", summary);
   announcer.announce(`While you were away: ${summary}`);

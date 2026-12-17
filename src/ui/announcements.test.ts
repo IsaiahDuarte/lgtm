@@ -151,3 +151,34 @@ describe("announcement helpers", () => {
     );
   });
 });
+
+describe("Acts 2-3 announcements", () => {
+  it("announces achievements, bosses, endings, layoffs and merge conflicts", () => {
+    expect(textFor({ type: "AchievementUnlocked", achievementId: "button_is_blue" })).toBe(
+      "Achievement unlocked: Blue Button Energy",
+    );
+    const started = announcementForEvent(
+      { type: "BossStarted", bossId: "act2_the_audit", target: 10, durationSec: seconds(60) },
+      state,
+    );
+    expect(started).toEqual({
+      text: "Boss: The Audit. Reach 10 in 60 seconds.",
+      politeness: "assertive",
+    });
+    const done = {
+      type: "BossCompleted",
+      bossId: "act2_the_audit",
+      rewardDollars: dollars(0),
+      rewardXp: xp(50),
+      rewardLessons: lessons(0),
+      collectibleId: null,
+    } as const;
+    expect(textFor({ ...done, victory: true })).toBe("The Audit cleared! +50 XP");
+    expect(textFor({ ...done, victory: false })).toBe("The Audit got away. Try again soon.");
+    expect(textFor({ type: "EndingReached", endingId: "ending_review_true" })).toMatch(/^Ending/);
+    expect(announcementForEvent({ type: "LayoffsTriggered" }, state)?.politeness).toBe("assertive");
+    const conflict = { type: "MergeConflictTriggered", laneA: 0, laneB: 1 } as const;
+    expect(textFor({ ...conflict, resolved: false })).toBe("Merge conflict! Pick ours or theirs.");
+    expect(textFor({ ...conflict, resolved: true })).toBe("Merge conflict resolved");
+  });
+});

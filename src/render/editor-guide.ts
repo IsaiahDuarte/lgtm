@@ -86,7 +86,7 @@ export function createGuide(dispatch: Dispatch): GuideView {
       );
       writeClass(action, "btn-primary", !hasActiveHunk);
       writeText(actionLabel, objective.action.label);
-      writeAttr(action, "aria-label", objective.action.ariaLabel);
+      writeAttr(action, "aria-label", objective.action.ariaLabel || null);
     },
   };
 }

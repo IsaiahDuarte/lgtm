@@ -1,7 +1,6 @@
 /** Pure, DOM-free Squawk presentation helpers: channel list, unread counts, message text, banners. */
 import { CHARACTERS } from "../core/content/characters";
-import { ACT1_SQUAWK_LINES } from "../core/content/dialogue";
-import type { SquawkLineDef } from "../core/content/schemas";
+import { getSquawkLineDef } from "../core/content/catalog";
 import type {
   CharacterId,
   CharacterStatus,
@@ -42,9 +41,6 @@ export const CHARACTER_IDS = [
 export const FEED_CAP = 40;
 
 const DAY_SEC = 360;
-const LINES_BY_ID = new Map<string, SquawkLineDef>(
-  ACT1_SQUAWK_LINES.map((line) => [line.id, line]),
-);
 const BOT_ICONS: Readonly<Partial<Record<CharacterId, string>>> = {
   "deploy-bot": "rocket",
   pagerbell: "bell",
@@ -168,13 +164,18 @@ export function headerMetaText(totalUnread: number): string {
   return badge ? `${badge} unread` : "";
 }
 
+/** Squawk workspace name: Bluefin Insurance through Act 2, Sprout after the Act 3 job hop. */
+export function workspaceName(act: number): string {
+  return act >= 3 ? "Sprout" : "Bluefin";
+}
+
 /** Renders a dialogue line by id (masked unless uncensored); falls back to the raw id. */
 export function lineText(
   lineId: string,
   vars: SquawkTemplateVars | undefined,
   uncensored: boolean,
 ): string {
-  const line = LINES_BY_ID.get(lineId);
+  const line = getSquawkLineDef(lineId);
   return line ? formatSquawkText(line, vars, uncensored) : lineId;
 }
 

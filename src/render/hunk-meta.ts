@@ -2,15 +2,14 @@
  * Pure, DOM-free presentation helpers for editor hunks: file paths, diffstats, pseudo commit hashes,
  * ticket/model labels and the manual-commit rule. Kept separate from the views so they run in Vitest (node).
  */
+import { ALL_HUNK_TEMPLATES, ALL_TICKETS } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
-import { ACT1_HUNK_TEMPLATES } from "../core/content/hunks";
 import type {
   HunkBugVariant,
   HunkTemplateDef,
   TicketDef,
   TicketDomainSlots,
 } from "../core/content/schemas";
-import { ACT1_TICKETS } from "../core/content/tickets";
 import type {
   BugType,
   CodeLine,
@@ -32,13 +31,11 @@ const FNV_OFFSET_BASIS = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 const PERCENT = 100;
 
-const TEMPLATES: readonly HunkTemplateDef[] = ACT1_HUNK_TEMPLATES;
-const TICKETS: readonly TicketDef[] = ACT1_TICKETS;
 const TEMPLATE_BY_ID: ReadonlyMap<string, HunkTemplateDef> = new Map(
-  TEMPLATES.map((template) => [template.id, template]),
+  ALL_HUNK_TEMPLATES.map((template) => [template.id, template]),
 );
 const TICKET_BY_ID: ReadonlyMap<string, TicketDef> = new Map(
-  TICKETS.map((ticket) => [ticket.id, ticket]),
+  ALL_TICKETS.map((ticket) => [ticket.id, ticket]),
 );
 
 const SLOT_KEYS = [
@@ -59,7 +56,7 @@ const MODEL_DISPLAY_NAMES: Readonly<Record<string, string>> = {
 const BUG_TYPE_LABELS: Readonly<Record<BugType, string>> = {
   hallucinated_import: "Hallucinated import",
   off_by_one: "Off-by-one",
-  null_check: "Null check",
+  null_check: "Missing null check",
   missing_await: "Missing await",
   type_escape: "Type escape",
   deleted_tests: "Deleted tests",
@@ -93,14 +90,15 @@ export interface SplitPath {
   readonly name: string;
 }
 
-/** Looks up an Act 1 hunk template by id. */
+/** Looks up any Act 1-3 hunk template by id. */
 export function findHunkTemplate(templateId: string): HunkTemplateDef | undefined {
   return TEMPLATE_BY_ID.get(templateId);
 }
 
-/** Looks up an Act 1 ticket by id (null-tolerant for "no active ticket"). */
+/** Looks up any Act 1-3 ticket by id, runtime `id#seq` included (null-tolerant for "no ticket"). */
 export function findTicket(ticketId: string | null): TicketDef | undefined {
-  return ticketId === null ? undefined : TICKET_BY_ID.get(ticketId);
+  if (ticketId === null) return undefined;
+  return TICKET_BY_ID.get(ticketId) ?? TICKET_BY_ID.get(ticketId.split("#")[0] ?? "");
 }
 
 function slotValue(slots: TicketDomainSlots, name: string): string | undefined {
@@ -271,4 +269,9 @@ export function visibleLineCount(hunk: EditorHunk): number {
 /** Integer percent (0..100) of a 0..1 ratio. */
 export function toPercent(ratio: number): number {
   return Math.round(Math.max(0, Math.min(1, ratio)) * PERCENT);
+}
+
+/** `1 file`, `3 files` */
+export function plural(count: number, word: string): string {
+  return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 }

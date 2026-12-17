@@ -36,16 +36,20 @@ export const DEFAULT_DEBUG_PARAMS: DebugParams = {
 
 const INTEGER_PATTERN = /^-?\d+$/;
 
+function invalid(
+  param: DebugParamName,
+  raw: string,
+  expected: string,
+): Result<never, DebugParseError> {
+  return err({ param, rawValue: raw, message: `Invalid ${param} "${raw}": expected ${expected}` });
+}
+
 function parseDebugFlag(raw: string | null): Result<boolean, DebugParseError> {
   if (raw === null) return ok(false);
   const normalized = raw.trim().toLowerCase();
   if (normalized === "1" || normalized === "true") return ok(true);
   if (normalized === "0" || normalized === "false") return ok(false);
-  return err({
-    param: "debug",
-    rawValue: raw,
-    message: `Invalid debug flag "${raw}": expected 1, 0, true, or false`,
-  });
+  return invalid("debug", raw, "1, 0, true, or false");
 }
 
 function parseSpeedMultiplier(raw: string | null): Result<number, DebugParseError> {
@@ -53,11 +57,7 @@ function parseSpeedMultiplier(raw: string | null): Result<number, DebugParseErro
   const trimmed = raw.trim();
   const parsed = Number(trimmed);
   if (trimmed.length === 0 || !Number.isFinite(parsed) || parsed <= 0) {
-    return err({
-      param: "speed",
-      rawValue: raw,
-      message: `Invalid speed multiplier "${raw}": expected a finite number > 0`,
-    });
+    return invalid("speed", raw, "a finite number > 0");
   }
   const clamped = Math.min(MAX_SPEED_MULTIPLIER, Math.max(MIN_SPEED_MULTIPLIER, parsed));
   return ok(clamped);
@@ -69,30 +69,18 @@ function parseStartAct(raw: string | null): Result<ActNumber | null, DebugParseE
   if (trimmed === "1") return ok(1);
   if (trimmed === "2") return ok(2);
   if (trimmed === "3") return ok(3);
-  return err({
-    param: "act",
-    rawValue: raw,
-    message: `Invalid act "${raw}": expected 1, 2, or 3`,
-  });
+  return invalid("act", raw, "1, 2, or 3");
 }
 
 function parseSeed(raw: string | null): Result<number | null, DebugParseError> {
   if (raw === null) return ok(null);
   const trimmed = raw.trim();
   if (!INTEGER_PATTERN.test(trimmed)) {
-    return err({
-      param: "seed",
-      rawValue: raw,
-      message: `Invalid seed "${raw}": expected a finite integer`,
-    });
+    return invalid("seed", raw, "a finite integer");
   }
   const parsed = Number(trimmed);
   if (!Number.isSafeInteger(parsed)) {
-    return err({
-      param: "seed",
-      rawValue: raw,
-      message: `Invalid seed "${raw}": integer exceeds safe range`,
-    });
+    return invalid("seed", raw, "a safe integer");
   }
   return ok(parsed);
 }

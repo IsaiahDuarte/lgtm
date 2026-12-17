@@ -146,7 +146,9 @@ describe("unlock and max state", () => {
 describe("buildUpgradeRows", () => {
   it("contains every catalog entry of the category", () => {
     for (const category of CATEGORIES) {
-      expect(buildUpgradeRows(makeState(), category)).toHaveLength(categoryDefs(category).length);
+      expect(buildUpgradeRows(makeState(), category)).toHaveLength(
+        categoryDefs(category, 1).length,
+      );
     }
   });
 
@@ -207,7 +209,7 @@ describe("buildUpgradeRows", () => {
 describe("next buy, quick buys and counts", () => {
   it("counts affordable upgrades", () => {
     expect(affordableCount(makeState(), "tools")).toBe(0);
-    const expectedAt30 = categoryDefs("tools").filter(
+    const expectedAt30 = categoryDefs("tools", 1).filter(
       (item) => item.prerequisiteId === undefined && upgradeCost(item, 0) <= 30,
     ).length;
     expect(affordableCount(makeState({ dollars: 30 }), "tools")).toBe(expectedAt30);
@@ -270,7 +272,7 @@ describe("buyAllPlan", () => {
     const state = makeState({
       dollars: cost,
       tools: Object.fromEntries(
-        categoryDefs("tools")
+        categoryDefs("tools", 1)
           .filter((d) => d.id !== "auto_commit" && d.id !== "ci_pipeline")
           .map((d) => [d.id, d.maxLevel]),
       ),

@@ -299,6 +299,44 @@ The first-time player must always be able to answer "what do I do right now?" fr
 - **Currency symbols** everywhere prices appear: `$` dollars, `XP` skills, `L` lessons.
 - **Empty editor:** a calm "No code yet" state points at Prompt.
 
+### Acts 2-3 reveal rules (Full V1)
+
+Act 1 at second 0 looks exactly as above: no Acts 2-3 control exists until core state asks for it
+(guarded by `e2e/v1-acts23.spec.ts` "Act 1 second 0 adds no Acts 2-3 noise").
+
+- **Promotion:** once Act 1 is shipped and the XP is in, the guide's one action becomes
+  "Get promoted to Act 2". Nothing else announces it.
+- **Boss offers:** a startable Act boss appears only as the guide's action ("Start The Audit"), and only
+  in calm moments (prompting, rate-limited, shipping, done). It never shows during an event, a conflict,
+  a job-hop offer, a running boss or the retry cooldown.
+- **One shared dialog** (`ui/v1-overlay.ts`, model `ui/v1-model.ts`), priority conflict > finale > boss >
+  job hop > Trophies. Every decision is a list of big `.v1-choice` buttons (≥ `--touch-hero`), and focus
+  lands on the first one:
+  - **Boss:** one big action, so Space / Enter press it. It shows a stage/timer chip and a progress meter.
+  - **Merge conflict:** "Keep ours" / "Keep theirs" with mono code snippets, side by side at ≥30rem.
+  - **Finale:** "LGTM: ship all 10,482 files" or "Review it". An ending you have already seen is
+    marked "(seen)".
+  - **Job hop:** three perks, plus a note listing what carries over.
+
+  Decisions cannot be dismissed with Esc. The close button and achievement list are CSS-hidden for every
+  kind except Trophies.
+- **Trophies:** a quiet star icon-button in the header appears only after the first achievement or an
+  ending. When an ending is reached it opens on its own, showing the ending, "Enter Endless Mode" /
+  "Replay The PR" (each only when available), "Ending N/2 unlocked" and all 30 achievements (secret ones
+  masked). Esc closes it and returns focus to the star.
+- **Agent strip** (under the guide): Swarm lane badges only with 2 or more lanes. The Quill 3 Reasoning
+  "Thinking…" bubble only while core has bubble text; tapping it gives XP.
+- **Risk switches** (YOLO Mode, Friday Deploys): at the top of Tools, each appearing only once its unlock
+  upgrade is owned.
+- **Identity:** the desk preview becomes Claims AI (Act 2) and then Sprout (Act 3). The Squawk workspace
+  becomes Sprout after the hop.
+- **Toasts vs announcements:** achievements toast (check icon). Boss, ending, layoffs and merge-conflict
+  moments are announced and have SFX, but get no toast, because the dialog or guide already carries
+  them.
+- **Static art** (desk scene, Squawk logo) lives in the precached icon sprite, not in JS. Desk state is
+  data attributes on the live `svg` (`data-sky`, `data-coffee`, `data-steam`, `data-mug2`) that CSS
+  responds to.
+
 ## 9. Icons vs emoji
 
 - **Icons** (UI chrome, state, actions) come from `design/icons.svg`: 24px grid, round strokes (1.75 default, set in CSS), `currentColor`, ids `i-*`. Use them wherever meaning matters: Bug Sense flame, check, ✗, lock, commit, stages, currencies.

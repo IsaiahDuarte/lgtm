@@ -1,11 +1,16 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { formatCampaignSuiteMarkdown } from "./sim/campaign-report";
+import { runCampaignSuite } from "./sim/campaign-runner";
+import { evaluateCampaignTargets } from "./sim/campaign-targets";
+import { CAMPAIGN_TICK_DT_SEC, HOLDOUT_SIM_SEEDS } from "./sim/campaign-types";
 import { formatSuiteMarkdown, formatTargetCheckMarkdown } from "./sim/report";
 import { runMultiSeedSuite } from "./sim/runner";
 import { evaluateSuiteTargets } from "./sim/targets";
 import { DEFAULT_SIM_SEEDS } from "./sim/types";
 
 function parseSeedsFromEnv(): readonly number[] {
+  if (process.env["HOLDOUT"] === "1") return HOLDOUT_SIM_SEEDS;
   const raw = process.env["SEEDS"];
   if (raw === undefined || raw.trim().length === 0) return DEFAULT_SIM_SEEDS;
   const parsed = raw
@@ -15,10 +20,14 @@ function parseSeedsFromEnv(): readonly number[] {
   return parsed.length > 0 ? parsed : DEFAULT_SIM_SEEDS;
 }
 
-/** Runs the Act 1 human-speed Careful + YOLO simulator and prints markdown metrics + target status. */
-export function runBalanceSimCli(): void {
-  const variant = process.env["VARIANT"] ?? "baseline";
-  const seeds = parseSeedsFromEnv();
+function parseCampaignDtFromEnv(): number {
+  const raw = process.env["CAMPAIGN_DT"];
+  if (raw === undefined || raw.trim().length === 0) return CAMPAIGN_TICK_DT_SEC;
+  const parsed = Number.parseFloat(raw.trim());
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : CAMPAIGN_TICK_DT_SEC;
+}
+
+function runAct1Report(seeds: readonly number[], variant: string): void {
   const suite = runMultiSeedSuite(seeds, variant);
   const checks = evaluateSuiteTargets(suite);
   const passCount = checks.filter((item) => item.passed).length;
@@ -28,8 +37,38 @@ export function runBalanceSimCli(): void {
   console.log(formatTargetCheckMarkdown(checks));
   console.log("");
   console.log(
-    `[balance-sim] variant=${variant} passed=${String(passCount)}/${String(checks.length)} runtime=${String(suite.runtimeMs)}ms`,
+    `[balance-sim:act1] variant=${variant} passed=${String(passCount)}/${String(checks.length)} runtime=${String(suite.runtimeMs)}ms`,
   );
+}
+
+function runCampaignReport(seeds: readonly number[], variant: string): void {
+  const dtSec = parseCampaignDtFromEnv();
+  const suite = runCampaignSuite(seeds, variant, { dtSec });
+  const checks = evaluateCampaignTargets(suite);
+  const passCount = checks.filter((item) => item.passed).length;
+
+  console.log(formatCampaignSuiteMarkdown(suite));
+  console.log("");
+  console.log(formatTargetCheckMarkdown(checks));
+  console.log("");
+  console.log(
+    `[balance-sim:v1] variant=${variant} dt=${String(dtSec)}s passed=${String(passCount)}/${String(checks.length)} runtime=${String(suite.runtimeMs)}ms`,
+  );
+}
+
+/** Runs Act 1 and/or Full V1 3-act human-speed Careful + YOLO simulator and prints markdown metrics. */
+export function runBalanceSimCli(): void {
+  const variant = process.env["VARIANT"] ?? "baseline";
+  const mode = (process.env["MODE"] ?? "all").toLowerCase();
+  const seeds = parseSeedsFromEnv();
+
+  if (mode === "act1" || mode === "all") {
+    runAct1Report(seeds, variant);
+  }
+  if (mode === "campaign" || mode === "all") {
+    if (mode === "all") console.log("");
+    runCampaignReport(seeds, variant);
+  }
 }
 
 const isDirectEntry =

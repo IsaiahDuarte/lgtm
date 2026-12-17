@@ -51,7 +51,7 @@ export const CORE_TUNING = {
     overloadRevenuePenalty: ratio(0.5),
     overloadHazardMultiplier: 2,
     act1CompletionTickets: 20,
-    act1PromotionXpRequired: xp(400),
+    act1PromotionXpRequired: xp(245),
   },
   squawk: {
     calmBannerCooldownSec: seconds(20),

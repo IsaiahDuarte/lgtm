@@ -8,6 +8,8 @@ import type { EditorHunk } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { el, icon, writeClass, writeHidden, writeStyle } from "./dom";
+import type { AgentStripView } from "./editor-agents";
+import { createAgentStrip } from "./editor-agents";
 import type { ActiveHunkActions } from "./editor-active-hunk";
 import { buildActiveHunkRow } from "./editor-active-hunk";
 import {
@@ -72,6 +74,7 @@ class EditorController {
   private readonly host = el("ol", "hunks");
   private readonly tabStrip: TabStripView;
   private readonly guide: GuideView;
+  private readonly agents: AgentStripView;
   private readonly empty = buildEmptyState();
   private readonly list: KeyedList;
   private readonly actions: ActiveHunkActions;
@@ -91,6 +94,8 @@ class EditorController {
     this.host.setAttribute("aria-label", "Hunks");
     this.tabStrip = createTabStrip(ctx.dispatch);
     this.guide = createGuide(ctx.dispatch);
+    this.agents = createAgentStrip(ctx.dispatch);
+    this.guide.element.append(this.agents.element);
     this.element.append(this.tabStrip.element, this.guide.element, this.host, this.empty);
     this.actions = this.createActions(readCommitDistancePx());
     this.list = createKeyedList(this.host, (row) => this.buildRow(row));
@@ -161,6 +166,7 @@ class EditorController {
     this.isGhostTipVisible = rows.some((row) => row.kind === "active" && row.showsGhostTip);
     this.tabStrip.update(state);
     this.guide.update(state, buildObjective(state), this.shipNote);
+    this.agents.update(state);
     writeHidden(this.empty, rows.length > 0);
     if (this.list.sync(rows)) this.revealActive(rows);
   }

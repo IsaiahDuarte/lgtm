@@ -2,11 +2,14 @@ import type { GameState } from "../core/state";
 import { button, el, icon, writeAttr, writeHidden, writeStyle, writeText } from "./dom";
 import { formatNumber, formatRatePerMin } from "./format";
 import { CAREER_LABELS } from "./labels";
+import { trophiesVisible } from "./v1-model";
 import type { UiView } from "./view";
 
 /** Callbacks the header raises; the composition root opens the settings dialog. */
 export interface HeaderCallbacks {
   readonly onOpenSettings: () => void;
+  /** Opens Trophies (ending + achievements); the button appears after the first achievement. */
+  readonly onOpenTrophies: (opener: HTMLElement) => void;
 }
 
 interface HeaderNodes {
@@ -19,11 +22,24 @@ interface HeaderNodes {
   readonly tokens: HTMLSpanElement;
   readonly tokenMeter: HTMLSpanElement;
   readonly tokenCount: HTMLSpanElement;
+  readonly trophies: HTMLButtonElement;
+}
+
+/** Icon button that opens a dialog (Settings, Trophies); `onOpen` gets the button for focus return. */
+function dialogButton(label: string, iconId: string, onOpen: (opener: HTMLElement) => void) {
+  const node = button("icon-btn");
+  node.setAttribute("aria-label", label);
+  node.setAttribute("aria-haspopup", "dialog");
+  node.append(icon(iconId));
+  node.addEventListener("click", () => {
+    onOpen(node);
+  });
+  return node;
 }
 
 function buildRow1(callbacks: HeaderCallbacks): {
   row: HTMLDivElement;
-  nodes: Pick<HeaderNodes, "balanceGroup" | "amount" | "rate">;
+  nodes: Pick<HeaderNodes, "balanceGroup" | "amount" | "rate" | "trophies">;
 } {
   const row = el("div", "hdr-row1");
   const balanceGroup = el("p", "bal");
@@ -33,14 +49,11 @@ function buildRow1(callbacks: HeaderCallbacks): {
   const rate = el("span", "bal-rate");
   balanceGroup.append(amountWrap, rate);
 
-  const settings = button("icon-btn");
-  settings.setAttribute("aria-label", "Settings");
-  settings.setAttribute("aria-haspopup", "dialog");
-  settings.append(icon("settings"));
-  settings.addEventListener("click", callbacks.onOpenSettings);
-
-  row.append(balanceGroup, settings);
-  return { row, nodes: { balanceGroup, amount, rate } };
+  const settings = dialogButton("Settings", "settings", callbacks.onOpenSettings);
+  const trophies = dialogButton("Trophies", "star", callbacks.onOpenTrophies);
+  trophies.hidden = true;
+  row.append(balanceGroup, trophies, settings);
+  return { row, nodes: { balanceGroup, amount, rate, trophies } };
 }
 
 function buildRow2(): {
@@ -109,6 +122,7 @@ export function createHeaderView(callbacks: HeaderCallbacks): UiView {
     update(state) {
       updateBalance(nodes, state);
       updateRow2(nodes, state);
+      writeHidden(nodes.trophies, !trophiesVisible(state));
     },
     destroy() {
       element.remove();

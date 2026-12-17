@@ -8,7 +8,7 @@ import type { RowView } from "./editor-list";
 import type { EditorRow } from "./editor-model";
 import { buildDiffStat, buildFileLabel } from "./editor-rows";
 import type { DiffStat } from "./hunk-meta";
-import { hunkDiffStat, resolveHunkFilePath } from "./hunk-meta";
+import { hunkDiffStat, plural, resolveHunkFilePath } from "./hunk-meta";
 
 type ActiveRow = Extract<EditorRow, { kind: "active" }>;
 
@@ -20,10 +20,6 @@ export interface ActiveHunkActions {
   readonly skim: (hunkId: string) => void;
   readonly tapLine: (hunkId: string, lineIndex: number) => void;
   readonly markClean: (hunkId: string) => void;
-}
-
-function plural(count: number, word: string): string {
-  return `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 }
 
 function articleLabel(hunk: EditorHunk, path: string, stat: DiffStat): string {

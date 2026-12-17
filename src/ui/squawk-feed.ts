@@ -33,34 +33,16 @@ export interface SquawkFeedView {
   clear(): void;
 }
 
-function svgPart<K extends keyof SVGElementTagNameMap>(
-  tag: K,
-  attrs: Readonly<Record<string, string | number>>,
-): SVGElementTagNameMap[K] {
-  const node = document.createElementNS(SVG_NS, tag);
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
-  return node;
-}
-
-/** Creates the Squawk parrot brand mark SVG (matches design/squawk.html). */
+/** Squawk parrot brand mark (matches design/squawk.html); the artwork is `#i-sq-logo` in the sprite. */
 export function createSquawkLogo(sizePx: number, extraClass = ""): SVGSVGElement {
-  const cls = extraClass ? `sq-logo ${extraClass}` : "sq-logo";
-  const svg = svgPart("svg", {
-    class: cls,
-    width: sizePx,
-    height: sizePx,
-    viewBox: "0 0 24 24",
-    "aria-hidden": "true",
-  });
-  svg.append(
-    svgPart("rect", { width: 24, height: 24, rx: 6, fill: "var(--sq-brand)" }),
-    svgPart("path", {
-      d: "M6 8.75A2.75 2.75 0 0 1 8.75 6h5.5A2.75 2.75 0 0 1 17 8.75v3.5A2.75 2.75 0 0 1 14.25 15H11l-3.25 2.75V15A2.75 2.75 0 0 1 6 12.25z",
-      fill: "var(--sq-brand-ink)",
-    }),
-    svgPart("path", { d: "M15.5 9.25l3.75 1.25-3.75 1.25z", fill: "var(--sq-beak)" }),
-    svgPart("circle", { cx: 10.25, cy: 10.25, r: 1.1, fill: "var(--sq-brand)" }),
-  );
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", extraClass ? `sq-logo ${extraClass}` : "sq-logo");
+  svg.setAttribute("width", String(sizePx));
+  svg.setAttribute("height", String(sizePx));
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", "#i-sq-logo");
+  svg.append(use);
   return svg;
 }
 

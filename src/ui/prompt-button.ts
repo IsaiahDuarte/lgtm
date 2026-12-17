@@ -1,4 +1,4 @@
-import { getAct1Model } from "../core/content/models";
+import { getModelDef } from "../core/content/catalog";
 import type { GameState } from "../core/state";
 import { button, el, icon, shouldIgnoreShortcut, writeAttr, writeClass, writeText } from "./dom";
 import { formatCountdown, formatNumber } from "./format";
@@ -24,7 +24,7 @@ export interface PromptStatus {
 
 /** Derives the Prompt bar's cost, affordability and rate-limit countdown from state. */
 export function promptStatus(state: GameState): PromptStatus {
-  const model = getAct1Model(state.model.activeModelId);
+  const model = getModelDef(state.model.activeModelId);
   const cost = model?.tokenCost ?? 1;
   const { tokens, tokenRefillPerSec } = state.currencies;
   const canAfford = tokens >= cost;
