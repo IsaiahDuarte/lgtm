@@ -1,0 +1,135 @@
+/* ───────────────────────── Event toasts, warnings & Golden Prompt ───────────────────────── */
+.event-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-banner);
+  pointer-events: none;
+  overflow: hidden;
+}
+.event-layer [hidden] {
+  display: none;
+}
+
+.toast-stack {
+  position: absolute;
+  top: calc(var(--header-row1-h) + var(--header-row2-h) + var(--space-2));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: min(calc(100vw - var(--space-6)), 24rem);
+}
+.toast-stack > * {
+  pointer-events: auto;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-1-5) var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--banner-fg);
+  background: var(--banner-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--banner-border),
+    var(--elev-4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+}
+.toast-icon {
+  color: var(--accent);
+  flex: none;
+}
+.toast.is-perf .toast-icon {
+  color: var(--ok);
+}
+.toast-txt {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: var(--lh-snug);
+}
+.toast-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+}
+.toast-body {
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+}
+.toast-reward {
+  flex: none;
+}
+
+.warning-pill,
+.golden-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--sense);
+  background: var(--banner-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--sense-border),
+    var(--elev-3);
+}
+.warning-pill.is-incident {
+  color: var(--incident);
+  background: var(--incident-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--danger-border),
+    var(--elev-3);
+}
+.golden-pill {
+  color: var(--flow);
+  box-shadow:
+    inset 0 0 0 1px var(--sense-border),
+    var(--flow-glow);
+}
+
+/* Drifting Golden Prompt sticky note: positioned via CSSOM --gx / --gy (0..1) inside safe play area. */
+.golden-note {
+  position: absolute;
+  left: calc(var(--space-4) + var(--gx, 0.5) * (100% - 12rem));
+  top: calc(var(--header-row1-h) + var(--header-row2-h) + var(--desk-h) + var(--gy, 0.25) * 32%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--flow-ink);
+  background: var(--flow);
+  box-shadow:
+    inset 0 1px 0 var(--cmd-highlight),
+    var(--elev-4);
+  animation: golden-drift var(--dur-ambient) var(--ease-in-out) infinite alternate;
+}
+.golden-note .icon {
+  color: inherit;
+}
+.golden-time {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  opacity: 0.85;
+}
+@keyframes golden-drift {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(-6px * var(--motion-scale)));
+  }
+}

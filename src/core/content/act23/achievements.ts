@@ -1,0 +1,273 @@
+import type { ActNumber } from "../../domain-types";
+import { arr, users } from "../../units";
+import type { AchievementCategory, AchievementCondition, AchievementDef } from "./schemas-act23";
+
+function ach<const Id extends string>(
+  id: Id,
+  act: ActNumber,
+  category: AchievementCategory,
+  title: string,
+  description: string,
+  condition: AchievementCondition,
+  isSecret = false,
+): AchievementDef & { readonly id: Id } {
+  return { id, act, category, title, description, isSecret, condition };
+}
+
+/** Complete 30-achievement V1 catalog spanning Acts 1-3, chaos spikes, and both endings (spec-v1.md §11). */
+export const V1_ACHIEVEMENTS = [
+  ach(
+    "button_is_blue",
+    1,
+    "shipping",
+    "Blue Button Energy",
+    "Ship your first ticket at Bluefin Insurance. Design already wants it less blue.",
+    { kind: "tickets_shipped", count: 1 },
+  ),
+  ach(
+    "works_on_my_machine",
+    1,
+    "chaos",
+    "Works on My Machine",
+    "Ship a buggy PR without reviewing a single line. Prod will sort it out.",
+    { kind: "buggy_pr_shipped_unreviewed", count: 1 },
+  ),
+  ach(
+    "read_the_diff",
+    1,
+    "review",
+    "Read the Diff",
+    "Catch your first bug with Eagle Eye. Priya wrote your name down in pen.",
+    { kind: "bugs_caught_review", count: 1 },
+  ),
+  ach(
+    "eagle_eye_streak",
+    1,
+    "review",
+    "Eagle Eye Streak",
+    "Catch 10 bugs in a row without a false tap. Your eyes glow in strict mode.",
+    { kind: "eagle_eye_streak", count: 10 },
+  ),
+  ach(
+    "zero_bug_sprint",
+    1,
+    "review",
+    "Zero-Bug Sprint",
+    "Ship 5 tickets in a row with zero escaped bugs. Suspiciously professional.",
+    { kind: "zero_bug_sprint", ticketsInRow: 5 },
+  ),
+  ach(
+    "first_postmortem",
+    1,
+    "chaos",
+    "Blameless Postmortem",
+    "Survive your first production incident and collect the Lessons.",
+    { kind: "incidents_survived", count: 1 },
+  ),
+  ach(
+    "s_tier_firefighter",
+    1,
+    "chaos",
+    "S-Tier Firefighter",
+    "Resolve a production incident in S-tier MTTR before Marcus wakes up.",
+    { kind: "incident_tier_achieved", tier: "S" },
+  ),
+  ach(
+    "lgtm_enthusiast",
+    1,
+    "shipping",
+    "LGTM Enthusiast",
+    "Swipe LGTM on 250 hunks. Muscle memory has replaced caution.",
+    { kind: "hunks_lgtmed", count: 250 },
+  ),
+  ach(
+    "no_notes",
+    1,
+    "shipping",
+    "No Notes",
+    "Swipe LGTM on 50 consecutive hunks without opening one review.",
+    { kind: "lgtm_streak", count: 50 },
+  ),
+  ach(
+    "flow_junkie",
+    1,
+    "shipping",
+    "Lo-Fi Deity",
+    "Trigger Flow State 20 times. The mug never really empties.",
+    { kind: "flow_triggered", count: 20 },
+  ),
+  ach(
+    "golden_vibes",
+    1,
+    "shipping",
+    "Golden Vibes",
+    "Catch 15 drifting Golden Prompts. Ten seconds of pure hallucination-free bliss.",
+    { kind: "golden_prompt_tapped", count: 15 },
+  ),
+  ach(
+    "keyboard_cat",
+    1,
+    "chaos",
+    "asdfjkl;",
+    "Witness the desk cat contribute directly to your active hunk.",
+    { kind: "cat_walked_keyboard", count: 1 },
+    true,
+  ),
+  ach(
+    "while_you_slept",
+    2,
+    "career",
+    "142 Unread",
+    "Return from offline play and claim your Squawk catch-up digest.",
+    { kind: "offline_catchup_claimed", count: 1 },
+  ),
+  ach(
+    "friday_deployer",
+    2,
+    "chaos",
+    "Friday Deployer",
+    "Ship a ticket with Friday Deploys turned on. Bold choice for 4:58 pm.",
+    { kind: "friday_deploys_shipped", count: 1 },
+  ),
+  ach(
+    "yolo_believer",
+    2,
+    "chaos",
+    "Hands Off the Wheel",
+    "Auto-accept 500 hunks while YOLO Mode is switched on.",
+    { kind: "yolo_hunks_accepted", count: 500 },
+  ),
+  ach(
+    "rm_rf_survivor",
+    2,
+    "chaos",
+    "rm -rf Survivor",
+    "Restore the workspace after a YOLO agent tried to clean the whole repo.",
+    { kind: "rm_rf_survived", count: 1 },
+    true,
+  ),
+  ach(
+    "key_rotator",
+    2,
+    "review",
+    "Rotate Everything",
+    "Rotate a leaked secret key before it trends on the internet.",
+    { kind: "leaked_key_rotated", count: 1 },
+  ),
+  ach(
+    "incident_veteran",
+    2,
+    "chaos",
+    "Pager Whisperer",
+    "Survive 25 production incidents. Pagerbell is now your morning alarm.",
+    { kind: "incidents_survived", count: 25 },
+  ),
+  ach(
+    "clean_sweep",
+    2,
+    "career",
+    "Clean Sweep",
+    "Unlock every Engineering Practice. Your postmortems actually changed things.",
+    { kind: "all_practices_unlocked" },
+  ),
+  ach(
+    "first_job_hop",
+    3,
+    "story",
+    "Counteroffer Declined",
+    "Leave Bluefin for Priya's startup, Sprout, and pick your offer perk.",
+    { kind: "job_hop_completed", count: 1 },
+  ),
+  ach(
+    "vibe_certified",
+    3,
+    "shipping",
+    "Vibe Certified",
+    "Swipe LGTM on 2,500 hunks across your career. Thumb of titanium.",
+    { kind: "hunks_lgtmed", count: 2500 },
+  ),
+  ach(
+    "conflict_resolver",
+    3,
+    "review",
+    "<<<<<<< HEAD",
+    "Resolve 15 merge conflicts cleanly without picking the wrong side.",
+    { kind: "merge_conflicts_resolved", count: 15 },
+  ),
+  ach(
+    "model_collector",
+    3,
+    "career",
+    "Parallax Power User",
+    "Unlock all 6 AI coding models from Tab-complete to Quill Swarm.",
+    { kind: "all_models_unlocked" },
+  ),
+  ach(
+    "swarm_commander",
+    3,
+    "career",
+    "Eight Lanes, Zero Brakes",
+    "Run all 8 parallel Quill Swarm editor lanes simultaneously.",
+    { kind: "swarm_max_lanes_active", lanes: 8 },
+  ),
+  ach(
+    "boss_slayer",
+    3,
+    "career",
+    "Quarterly Hero",
+    "Clear all 6 Act boss events from Quarter-end Demo to The PR.",
+    { kind: "all_bosses_defeated" },
+  ),
+  ach(
+    "ten_thousand_users",
+    3,
+    "shipping",
+    "Front Page Energy",
+    "Grow Sprout past 50,000 active plant parents.",
+    { kind: "users_reached", count: users(50000) },
+  ),
+  ach(
+    "unicorn_arr",
+    3,
+    "career",
+    "Seven-Figure Vibes",
+    "Cross $1,000,000 in lifetime ARR across your engineering career.",
+    { kind: "lifetime_arr_reached", amount: arr(1000000) },
+  ),
+  ach(
+    "ten_thousand_files",
+    3,
+    "story",
+    "10,482 Files Changed",
+    "Stare directly into The PR opened by your Swarm. Everyone is watching.",
+    { kind: "the_pr_opened" },
+  ),
+  ach(
+    "chaos_ending",
+    3,
+    "story",
+    "LGTM, Ship It",
+    "Approve The PR without reading a line. Fire, sirens, then... it worked?",
+    { kind: "ending_reached", endingId: "ending_lgtm_chaos" },
+  ),
+  ach(
+    "true_ending",
+    3,
+    "story",
+    "Thanks for Reading It",
+    "Survive the Eagle-Eye gauntlet on The PR and become Theo's Priya.",
+    { kind: "ending_reached", endingId: "ending_review_true" },
+  ),
+] as const satisfies readonly AchievementDef[];
+
+/** Derived literal union of all 30 V1 achievement identifiers. */
+export type V1AchievementId = (typeof V1_ACHIEVEMENTS)[number]["id"];
+
+const ACHIEVEMENT_MAP: ReadonlyMap<string, AchievementDef> = new Map(
+  V1_ACHIEVEMENTS.map((achievement) => [achievement.id, achievement]),
+);
+
+/** Returns the AchievementDef for a given achievement ID, or undefined if unknown. */
+export function getAchievement(achievementId: string): AchievementDef | undefined {
+  return ACHIEVEMENT_MAP.get(achievementId);
+}

@@ -1,0 +1,263 @@
+import { squawkLine } from "./dialogue-act23-helpers";
+import type { Act23SquawkLineDef } from "./schemas-act23";
+
+const s1 = squawkLine.bind(null, 1);
+const s3 = squawkLine.bind(null, 3);
+
+/**
+ * Boss warnings/victories for Act 1 bosses, The PR (10,482 files changed) finale,
+ * both V1 endings (Chaos LGTM & True Review), Priya's V2 founder hook DM,
+ * and offline Squawk catch-up digest templates (spec-v1.md §5, §6, §6a).
+ */
+export const ENDINGS_SQUAWK_LINES = [
+  s1(
+    "sq-boss-act1-demo-warn",
+    "general",
+    "marcus",
+    "@here Board demo in 45s! Ship 3 tickets live while I screen-share.",
+    { kind: "boss_start", bossId: "act1_quarter_end_demo" },
+    {
+      banner: true,
+      priority: "urgent",
+      beatId: "act1_boss_demo",
+      order: 1,
+      reactions: { "😰": 7 },
+    },
+  ),
+  s1(
+    "sq-boss-act1-demo-win",
+    "general",
+    "marcus",
+    "Board LOVED it!! 🚀 (They didn't notice the spinner was fake.)",
+    { kind: "boss_victory", bossId: "act1_quarter_end_demo" },
+    { banner: true, reactions: { "🚀": 9 } },
+  ),
+  s1(
+    "sq-boss-act1-migration-warn",
+    "eng",
+    "priya",
+    "@here Big SSO migration just collided with main. Resolve every conflict.",
+    { kind: "boss_start", bossId: "act1_big_migration" },
+    {
+      banner: true,
+      priority: "urgent",
+      beatId: "act1_boss_migration",
+      order: 1,
+      reactions: { "⚔️": 5 },
+    },
+  ),
+  s1(
+    "sq-boss-act1-migration-win",
+    "eng",
+    "priya",
+    "clean rebase on a live migration. ok, you're not a junior anymore.",
+    { kind: "boss_victory", bossId: "act1_big_migration" },
+    { banner: true, reactions: { "👏": 6 } },
+  ),
+  s3(
+    "sq-boss-act3-the-pr-warn",
+    "deploys",
+    "deploy-bot",
+    "📦 PR #4096 opened by quill-swarm: 10,482 files changed (+418,902 −312,004).",
+    { kind: "boss_start", bossId: "act3_the_pr" },
+    {
+      banner: true,
+      priority: "urgent",
+      beatId: "act3_the_pr_open",
+      order: 1,
+      reactions: { "👀": 24, "💀": 18 },
+    },
+  ),
+  s3(
+    "sq-act3-the-pr-quill",
+    "eng",
+    "quill",
+    "All 8 lanes merged! Ready for your approval! ✨",
+    { kind: "the_pr_opened" },
+    { beatId: "act3_the_pr_open", order: 2 },
+  ),
+  s3(
+    "sq-act3-the-pr-theo",
+    "eng",
+    "theo",
+    "ten thousand files... my browser tab is literally smoking",
+    { kind: "the_pr_opened" },
+    { beatId: "act3_the_pr_open", order: 3 },
+  ),
+  s3(
+    "sq-act3-the-pr-priya",
+    "dm:priya",
+    "priya",
+    "everyone is waiting on you. LGTM or read it. your call, Senior.",
+    { kind: "the_pr_opened" },
+    { banner: true, priority: "urgent", beatId: "act3_the_pr_open", order: 4 },
+  ),
+  s3(
+    "sq-boss-act3-the-pr-win",
+    "deploys",
+    "deploy-bot",
+    "🏁 PR #4096 merged to `main`. History has been made.",
+    { kind: "boss_victory", bossId: "act3_the_pr" },
+    { banner: true, reactions: { "🏆": 30 } },
+  ),
+
+  // Chaos Ending: Approved The PR without reading a line
+  s3(
+    "sq-end-chaos-01-approve",
+    "deploys",
+    "deploy-bot",
+    "✅ PR #4096 approved: 'LGTM' (review time: 0.2s). Deploying...",
+    { kind: "ending_beat", endingId: "ending_lgtm_chaos" },
+    {
+      banner: true,
+      priority: "urgent",
+      beatId: "ending_lgtm_chaos",
+      order: 1,
+      reactions: { "💀": 42 },
+    },
+  ),
+  s3(
+    "sq-end-chaos-02-pager",
+    "incidents",
+    "pagerbell",
+    "🔴🔴🔴 [FIRING] ALL ALERTS AT ONCE. 47 INCIDENTS. GOOD LUCK.",
+    { kind: "ending_beat", endingId: "ending_lgtm_chaos" },
+    {
+      banner: true,
+      priority: "urgent",
+      beatId: "ending_lgtm_chaos",
+      order: 2,
+      reactions: { "🔥": 35 },
+    },
+  ),
+  s3(
+    "sq-end-chaos-03-priya",
+    "incidents",
+    "priya",
+    "you didn't read ONE line?! oh f*** everything is on fire",
+    { kind: "ending_beat", endingId: "ending_lgtm_chaos" },
+    {
+      uncensoredText: "you didn't read ONE line?! oh fuck everything is on fire",
+      priority: "urgent",
+      beatId: "ending_lgtm_chaos",
+      order: 3,
+    },
+  ),
+  s3(
+    "sq-end-chaos-04-theo",
+    "general",
+    "theo",
+    "WAIT. look at the live users graph. why is it vertical??",
+    { kind: "ending_beat", endingId: "ending_lgtm_chaos" },
+    { beatId: "ending_lgtm_chaos", order: 4, reactions: { "📈": 28 } },
+  ),
+  s3(
+    "sq-end-chaos-05-worked",
+    "general",
+    "priya",
+    "...wait. the auto-rollback caught the fire and it actually worked?",
+    { kind: "ending_beat", endingId: "ending_lgtm_chaos" },
+    { banner: true, beatId: "ending_lgtm_chaos", order: 5, reactions: { "🤯": 31, "🚀": 22 } },
+  ),
+  s3(
+    "sq-end-chaos-06-quill",
+    "dm:quill",
+    "quill",
+    "Never doubted us for a second! 🚀 (Do not check the logs.)",
+    { kind: "ending_beat", endingId: "ending_lgtm_chaos" },
+    { beatId: "ending_lgtm_chaos", order: 6 },
+  ),
+
+  // True Ending: Reviewed The PR through the Eagle-Eye gauntlet
+  s3(
+    "sq-end-true-01-open",
+    "eng",
+    "theo",
+    "no way... you actually clicked Review on 10,482 files?!",
+    { kind: "ending_beat", endingId: "ending_review_true" },
+    { banner: true, beatId: "ending_review_true", order: 1, reactions: { "👀": 15 } },
+  ),
+  s3(
+    "sq-end-true-02-gauntlet",
+    "eng",
+    "priya",
+    "secret caught. N+1 caught. deleted tests restored. keep going.",
+    { kind: "ending_beat", endingId: "ending_review_true" },
+    { beatId: "ending_review_true", order: 2 },
+  ),
+  s3(
+    "sq-end-true-03-clean",
+    "deploys",
+    "deploy-bot",
+    "✅ sprout-app v2.0.0 → prod · 0 errors · 100% green checks.",
+    { kind: "ending_beat", endingId: "ending_review_true" },
+    { banner: true, beatId: "ending_review_true", order: 3, reactions: { "🌿": 40, "🏆": 25 } },
+  ),
+  s3(
+    "sq-end-true-04-theo",
+    "dm:theo",
+    "theo",
+    "just caught a null check in my own PR before opening it. learned from the best.",
+    { kind: "ending_beat", endingId: "ending_review_true" },
+    { beatId: "ending_review_true", order: 4 },
+  ),
+  s3(
+    "sq-end-true-05-priya",
+    "dm:priya",
+    "priya",
+    "look at you. you're Theo's Priya now. proud of you.",
+    { kind: "ending_beat", endingId: "ending_review_true" },
+    { beatId: "ending_review_true", order: 5, reactions: { "💛": 1 } },
+  ),
+  s3(
+    "sq-end-true-06-quill",
+    "dm:quill",
+    "quill",
+    "thanks for reading it",
+    { kind: "ending_beat", endingId: "ending_review_true" },
+    { banner: true, beatId: "ending_review_true", order: 6 },
+  ),
+
+  // V2 Hook DM (fires after credits on both endings)
+  s3(
+    "sq-end-v2-hook-priya",
+    "dm:priya",
+    "priya",
+    "ever thought about starting your own thing?",
+    { kind: "v2_hook" },
+    { banner: true, priority: "normal", beatId: "v2_hook", order: 1, reactions: { "👀": 1 } },
+  ),
+
+  // Offline Catch-up Digest templates (spec-v1.md §6a)
+  s3(
+    "sq-offline-clean",
+    "general",
+    "deploy-bot",
+    "📬 {{unread}} unread · 0 incidents · +{{arr}} ARR while you slept.",
+    { kind: "offline_catchup", variant: "clean" },
+    { vars: ["unread", "arr"], banner: true },
+  ),
+  s3(
+    "sq-offline-bot-handled",
+    "incidents",
+    "pagerbell",
+    "📬 {{unread}} unread · {{incidents}} incidents (auto-rolled back) · +{{arr}} ARR.",
+    { kind: "offline_catchup", variant: "bot_handled" },
+    { vars: ["unread", "incidents", "arr"], banner: true },
+  ),
+  s3(
+    "sq-offline-unhandled",
+    "incidents",
+    "pagerbell",
+    "📬 {{unread}} unread · {{incidents}} incidents (−{{usersLost}} users) · +{{arr}} ARR.",
+    { kind: "offline_catchup", variant: "unhandled_incidents" },
+    { vars: ["unread", "incidents", "usersLost", "arr"], banner: true, priority: "urgent" },
+  ),
+  s3(
+    "sq-offline-priya-nudge",
+    "dm:priya",
+    "priya",
+    "rough night while you were out. buy On-Call Bot before bed.",
+    { kind: "offline_catchup", variant: "unhandled_incidents" },
+  ),
+] as const satisfies readonly Act23SquawkLineDef[];

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LGTM · Pipeline</title>
+<link rel="stylesheet" href="../src/ui/tokens.css">
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<!-- icons:begin (inlined copy of icons.svg; file:// pages cannot <use> an external sprite) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" hidden aria-hidden="true">
+  <!-- LGTM icon sprite: 24px grid, round strokes (width set in CSS, 1.75 default), currentColor. Source of truth; pages inline a copy. -->
+  <symbol id="i-squawk" viewBox="0 0 24 24"><path d="M5 4.5h11.5A3.5 3.5 0 0 1 20 8v5a3.5 3.5 0 0 1-3.5 3.5H11l-4.5 3.5v-3.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5z"/><path d="M14 9.5l4 1.25-4 1.25"/><circle cx="9.5" cy="10.5" r=".6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h9M18 6h2M4 12h3M12 12h8M4 18h11M20 18h0"/><circle cx="15.5" cy="6" r="2.25"/><circle cx="9.5" cy="12" r="2.25"/><circle cx="17.5" cy="18" r="2.25"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><path d="M8 9.5a4 4 0 0 1 8 0V14a4 4 0 0 1-8 0z"/><path d="M12 10v8M3 13h5M16 13h5M4.5 7.5L8 10M19.5 7.5L16 10M4.5 19.5L8 17M19.5 19.5L16 17M9.5 5.8L8 3.5M14.5 5.8L16 3.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-3.9 0-7-2.8-7-6.6 0-3 2-5.2 3.6-6.8.4 1.9 1.4 3 2.4 3.4C11 8 12.2 5 15 3c-.3 3 1 4.7 2.4 6.3A7.5 7.5 0 0 1 19 14.4C19 18.2 15.9 21 12 21z"/></symbol>
+  <symbol id="i-mug" viewBox="0 0 24 24"><path d="M4 8.5h12v6.5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 2.5c-.7.8.7 1.7 0 2.5M12 2.5c-.7.8.7 1.7 0 2.5"/></symbol>
+  <symbol id="i-ci" viewBox="0 0 24 24"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 8.5c0 3 3 3.5 6 3.5h4"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5.5 15.5c-1.5 1.5-2 4-2 5 1 0 3.5-.5 5-2"/><path d="M8.5 15.5l-2.5-2.5 3.5-4.5C12 4.5 16 2.8 21 3c.2 5-1.5 9-5.5 11.5L11 18z"/><circle cx="15" cy="9" r="1.6"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/></symbol>
+  <symbol id="i-token" viewBox="0 0 24 24"><path d="M12 3l7 9-7 9-7-9z"/><path d="M12 3v18"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/></symbol>
+  <symbol id="i-brief" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9.5 3.5l-2 17M16.5 3.5l-2 17M4.5 8.5h16M3.5 15.5h16"/></symbol>
+  <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5A6.5 6.5 0 0 1 11.5 21h-.7a6 6 0 0 1-4.6-2.2L3.4 15.4a1.6 1.6 0 0 1 2.4-2.1L9 16"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-quill" viewBox="0 0 24 24"><path d="M20.5 3.5C13 4 8 8.5 6.5 16l-3 4.5"/><path d="M20.5 3.5c-.5 6.5-5 11-12 12.5M11 10.5h5.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 5h16v11H9.5L4 20z"/></symbol>
+  <symbol id="i-prompt" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12.5 17H19"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h9"/><path d="M17 16l2.5 2.5L23 15" transform="translate(-2 0)"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M15.5 3.5a5 5 0 0 0-4.8 6.6L3.9 16.9a2 2 0 0 0 2.8 2.8l6.8-6.8a5 5 0 0 0 6.6-4.8l-3 1.4-2.6-2.6z"/></symbol>
+  <symbol id="i-rollback" viewBox="0 0 24 24"><path d="M4.5 9h10.5a5 5 0 0 1 0 10H8"/><path d="M8 5L4.5 9 8 13"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+  <symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M2.5 12h6M15.5 12h6"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+</svg>
+<!-- icons:end -->
+<header class="topbar">
+  <div class="crumbs"><a class="brand" href="index.html">LGTM</a><span class="sep" aria-hidden="true">/</span><span>Design</span><span class="sep" aria-hidden="true">/</span><h1>Pipeline</h1></div>
+  <nav aria-label="Prototypes"><a href="index.html"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-queue"/></svg>All prototypes</a></nav>
+</header>
+<main class="sheet">
+  <p class="sheet-lede">CI → Review → Merge → Prod as <b>one hairline strip</b> under the editor: four columns, each a quiet stage label over a 44px PR item. Stage is named by <b>icon + label + position</b>; colour only tints the 12px icon.</p>
+  <div class="grid-2">
+    <section class="spec" aria-labelledby="h-strip">
+      <h2 id="h-strip">In-app strip <span class="state">under the editor · bounced PR</span></h2>
+      <div class="specimen">
+        <section class="pipeline" aria-label="Pipeline">
+      <ol class="stages">
+        <li class="stage" data-stage="ci"><span class="stage-label"><svg class="icon" aria-hidden="true"><use href="#i-ci"/></svg>CI<svg class="icon arrow" aria-hidden="true"><use href="#i-chev"/></svg></span><button class="pr bounced" type="button" aria-label="PR 40 bounced: off-by-one caught in CI. Tap to fix."><span class="id">#40</span><span class="st"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>Fix</span></button></li>
+        <li class="stage" data-stage="review"><span class="stage-label"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>Review<svg class="icon arrow" aria-hidden="true"><use href="#i-chev"/></svg></span><button class="pr" type="button" aria-label="PR 43 in review by Priya, 2 comments"><span class="id">#43</span><span class="st"><span class="mini-av" aria-hidden="true">P</span><svg class="icon" aria-hidden="true"><use href="#i-comment"/></svg>2</span></button></li>
+        <li class="stage" data-stage="merge"><span class="stage-label"><svg class="icon" aria-hidden="true"><use href="#i-merge"/></svg>Merge<svg class="icon arrow" aria-hidden="true"><use href="#i-chev"/></svg></span><button class="pr action" type="button" aria-label="Merge PR 42"><span class="id">#42</span><span class="st"><svg class="icon" aria-hidden="true"><use href="#i-merge"/></svg>Tap merge</span></button></li>
+        <li class="stage" data-stage="prod"><span class="stage-label"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>Prod</span><button class="pr shipped" type="button" aria-label="PR 41 shipped to prod"><span class="id">#41</span><span class="st"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Shipped</span></button></li>
+      </ol>
+      <div class="sprint" aria-label="Sprint progress: 5 of 8 tickets">
+        <span class="lbl">Sprint</span><span class="segs" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="count">5/8</span><span class="eta">3 tickets to demo</span>
+      </div>
+    </section>
+      </div>
+      <p class="spec-note">PR items are 44px buttons: <b>id over status</b>. Bounced shows <b>✗ + "Fix"</b>, merge-ready shows <b>merge glyph + "Tap merge"</b> in the accent (it is the actionable one), shipped shows <b>✓ + "Shipped"</b>. Sprint progress lives here once; tokens live only in the header.</p>
+    </section>
+
+    <section class="spec" aria-labelledby="h-queue">
+      <h2 id="h-queue">Review Queue <span class="state">drawer · during a rate limit</span></h2>
+      <div class="specimen">
+        <div class="drawer" role="dialog" aria-label="Review Queue">
+          <span class="drawer-grip" aria-hidden="true"></span>
+          <div class="drawer-head"><svg class="icon" aria-hidden="true"><use href="#i-queue"/></svg><h3>Review Queue</h3><span class="badge">4</span><span class="spacer"></span><button class="icon-btn" type="button" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+          <p class="limit-row"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>You've hit your usage limit<span class="num" aria-label="resets in 38 seconds">0:38</span></p>
+          <ul class="queue">
+            <li data-stage="ci"><span class="q-txt"><span class="q-title">ClaimList.tsx +8</span><span class="q-meta"><svg class="icon" aria-hidden="true"><use href="#i-ci"/></svg>#44 · in CI</span></span><button class="btn btn-sm hit" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-eye"/></svg>Review</button></li>
+            <li data-stage="ci"><span class="q-txt"><span class="q-title">approve.ts +6</span><span class="q-meta"><svg class="icon" aria-hidden="true"><use href="#i-ci"/></svg>#44 · in CI</span></span><button class="btn btn-sm hit" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-eye"/></svg>Review</button></li>
+            <li data-stage="review"><span class="q-txt"><span class="q-title">claims.schema.ts +6 −1</span><span class="q-meta"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>#43 · in review</span></span><button class="btn btn-sm hit" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-eye"/></svg>Review</button></li>
+            <li data-stage="merge"><span class="q-txt"><span class="q-title">ClaimStatusBadge.tsx +4</span><span class="q-meta"><svg class="icon" aria-hidden="true"><use href="#i-merge"/></svg>#42 · ready to merge</span></span><button class="btn btn-sm hit" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-eye"/></svg>Review</button></li>
+          </ul>
+          <p class="drawer-foot">Reviewing costs <b>no tokens</b>: catch bugs before they ship while the limit resets.</p>
+        </div>
+      </div>
+      <p class="spec-note">A bottom sheet on phones (over the editor, below the header), a plain pane on desktop. The limit row is the only tinted surface: amber wash + bolt glyph + countdown text.</p>
+    </section>
+  </div>
+
+  <section class="spec" aria-labelledby="h-lanes">
+    <h2 id="h-lanes">PR board <span class="state">tap a strip item to open its column</span></h2>
+    <div class="specimen">
+      <div class="board">
+        <section class="lane" data-stage="ci" aria-label="CI stage">
+          <h3 class="lane-head"><svg class="icon" aria-hidden="true"><use href="#i-ci"/></svg>CI<span class="n">3</span></h3>
+          <article class="prc" aria-label="PR 40 bounced">
+            <div class="prc-top"><span class="id">#40</span><span class="title">Paginate claims</span></div>
+            <p class="reason"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>Off-by-one caught in CI</p>
+            <div class="prc-row"><span class="ticks" aria-hidden="true"><i class="ok"></i><i class="ok"></i><i class="bad"></i></span><span class="num">2 passed · 1 failed</span></div>
+            <pre class="snip">for (let i = 0; i <mark>&lt;=</mark> items.length; i++)</pre>
+            <button class="btn btn-sm btn-danger hit" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-wrench"/></svg>Quick fix<span class="num">◆ 8</span></button>
+          </article>
+          <article class="prc">
+            <div class="prc-top"><span class="id">#44</span><span class="title">Approve flow</span></div>
+            <div class="prc-row"><span class="ticks" aria-hidden="true"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i></i><i></i></span><span class="num">3/5 tests</span></div>
+          </article>
+          <article class="prc queued">
+            <div class="prc-top"><span class="id">#45</span><span class="title">Claim filters</span></div>
+            <div class="prc-row"><svg class="icon" aria-hidden="true"><use href="#i-commit"/></svg><span>Queued</span></div>
+          </article>
+        </section>
+        <section class="lane" data-stage="review" aria-label="Review stage">
+          <h3 class="lane-head"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>Review<span class="n">1</span></h3>
+          <article class="prc">
+            <div class="prc-top"><span class="id">#43</span><span class="title">Null-safe claims</span></div>
+            <div class="prc-row"><span class="av sm" data-who="priya" aria-hidden="true">P</span><span>Priya is reviewing</span></div>
+            <div class="prc-row"><svg class="icon" aria-hidden="true"><use href="#i-comment"/></svg><span class="num">2 comments · ~0:20 left</span></div>
+          </article>
+          <p class="prc">Priya is slow and thorough early on. Later: review bot, or nobody.</p>
+        </section>
+        <section class="lane" data-stage="merge" aria-label="Merge stage">
+          <h3 class="lane-head"><svg class="icon" aria-hidden="true"><use href="#i-merge"/></svg>Merge<span class="n">1</span></h3>
+          <article class="prc">
+            <div class="prc-top"><span class="id">#42</span><span class="title">Claim badge</span></div>
+            <div class="prc-row ok-line"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Approved · CI green</span></div>
+            <button class="btn btn-sm hit" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-merge"/></svg>Merge</button>
+          </article>
+          <p class="prc"><span>Manual tap until <b>Auto-merge</b> is bought.</span></p>
+        </section>
+        <section class="lane" data-stage="prod" aria-label="Prod stage">
+          <h3 class="lane-head"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>Prod<span class="n">1</span></h3>
+          <article class="prc">
+            <div class="prc-top"><span class="id">#41</span><span class="title">Blue button</span></div>
+            <p class="shipped-line"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>Shipped</p>
+            <div class="prc-row num"><span>+$120/min</span><span>+38 users</span></div>
+          </article>
+        </section>
+      </div>
+    </div>
+    <p class="spec-note">A Linear-style board: columns split by vertical hairlines, PRs as flat rows split by horizontal ones. No cards, no coloured edges. Merge-to-prod gets the small confetti burst (not shown); the row flips to <b>✓ Shipped</b>.</p>
+  </section>
+</main>
+</body>
+</html>

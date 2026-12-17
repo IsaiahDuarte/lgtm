@@ -1,0 +1,516 @@
+/*
+ * LGTM design tokens (v2: graphite + hairlines + one accent).
+ *
+ * The single source of truth for colour, type, space, shape, depth, layering and motion.
+ * Components read only the *semantic* tokens (--bg-*, --fg-*, --border*, --accent*, --syn-*, --sq-*, ...),
+ * so a theme is just a different set of semantic values.
+ *
+ * Direction: a precise editor-and-issue-tracker feel. Near-neutral graphite surfaces split by 1px translucent
+ * hairlines, achromatic chrome, and one calm indigo accent used sparingly (focus, active, the primary action).
+ * Status colours are desaturated and always paired with an icon, sign or label.
+ *
+ * Documented in docs/design-system.md. Exercised by design/*.html.
+ *
+ * Theme hooks (set by the shell on <html>; every hook also works on any subtree):
+ *   data-theme="dark" | "light"      dark is the default (no attribute = dark)
+ *   data-reduced-motion="true"        in-game toggle; mirrors prefers-reduced-motion
+ *   data-text-scale="large"           in-game large-text toggle (on top of the browser's own rem scaling)
+ *   data-mode="flow" | "incident"     screen-wide moods (Flow State, chaos)
+ */
+
+/* ───────────────────────── 1. Theme-independent scales ───────────────────────── */
+:root {
+  /* Type stacks: locally installed fonts only (offline, zero network). Inter / SF are used when present. */
+  --font-mono:
+    "JetBrains Mono", "Zed Mono", ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo,
+    Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --font-sans:
+    "Inter", "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+    "Helvetica Neue", "DejaVu Sans", Arial, sans-serif;
+  --font-emoji:
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif;
+  --font-num-variant: tabular-nums slashed-zero; /* every counter, rate, timer and price */
+
+  /* Type scale bases (rem, so the browser's text-size setting scales everything). Components use --fs-*. */
+  --text-scale: 1;
+  --fs-2xs-base: 0.6875rem; /* 11px  badges, micro labels */
+  --fs-xs-base: 0.75rem; /* 12px  meta, timestamps */
+  --fs-sm-base: 0.8125rem; /* 13px  secondary, list rows */
+  --fs-md-base: 0.875rem; /* 14px  body, buttons */
+  --fs-lg-base: 1rem; /* 16px  pane titles */
+  --fs-xl-base: 1.25rem; /* 20px  balance */
+  --fs-2xl-base: 1.625rem; /* 26px  big moments */
+  --fs-code-base: 0.8125rem; /* 13px phone, 14px wide */
+  --lh-tight: 1.15;
+  --lh-snug: 1.3;
+  --lh-body: 1.45;
+  --lh-code: 1.6;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --tracking-tight: -0.011em; /* titles and the balance */
+  --tracking-caps: 0.04em; /* small uppercase section labels */
+
+  /* Spacing: 4px grid */
+  --space-0: 0;
+  --space-px: 1px;
+  --space-0-5: 0.125rem; /* 2 */
+  --space-1: 0.25rem; /* 4 */
+  --space-1-5: 0.375rem; /* 6 */
+  --space-2: 0.5rem; /* 8 */
+  --space-2-5: 0.625rem; /* 10 */
+  --space-3: 0.75rem; /* 12 */
+  --space-4: 1rem; /* 16 */
+  --space-5: 1.25rem; /* 20 */
+  --space-6: 1.5rem; /* 24 */
+  --space-8: 2rem; /* 32 */
+  --space-10: 2.5rem; /* 40 */
+  --space-12: 3rem; /* 48 */
+
+  /* Radii: tight and quiet. Panes are flat (0); controls are softly rounded. */
+  --radius-xs: 3px; /* code chips, kbd, tiny pills */
+  --radius-sm: 5px; /* buttons, inputs, status chips */
+  --radius-md: 8px; /* the Prompt bar, popovers, specimen frames */
+  --radius-lg: 12px; /* push banners, sheets, device frames */
+  --radius-pill: 999px;
+
+  /* Hairlines: every pane split is exactly this wide */
+  --hairline: 1px;
+
+  /* Touch & hit areas */
+  --touch-min: 44px; /* WCAG 2.5.5 / platform minimum; every tappable thing */
+  --touch-comfy: 48px; /* primary icon buttons */
+  --touch-hero: 52px; /* the Prompt command bar */
+  --hunk-line-h: 1.375rem; /* streaming / active hunk line rows (not tappable) */
+  --hunk-row-h: 1.75rem; /* a collapsed accepted hunk: one quiet summary row */
+
+  /* Layout landmarks (mobile defaults; see the wide overrides in section 7) */
+  --page-gutter: var(--space-3);
+  --header-row1-h: 3rem; /* holds 44px buttons; also the pane-header height on desktop */
+  --header-row2-h: 1.75rem;
+  --desk-h: 5.5rem;
+  --tabbar-h: 3.5rem;
+  --tabstrip-h: 2.75rem; /* editor file/ticket tab strip (holds the 44px Flow mug) */
+  --editor-gutter-w: 2.75rem;
+  --main-col-max: 40rem;
+  --side-col-min: 18rem;
+
+  /* Z-index layers: named, ordered, gaps for local stacking. Banners outrank the desk, never the editor. */
+  --z-base: 0;
+  --z-desk: 10;
+  --z-editor: 20;
+  --z-pipeline: 20;
+  --z-flow-scrim: 25; /* Flow State dims everything below... */
+  --z-flow-lift: 26; /* ...except the editor and the Prompt bar, lifted above it */
+  --z-header: 30;
+  --z-thumb: 40;
+  --z-sheet: 50; /* tab sheets, review-queue drawer */
+  --z-banner: 60; /* push banners: clipped to --banner-zone-h, see design-system.md §Layering */
+  --z-fx: 70; /* confetti canvas, pointer-events: none */
+  --z-incident-frame: 75; /* static incident border, pointer-events: none */
+  --z-modal: 80; /* minigames, dialogs */
+  --z-live: 90; /* aria-live announcer, tooltips */
+
+  /* Motion */
+  --motion-scale: 1; /* 0 under reduced motion: multiply any distance by it */
+  --dur-instant: 80ms;
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --dur-stamp: 360ms; /* the accept "settle": hunk collapses into its summary row */
+  --dur-ambient: 2400ms; /* breathing/pulse loops: ≤ 0.5 Hz, never a flash */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-stamp: cubic-bezier(0.3, 1.3, 0.6, 1); /* a hint of overshoot, accept-settle only */
+  --swipe-commit-distance: 6rem; /* swipe further than this = LGTM */
+  --shake-amp: 4px; /* incidents and bosses ONLY (spec §9) */
+}
+
+/* ───────────────────────── 2. Dark theme (default): graphite ─────────────────────────
+ * Literal values only. Surfaces step up in tiny increments; separation comes from hairlines, not fills. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces (deepest → highest) */
+  --bg-sunken: #09090b; /* outside panes, wells */
+  --bg-app: #0d0e11; /* page canvas and the editor buffer */
+  --bg-editor: #0d0e11;
+  --bg-editor-gutter: #0d0e11;
+  --bg-editor-active: #111217; /* the hunk under judgement: a whisper of lift */
+  --bg-surface: #121317; /* pane chrome: header, tab strip, pipeline, thumb zone */
+  --bg-raised: #181a20; /* buttons, popovers, banners */
+  --bg-hover: #20232b;
+  --bg-selected: #23262f;
+  --bg-scrim: rgb(5 5 7 / 0.7);
+
+  /* Hairlines (translucent so they read the same on every surface) */
+  --border-subtle: rgb(255 255 255 / 0.07);
+  --border: rgb(255 255 255 / 0.11);
+  --border-strong: rgb(255 255 255 / 0.18);
+
+  /* Text: achromatic */
+  --fg-strong: #ededef;
+  --fg: #d6d7dc;
+  --fg-muted: #a1a4ad; /* ≥ 4.5:1 on every surface: body text OK */
+  --fg-subtle: #8a8f9a; /* ≥ 4.5:1 on every surface: quiet meta text, hashes, labels */
+  --fg-on-accent: #ffffff;
+
+  /* The one accent: calm indigo. Text/icon tone + a fill tone for the primary action. */
+  --accent: #8790f5;
+  --accent-fill: #5e6ad2;
+  --accent-fill-hover: #5762cb;
+  --accent-bg: rgb(110 123 242 / 0.14);
+  --accent-border: rgb(130 140 245 / 0.45);
+  --focus-ring: #8f98f7;
+
+  /* Signals: desaturated, always paired with an icon, sign or label */
+  --ok: #52b788; /* tests pass, shipped, diff + */
+  --ok-bg: rgb(82 183 136 / 0.1);
+  --ok-border: rgb(82 183 136 / 0.32);
+  --danger: #e5777c; /* bug, bounce, diff - */
+  --danger-bg: rgb(229 119 124 / 0.1);
+  --danger-border: rgb(229 119 124 / 0.35);
+  --sense: #d6a24e; /* Bug Sense heat, warnings */
+  --sense-bg: rgb(214 162 78 / 0.1);
+  --sense-border: rgb(214 162 78 / 0.38);
+  --info: #6fa8e6; /* CI running, in progress */
+  --info-bg: rgb(111 168 230 / 0.1);
+  --info-border: rgb(111 168 230 / 0.35);
+
+  /* Currencies: colour is the glyph tint only ($, ◆, XP, book, briefcase); amounts stay neutral */
+  --cur-usd: #5fbf90;
+  --cur-tokens: #7aa9e6;
+  --cur-xp: #a99df2;
+  --cur-lessons: #d9a95e;
+  --cur-resume: #c4c7ce;
+
+  /* Prompt command bar: top-lit obsidian glass, 1px border, an accent glyph tile */
+  --cmd-bg: #1a1c22;
+  --cmd-bg-top: #22252d;
+  --cmd-bg-hover: #23262e;
+  --cmd-bg-pressed: #15161b;
+  --cmd-border: rgb(255 255 255 / 0.14);
+  --cmd-highlight: rgb(255 255 255 / 0.08);
+  --cmd-fg: #f2f2f4;
+  --cmd-hint: #a1a4ad;
+
+  /* Syntax: calm, low-fatigue, ≥ 4.5:1 on --bg-editor */
+  --syn-text: #cdd0d6;
+  --syn-keyword: #bf93e3;
+  --syn-function: #74ade8;
+  --syn-type: #6fbac4;
+  --syn-string: #a5c38a;
+  --syn-number: #d4a373;
+  --syn-comment: #858b97;
+  --syn-punct: #9ba1ac;
+  --syn-property: #d98f93;
+  --syn-line-no: #80858f;
+  --syn-line-no-active: #a1a4ad;
+
+  /* Diff */
+  --diff-add-bg: rgb(82 183 136 / 0.08);
+  --diff-del-bg: rgb(229 119 124 / 0.09);
+  --diff-del-fg: #e8b4b6;
+
+  /* Bug Sense heat (faint wash + gutter flame; colour is never the only cue) */
+  --sense-heat: linear-gradient(90deg, rgb(214 162 78 / 0.16), rgb(214 162 78 / 0.02) 75%);
+
+  /* Desk & product-preview strip: low-glare line drawing on graphite */
+  --desk-bg: #0f1014;
+  --desk-glow: rgb(214 162 78 / 0.07); /* the lamp's pool of light */
+  --desk-line: rgb(255 255 255 / 0.13);
+  --desk-line-strong: rgb(255 255 255 / 0.24);
+  --desk-fill: #16171c;
+  --desk-top: #17181d;
+  --laptop-screen: #0a0b0d;
+  --mug: #2a2d36;
+  --coffee: #5a3d29;
+  --plant: #4f8a68;
+  --sky-day-top: #2f4058;
+  --sky-day-bottom: #535b6b;
+  --sky-dusk-top: #2c2b47;
+  --sky-dusk-bottom: #5d4855;
+  --sky-night-top: #0a0d18;
+  --sky-night-bottom: #161a2b;
+  --star: #c9ccd6;
+  --window-light: #d6a24e; /* lit windows across the street at night */
+  --preview-bg: #15161b; /* the Claims Portal: a dark mini window that belongs in the strip */
+  --preview-chrome: #1d1f26;
+  --preview-fg: #c4c7ce;
+  --preview-line: #2c2f38;
+  --preview-accent: #4f7fe6; /* "make the button blue" */
+
+  /* Pipeline */
+  --stage-merge: #6fbac4;
+  --test-pending: #4a4e59;
+
+  /* Squawk: an original chat app in the same graphite world. The parrot mark is the only brand colour. */
+  --sq-brand: #e6bf5c; /* parrot yellow, logo only */
+  --sq-brand-ink: #17130a;
+  --sq-beak: #d8705a;
+  --sq-sidebar-bg: #101115;
+  --sq-sidebar-fg: #a1a4ad;
+  --sq-sidebar-fg-strong: #ededef;
+  --sq-sidebar-hover: rgb(255 255 255 / 0.04);
+  --sq-sidebar-active: #1d1f26;
+  --sq-mention-bg: rgb(130 140 245 / 0.08);
+  --sq-reaction-bg: #16171c;
+  --sq-presence-on: #52b788;
+  --avatar-dana: #c77d5f;
+  --avatar-priya: #58a394;
+  --avatar-marcus: #7987cc;
+  --avatar-theo: #c3a05a;
+  --avatar-you: #9884c8;
+  --avatar-deploy: #3d7f60;
+  --avatar-pager: #a8474c;
+  --avatar-quill: #44709f;
+  --avatar-ink: #0b0c0e; /* initials on the mid-tone person fills (≥ 4.5:1) */
+  --avatar-bot-ink: #ffffff; /* bot glyphs on the deeper bot fills (icons, ≥ 3:1) */
+
+  /* Push banners (phone-style notifications) */
+  --banner-bg: rgb(26 28 34 / 0.94);
+  --banner-border: rgb(255 255 255 / 0.14);
+
+  /* Chaos (incident) and Flow State */
+  --incident: #ec6a6f;
+  --incident-bg: #1c1214;
+  --incident-fg: #f4d7d8;
+  --incident-hazard: repeating-linear-gradient(-45deg, #d6a24e 0 5px, #1c1214 5px 10px);
+  --incident-frame:
+    inset 0 0 0 1.5px rgb(236 106 111 / 0.75), inset 0 0 24px rgb(236 106 111 / 0.12);
+  --flow: #d39b66; /* caramel latte */
+  --flow-bg: rgb(211 155 102 / 0.12);
+  --flow-ink: #1a1008; /* text on a --flow fill */
+  --flow-scrim: rgb(6 6 8 / 0.72);
+  --flow-glow: 0 0 0 1px rgb(211 155 102 / 0.4), 0 0 32px rgb(211 155 102 / 0.12);
+
+  /* Elevation: mostly hairlines; shadows only for things that float */
+  --elev-0: none;
+  --elev-1: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --elev-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4);
+  --elev-3: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px rgb(0 0 0 / 0.45);
+  --elev-4:
+    inset 0 1px 0 rgb(255 255 255 / 0.07), 0 16px 40px rgb(0 0 0 / 0.55),
+    0 2px 6px rgb(0 0 0 / 0.35);
+  --drop-shadow: drop-shadow(
+    0 4px 8px rgb(0 0 0 / 0.5)
+  ); /* for non-box shapes: icons, the ghost hand */
+}
+
+/* ───────────────────────── 3. Light theme: neutral paper ───────────────────────── */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-sunken: #eff1f4;
+  --bg-app: #ffffff;
+  --bg-editor: #ffffff;
+  --bg-editor-gutter: #ffffff;
+  --bg-editor-active: #fbfbfd;
+  --bg-surface: #f7f8f9;
+  --bg-raised: #ffffff;
+  --bg-hover: #eceef2;
+  --bg-selected: #e6e8ee;
+  --bg-scrim: rgb(20 22 28 / 0.4);
+
+  --border-subtle: rgb(16 22 35 / 0.07);
+  --border: rgb(16 22 35 / 0.11);
+  --border-strong: rgb(16 22 35 / 0.2);
+
+  --fg-strong: #0f1115;
+  --fg: #2b2e35;
+  --fg-muted: #4d525c;
+  --fg-subtle: #62666f;
+  --fg-on-accent: #ffffff;
+
+  --accent: #4f5ac0;
+  --accent-fill: #5e6ad2;
+  --accent-fill-hover: #4f5ac0;
+  --accent-bg: rgb(94 106 210 / 0.1);
+  --accent-border: rgb(94 106 210 / 0.45);
+  --focus-ring: #5e6ad2;
+
+  --ok: #2a7350;
+  --ok-bg: rgb(46 125 85 / 0.08);
+  --ok-border: rgb(46 125 85 / 0.32);
+  --danger: #b53a44;
+  --danger-bg: rgb(191 63 72 / 0.07);
+  --danger-border: rgb(191 63 72 / 0.32);
+  --sense: #8a5807;
+  --sense-bg: rgb(214 150 40 / 0.12);
+  --sense-border: rgb(143 92 8 / 0.38);
+  --info: #2f69ad;
+  --info-bg: rgb(47 105 173 / 0.08);
+  --info-border: rgb(47 105 173 / 0.32);
+
+  --cur-usd: #2a7350;
+  --cur-tokens: #2f69ad;
+  --cur-xp: #6a55c9;
+  --cur-lessons: #94590f;
+  --cur-resume: #545862;
+
+  /* The Prompt bar inverts to a crisp dark command bar on paper */
+  --cmd-bg: #1a1b20;
+  --cmd-bg-top: #2a2c33;
+  --cmd-bg-hover: #26282e;
+  --cmd-bg-pressed: #111216;
+  --cmd-border: rgb(0 0 0 / 0.5);
+  --cmd-highlight: rgb(255 255 255 / 0.12);
+  --cmd-fg: #f4f4f6;
+  --cmd-hint: #a8acb6;
+
+  --syn-text: #24272e;
+  --syn-keyword: #8a3fb0;
+  --syn-function: #3a5fcf;
+  --syn-type: #1d6c8f;
+  --syn-string: #3c7634;
+  --syn-number: #985619;
+  --syn-comment: #646975;
+  --syn-punct: #4f5561;
+  --syn-property: #b03a4a;
+  --syn-line-no: #676c76;
+  --syn-line-no-active: #2b2e35;
+
+  --diff-add-bg: rgb(46 125 85 / 0.07);
+  --diff-del-bg: rgb(191 63 72 / 0.07);
+  --diff-del-fg: #8e2a32;
+  --sense-heat: linear-gradient(90deg, rgb(214 150 40 / 0.18), rgb(214 150 40 / 0.02) 75%);
+
+  --desk-bg: #f3f4f6;
+  --desk-glow: rgb(214 150 40 / 0.1);
+  --desk-line: rgb(16 22 35 / 0.18);
+  --desk-line-strong: rgb(16 22 35 / 0.32);
+  --desk-fill: #ffffff;
+  --desk-top: #e9ebef;
+  --laptop-screen: #1a1b20;
+  --mug: #ffffff;
+  --coffee: #6b4a32;
+  --plant: #4f8a68;
+  --sky-day-top: #c6d8ec;
+  --sky-day-bottom: #eef1f5;
+  --sky-dusk-top: #c9c3e0;
+  --sky-dusk-bottom: #f0d9cf;
+  --sky-night-top: #283049;
+  --sky-night-bottom: #434c68;
+  --star: #ffffff;
+  --window-light: #e0b04f;
+  --preview-bg: #ffffff;
+  --preview-chrome: #f2f3f5;
+  --preview-fg: #2b2e35;
+  --preview-line: #e3e5ea;
+  --preview-accent: #3d6fe0;
+
+  --stage-merge: #1d6c8f;
+  --test-pending: #b4b8c1;
+
+  --sq-sidebar-bg: #f7f8f9;
+  --sq-sidebar-fg: #5d626d;
+  --sq-sidebar-fg-strong: #0f1115;
+  --sq-sidebar-hover: rgb(16 22 35 / 0.04);
+  --sq-sidebar-active: #e6e8ee;
+  --sq-mention-bg: rgb(94 106 210 / 0.07);
+  --sq-reaction-bg: #f7f8f9;
+  --sq-presence-on: #2e7d55;
+
+  --banner-bg: rgb(255 255 255 / 0.96);
+  --banner-border: rgb(16 22 35 / 0.14);
+
+  --incident: #bf3f48;
+  --incident-bg: #fdf1f1;
+  --incident-fg: #5c1a1f;
+  --incident-hazard: repeating-linear-gradient(-45deg, #c98a1a 0 5px, #2a1d0c 5px 10px);
+  --incident-frame: inset 0 0 0 1.5px rgb(191 63 72 / 0.8), inset 0 0 20px rgb(191 63 72 / 0.1);
+  --flow: #8f5a24;
+  --flow-ink: #ffffff;
+  --flow-bg: rgb(143 90 36 / 0.09);
+  --flow-scrim: rgb(40 30 20 / 0.4);
+  --flow-glow: 0 0 0 1px rgb(143 90 36 / 0.35), 0 0 24px rgb(211 155 102 / 0.3);
+
+  --elev-1: 0 1px 0 rgb(16 22 35 / 0.04);
+  --elev-2: 0 1px 2px rgb(16 22 35 / 0.08);
+  --elev-3: 0 8px 24px rgb(16 22 35 / 0.12), 0 1px 2px rgb(16 22 35 / 0.06);
+  --elev-4: 0 16px 40px rgb(16 22 35 / 0.16), 0 2px 6px rgb(16 22 35 / 0.08);
+  --drop-shadow: drop-shadow(0 3px 6px rgb(16 22 35 / 0.25));
+}
+
+/* ───────────────────────── 4. Semantic aliases ─────────────────────────
+ * Tokens that point at other tokens are declared on every element that sets a theme or text scale, so they
+ * re-resolve inside a themed subtree (e.g. a light preview panel on a dark page). Theme blocks above hold
+ * raw values only. */
+:root,
+[data-theme],
+[data-text-scale] {
+  --focus-ring-offset: var(--bg-app);
+
+  --diff-add-sign: var(--ok);
+  --diff-del-sign: var(--danger);
+  --sense-bar: var(--sense);
+  --stage-ci: var(--info);
+  --stage-review: var(--cur-xp);
+  --stage-prod: var(--ok);
+  --test-pass: var(--ok);
+  --test-fail: var(--danger);
+  --sq-main-bg: var(--bg-app);
+  --sq-main-fg: var(--fg);
+  --sq-sidebar-border: var(--border-subtle);
+  --sq-badge-bg: var(--accent-fill);
+  --sq-badge-fg: var(--fg-on-accent);
+  --sq-link: var(--accent);
+  --sq-reaction-border: var(--border);
+  --sq-reaction-mine-bg: var(--accent-bg);
+  --sq-reaction-mine-border: var(--accent-border);
+  --banner-fg: var(--fg);
+
+  --fs-2xs: calc(var(--fs-2xs-base) * var(--text-scale));
+  --fs-xs: calc(var(--fs-xs-base) * var(--text-scale));
+  --fs-sm: calc(var(--fs-sm-base) * var(--text-scale));
+  --fs-md: calc(var(--fs-md-base) * var(--text-scale));
+  --fs-lg: calc(var(--fs-lg-base) * var(--text-scale));
+  --fs-xl: calc(var(--fs-xl-base) * var(--text-scale));
+  --fs-2xl: calc(var(--fs-2xl-base) * var(--text-scale));
+  --fs-code: calc(var(--fs-code-base) * var(--text-scale));
+  --hunk-line-h-review: var(--touch-min); /* reviewing: each line row is a button */
+  --banner-zone-h: var(--desk-h); /* push banners live inside the desk strip's box, never lower */
+}
+
+/* ───────────────────────── 5. Reduced motion (OS setting + in-game toggle) ───────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-scale: 0;
+    --dur-instant: 0ms;
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+    --dur-stamp: 0ms;
+    --dur-ambient: 0ms;
+    --shake-amp: 0px;
+  }
+}
+[data-reduced-motion="true"] {
+  --motion-scale: 0;
+  --dur-instant: 0ms;
+  --dur-fast: 0ms;
+  --dur-base: 0ms;
+  --dur-slow: 0ms;
+  --dur-stamp: 0ms;
+  --dur-ambient: 0ms;
+  --shake-amp: 0px;
+}
+
+/* ───────────────────────── 6. Large text (in-game toggle) ───────────────────────── */
+[data-text-scale="large"] {
+  --text-scale: 1.15;
+  --hunk-line-h: 1.625rem;
+  --hunk-row-h: 2rem;
+  --header-row2-h: 2rem;
+}
+
+/* ───────────────────────── 7. Wide screens (≥ 1024px: desktop, landscape tablets) ───────────────────────── */
+@media (min-width: 64rem) {
+  :root {
+    --page-gutter: var(--space-4);
+    --desk-h: 6.5rem;
+    --fs-code-base: 0.875rem;
+  }
+}

@@ -1,0 +1,184 @@
+import { ACT1_UPGRADE_COPY } from "../content/copy";
+import { CORE_TUNING } from "../content/events";
+import type { UpgradeCopyDef, UpgradeDef } from "../content/schemas";
+import { ACT1_UPGRADES } from "../content/upgrades";
+import type { UpgradeCategory } from "../domain-types";
+import { canAffordUpgrade, isUpgradeUnlocked } from "../economy/upgrades";
+import { hunksNeededForNextCommit } from "../editor/commit";
+import {
+  effectiveBugChance,
+  effectiveCiCoverage,
+  effectiveDollarsPerSec,
+  effectiveFlowDurationSec,
+  effectiveLinesPerHunk,
+  effectivePromptTokenCost,
+  effectiveServerCapacity,
+  effectiveSkimAccuracy,
+  effectiveStreamDurationSec,
+  effectiveTokenCap,
+  effectiveTokenRefillPerSec,
+  formatUpgradeEffect,
+  getUpgradeLevel,
+  hasUpgradeEffect,
+  incidentHazardPerMin,
+  upgradeCost,
+} from "../formulas";
+import type { GameState } from "../state";
+import type { Dollars, Ratio, Seconds, Tokens, Users } from "../units";
+
+/** Read-only derived stats snapshot consumed by UI panels and Phase 2 balance sim. */
+export interface DerivedStatsSnapshot {
+  readonly tokenCap: Tokens;
+  readonly tokenRefillPerSec: Tokens;
+  readonly promptTokenCost: Tokens;
+  readonly linesPerHunk: number;
+  readonly streamDurationSec: Seconds;
+  readonly bugChance: Ratio;
+  readonly skimAccuracy: Ratio;
+  readonly ciCoverage: Ratio;
+  readonly serverCapacity: Users;
+  readonly dollarsPerSec: Dollars;
+  readonly incidentHazardPerMin: number;
+  readonly flowDurationSec: Seconds;
+  readonly hasBugSense: boolean;
+  readonly isOverloaded: boolean;
+}
+
+/** Presentation-ready upgrade list row ordered affordable-first (spec-v1.md §4). */
+export interface UpgradeListEntry {
+  readonly def: UpgradeDef;
+  readonly copy: UpgradeCopyDef;
+  readonly formattedEffectText: string;
+  readonly currentLevel: number;
+  readonly nextCost: number | null;
+  readonly unlocked: boolean;
+  readonly affordable: boolean;
+  readonly maxed: boolean;
+}
+
+/** Computes a complete read-only snapshot of derived simulation stats for UI and sim tools. */
+export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
+  const serverCapacity = effectiveServerCapacity(state);
+  return {
+    tokenCap: effectiveTokenCap(state),
+    tokenRefillPerSec: effectiveTokenRefillPerSec(state),
+    promptTokenCost: effectivePromptTokenCost(state),
+    linesPerHunk: effectiveLinesPerHunk(state),
+    streamDurationSec: effectiveStreamDurationSec(state),
+    bugChance: effectiveBugChance(state),
+    skimAccuracy: effectiveSkimAccuracy(state),
+    ciCoverage: effectiveCiCoverage(state),
+    serverCapacity,
+    dollarsPerSec: effectiveDollarsPerSec(state),
+    incidentHazardPerMin: incidentHazardPerMin(state),
+    flowDurationSec: effectiveFlowDurationSec(state),
+    hasBugSense: hasUpgradeEffect(state, "bug_sense"),
+    isOverloaded: state.product.users > serverCapacity,
+  };
+}
+
+function buildUpgradeEntry(
+  state: GameState,
+  def: (typeof ACT1_UPGRADES)[number],
+): UpgradeListEntry {
+  const copy = ACT1_UPGRADE_COPY[def.id];
+  const currentLevel = getUpgradeLevel(state, def);
+  const maxed = currentLevel >= def.maxLevel;
+  const unlocked = isUpgradeUnlocked(state, def);
+  const affordable = canAffordUpgrade(state, def);
+  const nextCost = maxed ? null : upgradeCost(def, currentLevel);
+  const formattedEffectText = copy.effectText.replace("{{effect}}", formatUpgradeEffect(def));
+  return { def, copy, formattedEffectText, currentLevel, nextCost, unlocked, affordable, maxed };
+}
+
+function sortOrderRank(entry: UpgradeListEntry): number {
+  if (entry.affordable) return 0;
+  if (entry.unlocked && !entry.maxed) return 1;
+  if (!entry.unlocked) return 2;
+  return 3;
+}
+
+/** Returns all Act 1 upgrades in a category sorted affordable-first, then cheapest next cost. */
+export function getUpgradeListForCategory(
+  state: GameState,
+  category: UpgradeCategory,
+): readonly UpgradeListEntry[] {
+  const entries = ACT1_UPGRADES.filter((def) => def.category === category).map((def) =>
+    buildUpgradeEntry(state, def),
+  );
+  return [...entries].sort((a, b) => {
+    const rankDiff = sortOrderRank(a) - sortOrderRank(b);
+    if (rankDiff !== 0) return rankDiff;
+    const costA = a.nextCost ?? Number.POSITIVE_INFINITY;
+    const costB = b.nextCost ?? Number.POSITIVE_INFINITY;
+    return costA - costB;
+  });
+}
+
+/** Returns the recommended next purchase for the Quick-Buy button under the editor (spec-v1.md §4). */
+export function getNextBuyRecommendation(state: GameState): UpgradeListEntry | null {
+  const all = ACT1_UPGRADES.map((def) => buildUpgradeEntry(state, def)).filter(
+    (entry) => entry.unlocked && !entry.maxed,
+  );
+  const affordable = all
+    .filter((entry) => entry.affordable)
+    .sort((a, b) => {
+      if (a.def.changesPlay !== b.def.changesPlay) return a.def.changesPlay ? -1 : 1;
+      return (a.nextCost ?? 0) - (b.nextCost ?? 0);
+    });
+  if (affordable[0] !== undefined) {
+    return affordable[0];
+  }
+  const upcomingTools = all
+    .filter((entry) => entry.def.category === "tools")
+    .sort(
+      (a, b) => (a.nextCost ?? Number.POSITIVE_INFINITY) - (b.nextCost ?? Number.POSITIVE_INFINITY),
+    );
+  return upcomingTools[0] ?? all[0] ?? null;
+}
+
+/** Returns true when the player has enough tokens and the active ticket still needs hunks. */
+export function canPrompt(state: GameState): boolean {
+  return (
+    state.sprint.activeTicketId !== null &&
+    state.sprint.hunksCommittedInTicket + state.editor.hunks.length <
+      state.sprint.hunksRequiredForTicket &&
+    state.currencies.tokens >= effectivePromptTokenCost(state)
+  );
+}
+
+/** Returns true when the Flow State coffee mug is full and not already active. */
+export function canTriggerFlow(state: GameState): boolean {
+  return state.flow.meter >= 1 && state.flow.activeRemainingSec <= 0;
+}
+
+/**
+ * Returns true when the player is in dead time (spec-v1.md §8):
+ * cannot prompt, empty review queue, no active/pending hunks, no ready commit,
+ * no manual PR taps waiting, and no active chaotic event.
+ */
+export function isDeadTime(state: GameState): boolean {
+  if (canPrompt(state)) return false;
+  if (state.reviewQueue.length > 0) return false;
+  if (state.events.activeEvent !== null) return false;
+  const ticketNeedsMoreCommits =
+    state.sprint.hunksCommittedInTicket < state.sprint.hunksRequiredForTicket;
+  if (
+    ticketNeedsMoreCommits &&
+    state.editor.hunksAcceptedSinceLastCommit >= hunksNeededForNextCommit(state)
+  ) {
+    return false;
+  }
+  const hasInteractiveHunk = state.editor.hunks.some(
+    (hunk) =>
+      hunk.status === "streaming" || hunk.status === "pending" || hunk.status === "reviewing",
+  );
+  if (hasInteractiveHunk) return false;
+  const hasActionablePr = state.pipeline.pullRequests.some(
+    (pr) =>
+      pr.status === "waiting_manual" ||
+      (pr.status === "bounced" &&
+        state.currencies.tokens >= CORE_TUNING.pipeline.bouncedPrFixTokenCost),
+  );
+  return !hasActionablePr;
+}

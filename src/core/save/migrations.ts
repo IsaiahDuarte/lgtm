@@ -1,0 +1,98 @@
+import { err, ok } from "../assert";
+import type { Result } from "../assert";
+import { SAVE_VERSION } from "../state";
+import { isFiniteNumber, isPlainObject } from "./guard-utils";
+import type { SaveEnvelope, SaveParseError } from "./guard-utils";
+import { validateGameState } from "./validate-state";
+
+/** Single pure vN -> vN+1 state schema migration step. Never edit once shipped. */
+export interface SaveMigrationStep {
+  readonly fromVersion: number;
+  readonly toVersion: number;
+  readonly migrate: (
+    state: Record<string, unknown>,
+  ) => Result<Record<string, unknown>, SaveParseError>;
+}
+
+/** Ordered registry of shipped vN -> vN+1 migrations. Append new steps when SAVE_VERSION bumps. */
+export const SAVE_MIGRATIONS: readonly SaveMigrationStep[] = [];
+
+interface RawSaveEnvelope {
+  readonly version: number;
+  readonly savedAt: number;
+  readonly state: Record<string, unknown>;
+}
+
+function parseRawEnvelope(
+  raw: unknown,
+  maxSupportedVersion: number,
+): Result<RawSaveEnvelope, SaveParseError> {
+  if (!isPlainObject(raw)) {
+    return err({ kind: "invalid_envelope", message: "Save root must be a plain object" });
+  }
+  const version = raw["version"];
+  if (!isFiniteNumber(version) || !Number.isInteger(version) || version < 1) {
+    return err({ kind: "invalid_envelope", message: "Save version must be a positive integer" });
+  }
+  if (version > maxSupportedVersion) {
+    return err({
+      kind: "unsupported_future_version",
+      version,
+      maxSupportedVersion,
+      message: `Save version ${String(version)} is newer than supported version ${String(maxSupportedVersion)}`,
+    });
+  }
+  const savedAt = raw["savedAt"];
+  if (!isFiniteNumber(savedAt) || savedAt < 0) {
+    return err({
+      kind: "invalid_envelope",
+      message: "Save savedAt must be a non-negative finite timestamp",
+    });
+  }
+  const state = raw["state"];
+  if (!isPlainObject(state)) {
+    return err({ kind: "invalid_envelope", message: "Save state must be a plain object" });
+  }
+  return ok({ version, savedAt: Math.trunc(savedAt), state });
+}
+
+/** Runs sequential vN -> vN+1 migrations from envelope.version up to targetVersion. */
+export function runMigrationSteps(
+  raw: unknown,
+  migrations: readonly SaveMigrationStep[],
+  targetVersion: number,
+): Result<SaveEnvelope, SaveParseError> {
+  const envelope = parseRawEnvelope(raw, targetVersion);
+  if (!envelope.ok) return envelope;
+
+  let currentVersion = envelope.value.version;
+  let currentState = envelope.value.state;
+
+  while (currentVersion < targetVersion) {
+    const step = migrations.find((candidate) => candidate.fromVersion === currentVersion);
+    if (step?.toVersion !== currentVersion + 1) {
+      return err({
+        kind: "invalid_envelope",
+        message: `Missing migration step from v${String(currentVersion)} to v${String(currentVersion + 1)}`,
+      });
+    }
+    const migrated = step.migrate(currentState);
+    if (!migrated.ok) return migrated;
+    currentState = migrated.value;
+    currentVersion = step.toVersion;
+  }
+
+  const validated = validateGameState(currentState);
+  if (!validated.ok) return validated;
+
+  return ok({
+    version: targetVersion,
+    savedAt: envelope.value.savedAt,
+    state: validated.value,
+  });
+}
+
+/** Validates an untrusted save envelope, applies sequential migrations, and validates GameState. */
+export function migrateSave(raw: unknown): Result<SaveEnvelope, SaveParseError> {
+  return runMigrationSteps(raw, SAVE_MIGRATIONS, SAVE_VERSION);
+}

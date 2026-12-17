@@ -1,0 +1,64 @@
+/* ───────────────────────── Forced colours (Windows High Contrast) ───────────────────────── */
+@media (forced-colors: active) {
+  .btn,
+  .price-btn,
+  .prompt,
+  .banner,
+  .chip,
+  .badge,
+  .react,
+  .qb,
+  .pr,
+  .ch,
+  .cur-tab,
+  .preview-btn,
+  .specimen,
+  .device,
+  .toast,
+  .warning-pill,
+  .golden-pill,
+  .golden-note,
+  dialog.modal,
+  dialog.review-queue,
+  .settings-toggle,
+  .incident-choice,
+  .log-row {
+    border: 1px solid ButtonText;
+  }
+  .btn-primary,
+  .badge-accent,
+  .prompt .tile,
+  .settings-toggle[aria-checked="true"],
+  .seg-btn[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .cur-tab[aria-selected="true"],
+  .ch[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .meter::after,
+  .segs i.on,
+  .qb .progress::after,
+  .price-btn[aria-disabled="true"]::after,
+  .swipe-progress::after,
+  .flow-mug .ring {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .ln.add .sg,
+  .ln.del .sg,
+  .ln .no .icon {
+    forced-color-adjust: auto;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
+  .incident-frame {
+    box-shadow: none;
+    outline: 3px solid Mark;
+    outline-offset: -3px;
+  }
+}

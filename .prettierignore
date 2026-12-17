@@ -1,0 +1,9 @@
+dist/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+docs/spec-v1.md
+docs/engineering.md
+docs/design-system.md
+design/

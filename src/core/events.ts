@@ -1,0 +1,158 @@
+import type { Command, SettingPatch } from "./commands";
+import type {
+  ActNumber,
+  BugCatcher,
+  BugSeverity,
+  BugType,
+  CareerLevel,
+  IncidentResolution,
+  MilestoneId,
+  ModelId,
+  PerkId,
+  PipelineStage,
+  TicketId,
+  ToggleFeatureKey,
+  UpgradeCategory,
+  UpgradeId,
+} from "./domain-types";
+import type { SquawkChannelId } from "./squawk-types";
+import type { Arr, Dollars, Lessons, Seconds, Users, Xp } from "./units";
+
+/** Typed rejection reasons emitted when a command cannot apply to the current state. */
+export type CommandRejectionReason =
+  | "not_implemented_in_phase_0"
+  | "invalid_dt"
+  | "insufficient_tokens"
+  | "insufficient_funds"
+  | "not_found"
+  | "invalid_stage"
+  | "invalid_state"
+  | "already_active"
+  | "locked";
+
+/** MTTR performance tier awarded after resolving an incident. */
+export type IncidentTier = "S" | "A" | "B" | "C";
+
+/** Discriminated union of all domain events emitted by core.step(). */
+export type DomainEvent =
+  | {
+      readonly type: "CommandRejected";
+      readonly commandType: Command["type"];
+      readonly reason: CommandRejectionReason;
+    }
+  | {
+      readonly type: "HunkStreamed";
+      readonly hunkId: string;
+      readonly ticketId: TicketId;
+      readonly lineCount: number;
+    }
+  | {
+      readonly type: "HunkAccepted";
+      readonly hunkId: string;
+      readonly viaLgtm: boolean;
+      readonly hadBug: boolean;
+    }
+  | { readonly type: "ReviewStarted"; readonly hunkId: string }
+  | {
+      readonly type: "BugCaught";
+      readonly hunkId: string;
+      readonly bugType: BugType;
+      readonly source: "review" | "skim" | "queue";
+      readonly xpEarned: Xp;
+    }
+  | { readonly type: "ReviewCompletedClean"; readonly hunkId: string; readonly xpEarned: Xp }
+  | {
+      readonly type: "CommitLanded";
+      readonly hash: string;
+      readonly message: string;
+      readonly ticketId: TicketId;
+    }
+  | { readonly type: "PrOpened"; readonly prId: string; readonly ticketId: TicketId }
+  | {
+      readonly type: "PrAdvanced";
+      readonly prId: string;
+      readonly from: PipelineStage;
+      readonly to: PipelineStage;
+    }
+  | {
+      readonly type: "PrBounced";
+      readonly prId: string;
+      readonly bugType: BugType | null;
+      readonly caughtBy: BugCatcher;
+      readonly isFlaky: boolean;
+    }
+  | {
+      readonly type: "TicketShipped";
+      readonly ticketId: TicketId;
+      readonly prId: string;
+      readonly usersGained: Users;
+      readonly arrGained: Arr;
+      readonly escapedBugCount: number;
+    }
+  | {
+      readonly type: "UpgradePurchased";
+      readonly category: UpgradeCategory;
+      readonly upgradeId: UpgradeId;
+      readonly newLevel: number;
+    }
+  | { readonly type: "ModelUnlocked"; readonly modelId: ModelId }
+  | { readonly type: "ModelSelected"; readonly modelId: ModelId }
+  | {
+      readonly type: "FeatureToggled";
+      readonly feature: ToggleFeatureKey;
+      readonly enabled: boolean;
+    }
+  | {
+      readonly type: "EventWarningIssued";
+      readonly kind: "incident" | "golden_prompt";
+      readonly message: string;
+    }
+  | {
+      readonly type: "IncidentTriggered";
+      readonly incidentId: string;
+      readonly bugType: BugType;
+      readonly severity: BugSeverity;
+      readonly errorCode: string;
+    }
+  | {
+      readonly type: "IncidentResolved";
+      readonly incidentId: string;
+      readonly resolution: IncidentResolution;
+      readonly tier: IncidentTier;
+      readonly lessonsEarned: Lessons;
+      readonly xpEarned: Xp;
+    }
+  | { readonly type: "GoldenPromptSpawned"; readonly eventId: string }
+  | {
+      readonly type: "GoldenPromptActivated";
+      readonly eventId: string;
+      readonly durationSec: Seconds;
+    }
+  | { readonly type: "GoldenPromptEnded"; readonly eventId: string }
+  | { readonly type: "FlowStateActivated"; readonly durationSec: Seconds }
+  | { readonly type: "FlowStateEnded" }
+  | {
+      readonly type: "SquawkMessagePosted";
+      readonly channelId: SquawkChannelId;
+      readonly messageId: string;
+    }
+  | {
+      readonly type: "SquawkBannerShown";
+      readonly bannerId: string;
+      readonly channelId: SquawkChannelId;
+    }
+  | { readonly type: "SquawkDmAnswered"; readonly decisionId: string; readonly accepted: boolean }
+  | {
+      readonly type: "MilestoneAchieved";
+      readonly milestoneId: MilestoneId;
+      readonly rewardDollars: Dollars;
+    }
+  | {
+      readonly type: "ActAdvanced";
+      readonly from: ActNumber;
+      readonly to: ActNumber;
+      readonly careerLevel: CareerLevel;
+    }
+  | { readonly type: "JobHopCompleted"; readonly hopNumber: number; readonly perkId: PerkId }
+  | { readonly type: "SettingUpdated"; readonly key: SettingPatch["key"] }
+  | { readonly type: "TipDismissed"; readonly tipId: string };

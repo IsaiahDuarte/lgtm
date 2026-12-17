@@ -1,0 +1,22 @@
+/*
+ * LGTM components: one stylesheet per component under ./styles/, bundled by Vite in this order.
+ * Every file reads semantic tokens only (no raw colour literals) and follows design-system.md v2:
+ * flat panes, hairline splits, one indigo accent, no coloured edge stripes, ≥ 44px hit areas.
+ */
+@import "./styles/controls.css";
+@import "./styles/header.css";
+@import "./styles/desk.css";
+@import "./styles/banners.css";
+@import "./styles/editor.css";
+@import "./styles/editor-code.css";
+@import "./styles/ghost-tip.css";
+@import "./styles/pipeline.css";
+@import "./styles/review-queue.css";
+@import "./styles/thumb.css";
+@import "./styles/upgrades.css";
+@import "./styles/squawk.css";
+@import "./styles/squawk-feed.css";
+@import "./styles/modals.css";
+@import "./styles/toasts.css";
+@import "./styles/fx.css";
+@import "./styles/forced-colors.css";

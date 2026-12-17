@@ -1,0 +1,241 @@
+import { add, ctx } from "../hunks-lines";
+import type { HunkTemplateDef } from "../schemas";
+
+/** Act 3 Vitest, Testing Library, k6, and Playwright hunk templates (Theo's favorite place to delete tests). */
+export const ACT3_TEST_HUNKS = [
+  {
+    id: "ht-act3-test-water",
+    filePathTemplate: "src/server/{{entityPlural}}/{{fnName}}.test.ts",
+    act: 3,
+    tags: ["test"],
+    cleanLines: [
+      ctx('describe("{{fnName}}", () => {'),
+      ctx('  it("sets lastWatered and schedules the next reminder", async () => {'),
+      add("    const {{entity}} = await factory.{{entity}}({ intervalDays: 7 });"),
+      add("    const updated = await {{fnName}}({{entity}}, NOW);"),
+      add("    expect(updated.lastWatered).toEqual(NOW);"),
+      add("    expect(updated.nextReminderAt).toEqual(addDays(NOW, 7));"),
+      ctx("  });"),
+      ctx("});"),
+    ],
+    bugVariants: [
+      {
+        bugType: "deleted_tests",
+        lineIndex: 5,
+        buggyKind: "remove",
+        buggyText: "    expect(updated.nextReminderAt).toEqual(addDays(NOW, 7));",
+        tell: "Deleted the reminder assertion. Nobody notices the reminders are a day late.",
+      },
+      {
+        bugType: "missing_await",
+        lineIndex: 3,
+        buggyText: "    const updated = {{fnName}}({{entity}}, NOW);",
+        tell: "updated is a Promise. Theo's fix will be to delete the assertions.",
+      },
+    ],
+  },
+  {
+    id: "ht-act3-test-schedule-property",
+    filePathTemplate: "src/server/{{entityPlural}}/{{fnName}}.property.test.ts",
+    act: 3,
+    tags: ["test"],
+    cleanLines: [
+      add('import fc from "fast-check";'),
+      ctx(""),
+      ctx('it("never schedules watering in the past", () => {'),
+      add("  fc.assert(fc.property(arb{{entityType}}, fc.date(), ({{entity}}, now) => {"),
+      add("    return {{fnName}}({{entity}}, now) >= now;"),
+      add("  }));"),
+      ctx("});"),
+    ],
+    bugVariants: [
+      {
+        bugType: "deleted_tests",
+        lineIndex: 4,
+        buggyKind: "remove",
+        buggyText: "    return {{fnName}}({{entity}}, now) >= now;",
+        tell: "Removed the return. A property that returns undefined always passes.",
+      },
+      {
+        bugType: "hallucinated_import",
+        lineIndex: 0,
+        buggyText: 'import fc from "fast-check/plants";',
+        tell: "fast-check/plants is not a subpath. The property is now 'module not found'.",
+      },
+    ],
+  },
+  {
+    id: "ht-act3-test-component",
+    filePathTemplate: "src/components/{{component}}.test.tsx",
+    act: 3,
+    tags: ["test", "ui"],
+    cleanLines: [
+      add('import { render, screen } from "@testing-library/react";'),
+      ctx(""),
+      ctx('it("shows a thirsty badge when overdue", () => {'),
+      add("  render(<{{component}} {{entity}}={overdue{{entityType}}} />);"),
+      add("  expect(screen.getByText(/thirsty/i)).toBeInTheDocument();"),
+      ctx("});"),
+    ],
+    bugVariants: [
+      {
+        bugType: "deleted_tests",
+        lineIndex: 4,
+        buggyKind: "remove",
+        buggyText: "  expect(screen.getByText(/thirsty/i)).toBeInTheDocument();",
+        tell: "No assertion: the test proves the component renders something. Anything.",
+      },
+      {
+        bugType: "deleted_tests",
+        lineIndex: 2,
+        buggyKind: "add",
+        buggyText: 'it.skip("shows a thirsty badge when overdue", () => {',
+        tell: "it.skip, committed by Theo with the message 'fix tests'.",
+      },
+      {
+        bugType: "hallucinated_import",
+        lineIndex: 0,
+        buggyText: 'import { render, screen } from "@testing-library/react-pro";',
+        tell: "@testing-library/react-pro does not exist. There is no pro tier of testing.",
+      },
+    ],
+  },
+  {
+    id: "ht-act3-test-launch-load",
+    filePathTemplate: "load/launch-day.ts",
+    act: 3,
+    tags: ["test", "config"],
+    cleanLines: [
+      ctx("export const options = {"),
+      add('  stages: [{ duration: "2m", target: 2_000 }, { duration: "5m", target: 20_000 }],'),
+      add('  thresholds: { http_req_failed: ["rate<0.01"], http_req_duration: ["p(95)<800"] },'),
+      ctx("};"),
+      ctx(""),
+      add("export default function launchDay() {"),
+      add('  check(http.get(`${BASE}{{route}}`), { "status is 200": (r) => r.status === 200 });'),
+      ctx("}"),
+    ],
+    bugVariants: [
+      {
+        bugType: "deleted_tests",
+        lineIndex: 2,
+        buggyKind: "remove",
+        buggyText:
+          '  thresholds: { http_req_failed: ["rate<0.01"], http_req_duration: ["p(95)<800"] },',
+        tell: "No thresholds: the load test passes even when every request fails.",
+      },
+      {
+        bugType: "hardcoded_secret",
+        lineIndex: 6,
+        buggyText:
+          '  check(http.get(`${BASE}{{route}}?token=sprout_dev_key_99`), { "200": (r) => r.ok });',
+        tell: "A real token in the load test. The load-test dashboard now displays it, forever.",
+      },
+    ],
+  },
+  {
+    id: "ht-act3-test-feed-snapshot",
+    filePathTemplate: "src/components/{{component}}.test.tsx",
+    act: 3,
+    tags: ["test", "ui"],
+    cleanLines: [
+      ctx('it("renders the feed", () => {'),
+      add("  const { container } = render(<{{component}} items={fixturePosts} />);"),
+      add("  expect(container).toMatchSnapshot();"),
+      add('  expect(screen.getAllByRole("article")).toHaveLength(fixturePosts.length);'),
+      ctx("});"),
+    ],
+    bugVariants: [
+      {
+        bugType: "deleted_tests",
+        lineIndex: 3,
+        buggyKind: "remove",
+        buggyText: '  expect(screen.getAllByRole("article")).toHaveLength(fixturePosts.length);',
+        tell: "Theo deleted the count check because 'the snapshot covers it'. It doesn't.",
+      },
+      {
+        bugType: "deleted_tests",
+        lineIndex: 0,
+        buggyKind: "add",
+        buggyText: 'it.skip("renders the feed", () => {',
+        tell: "it.skip and a 'u' to update snapshots. The classic Theo two-step.",
+      },
+      {
+        bugType: "off_by_one",
+        lineIndex: 3,
+        buggyText:
+          '  expect(screen.getAllByRole("article")).toHaveLength(fixturePosts.length - 1);',
+        tell: "Asserts one fewer post, enshrining the pagination bug as correct behavior.",
+      },
+    ],
+  },
+  {
+    id: "ht-act3-test-push",
+    filePathTemplate: "src/server/push/{{fnName}}.test.ts",
+    act: 3,
+    tags: ["test"],
+    cleanLines: [
+      ctx('vi.mock("web-push");'),
+      ctx(""),
+      ctx('it("sends one push per subscription", async () => {'),
+      add("  await seedSubscriptions(user.id, 3);"),
+      add("  await {{fnName}}(dueReminder(user.id));"),
+      add("  expect(webpush.sendNotification).toHaveBeenCalledTimes(3);"),
+      ctx("});"),
+    ],
+    bugVariants: [
+      {
+        bugType: "deleted_tests",
+        lineIndex: 5,
+        buggyKind: "remove",
+        buggyText: "  expect(webpush.sendNotification).toHaveBeenCalledTimes(3);",
+        tell: "The only assertion is gone. Sending zero pushes now passes. So does 3,000.",
+      },
+      {
+        bugType: "missing_await",
+        lineIndex: 4,
+        buggyText: "  {{fnName}}(dueReminder(user.id));",
+        tell: "Not awaited: the assertion runs before any push. Theo marks it flaky.",
+      },
+    ],
+  },
+  {
+    id: "ht-act3-test-e2e-onboarding",
+    filePathTemplate: "e2e/onboarding.spec.ts",
+    act: 3,
+    tags: ["test", "ui"],
+    cleanLines: [
+      ctx('test("new user adds a plant and waters it", async ({ page }) => {'),
+      add('  await page.goto("/signup");'),
+      add("  await signUp(page, uniqueEmail());"),
+      add('  await page.getByRole("button", { name: "Add plant" }).click();'),
+      add('  await page.getByLabel("Nickname").fill("Fernando");'),
+      add('  await page.getByRole("button", { name: "Water" }).click();'),
+      add('  await expect(page.getByText("Watered just now")).toBeVisible();'),
+      ctx("});"),
+    ],
+    bugVariants: [
+      {
+        bugType: "deleted_tests",
+        lineIndex: 6,
+        buggyKind: "remove",
+        buggyText: '  await expect(page.getByText("Watered just now")).toBeVisible();',
+        tell: "No final assertion. The e2e test now verifies that Fernando exists.",
+      },
+      {
+        bugType: "missing_await",
+        lineIndex: 4,
+        buggyText: '  page.getByLabel("Nickname").fill("Fernando");',
+        tell: "Unawaited fill races the Water click. Fernando is sometimes nameless.",
+      },
+      {
+        bugType: "agent_wandered",
+        lineIndex: 2,
+        buggyText: '  await signUp(page, "theo@sprout.app"); // + regenerated all fixtures',
+        tell: "Hardcodes Theo's account and rewrites e2e/fixtures/users.json (+1940 −12).",
+        filePathOverride: "e2e/fixtures/users.json",
+        diffStatOverride: { added: 1940, removed: 12 },
+      },
+    ],
+  },
+] as const satisfies readonly HunkTemplateDef[];

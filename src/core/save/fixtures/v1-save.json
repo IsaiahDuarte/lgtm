@@ -1,0 +1,344 @@
+{
+  "version": 1,
+  "savedAt": 1734379200000,
+  "state": {
+    "rng": {
+      "seed": 424242,
+      "counter": 12,
+      "streams": {
+        "editor": 7,
+        "bugs": 4,
+        "review": 3,
+        "ci": 2,
+        "incidents": 1,
+        "events": 3,
+        "golden_prompt": 2,
+        "squawk": 5,
+        "tickets": 2
+      }
+    },
+    "nextEntitySeq": 29,
+    "clock": {
+      "elapsedSec": 642.5,
+      "dayTimeSec": 282.5,
+      "act": 1,
+      "careerLevel": "junior",
+      "tickCount": 6425
+    },
+    "currencies": {
+      "dollars": 1840.25,
+      "tokens": 14.5,
+      "tokenCap": 30,
+      "tokenRefillPerSec": 1.5,
+      "xp": 325,
+      "lessons": 12
+    },
+    "product": {
+      "users": 145,
+      "arr": 7250,
+      "dollarsPerSec": 18.4
+    },
+    "prestige": {
+      "lifetimeArr": 7250,
+      "hops": 0,
+      "perks": []
+    },
+    "model": {
+      "activeModelId": "quill-chat",
+      "availableModelIds": ["tab-complete", "quill-chat"],
+      "unlockedModelIds": ["tab-complete", "quill-chat"]
+    },
+    "sprint": {
+      "activeTicketId": "t-05-claims-table",
+      "ticketsCompleted": 4,
+      "hunksCommittedInTicket": 1,
+      "hunksRequiredForTicket": 3,
+      "backlogOrder": [
+        "t-01-blue-button",
+        "t-02-less-blue",
+        "t-03-loading-spinner",
+        "t-04-received-typo",
+        "t-05-claims-table",
+        "t-06-status-badge"
+      ],
+      "backlogIndex": 4,
+      "shippedTicketIds": [
+        "t-01-blue-button",
+        "t-02-less-blue",
+        "t-03-loading-spinner",
+        "t-04-received-typo"
+      ]
+    },
+    "editor": {
+      "hunks": [
+        {
+          "id": "hunk-19",
+          "laneIndex": 0,
+          "ticketId": "t-05-claims-table",
+          "templateId": "ht-act1-api-approve",
+          "filePath": "src/server/claims/listClaims.ts",
+          "lines": [
+            {
+              "lineNumber": 12,
+              "kind": "context",
+              "text": "const claim = await db.claim.findUnique({ where: { id } });"
+            },
+            {
+              "lineNumber": 13,
+              "kind": "add",
+              "text": "if (claim.amountCents > AUTO_APPROVE_LIMIT) return flagForReview(claim);",
+              "fixedText": "if (claim && claim.amountCents > AUTO_APPROVE_LIMIT) return flagForReview(claim);",
+              "fixedKind": "add"
+            }
+          ],
+          "status": "pending",
+          "streamProgress": 1,
+          "bug": {
+            "id": "bug-7",
+            "bugType": "null_check",
+            "severity": "minor",
+            "lineIndex": 1,
+            "tell": "The null guard became a console.log. findUnique can return null."
+          },
+          "reviewedByPlayer": false,
+          "createdAtSec": 635,
+          "reviewPenaltySec": 0.5,
+          "diffStatOverride": { "added": 12, "removed": 3 }
+        }
+      ],
+      "hunksAcceptedSinceLastCommit": 2,
+      "commitsSinceLastPr": 1,
+      "pendingPrBugs": [
+        {
+          "id": "bug-8",
+          "bugType": "off_by_one",
+          "severity": "minor",
+          "lineIndex": 0,
+          "tell": "loop runs one past end"
+        }
+      ],
+      "pendingPrCommitHashes": ["b7d21f0"]
+    },
+    "reviewQueue": [
+      {
+        "id": "qr-11",
+        "hunkId": "hunk-14",
+        "commitHash": "a3f9c1e",
+        "prId": "pr-5",
+        "ticketId": "t-05-claims-table",
+        "lines": [
+          {
+            "lineNumber": 4,
+            "kind": "add",
+            "text": "sendApprovalEmail(claim.claimantId);"
+          }
+        ],
+        "bug": {
+          "id": "bug-5",
+          "bugType": "missing_await",
+          "severity": "minor",
+          "lineIndex": 0,
+          "tell": "floating promise without await"
+        },
+        "queuedAtSec": 612
+      }
+    ],
+    "pipeline": {
+      "pullRequests": [
+        {
+          "id": "pr-5",
+          "ticketId": "t-05-claims-table",
+          "commitHashes": ["a3f9c1e"],
+          "stage": "ci",
+          "stageRemainingSec": 4.2,
+          "stageDurationSec": 8,
+          "status": "active",
+          "ciChecksPassed": 2,
+          "ciChecksTotal": 4,
+          "bugs": [],
+          "reviewer": "priya",
+          "bounce": null
+        }
+      ],
+      "gitHistory": [
+        {
+          "hash": "a3f9c1e",
+          "message": "feat: render claims list as a sortable table",
+          "ticketId": "t-05-claims-table",
+          "createdAtSec": 610,
+          "reviewed": true
+        }
+      ]
+    },
+    "prod": {
+      "latentBugs": [
+        {
+          "id": "bug-2",
+          "bugType": "off_by_one",
+          "severity": "minor",
+          "ticketId": "t-03-loading-spinner",
+          "introducedAtSec": 420
+        }
+      ],
+      "rolledBack": [
+        {
+          "ticketId": "t-02-less-blue",
+          "untilSec": 700
+        }
+      ],
+      "coverageDebt": 0.15
+    },
+    "events": {
+      "activeEvent": {
+        "kind": "golden_prompt",
+        "id": "evt-9",
+        "phase": "drifting",
+        "remainingSec": 6.5,
+        "durationSec": 10,
+        "speedMultiplier": 5
+      },
+      "pendingWarning": {
+        "kind": "incident",
+        "message": "pagerbell: claims-api 5xx spike",
+        "remainingSec": 2.5,
+        "incidentBugId": "bug-2",
+        "incidentScripted": false
+      },
+      "nextGoldenPromptAtSec": 780,
+      "lastIncidentAtSec": 510
+    },
+    "flow": {
+      "meter": 0.65,
+      "activeRemainingSec": 0,
+      "durationSec": 12
+    },
+    "upgrades": {
+      "tools": {
+        "quill_chat": 1,
+        "auto_commit": 1
+      },
+      "skills": {
+        "review_speed": 1,
+        "eagle_eye": 2
+      },
+      "practices": {
+        "linter": 1
+      },
+      "toggles": {
+        "yoloMode": false,
+        "fridayDeploys": true
+      }
+    },
+    "squawk": {
+      "channels": {
+        "general": {
+          "unreadCount": 1,
+          "mentionCount": 0,
+          "messages": [
+            {
+              "id": "msg-1",
+              "sender": "dana",
+              "lineId": "sq-act1-welcome-general",
+              "vars": { "ticket": "Make the button blue", "count": 1 },
+              "createdAtSec": 1,
+              "reactions": { "rocket": 2 }
+            }
+          ]
+        },
+        "eng": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "incidents": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "deploys": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "random": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "ai-adoption": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "dm:priya": {
+          "unreadCount": 1,
+          "mentionCount": 1,
+          "messages": [
+            {
+              "id": "msg-2",
+              "sender": "priya",
+              "lineId": "sq-act1-welcome",
+              "createdAtSec": 300,
+              "reactions": {}
+            }
+          ]
+        }
+      },
+      "roster": {
+        "dana": "online",
+        "priya": "typing",
+        "marcus": "online",
+        "theo": "ooo",
+        "quill": "online",
+        "deploy-bot": "online",
+        "pagerbell": "online",
+        "quill-bot": "online",
+        "standup-bot": "online",
+        "player": "online"
+      },
+      "activeBanners": [
+        {
+          "id": "ban-1",
+          "messageId": "msg-2",
+          "channelId": "dm:priya",
+          "sender": "priya",
+          "lineId": "sq-act1-welcome",
+          "vars": { "pr": 5 },
+          "count": 1,
+          "createdAtSec": 300,
+          "priority": "normal"
+        }
+      ],
+      "pendingDmDecision": {
+        "id": "dm-dec-1",
+        "kind": "review_request",
+        "sender": "priya",
+        "lineId": "sq-act1-welcome",
+        "acceptLabel": "Review PR",
+        "declineLabel": "Later",
+        "createdAtSec": 580
+      },
+      "lastCalmBannerAtSec": 580,
+      "lastRateLimitChatterAtSec": 540
+    },
+    "story": {
+      "firedBeatIds": ["game_start", "first_ship", "model_drop_quill_chat"],
+      "layoffsOccurred": false
+    },
+    "jobHopOffer": {
+      "fromAct": 2,
+      "toAct": 3,
+      "perkChoices": ["signing_bonus", "dotfiles", "senior_title"],
+      "offeredAtSec": 640
+    },
+    "tutorial": {
+      "dismissedTips": ["ghost_swipe", "review_tip"],
+      "ghostSwipeShown": true,
+      "firstIncidentScripted": true
+    },
+    "settings": {
+      "easyMode": false
+    },
+    "stats": {
+      "hunksAccepted": 24,
+      "hunksReviewed": 9,
+      "bugsCaughtByReview": 4,
+      "bugsCaughtByCi": 2,
+      "bugsShipped": 1,
+      "incidentsSurvived": 1,
+      "commitsLanded": 5,
+      "prsMerged": 4,
+      "ticketsShipped": 4,
+      "goldenPromptsTapped": 2,
+      "flowStatesTriggered": 1,
+      "deadTimeSec": 18.5,
+      "activeTimeSec": 624,
+      "achievedMilestones": [
+        "m_first_commit",
+        "m_first_ship",
+        "m_first_upgrade",
+        "m_first_eagle_eye"
+      ]
+    }
+  }
+}

@@ -1,0 +1,96 @@
+import { arr, hunkCount, users } from "../../units";
+import type { TicketDef } from "../schemas";
+import { PLANT_SLOTS } from "./tickets-slots-act23";
+
+/**
+ * Act 3 generated-ticket templates that pad the Sprout backlog (`isFiller: true`), plus the bug
+ * tickets real plant parents file once an escaped `stub` reaches them (spec-v1.md §2).
+ */
+export const ACT3_FILLER_TICKETS = [
+  {
+    id: "t3-filler-flaky-plant-card",
+    number: 921,
+    act: 3,
+    title: "Fix flaky test in PlantCard.test.tsx",
+    commitPrefix: "fix",
+    commitSubject: "stabilize flaky PlantCard thirsty-badge test",
+    tags: ["test"],
+    domainSlots: {
+      ...PLANT_SLOTS,
+      field: "lastWatered",
+      route: "/api/plants/:id",
+      component: "PlantCard",
+      fnName: "getPlant",
+    },
+    hunksRequired: hunkCount(10),
+    baseUsersReward: users(200),
+    baseArrReward: arr(3000),
+    previewFeatureKey: "filler_flaky_plant_card",
+    isFiller: true,
+  },
+  {
+    id: "t3-filler-swarm-bumped-deps",
+    number: 922,
+    act: 3,
+    title: "Bump dependencies (the swarm bumped them four times)",
+    commitPrefix: "chore",
+    commitSubject: "dedupe dependency bumps from swarm lanes",
+    tags: ["config"],
+    domainSlots: {
+      ...PLANT_SLOTS,
+      field: "updatedAt",
+      route: "/api/health",
+      component: "AppShell",
+      fnName: "loadConfig",
+    },
+    hunksRequired: hunkCount(8),
+    baseUsersReward: users(150),
+    baseArrReward: arr(2500),
+    previewFeatureKey: "filler_swarm_deps",
+    isFiller: true,
+  },
+  {
+    id: "t3-bug-species-todo",
+    number: 971,
+    act: 3,
+    title: "Bug: Every plant is identified as 'TODO: identify'",
+    commitPrefix: "fix",
+    commitSubject: "call the real species model in the scanner",
+    tags: ["api", "schema"],
+    domainSlots: {
+      ...PLANT_SLOTS,
+      field: "species",
+      route: "/api/plants/identify",
+      component: "SpeciesScanner",
+      fnName: "identifySpecies",
+    },
+    hunksRequired: hunkCount(14),
+    baseUsersReward: users(400),
+    baseArrReward: arr(6000),
+    previewFeatureKey: "bug_species_fixed",
+    isFiller: true,
+    isBugTicket: true,
+  },
+  {
+    id: "t3-bug-water-does-nothing",
+    number: 972,
+    act: 3,
+    title: "Bug: The Water button waters nothing (1-star reviews)",
+    commitPrefix: "fix",
+    commitSubject: "persist waterings instead of returning ok",
+    tags: ["api", "ui", "test"],
+    domainSlots: {
+      ...PLANT_SLOTS,
+      field: "lastWatered",
+      route: "/api/plants/:id/water",
+      component: "WaterButton",
+      fnName: "waterPlant",
+    },
+    hunksRequired: hunkCount(14),
+    baseUsersReward: users(400),
+    baseArrReward: arr(6000),
+    previewFeatureKey: "bug_water_fixed",
+    isFiller: true,
+    isBugTicket: true,
+  },
+] as const satisfies readonly TicketDef[];

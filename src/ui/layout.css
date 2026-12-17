@@ -1,0 +1,169 @@
+/*
+ * LGTM layout: phone single column (360px → 700px) and the ≥ 64rem three-pane Zed/Linear split
+ * (Game │ Upgrades │ Squawk) separated by continuous 1px hairlines. Mobile panels become bottom sheets.
+ */
+
+.layout {
+  min-height: 100dvh;
+  background: var(--bg-sunken);
+}
+
+/* Phone frame: header · desk · editor (~50%) · pipeline · thumb zone · tabs. */
+.app {
+  container: app / inline-size;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  height: 100dvh;
+  max-width: var(--main-col-max);
+  margin: 0 auto;
+  background: var(--bg-app);
+  overflow: hidden;
+}
+
+/* The thumb bar contributes two grid rows (thumb zone + tabs) without an extra box. */
+.thumb-bar {
+  display: contents;
+}
+
+/* Panels are hidden on phones until summoned from the tab bar as a bottom sheet. */
+.panel {
+  display: none;
+}
+.panel[data-open="true"] {
+  position: fixed;
+  inset: auto 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)) 0;
+  z-index: var(--z-sheet);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100%, var(--main-col-max));
+  height: min(78dvh, calc(100dvh - var(--header-row1-h) - var(--header-row2-h) - var(--tabbar-h)));
+  margin: 0 auto;
+  background: var(--bg-app);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    var(--elev-4);
+  overflow: hidden;
+}
+.panel-body {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+.panel-body.is-single {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--header-row1-h);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.pane-head h2,
+.pane-head h3 {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  letter-spacing: var(--tracking-tight);
+}
+.pane-head .meta {
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.pane-head .bal-amount {
+  font-size: var(--fs-lg);
+}
+.pane-close {
+  margin-left: auto;
+}
+
+/* Smallest phones (360px): tighten gutters before anything truncates. */
+@container app (max-width: 22.5rem) {
+  .hdr-row1 {
+    gap: var(--space-1);
+  }
+  .hdr-row2 {
+    gap: var(--space-2);
+  }
+}
+
+/* Small tablets / foldables (≥ 700px): still one column, centred, with a hairline frame. */
+@media (min-width: 43.75rem) and (max-width: 63.99rem) {
+  .app {
+    box-shadow:
+      1px 0 0 var(--border-subtle),
+      -1px 0 0 var(--border-subtle);
+  }
+}
+
+/* Desktop / landscape tablet: three flat panes, tabs hidden, panels always visible. */
+@media (min-width: 64rem) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(26rem, 34rem) minmax(20rem, 1fr) minmax(20rem, 1fr);
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .layout > .app {
+    max-width: none;
+    margin: 0;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    border-right: 1px solid var(--border-subtle);
+  }
+  .layout .tabs {
+    display: none;
+  }
+  .panel,
+  .panel[data-open="true"] {
+    position: static;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: auto;
+    height: auto;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    background: var(--bg-app);
+    border-radius: 0;
+    box-shadow: none;
+    border-right: 1px solid var(--border-subtle);
+  }
+  .panel:last-child {
+    border-right: 0;
+  }
+  .layout .pane-close {
+    display: none;
+  }
+  .model-chip {
+    display: inline-flex;
+  }
+}
+
+/* Incident start only (spec §9): a single short shake of the playfield; --shake-amp is 0 under reduced motion. */
+.app.is-shaking {
+  animation: incident-shake 360ms var(--ease-out) 1;
+}
+@keyframes incident-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(calc(-1 * var(--shake-amp)));
+  }
+  40%,
+  80% {
+    transform: translateX(var(--shake-amp));
+  }
+}

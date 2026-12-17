@@ -1,0 +1,208 @@
+/* ───────────────────────── Controls ───────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--fg-strong);
+  background: var(--bg-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    var(--elev-1);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.btn:hover {
+  background: var(--bg-hover);
+}
+.btn .icon {
+  color: var(--fg-muted);
+}
+.btn-primary {
+  color: var(--fg-on-accent);
+  background: var(--accent-fill);
+  box-shadow:
+    inset 0 1px 0 var(--cmd-highlight),
+    inset 0 0 0 1px var(--accent-border);
+}
+.btn-primary:hover {
+  background: var(--accent-fill-hover);
+}
+.btn-primary .icon {
+  color: inherit;
+}
+.btn-ghost {
+  color: var(--fg-muted);
+  background: transparent;
+  box-shadow: none;
+}
+.btn-ghost:hover {
+  color: var(--fg-strong);
+  background: var(--bg-hover);
+}
+.btn-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+  box-shadow: inset 0 0 0 1px var(--danger-border);
+}
+.btn-danger .icon {
+  color: inherit;
+}
+.btn-sm {
+  min-height: 1.875rem;
+  padding: 0 var(--space-2-5);
+  font-size: var(--fs-xs);
+}
+
+.icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  flex: none;
+}
+.icon-btn:hover {
+  color: var(--fg-strong);
+  background: var(--bg-hover);
+}
+.icon-btn .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Counts. Neutral by default; .badge-accent for unread (the only coloured badge). */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.3rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  line-height: 1;
+  font-variant-numeric: var(--font-num-variant);
+  color: var(--fg-strong);
+  background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1px var(--border);
+  white-space: nowrap;
+}
+.badge .icon {
+  width: 0.625rem;
+  height: 0.625rem;
+  stroke-width: 2.25;
+}
+.badge-accent {
+  color: var(--fg-on-accent);
+  background: var(--accent-fill);
+  box-shadow: none;
+}
+.icon-btn > .badge,
+.glyph > .badge {
+  position: absolute;
+  top: 0.3rem;
+  left: calc(50% + 0.35rem);
+  outline: 2px solid var(--bg-surface);
+}
+
+/* Small inline status chip: glyph + label, quiet tint. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.25rem;
+  padding: 0 0.4rem;
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+.chip .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.chip-sense {
+  color: var(--sense);
+  background: var(--sense-bg);
+  box-shadow: inset 0 0 0 1px var(--sense-border);
+}
+.chip-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+  box-shadow: inset 0 0 0 1px var(--danger-border);
+}
+.chip-info {
+  color: var(--info);
+  background: var(--info-bg);
+  box-shadow: inset 0 0 0 1px var(--info-border);
+}
+.chip-ok {
+  color: var(--ok);
+  background: var(--ok-bg);
+  box-shadow: inset 0 0 0 1px var(--ok-border);
+}
+.chip-accent {
+  color: var(--accent);
+  background: var(--accent-bg);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.chip-xp {
+  color: var(--cur-xp);
+  background: var(--bg-raised);
+}
+
+/* Thin meters: plan-usage style. --p is 0..1. */
+.meter {
+  position: relative;
+  display: inline-block;
+  width: 3.5rem;
+  height: 0.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-selected);
+  overflow: hidden;
+  flex: none;
+}
+.meter::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--p, 0) * 100%);
+  border-radius: inherit;
+  background: var(--meter-fill, var(--fg-muted));
+}
+.meter-tokens {
+  --meter-fill: var(--cur-tokens);
+}
+.meter-accent {
+  --meter-fill: var(--accent);
+}
+/* Segmented meter (sprint tickets) */
+.segs {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+.segs i {
+  width: 0.625rem;
+  height: 0.25rem;
+  border-radius: 1px;
+  background: var(--bg-selected);
+}
+.segs i.on {
+  background: var(--accent);
+}

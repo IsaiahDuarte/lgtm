@@ -1,0 +1,308 @@
+/* ───────────────────────── Upgrades (flat list rows) ───────────────────────── */
+.cur-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cur-tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.0625rem;
+  min-height: 3rem;
+  padding: var(--space-1) var(--space-1);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--fg-muted);
+  white-space: nowrap;
+  min-width: 0;
+}
+.cur-tab:hover {
+  color: var(--fg-strong);
+  background: var(--bg-hover);
+}
+.cur-tab .top {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.cur-tab .g {
+  font-family: var(--font-mono);
+  font-weight: var(--fw-semibold);
+  color: var(--cur, var(--fg-subtle));
+}
+.cur-tab .g .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  vertical-align: -0.15em;
+}
+.cur-tab .badge {
+  height: 1rem;
+  min-width: 1rem;
+  padding: 0 0.25rem;
+  font-size: 0.625rem;
+}
+.cur-tab .amt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--fg-subtle);
+  font-variant-numeric: var(--font-num-variant);
+}
+.cur-tab[aria-selected="true"] {
+  color: var(--fg-strong);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.cur-tab[aria-selected="true"] .amt {
+  color: var(--fg-muted);
+}
+.cur-tab[aria-disabled="true"] {
+  color: var(--fg-subtle);
+}
+[data-cur="usd"] {
+  --cur: var(--cur-usd);
+}
+[data-cur="xp"] {
+  --cur: var(--cur-xp);
+}
+[data-cur="lessons"] {
+  --cur: var(--cur-lessons);
+}
+[data-cur="resume"] {
+  --cur: var(--cur-resume);
+}
+
+.next-buy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  background: var(--bg-app);
+}
+.next-buy:hover {
+  background: var(--bg-hover);
+}
+.next-buy > .icon {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.3rem;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  background: var(--accent-bg);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.next-buy .txt {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: var(--lh-snug);
+}
+.next-buy .lbl {
+  font-size: var(--fs-2xs);
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.next-buy .what {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+}
+.next-buy .btn-primary {
+  font-family: var(--font-mono);
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: var(--font-num-variant);
+}
+
+.upg-list {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.upg-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.upg-group .n {
+  color: var(--fg-subtle);
+  font-weight: var(--fw-regular);
+  font-variant-numeric: var(--font-num-variant);
+}
+.upg-group .btn {
+  margin-left: auto;
+  min-height: var(--touch-min);
+  font-size: var(--fs-xs);
+}
+.upg-group .btn .num {
+  font-family: var(--font-mono);
+  color: var(--fg-strong);
+}
+.upg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.5rem;
+  padding: var(--space-2-5) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.upg:hover {
+  background: var(--bg-hover);
+}
+.upg-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+.upg-name {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.upg-lv {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--fg-subtle);
+}
+.upg-lv .icon {
+  width: 0.6875rem;
+  height: 0.6875rem;
+}
+.upg-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  color: var(--accent);
+}
+.upg-tag .icon {
+  width: 0.6875rem;
+  height: 0.6875rem;
+}
+.upg-effect {
+  font-size: var(--fs-xs);
+  color: var(--fg);
+}
+.upg-flavor {
+  font-size: var(--fs-xs);
+  font-style: italic;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.price-btn {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 4.75rem;
+  min-height: 2rem;
+  padding: 0.25rem var(--space-2-5);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  line-height: 1.2;
+  color: var(--fg-strong);
+  background: var(--bg-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    var(--elev-1);
+  font-variant-numeric: var(--font-num-variant);
+  white-space: nowrap;
+}
+.price-btn::before {
+  content: "";
+  position: absolute;
+  inset: -0.375rem -0.25rem;
+}
+.price-btn:hover {
+  background: var(--bg-hover);
+  box-shadow:
+    inset 0 0 0 1px var(--accent-border),
+    var(--elev-1);
+}
+.price-btn small {
+  font-family: var(--font-sans);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-regular);
+  color: var(--fg-muted);
+}
+.price-btn[aria-disabled="true"] {
+  color: var(--fg-muted);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  cursor: default;
+}
+.price-btn[aria-disabled="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: calc(var(--p, 0) * 100%);
+  max-width: 100%;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--fg-subtle);
+}
+.price-btn.locked {
+  grid-auto-flow: column;
+  gap: 0.25rem;
+  font-family: var(--font-sans);
+}
+.price-btn .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+[data-afford="locked"] .upg-name,
+[data-afford="locked"] .upg-effect {
+  color: var(--fg-muted);
+}
+
+/* Runtime states written by src/ui/upgrades-panel.ts (author display rules beat the UA [hidden] rule). */
+.upg-panel [hidden] {
+  display: none;
+}
+.upg-panel .upg-list {
+  min-height: 0;
+}
+.price-amt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.next-buy[aria-disabled="true"] .btn-primary {
+  color: var(--fg-muted);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+[data-maxed="true"] .price-btn {
+  font-family: var(--font-sans);
+}

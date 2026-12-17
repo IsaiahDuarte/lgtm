@@ -1,0 +1,231 @@
+/*
+ * LGTM base layer: reset, typography, sprite hiding, focus ring, sr-only, hit areas, keyboard hints,
+ * screen-wide moods (data-mode) and reduced motion. Reads only semantic tokens from tokens.css.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  background: var(--bg-sunken);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  color: var(--fg);
+  background: var(--bg-app);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* The inlined icon sprite. The UA [hidden] rule only targets HTML elements, so hide the SVG root here. */
+svg[hidden] {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+ol,
+ul,
+figure,
+pre {
+  margin: 0;
+}
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+code,
+kbd,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+code {
+  font-size: 0.92em;
+  padding: 0.05em 0.35em;
+  border-radius: var(--radius-xs);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  color: var(--fg);
+}
+.num {
+  font-variant-numeric: var(--font-num-variant);
+}
+.emoji {
+  font-family: var(--font-emoji);
+  font-style: normal;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.spacer {
+  flex: 1 1 auto;
+}
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+.icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-sm {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.icon-xs {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* Hit-area extender: a compact visual keeps a ≥ 44×44 target. Only for controls with room around them. */
+.hit {
+  position: relative;
+}
+.hit::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, var(--touch-min));
+  height: max(100%, var(--touch-min));
+  transform: translate(-50%, -50%);
+}
+
+/* Keyboard hints appear only with a fine pointer (desktop). */
+.kbd-hint {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .kbd-hint {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.25rem;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    line-height: 1;
+    color: inherit;
+    opacity: 0.72;
+    border-radius: var(--radius-xs);
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+}
+
+/* Moods: data-mode="flow" | "incident" (set by the layout on .layout or <html>) */
+.flow-scrim,
+.incident-frame {
+  display: none;
+}
+[data-mode="flow"] .flow-scrim {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-flow-scrim);
+  background: var(--flow-scrim);
+  pointer-events: none;
+}
+[data-mode="flow"] .editor,
+[data-mode="flow"] .prompt-wrap {
+  position: relative;
+  z-index: var(--z-flow-lift);
+}
+[data-mode="flow"] .prompt {
+  box-shadow:
+    inset 0 1px 0 var(--cmd-highlight),
+    var(--flow-glow);
+}
+[data-mode="incident"] .incident-frame {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-incident-frame);
+  border-radius: inherit;
+  box-shadow: var(--incident-frame);
+  pointer-events: none;
+  animation: breathe var(--dur-ambient) var(--ease-in-out) infinite alternate;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Large text: tokens scale every --fs-*; give compact rows room so labels never truncate. */
+[data-text-scale="large"] .hdr-row2 {
+  gap: var(--space-2);
+}
+
+/* Reduced motion (OS setting or the in-game toggle on any ancestor). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

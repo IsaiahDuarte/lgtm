@@ -1,0 +1,98 @@
+import { arr, hunkCount, users } from "../units";
+import type { TicketDef } from "./schemas";
+import { CLAIM_SLOTS } from "./tickets-slots";
+
+/**
+ * Act 1 generated-ticket templates that pad the backlog (`isFiller: true`).
+ * Bug-ticket templates (`isBugTicket: true`) are what an escaped `stub` bug turns into (spec-v1.md §2).
+ */
+export const ACT1_FILLER_TICKETS = [
+  {
+    id: "t-filler-flaky-test",
+    number: 901,
+    act: 1,
+    title: "Fix flaky test in ClaimForm.spec.ts",
+    commitPrefix: "fix",
+    commitSubject: "stabilize flaky ClaimForm submit test",
+    tags: ["test"],
+    domainSlots: {
+      ...CLAIM_SLOTS,
+      field: "status",
+      route: "/api/claims/submit",
+      component: "ClaimForm",
+      fnName: "submitClaim",
+    },
+    hunksRequired: hunkCount(2),
+    baseUsersReward: users(5),
+    baseArrReward: arr(800),
+    previewFeatureKey: "filler_flaky_test",
+    isFiller: true,
+  },
+  {
+    id: "t-filler-bump-deps",
+    number: 902,
+    act: 1,
+    title: "Bump dependencies (again)",
+    commitPrefix: "chore",
+    commitSubject: "bump minor dependencies",
+    tags: ["config"],
+    domainSlots: {
+      ...CLAIM_SLOTS,
+      field: "updatedAt",
+      route: "/api/health",
+      component: "AppShell",
+      fnName: "loadConfig",
+    },
+    hunksRequired: hunkCount(2),
+    baseUsersReward: users(3),
+    baseArrReward: arr(600),
+    previewFeatureKey: "filler_bump_deps",
+    isFiller: true,
+  },
+  {
+    id: "t-bug-submit-does-nothing",
+    number: 951,
+    act: 1,
+    title: "Bug: Submit claim button does nothing",
+    commitPrefix: "fix",
+    commitSubject: "implement claim submit handler for real this time",
+    tags: ["api", "test"],
+    domainSlots: {
+      ...CLAIM_SLOTS,
+      field: "submittedAt",
+      route: "/api/claims/submit",
+      component: "ClaimForm",
+      fnName: "submitClaimHandler",
+    },
+    hunksRequired: hunkCount(3),
+    baseUsersReward: users(8),
+    baseArrReward: arr(1200),
+    previewFeatureKey: "bug_submit_fixed",
+    isFiller: true,
+    isBugTicket: true,
+  },
+  {
+    id: "t-bug-notes-object-object",
+    number: 952,
+    act: 1,
+    title: "Bug: Adjuster notes save as [object Object]",
+    commitPrefix: "fix",
+    commitSubject: "serialize adjuster note body before saving",
+    tags: ["api", "schema"],
+    domainSlots: {
+      entity: "note",
+      entityType: "AdjusterNote",
+      entityPlural: "notes",
+      field: "body",
+      route: "/api/claims/:claimId/notes",
+      component: "AdjusterNotes",
+      fnName: "addAdjusterNote",
+    },
+    hunksRequired: hunkCount(3),
+    baseUsersReward: users(8),
+    baseArrReward: arr(1200),
+    previewFeatureKey: "bug_notes_fixed",
+    isFiller: true,
+    isBugTicket: true,
+  },
+] as const satisfies readonly TicketDef[];

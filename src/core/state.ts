@@ -1,0 +1,295 @@
+import { CORE_TUNING, EVENTS_TUNING } from "./content/events";
+import type {
+  ActiveEvent,
+  ActNumber,
+  CareerLevel,
+  EditorHunk,
+  GitCommit,
+  HunkBug,
+  JobHopOfferState,
+  LatentBug,
+  MilestoneId,
+  ModelId,
+  PendingEventWarning,
+  PerkId,
+  PullRequest,
+  QueuedReviewItem,
+  RolledBackTicket,
+  TicketId,
+  UpgradeId,
+} from "./domain-types";
+import { getAct1StoryTickets, getFirstAct1StoryTicket } from "./progression/tickets";
+import { createRngState } from "./rng";
+import type { RngState } from "./rng";
+import { createInitialSquawkState } from "./squawk-types";
+import type { SquawkState } from "./squawk-types";
+import { arr, dollars, hunkCount, lessons, ratio, seconds, users, xp } from "./units";
+import type { Arr, Dollars, HunkCount, Lessons, Ratio, Seconds, Tokens, Users, Xp } from "./units";
+
+/** Monotonic schema version incremented on every breaking GameState change. */
+export const SAVE_VERSION = 1;
+
+/** In-game day length in seconds (~6 minutes per spec-v1.md §6a). */
+export const DAY_DURATION_SEC = seconds(360);
+
+const INITIAL_ENTITY_SEQ = 1;
+const INITIAL_MODEL_ID: ModelId = "tab-complete";
+
+export interface ClockState {
+  readonly elapsedSec: Seconds;
+  readonly dayTimeSec: Seconds;
+  readonly act: ActNumber;
+  readonly careerLevel: CareerLevel;
+  readonly tickCount: number;
+}
+
+export interface CurrenciesState {
+  readonly dollars: Dollars;
+  readonly tokens: Tokens;
+  readonly tokenCap: Tokens;
+  readonly tokenRefillPerSec: Tokens;
+  readonly xp: Xp;
+  readonly lessons: Lessons;
+}
+
+export interface ProductState {
+  readonly users: Users;
+  readonly arr: Arr;
+  readonly dollarsPerSec: Dollars;
+}
+
+export interface PrestigeState {
+  readonly lifetimeArr: Arr;
+  readonly hops: number;
+  readonly perks: readonly PerkId[];
+}
+
+export interface ModelState {
+  readonly activeModelId: ModelId;
+  readonly availableModelIds: readonly ModelId[];
+  readonly unlockedModelIds: readonly ModelId[];
+}
+
+export interface SprintState {
+  readonly activeTicketId: TicketId | null;
+  readonly ticketsCompleted: number;
+  readonly hunksCommittedInTicket: HunkCount;
+  readonly hunksRequiredForTicket: HunkCount;
+  readonly backlogOrder: readonly TicketId[];
+  readonly backlogIndex: number;
+  readonly shippedTicketIds: readonly TicketId[];
+}
+
+export interface EditorState {
+  readonly hunks: readonly EditorHunk[];
+  readonly hunksAcceptedSinceLastCommit: HunkCount;
+  readonly commitsSinceLastPr: number;
+  readonly pendingPrBugs: readonly HunkBug[];
+  readonly pendingPrCommitHashes: readonly string[];
+}
+
+export interface PipelineState {
+  readonly pullRequests: readonly PullRequest[];
+  readonly gitHistory: readonly GitCommit[];
+}
+
+export interface ProdState {
+  readonly latentBugs: readonly LatentBug[];
+  readonly rolledBack: readonly RolledBackTicket[];
+  readonly coverageDebt: Ratio;
+}
+
+export interface EventsState {
+  readonly activeEvent: ActiveEvent;
+  readonly pendingWarning: PendingEventWarning | null;
+  readonly nextGoldenPromptAtSec: Seconds;
+  readonly lastIncidentAtSec: Seconds | null;
+}
+
+export interface FlowState {
+  readonly meter: Ratio;
+  readonly activeRemainingSec: Seconds;
+  readonly durationSec: Seconds;
+}
+
+export interface UpgradeTogglesState {
+  readonly yoloMode: boolean;
+  readonly fridayDeploys: boolean;
+}
+
+export interface UpgradesState {
+  readonly tools: Readonly<Partial<Record<UpgradeId, number>>>;
+  readonly skills: Readonly<Partial<Record<UpgradeId, number>>>;
+  readonly practices: Readonly<Partial<Record<UpgradeId, number>>>;
+  readonly toggles: UpgradeTogglesState;
+}
+
+export interface StoryState {
+  readonly firedBeatIds: readonly string[];
+  readonly layoffsOccurred: boolean;
+}
+
+export interface TutorialState {
+  readonly dismissedTips: readonly string[];
+  readonly ghostSwipeShown: boolean;
+  readonly firstIncidentScripted: boolean;
+}
+
+/** Gameplay-affecting settings stored in GameState (device/presentation prefs live in platform/storage.ts). */
+export interface SettingsState {
+  readonly easyMode: boolean;
+}
+
+export interface StatsState {
+  readonly hunksAccepted: number;
+  readonly hunksReviewed: number;
+  readonly bugsCaughtByReview: number;
+  readonly bugsCaughtByCi: number;
+  readonly bugsShipped: number;
+  readonly incidentsSurvived: number;
+  readonly commitsLanded: number;
+  readonly prsMerged: number;
+  readonly ticketsShipped: number;
+  readonly goldenPromptsTapped: number;
+  readonly flowStatesTriggered: number;
+  readonly deadTimeSec: Seconds;
+  readonly activeTimeSec: Seconds;
+  readonly achievedMilestones: readonly MilestoneId[];
+}
+
+/** Root plain JSON-serializable state of an LGTM simulation session. */
+export interface GameState {
+  readonly rng: RngState;
+  readonly nextEntitySeq: number;
+  readonly clock: ClockState;
+  readonly currencies: CurrenciesState;
+  readonly product: ProductState;
+  readonly prestige: PrestigeState;
+  readonly model: ModelState;
+  readonly sprint: SprintState;
+  readonly editor: EditorState;
+  readonly reviewQueue: readonly QueuedReviewItem[];
+  readonly pipeline: PipelineState;
+  readonly prod: ProdState;
+  readonly events: EventsState;
+  readonly flow: FlowState;
+  readonly upgrades: UpgradesState;
+  readonly squawk: SquawkState;
+  readonly story: StoryState;
+  readonly jobHopOffer: JobHopOfferState | null;
+  readonly tutorial: TutorialState;
+  readonly settings: SettingsState;
+  readonly stats: StatsState;
+}
+
+function createInitialClock(): ClockState {
+  return {
+    elapsedSec: seconds(0),
+    dayTimeSec: seconds(0),
+    act: 1,
+    careerLevel: "junior",
+    tickCount: 0,
+  };
+}
+
+function createInitialCurrencies(): CurrenciesState {
+  return {
+    dollars: dollars(0),
+    tokens: CORE_TUNING.tokens.initialCap,
+    tokenCap: CORE_TUNING.tokens.initialCap,
+    tokenRefillPerSec: CORE_TUNING.tokens.initialRefillPerSec,
+    xp: xp(0),
+    lessons: lessons(0),
+  };
+}
+
+function createInitialSprint(): SprintState {
+  const storyTickets = getAct1StoryTickets();
+  const firstTicket = getFirstAct1StoryTicket();
+  return {
+    activeTicketId: firstTicket.id,
+    ticketsCompleted: 0,
+    hunksCommittedInTicket: hunkCount(0),
+    hunksRequiredForTicket: firstTicket.hunksRequired,
+    backlogOrder: storyTickets.map((ticket) => ticket.id),
+    backlogIndex: 0,
+    shippedTicketIds: [],
+  };
+}
+
+function createInitialEvents(): EventsState {
+  const midpointSec = seconds(
+    (EVENTS_TUNING.goldenPrompt.minIntervalSec + EVENTS_TUNING.goldenPrompt.maxIntervalSec) / 2,
+  );
+  return {
+    activeEvent: null,
+    pendingWarning: null,
+    nextGoldenPromptAtSec: midpointSec,
+    lastIncidentAtSec: null,
+  };
+}
+
+function createInitialUpgrades(): UpgradesState {
+  return {
+    tools: {},
+    skills: {},
+    practices: {},
+    toggles: { yoloMode: false, fridayDeploys: false },
+  };
+}
+
+function createInitialStats(): StatsState {
+  return {
+    hunksAccepted: 0,
+    hunksReviewed: 0,
+    bugsCaughtByReview: 0,
+    bugsCaughtByCi: 0,
+    bugsShipped: 0,
+    incidentsSurvived: 0,
+    commitsLanded: 0,
+    prsMerged: 0,
+    ticketsShipped: 0,
+    goldenPromptsTapped: 0,
+    flowStatesTriggered: 0,
+    deadTimeSec: seconds(0),
+    activeTimeSec: seconds(0),
+    achievedMilestones: [],
+  };
+}
+
+/** Creates a deterministic initial Act 1 GameState for a given numeric seed. */
+export function createInitialState(seed: number): GameState {
+  return {
+    rng: createRngState(seed),
+    nextEntitySeq: INITIAL_ENTITY_SEQ,
+    clock: createInitialClock(),
+    currencies: createInitialCurrencies(),
+    product: { users: users(0), arr: arr(0), dollarsPerSec: dollars(0) },
+    prestige: { lifetimeArr: arr(0), hops: 0, perks: [] },
+    model: {
+      activeModelId: INITIAL_MODEL_ID,
+      availableModelIds: [INITIAL_MODEL_ID],
+      unlockedModelIds: [INITIAL_MODEL_ID],
+    },
+    sprint: createInitialSprint(),
+    editor: {
+      hunks: [],
+      hunksAcceptedSinceLastCommit: hunkCount(0),
+      commitsSinceLastPr: 0,
+      pendingPrBugs: [],
+      pendingPrCommitHashes: [],
+    },
+    reviewQueue: [],
+    pipeline: { pullRequests: [], gitHistory: [] },
+    prod: { latentBugs: [], rolledBack: [], coverageDebt: ratio(0) },
+    events: createInitialEvents(),
+    flow: { meter: ratio(0), activeRemainingSec: seconds(0), durationSec: seconds(0) },
+    upgrades: createInitialUpgrades(),
+    squawk: createInitialSquawkState(),
+    story: { firedBeatIds: [], layoffsOccurred: false },
+    jobHopOffer: null,
+    tutorial: { dismissedTips: [], ghostSwipeShown: false, firstIncidentScripted: false },
+    settings: { easyMode: false },
+    stats: createInitialStats(),
+  };
+}

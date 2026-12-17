@@ -1,0 +1,97 @@
+/* ───────────────────────── Header (two rows) ───────────────────────── */
+.hdr {
+  container: hdr / inline-size;
+  position: relative;
+  z-index: var(--z-header);
+  background: var(--bg-surface);
+}
+.hdr-row1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: var(--header-row1-h);
+  padding: 0 var(--space-1) 0 var(--page-gutter);
+}
+.bal {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  row-gap: 0;
+  line-height: var(--lh-tight);
+}
+.bal-amount {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--fg-strong);
+  font-variant-numeric: var(--font-num-variant);
+  white-space: nowrap;
+}
+.bal-amount .cur {
+  color: var(--fg-subtle);
+  font-weight: var(--fw-regular);
+  margin-right: 0.05em;
+}
+.bal-rate {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--ok);
+  font-variant-numeric: var(--font-num-variant);
+  white-space: nowrap;
+}
+.hdr-row2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--header-row2-h);
+  padding: 0 var(--page-gutter) var(--space-0-5);
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.hdr-row2 > * {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.act {
+  flex: none;
+  color: var(--fg);
+  font-weight: var(--fw-medium);
+}
+/* Under pressure (huge numbers, large text, 360px) the meter bar gives up width first; text never truncates. */
+.tokens {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+.tokens .meter {
+  flex: 0 1 auto;
+  width: 3.5rem;
+  min-width: 1.25rem;
+}
+.tokens .icon {
+  color: var(--cur-tokens);
+}
+.tokens .tok-lbl {
+  color: var(--fg-subtle);
+}
+.tokens .num {
+  color: var(--fg);
+}
+.clock {
+  flex: none;
+  color: var(--fg-muted);
+  font-variant-numeric: var(--font-num-variant);
+}
+.clock .icon {
+  color: var(--fg-subtle);
+}
+@container hdr (max-width: 24.99rem) {
+  .tokens .tok-lbl {
+    display: none;
+  }
+}

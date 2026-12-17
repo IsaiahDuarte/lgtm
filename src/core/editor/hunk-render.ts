@@ -1,0 +1,191 @@
+import { BUG_TYPES } from "../content/bugs";
+import { ACT1_HUNK_TEMPLATES } from "../content/hunks";
+import type {
+  HunkBugVariant,
+  HunkTemplateDef,
+  TicketDef,
+  TicketDomainSlots,
+} from "../content/schemas";
+import type { CodeLine, EditorHunk, HunkBug } from "../domain-types";
+import { effectiveBugChance, effectiveLinesPerHunk } from "../formulas";
+import { drawFrom } from "../rng";
+import type { RngState } from "../rng";
+import type { GameState } from "../state";
+import { allocateEntityId } from "../step-result";
+import { ratio } from "../units";
+
+const SLOT_PATTERN = /\{\{(entity|entityType|entityPlural|field|route|component|fnName)\}\}/g;
+
+const SLOT_KEYS: Readonly<Record<keyof TicketDomainSlots, true>> = {
+  entity: true,
+  entityType: true,
+  entityPlural: true,
+  field: true,
+  route: true,
+  component: true,
+  fnName: true,
+};
+
+function isSlotKey(key: string): key is keyof TicketDomainSlots {
+  return Object.hasOwn(SLOT_KEYS, key);
+}
+
+/** Interpolates all 7 `{{slot}}` placeholders using a ticket's domainSlots. */
+export function interpolateSlots(template: string, slots: TicketDomainSlots): string {
+  return template.replace(SLOT_PATTERN, (full, key: string) =>
+    isSlotKey(key) ? slots[key] : full,
+  );
+}
+
+function pickTemplate(
+  rngState: RngState,
+  ticket: TicketDef,
+  allTemplates: readonly HunkTemplateDef[],
+): { readonly template: HunkTemplateDef; readonly rngState: RngState } {
+  const matching = allTemplates.filter((tpl) => tpl.tags.some((tag) => ticket.tags.includes(tag)));
+  const pool = matching.length > 0 ? matching : allTemplates;
+  if (pool.length === 1) {
+    const only = pool[0];
+    if (only !== undefined) return { template: only, rngState };
+  }
+  const draw = drawFrom(rngState, "editor", (rng) => rng.nextInt(0, pool.length - 1));
+  const chosen = pool[draw.value] ?? ACT1_HUNK_TEMPLATES[0];
+  return { template: chosen, rngState: draw.rngState };
+}
+
+function sliceWindow(
+  rngState: RngState,
+  lines: readonly CodeLine[],
+  maxLines: number,
+  bugLineIndex: number | null,
+): {
+  readonly lines: readonly CodeLine[];
+  readonly adjustedBugIndex: number | null;
+  readonly rngState: RngState;
+} {
+  if (lines.length <= maxLines) {
+    return { lines, adjustedBugIndex: bugLineIndex, rngState };
+  }
+  const maxStart = lines.length - maxLines;
+  if (bugLineIndex === null) {
+    const draw = drawFrom(rngState, "editor", (rng) => rng.nextInt(0, maxStart));
+    return {
+      lines: lines.slice(draw.value, draw.value + maxLines),
+      adjustedBugIndex: null,
+      rngState: draw.rngState,
+    };
+  }
+  const minValid = Math.max(0, bugLineIndex - maxLines + 1);
+  const maxValid = Math.min(maxStart, bugLineIndex);
+  const draw =
+    minValid === maxValid
+      ? { value: minValid, rngState }
+      : drawFrom(rngState, "editor", (rng) => rng.nextInt(minValid, maxValid));
+  return {
+    lines: lines.slice(draw.value, draw.value + maxLines),
+    adjustedBugIndex: bugLineIndex - draw.value,
+    rngState: draw.rngState,
+  };
+}
+
+function buildCodeLines(
+  template: HunkTemplateDef,
+  slots: TicketDomainSlots,
+  variant: HunkBugVariant | null,
+): readonly CodeLine[] {
+  return template.cleanLines.map((line, idx): CodeLine => {
+    const cleanText = interpolateSlots(line.text, slots);
+    if (variant?.lineIndex === idx) {
+      return {
+        lineNumber: idx + 1,
+        kind: variant.buggyKind ?? line.kind,
+        text: interpolateSlots(variant.buggyText, slots),
+        fixedText: cleanText,
+        fixedKind: line.kind,
+      };
+    }
+    return { lineNumber: idx + 1, kind: line.kind, text: cleanText };
+  });
+}
+
+function rollBugVariant(
+  state: GameState,
+  rngState: RngState,
+  template: HunkTemplateDef,
+): { readonly variant: HunkBugVariant | null; readonly rngState: RngState } {
+  const bugChance = effectiveBugChance(state);
+  const roll = drawFrom(rngState, "bugs", (rng) => rng.nextChance(bugChance));
+  if (!roll.value || template.bugVariants.length === 0) {
+    return { variant: null, rngState: roll.rngState };
+  }
+  if (template.bugVariants.length === 1) {
+    return { variant: template.bugVariants[0] ?? null, rngState: roll.rngState };
+  }
+  const pick = drawFrom(roll.rngState, "bugs", (rng) =>
+    rng.nextInt(0, template.bugVariants.length - 1),
+  );
+  return { variant: template.bugVariants[pick.value] ?? null, rngState: pick.rngState };
+}
+
+function allocateHunkBug(
+  state: GameState,
+  variant: HunkBugVariant | null,
+  adjustedBugIndex: number | null,
+): { readonly bug: HunkBug | null; readonly state: GameState } {
+  if (variant === null || adjustedBugIndex === null) {
+    return { bug: null, state };
+  }
+  const bugAlloc = allocateEntityId(state, "bug");
+  return {
+    state: bugAlloc.state,
+    bug: {
+      id: bugAlloc.id,
+      bugType: variant.bugType,
+      severity: BUG_TYPES[variant.bugType].severity,
+      lineIndex: adjustedBugIndex,
+      tell: variant.tell,
+    },
+  };
+}
+
+/** Renders a new deterministic EditorHunk for the active ticket with slot interpolation and slicing. */
+export function renderEditorHunk(
+  state: GameState,
+  ticket: TicketDef,
+  laneIndex: number,
+  templates: readonly HunkTemplateDef[] = ACT1_HUNK_TEMPLATES,
+): { readonly hunk: EditorHunk; readonly state: GameState } {
+  const hunkAlloc = allocateEntityId(state, "hunk");
+  const picked = pickTemplate(hunkAlloc.state.rng, ticket, templates);
+  const rolled = rollBugVariant(hunkAlloc.state, picked.rngState, picked.template);
+  const withRng: GameState = { ...hunkAlloc.state, rng: rolled.rngState };
+
+  const fullLines = buildCodeLines(picked.template, ticket.domainSlots, rolled.variant);
+  const window = sliceWindow(
+    withRng.rng,
+    fullLines,
+    effectiveLinesPerHunk(withRng),
+    rolled.variant?.lineIndex ?? null,
+  );
+  const afterWindow: GameState = { ...withRng, rng: window.rngState };
+  const bugAlloc = allocateHunkBug(afterWindow, rolled.variant, window.adjustedBugIndex);
+  const filePathTemplate = rolled.variant?.filePathOverride ?? picked.template.filePathTemplate;
+
+  const hunk: EditorHunk = {
+    id: hunkAlloc.id,
+    laneIndex,
+    ticketId: ticket.id,
+    templateId: picked.template.id,
+    filePath: interpolateSlots(filePathTemplate, ticket.domainSlots),
+    lines: window.lines,
+    status: "streaming",
+    streamProgress: ratio(0),
+    bug: bugAlloc.bug,
+    reviewedByPlayer: false,
+    createdAtSec: bugAlloc.state.clock.elapsedSec,
+    ...(rolled.variant?.diffStatOverride !== undefined
+      ? { diffStatOverride: rolled.variant.diffStatOverride }
+      : {}),
+  };
+  return { hunk, state: bugAlloc.state };
+}

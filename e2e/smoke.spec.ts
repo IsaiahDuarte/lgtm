@@ -1,0 +1,156 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+function attachErrorCollectors(page: Page): readonly string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(`pageerror: ${error.message}`);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      errors.push(`console.error: ${msg.text()}`);
+    }
+  });
+  return errors;
+}
+
+async function installCspWatcher(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const bag: string[] = [];
+    Object.defineProperty(window, "__lgtmCspViolations", { value: bag, configurable: true });
+    document.addEventListener("securitypolicyviolation", (event) => {
+      bag.push(`${event.violatedDirective}: ${event.blockedURI || "inline"}`);
+    });
+  });
+}
+
+async function readCspViolations(page: Page): Promise<readonly string[]> {
+  return page.evaluate(() => {
+    const raw: unknown = Reflect.get(window, "__lgtmCspViolations");
+    return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string") : [];
+  });
+}
+
+async function driveFirstPullRequestToShip(page: Page): Promise<void> {
+  const previewTag = page.locator(".preview-tag");
+  const openPrBtn = page.locator("button.open-pr:not([hidden])");
+  const actionPr = page.locator("section.pipeline button.pr.action:not([hidden])");
+  const bouncedPr = page.locator("section.pipeline button.pr.bounced:not([hidden])");
+  const deadline = Date.now() + 35_000;
+
+  while (Date.now() < deadline) {
+    const version = (await previewTag.textContent())?.trim() ?? "";
+    if (version !== "v0.0") return;
+
+    if (await openPrBtn.isVisible()) {
+      await openPrBtn.click();
+    } else if (await bouncedPr.isVisible()) {
+      await bouncedPr.first().click();
+    } else if (await actionPr.isVisible()) {
+      await actionPr.first().click();
+    }
+    await page.waitForTimeout(250);
+  }
+  await expect(previewTag).not.toHaveText("v0.0");
+}
+
+test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, and reload persistence", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const errors = attachErrorCollectors(page);
+  await installCspWatcher(page);
+
+  await page.goto("./");
+
+  const layout = page.locator(".layout");
+  await expect(layout).toBeVisible();
+  await expect(layout).toHaveAttribute("data-app-target", "web");
+  await expect(page.getByRole("main", { name: "LGTM playfield" })).toBeVisible();
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
+    "content",
+    /default-src 'self'.*style-src 'self'/,
+  );
+
+  // 1. Prompt → wait for streaming hunk → LGTM → Commit → Open PR → Ship Ticket #1
+  await page.locator("button.prompt").click();
+  const lgtmBtn = page.getByRole("button", { name: /^LGTM/ });
+  await expect(lgtmBtn).toBeVisible({ timeout: 10_000 });
+  await lgtmBtn.click();
+
+  const commitBtn = page.locator("button.commit-btn");
+  await expect(commitBtn).toBeVisible({ timeout: 5_000 });
+  await commitBtn.click();
+
+  await driveFirstPullRequestToShip(page);
+
+  await expect(page.locator(".preview-tag")).toHaveText("v0.1");
+  await expect(page.locator(".bal-rate")).not.toHaveText("+$0/min");
+  await expect(page.locator(".bal-amount")).not.toHaveText("$0");
+
+  // 2. Open Tools sheet and buy the first affordable upgrade (Context Boost)
+  await page.locator("nav.tabs button.tab", { hasText: "Tools" }).click();
+  const upgradesPane = page.locator(".pane-upgrades");
+  await expect(upgradesPane).toHaveAttribute("data-open", "true");
+
+  const contextBoostRow = upgradesPane.locator("li.upg", { hasText: "Context Boost" });
+  await expect(contextBoostRow).toBeVisible();
+  await expect(contextBoostRow).toHaveAttribute("data-afford", "yes");
+  const balanceBeforeBuy = await page.locator(".bal-amount").textContent();
+  await contextBoostRow.locator("button.price-btn").click();
+
+  await expect(contextBoostRow.locator(".upg-lv")).toHaveText("Lv 1");
+  await expect(page.locator(".bal-amount")).not.toHaveText(balanceBeforeBuy ?? "");
+  await upgradesPane.locator("button.pane-close").click();
+  await expect(upgradesPane).not.toHaveAttribute("data-open", "true");
+
+  // 3. Open Squawk sheet cleanly and verify feed renders
+  await page
+    .getByRole("button", { name: /^Squawk/ })
+    .first()
+    .click();
+  const squawkPane = page.locator(".pane-squawk");
+  await expect(squawkPane).toHaveAttribute("data-open", "true");
+  await expect(squawkPane.locator(".sq-chan-head")).toBeVisible();
+  await squawkPane.locator("button.pane-close").click();
+  await expect(squawkPane).not.toHaveAttribute("data-open", "true");
+
+  // 4. Open Settings dialog, toggle dark → light → dark, close cleanly
+  await page.getByRole("button", { name: "Settings" }).click();
+  const settingsDialog = page.locator("dialog.settings-modal");
+  await expect(settingsDialog).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  await settingsDialog.getByRole("button", { name: "Light" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await settingsDialog.getByRole("button", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await settingsDialog.getByRole("button", { name: "Close settings" }).click();
+  await expect(settingsDialog).not.toBeVisible();
+
+  // 5. Reload and verify autosaved progress + users > 0 persist cleanly (pagehide flushes save)
+  await page.reload();
+  await expect(page.locator(".preview-tag")).toHaveText("v0.1");
+  await expect(page.locator(".bal-rate")).not.toHaveText("+$0/min");
+  const savedUsers = await page.evaluate(() => {
+    const raw = window.localStorage.getItem("lgtm:save:slot-1");
+    if (!raw) return 0;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || !("state" in parsed)) return 0;
+    const state: unknown = Reflect.get(parsed, "state");
+    if (typeof state !== "object" || state === null) return 0;
+    const product: unknown = Reflect.get(state, "product");
+    if (typeof product !== "object" || product === null) return 0;
+    const users: unknown = Reflect.get(product, "users");
+    return typeof users === "number" ? users : 0;
+  });
+  expect(savedUsers).toBeGreaterThan(0);
+
+  await page.locator("nav.tabs button.tab", { hasText: "Tools" }).click();
+  await expect(
+    page.locator(".pane-upgrades li.upg", { hasText: "Context Boost" }).locator(".upg-lv"),
+  ).toHaveText("Lv 1");
+
+  expect(await readCspViolations(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});

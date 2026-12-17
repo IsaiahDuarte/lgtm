@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LGTM · Phone layout</title>
+<link rel="stylesheet" href="../src/ui/tokens.css">
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<!-- icons:begin (inlined copy of icons.svg; file:// pages cannot <use> an external sprite) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" hidden aria-hidden="true">
+  <!-- LGTM icon sprite: 24px grid, round strokes (width set in CSS, 1.75 default), currentColor. Source of truth; pages inline a copy. -->
+  <symbol id="i-squawk" viewBox="0 0 24 24"><path d="M5 4.5h11.5A3.5 3.5 0 0 1 20 8v5a3.5 3.5 0 0 1-3.5 3.5H11l-4.5 3.5v-3.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5z"/><path d="M14 9.5l4 1.25-4 1.25"/><circle cx="9.5" cy="10.5" r=".6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h9M18 6h2M4 12h3M12 12h8M4 18h11M20 18h0"/><circle cx="15.5" cy="6" r="2.25"/><circle cx="9.5" cy="12" r="2.25"/><circle cx="17.5" cy="18" r="2.25"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><path d="M8 9.5a4 4 0 0 1 8 0V14a4 4 0 0 1-8 0z"/><path d="M12 10v8M3 13h5M16 13h5M4.5 7.5L8 10M19.5 7.5L16 10M4.5 19.5L8 17M19.5 19.5L16 17M9.5 5.8L8 3.5M14.5 5.8L16 3.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-3.9 0-7-2.8-7-6.6 0-3 2-5.2 3.6-6.8.4 1.9 1.4 3 2.4 3.4C11 8 12.2 5 15 3c-.3 3 1 4.7 2.4 6.3A7.5 7.5 0 0 1 19 14.4C19 18.2 15.9 21 12 21z"/></symbol>
+  <symbol id="i-mug" viewBox="0 0 24 24"><path d="M4 8.5h12v6.5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 2.5c-.7.8.7 1.7 0 2.5M12 2.5c-.7.8.7 1.7 0 2.5"/></symbol>
+  <symbol id="i-ci" viewBox="0 0 24 24"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 8.5c0 3 3 3.5 6 3.5h4"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5.5 15.5c-1.5 1.5-2 4-2 5 1 0 3.5-.5 5-2"/><path d="M8.5 15.5l-2.5-2.5 3.5-4.5C12 4.5 16 2.8 21 3c.2 5-1.5 9-5.5 11.5L11 18z"/><circle cx="15" cy="9" r="1.6"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/></symbol>
+  <symbol id="i-token" viewBox="0 0 24 24"><path d="M12 3l7 9-7 9-7-9z"/><path d="M12 3v18"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/></symbol>
+  <symbol id="i-brief" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9.5 3.5l-2 17M16.5 3.5l-2 17M4.5 8.5h16M3.5 15.5h16"/></symbol>
+  <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5A6.5 6.5 0 0 1 11.5 21h-.7a6 6 0 0 1-4.6-2.2L3.4 15.4a1.6 1.6 0 0 1 2.4-2.1L9 16"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-quill" viewBox="0 0 24 24"><path d="M20.5 3.5C13 4 8 8.5 6.5 16l-3 4.5"/><path d="M20.5 3.5c-.5 6.5-5 11-12 12.5M11 10.5h5.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 5h16v11H9.5L4 20z"/></symbol>
+  <symbol id="i-prompt" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12.5 17H19"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h9"/><path d="M17 16l2.5 2.5L23 15" transform="translate(-2 0)"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M15.5 3.5a5 5 0 0 0-4.8 6.6L3.9 16.9a2 2 0 0 0 2.8 2.8l6.8-6.8a5 5 0 0 0 6.6-4.8l-3 1.4-2.6-2.6z"/></symbol>
+  <symbol id="i-rollback" viewBox="0 0 24 24"><path d="M4.5 9h10.5a5 5 0 0 1 0 10H8"/><path d="M8 5L4.5 9 8 13"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+  <symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M2.5 12h6M15.5 12h6"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+</svg>
+<!-- icons:end -->
+<div class="layout">
+  <main class="app" aria-label="LGTM playfield">
+    <header class="hdr">
+      <div class="hdr-row1">
+        <p class="bal" aria-label="Budget 41.2 thousand dollars, earning 1.3 thousand per minute"><span class="bal-amount"><span class="cur">$</span>41.2K</span><span class="bal-rate">+$1.3K/min</span></p>
+        <button class="icon-btn" type="button" aria-label="Squawk, 12 unread"><svg class="icon" aria-hidden="true"><use href="#i-squawk"/></svg><span class="badge badge-accent" aria-hidden="true">12</span></button>
+        <button class="icon-btn" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      </div>
+      <div class="hdr-row2">
+        <span class="act">Act 1 · Junior</span>
+        <span class="tokens" aria-label="Tokens: 612 of 1,000"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-token"/></svg><span class="tok-lbl">Tokens</span><span class="meter meter-tokens" style="--p:.61" aria-hidden="true"></span><span class="num">612</span></span>
+        <span class="clock" aria-label="In-game time 2:14pm"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-sun"/></svg><span>2:14pm</span></span>
+      </div>
+    </header>
+    <section class="desk" aria-label="Your desk">
+      <svg class="desk-art" viewBox="0 0 272 88" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+        <defs><linearGradient id="sky-day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sky-day-top"/><stop offset="1" class="sky-day-bottom"/></linearGradient></defs>
+        <rect x="14.5" y="8.5" width="74" height="50" rx="2" fill="url(#sky-day)"/>
+        <circle class="sun" cx="72" cy="20" r="5"/>
+        <path class="city" d="M15 58V47h8v-5h7v9h5V38h8v20h5V44h6v-4h6v18h5V48h7v-6h6v16h5v-8h5v8z"/>
+        
+        <rect class="ln2" x="14.5" y="8.5" width="74" height="50" rx="2"/>
+        <path class="ln1" d="M51.5 8.5v50M14.5 33.5h74"/>
+        <path class="ln2" d="M10.5 61.5h82"/>
+        <rect class="top" x="0" y="74.5" width="272" height="13.5"/>
+        <path class="ln2" d="M0 74.5h272"/>
+        <path class="glow" d="M121 42l-10 32.5h36z"/>
+        <path class="ln2" d="M99 74.5h13M105.5 74.5V52l11-15"/>
+        <path class="fill ln2" d="M110.5 33l15 6.5-5.5 6z"/>
+        <rect class="screen ln2" x="136.5" y="22.5" width="80" height="46" rx="3"/>
+        <g class="code-lines"><rect class="k" x="143" y="29" width="10" height="2" rx="1"/><rect class="f" x="155" y="29" width="22" height="2" rx="1"/><rect class="x" x="147" y="34.5" width="30" height="2" rx="1"/><rect class="s" x="147" y="40" width="18" height="2" rx="1"/><rect class="t" x="167" y="40" width="12" height="2" rx="1"/><rect class="k" x="147" y="45.5" width="8" height="2" rx="1"/><rect class="f" x="157" y="45.5" width="26" height="2" rx="1"/><rect class="x" x="151" y="51" width="20" height="2" rx="1"/><rect class="s" x="143" y="56.5" width="6" height="2" rx="1"/></g>
+        <path class="ln2" d="M176.5 68.5v6M166 74.5h21"/>
+        <path class="ln1" d="M236 56c-1.5-2 1.5-3.5 0-5.5M241.5 56c-1.5-2 1.5-3.5 0-5.5"/>
+        <path class="mug ln2" d="M232.5 60.5h13v10a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3z"/>
+        <path class="ln2" d="M245.5 63h2a2.75 2.75 0 0 1 0 5.5h-2"/>
+        <ellipse class="coffee" cx="239" cy="61.6" rx="5.5" ry="0.9"/>
+        
+      </svg>
+      <button class="preview-btn" type="button" aria-label="Product preview: Claims Portal v0.4, 4 features shipped. Tap to expand.">
+        <span class="preview-bar" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="preview-body" aria-hidden="true">
+          <span class="preview-nav"><i></i><i></i><i></i></span>
+          <span class="preview-main"><span class="preview-title">Claims</span><span class="row"></span><span class="row"></span><span class="row"></span><span class="cta"></span></span>
+          <span class="preview-tag">v0.4</span>
+        </span>
+      </button>
+    </section>
+    <section class="editor" aria-label="Editor">
+      <div class="tabstrip">
+        <span class="etab" aria-current="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-file"/></svg><span class="mono">approve.ts</span></span>
+        <span class="ticket"><span class="tid">#7</span>Approve claims</span>
+        <span class="model-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-quill"/></svg>Quill Chat</span><button class="flow-mug" type="button" style="--fill:.8" aria-label="Flow meter: 4 of 5 commits. Tap when full for Flow State."><span class="ring" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-mug"/></svg></span><span aria-hidden="true">4/5</span></button>
+      </div>
+      <ol class="hunks" aria-label="Hunks">
+        <li class="hunk" data-state="accepted"><div class="hunk-row" aria-label="Accepted ClaimStatusBadge.tsx, +4 −0, a3f9c1e"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="file">ClaimStatusBadge.tsx</span><span class="diffstat"><span class="a">+4</span><span class="d">−0</span></span><span class="hash">a3f9c1e</span></div></li>
+        <li class="hunk" data-state="accepted"><div class="hunk-row" aria-label="Accepted claims.schema.ts, +6 −1, 7be20d4"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span class="file">claims.schema.ts</span><span class="diffstat"><span class="a">+6</span><span class="d">−1</span></span><span class="hash">7be20d4</span></div></li>
+        <li class="hunk is-active" data-state="pending">
+          <article aria-label="Hunk: api/claims/approve.ts, 6 lines added. Swipe right or press LGTM to accept.">
+            <div class="hunk-head"><span class="file"><span class="dir">api/claims/</span>approve.ts</span><span class="diffstat"><span class="a">+6</span><span class="d">−0</span></span><span class="spacer"></span><span class="chip chip-sense"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg>Bug Sense<span class="num">1</span></span></div>
+            <div class="code-scroll"><ol class="code">
+            <li class="ln add"><span class="no">12</span><span class="sg">+</span><span class="src"><span class="k">export</span> <span class="k">async</span> <span class="k">function</span> <span class="f">approveClaim</span><span class="p">(</span>id<span class="p">:</span> <span class="t">string</span><span class="p">) {</span></span></li>
+            <li class="ln add"><span class="no">13</span><span class="sg">+</span><span class="src">  <span class="k">const</span> claim <span class="p">=</span> <span class="k">await</span> db<span class="p">.</span><span class="pp">claim</span><span class="p">.</span><span class="f">findUnique</span><span class="p">({</span> <span class="pp">where</span><span class="p">: {</span> id <span class="p">} });</span></span></li>
+            <li class="ln add sense"><span class="no"><svg class="icon" aria-hidden="true"><use href="#i-flame"/></svg>14<span class="sr-only">Bug Sense: suspicious line</span></span><span class="sg">+</span><span class="src">  <span class="k">if</span> <span class="p">(</span>claim<span class="p">.</span><span class="pp">amount</span> <span class="p">&gt;</span> <span class="n">LIMIT</span><span class="p">)</span> <span class="k">return</span> <span class="f">flagForReview</span><span class="p">(</span>claim<span class="p">);</span></span></li>
+            <li class="ln add"><span class="no">15</span><span class="sg">+</span><span class="src">  <span class="f">sendApprovalEmail</span><span class="p">(</span>claim<span class="p">.</span><span class="pp">userId</span><span class="p">);</span></span></li>
+            <li class="ln add"><span class="no">16</span><span class="sg">+</span><span class="src">  <span class="k">return</span> db<span class="p">.</span><span class="pp">claim</span><span class="p">.</span><span class="f">update</span><span class="p">({</span> <span class="pp">where</span><span class="p">: {</span> id <span class="p">},</span> <span class="pp">data</span><span class="p">: {</span> <span class="pp">status</span><span class="p">:</span> <span class="s">"approved"</span> <span class="p">} });</span></span></li>
+            <li class="ln add"><span class="no">17</span><span class="sg">+</span><span class="src"><span class="p">}</span></span></li>
+            </ol></div>
+            <div class="hunk-actions"><span class="hint"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-arrow-right"/></svg>Swipe to LGTM</span><button class="btn" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-eye"/></svg>Review<kbd class="kbd-hint">R</kbd></button><button class="btn btn-primary" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>LGTM<kbd class="kbd-hint">L</kbd></button></div>
+          </article>
+        </li>
+        <li class="hunk" data-state="streaming">
+          <article aria-label="Hunk streaming: components/ClaimList.tsx">
+            <div class="hunk-head"><span class="file"><span class="dir">components/</span>ClaimList.tsx</span><span class="diffstat"><span class="a">+2</span><span class="d">−0</span></span><span class="spacer"></span><span class="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> streaming</span></div>
+            <div class="code-scroll"><ol class="code">
+              <li class="ln add"><span class="no">1</span><span class="sg">+</span><span class="src"><span class="k">export</span> <span class="k">function</span> <span class="f">ClaimList</span><span class="p">({</span> claims <span class="p">}: {</span> <span class="pp">claims</span><span class="p">:</span> <span class="t">Claim</span><span class="p">[] }) {</span></span></li>
+              <li class="ln add typing"><span class="no">2</span><span class="sg">+</span><span class="src">  <span class="k">return</span> claims<span class="p">.</span><span class="f">map</span><span class="p">((</span>c<span class="p">) =&gt;</span></span></li>
+            </ol></div>
+          </article>
+        </li>
+      </ol>
+    </section>
+    <section class="pipeline" aria-label="Pipeline">
+      <ol class="stages">
+        <li class="stage" data-stage="ci"><span class="stage-label"><svg class="icon" aria-hidden="true"><use href="#i-ci"/></svg>CI<svg class="icon arrow" aria-hidden="true"><use href="#i-chev"/></svg></span><button class="pr" type="button" aria-label="PR 44 in CI, 3 of 5 tests passed"><span class="id">#44</span><span class="st"><span class="ticks" aria-hidden="true"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i></i><i></i></span>3/5 tests</span></button></li>
+        <li class="stage" data-stage="review"><span class="stage-label"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>Review<svg class="icon arrow" aria-hidden="true"><use href="#i-chev"/></svg></span><button class="pr" type="button" aria-label="PR 43 in review by Priya, 2 comments"><span class="id">#43</span><span class="st"><span class="mini-av" aria-hidden="true">P</span><svg class="icon" aria-hidden="true"><use href="#i-comment"/></svg>2</span></button></li>
+        <li class="stage" data-stage="merge"><span class="stage-label"><svg class="icon" aria-hidden="true"><use href="#i-merge"/></svg>Merge<svg class="icon arrow" aria-hidden="true"><use href="#i-chev"/></svg></span><button class="pr action" type="button" aria-label="Merge PR 42"><span class="id">#42</span><span class="st"><svg class="icon" aria-hidden="true"><use href="#i-merge"/></svg>Tap merge</span></button></li>
+        <li class="stage" data-stage="prod"><span class="stage-label"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>Prod</span><button class="pr shipped" type="button" aria-label="PR 41 shipped to prod"><span class="id">#41</span><span class="st"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Shipped</span></button></li>
+      </ol>
+      <div class="sprint" aria-label="Sprint progress: 5 of 8 tickets">
+        <span class="lbl">Sprint</span><span class="segs" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="count">5/8</span><span class="eta">3 tickets to demo</span>
+      </div>
+    </section>
+    <section class="thumb" aria-label="Actions">
+      <div class="quickbuy">
+        <button class="qb next" type="button" aria-label="Next buy: Auto-commit for 38 thousand dollars"><span class="name"><span class="k-lbl"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></span>Auto-commit</span><span class="price">$38.0K</span></button>
+        <button class="qb" type="button" aria-label="Buy Plus Plan for 12.5 thousand dollars"><span class="name">Plus Plan</span><span class="price">$12.5K</span></button>
+        <button class="qb cant" type="button" style="--p:.34" aria-label="Quill Agent, 120 thousand dollars, 34 percent saved"><span class="name">Quill Agent</span><span class="price">$120K</span><span class="progress" aria-hidden="true"></span></button>
+      </div>
+      <div class="prompt-wrap">
+        <button class="prompt" type="button" aria-label="Prompt, costs 20 tokens. Hold to keep prompting.">
+          <span class="tile" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-prompt"/></svg></span><span class="lbl">Prompt</span><span class="sub">Quill Chat · hold to repeat</span>
+          <span class="cost" aria-hidden="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-token"/></svg>20</span><kbd class="kbd-hint" aria-hidden="true">Space</kbd>
+        </button>
+      </div>
+    </section>
+    <nav class="tabs" aria-label="Panels">
+      <button class="tab" type="button"><span class="glyph" aria-hidden="true">$<span class="badge">3</span></span>Tools<span class="sr-only">, 3 affordable</span></button>
+      <button class="tab" type="button"><span class="glyph" aria-hidden="true">XP<span class="badge">1</span></span>Skills<span class="sr-only">, 1 affordable</span></button>
+      <button class="tab" type="button"><span class="glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>Practices</button>
+      <button class="tab" type="button"><span class="glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-hash"/></svg><span class="badge badge-accent">12</span></span>Squawk<span class="sr-only">, 12 unread</span></button>
+    </nav>
+  </main>
+
+  <!-- Wide screens: Upgrades and Squawk sit beside the game as flat panes (spec §9) -->
+  <aside class="panel" aria-label="Upgrades">
+    <div class="pane-head"><h2>Upgrades</h2><span class="spacer"></span><span class="meta num">$41.2K · +$1.3K/min</span></div>
+    <div class="panel-body">
+      <div class="cur-tabs" role="tablist" aria-label="Currency">
+        <button class="cur-tab" role="tab" aria-selected="true" data-cur="usd" type="button"><span class="top"><span class="g">$</span>Tools</span><span class="amt">41.2K<span class="badge">3</span></span></button>
+        <button class="cur-tab" role="tab" aria-selected="false" data-cur="xp" type="button"><span class="top"><span class="g">XP</span>Skills</span><span class="amt">1,240<span class="badge">1</span></span></button>
+        <button class="cur-tab" role="tab" aria-selected="false" data-cur="lessons" type="button"><span class="top"><span class="g"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>Practices</span><span class="amt">18</span></button>
+        <button class="cur-tab" role="tab" aria-selected="false" aria-disabled="true" data-cur="resume" type="button"><span class="top"><span class="g"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>Perks</span><span class="amt">V1.1</span></button>
+      </div>
+      <button class="next-buy" type="button" aria-label="Next buy: Auto-commit, 38 thousand dollars"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg><span class="txt"><span class="lbl">Next buy</span><span class="what">Auto-commit</span></span><span class="btn btn-primary">$38.0K</span></button>
+      <ul class="upg-list">
+          <li class="upg-group"><span>Affordable</span><span class="n">3</span><button class="btn btn-ghost" type="button" aria-label="Buy all: buys cheapest first while money lasts, 3 items for 36.3 thousand">Buy all<span class="num">$36.3K</span></button></li>
+          <li class="upg" data-afford="yes"><div><div class="upg-title"><h3 class="upg-name">More Servers</h3><span class="upg-lv">Lv 3</span></div><p class="upg-effect">+500 user capacity</p><p class="upg-flavor">The cloud is someone else's computer.</p></div><button class="price-btn" type="button" aria-label="Buy More Servers for $9.8K">$9.8K</button></li>
+          <li class="upg" data-afford="yes"><div><div class="upg-title"><h3 class="upg-name">Plus Plan</h3></div><p class="upg-effect">+40% token refill</p><p class="upg-flavor">Now with fewer minuses.</p></div><button class="price-btn" type="button" aria-label="Buy Plus Plan for $12.5K">$12.5K</button></li>
+          <li class="upg" data-afford="yes"><div><div class="upg-title"><h3 class="upg-name">CI Pipeline</h3></div><p class="upg-effect">Tests run on every PR</p><p class="upg-flavor">Green ticks, serotonin-shaped.</p></div><button class="price-btn" type="button" aria-label="Buy CI Pipeline for $14.0K">$14.0K</button></li>
+          <li class="upg-group"><span>Saving up</span><span class="n">2</span></li>
+          <li class="upg" data-afford="no"><div><div class="upg-title"><h3 class="upg-name">Auto-merge</h3></div><p class="upg-effect">PRs merge themselves</p><p class="upg-flavor">Conflicts are a state of mind.</p></div><button class="price-btn" type="button" aria-disabled="true" style="--p:.48" aria-label="Auto-merge: $85.0K, affordable in 0:34">$85.0K<small>in 0:34</small></button></li>
+          <li class="upg" data-afford="no"><div><div class="upg-title"><h3 class="upg-name">Quill Agent</h3><span class="upg-tag"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>New</span></div><p class="upg-effect">Auto-prompts from the ticket</p><p class="upg-flavor">It wanders off. Lovingly.</p></div><button class="price-btn" type="button" aria-disabled="true" style="--p:.34" aria-label="Quill Agent: $120K, affordable in 1:02">$120K<small>in 1:02</small></button></li>
+          <li class="upg-group"><span>Locked</span><span class="n">1</span></li>
+          <li class="upg" data-afford="locked"><div><div class="upg-title"><h3 class="upg-name">YOLO Mode</h3><span class="upg-lv"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Act 2</span></div><p class="upg-effect">×3 throughput, ×2 bugs</p><p class="upg-flavor">What could go wrong.</p></div><button class="price-btn locked" type="button" aria-disabled="true" aria-label="YOLO Mode: locked"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><small>Locked</small></button></li>
+      </ul>
+    </div>
+  </aside>
+  <aside class="panel" aria-label="Squawk">
+    <div class="pane-head"><svg class="sq-logo" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="var(--sq-brand)"/><path d="M6 8.75A2.75 2.75 0 0 1 8.75 6h5.5A2.75 2.75 0 0 1 17 8.75v3.5A2.75 2.75 0 0 1 14.25 15H11l-3.25 2.75V15A2.75 2.75 0 0 1 6 12.25z" fill="var(--sq-brand-ink)"/><path d="M15.5 9.25l3.75 1.25-3.75 1.25z" fill="var(--sq-beak)"/><circle cx="10.25" cy="10.25" r="1.1" fill="var(--sq-brand)"/></svg><h2># eng</h2><span class="meta">· 5 unread</span><span class="spacer"></span><button class="icon-btn" type="button" aria-label="Open channel list"><svg class="icon" aria-hidden="true"><use href="#i-hash"/></svg></button></div>
+    <div class="sq sq-pane">
+      <ol class="feed">
+          <li class="msg"><span class="av" data-who="quill-bot" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-quill"/></svg></span><div><p class="msg-head"><span class="who">quill-bot</span><span class="bot-tag">BOT</span><time>10:02</time></p><p class="msg-body"><span class="emoji">📣</span> <b>Quill Chat</b> is live. 5-line hunks, 3× faster.</p><div class="reacts"><button class="react" type="button" aria-label="4 🚀 reactions"><span class="emoji">🚀</span>4</button></div></div></li>
+          <li class="msg mention"><span class="av" data-who="dana" aria-hidden="true">D</span><div><p class="msg-head"><span class="who">Dana Okafor</span><time>10:04</time></p><p class="msg-body">huge!! <span class="at">@you</span> let's hit 100% adoption by EOD <span class="emoji">🙂</span></p></div></li>
+          <li class="msg"><span class="av" data-who="priya" aria-hidden="true">P</span><div><p class="msg-head"><span class="who">Priya Raman</span><time>10:05</time></p><p class="msg-body">please read the diffs.</p><button class="thread" type="button"><span class="av sm" data-who="marcus" aria-hidden="true">M</span>12 replies<span class="when">last 10:09</span></button></div></li>
+          <li class="msg"><span class="av" data-who="deploy-bot" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg></span><div><p class="msg-head"><span class="who">deploy-bot</span><span class="bot-tag">BOT</span><time>10:11</time></p><p class="msg-body"><span class="emoji">✅</span> <code>claims-portal v0.4</code> → prod by you</p><div class="reacts"><button class="react mine" type="button" aria-label="4 🚀 reactions, including yours"><span class="emoji">🚀</span>4</button></div></div></li>
+          <li class="msg"><span class="av" data-who="pagerbell" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg></span><div><p class="msg-head"><span class="who">pagerbell</span><span class="bot-tag">BOT</span><time>10:13</time></p><p class="msg-body"><span class="alert-line firing"><span class="emoji">🔴</span>[FIRING] claims-api 5xx &gt; 5%</span></p><div class="reacts"><button class="react" type="button" aria-label="12 💀 reactions"><span class="emoji">💀</span>12</button><button class="react" type="button" aria-label="7 👀 reactions"><span class="emoji">👀</span>7</button></div></div></li>
+          <li class="msg"><span class="av" data-who="marcus" aria-hidden="true">M</span><div><p class="msg-head"><span class="who">Marcus Bell</span><time>10:13</time></p><p class="msg-body">who approved this</p></div></li>
+      </ol>
+      <p class="typing" aria-live="polite"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Dana is typing…</p>
+    </div>
+  </aside>
+</div>
+</body>
+</html>

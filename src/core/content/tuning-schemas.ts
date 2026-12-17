@@ -1,0 +1,113 @@
+import type { BugSeverity, BugType } from "../domain-types";
+import type { IncidentTier } from "../events";
+import type { Dollars, HunkCount, Lessons, Ratio, Seconds, Tokens, Users, Xp } from "../units";
+
+/** Commit message degradation rule keyed by recent player review ratio. */
+export interface LazyCommitRuleDef {
+  readonly maxReviewRatio: Ratio;
+  readonly lazyMessage: string;
+}
+
+/** MTTR performance tier cutoff and postmortem payout table entry (lowest tier omits maxMttrSec). */
+export interface MttrTierDef {
+  readonly tier: IncidentTier;
+  readonly maxMttrSec?: Seconds;
+  readonly lessonsReward: Lessons;
+  readonly xpReward: Xp;
+  readonly userLossMultiplier: number;
+}
+
+/** Core simulation tuning knobs (Rule Zero: zero magic numbers in core logic). */
+export interface CoreTuningDef {
+  readonly tokens: {
+    readonly initialCap: Tokens;
+    readonly initialRefillPerSec: Tokens;
+    readonly minPromptCost: Tokens;
+  };
+  readonly commit: {
+    readonly hunksPerCommit: HunkCount;
+    readonly flowMeterPerCommit: Ratio;
+    readonly lazyCommitRules: readonly LazyCommitRuleDef[];
+  };
+  readonly review: {
+    readonly baseSkimDurationSec: Seconds;
+    readonly baseSkimCatchRate: Ratio;
+    readonly maxSkimCatchRate: Ratio;
+    readonly eagleEyeBaseXp: Xp;
+    readonly cleanReviewBaseXp: Xp;
+    readonly skimCatchBaseXp: Xp;
+    readonly queueCatchXpMultiplier: number;
+    readonly wrongTapPenaltySec: Seconds;
+    readonly ticketShipBaseXp: Xp;
+  };
+  readonly pipeline: {
+    readonly ciStageDurationSec: Seconds;
+    readonly ciChecksCount: number;
+    readonly priyaReviewDurationSec: Seconds;
+    readonly priyaCatchRate: Ratio;
+    readonly mergeStageDurationSec: Seconds;
+    readonly deployStageDurationSec: Seconds;
+    readonly bouncedPrFixTokenCost: Tokens;
+    readonly baseCiCoverage: Ratio;
+    readonly maxCiCoverage: Ratio;
+    readonly flakyTestChance: Ratio;
+    readonly initialMaxInFlightPrs: number;
+  };
+  readonly economy: {
+    readonly secondsPerGameYear: Seconds;
+    readonly baseServerCapacity: Users;
+    readonly overloadRevenuePenalty: Ratio;
+    readonly overloadHazardMultiplier: number;
+    readonly act1CompletionTickets: number;
+    readonly act1PromotionXpRequired: Xp;
+  };
+  readonly squawk: {
+    readonly calmBannerCooldownSec: Seconds;
+    readonly rateLimitChatterCooldownSec: Seconds;
+    readonly maxChannelMessages: number;
+    readonly skipTestsCoverageDebt: Ratio;
+    readonly skipTestsTokenCapFraction: Ratio;
+  };
+}
+
+/** Event, Flow State, Golden Prompt, and incident tuning knobs. */
+export interface EventsTuningDef {
+  readonly warningDurationSec: Seconds;
+  readonly flow: {
+    readonly baseDurationSec: Seconds;
+    readonly speedMultiplier: number;
+    readonly tokenCostMultiplier: number;
+  };
+  readonly goldenPrompt: {
+    readonly minIntervalSec: Seconds;
+    readonly maxIntervalSec: Seconds;
+    readonly driftDurationSec: Seconds;
+    readonly activeDurationSec: Seconds;
+    readonly speedMultiplier: number;
+    readonly bugChanceMultiplier: number;
+    readonly bonusSecondsOfIncome: Seconds;
+    readonly minBonusDollars: Dollars;
+    readonly warningMessage: string;
+  };
+  readonly incident: {
+    readonly hazardBasePerMin: number;
+    readonly hazardUsersScale: Users;
+    readonly severityWeights: Readonly<Record<BugSeverity, number>>;
+    readonly minCooldownSec: Seconds;
+    readonly triageRequiredMatches: number;
+    readonly triageTotalLines: number;
+    readonly wrongTriageTapPenaltySec: Seconds;
+    readonly rollbackDurationSec: Seconds;
+    readonly hotfixNewBugChance: Ratio;
+    readonly hotfixNewBugType: BugType;
+    readonly userLossPctBySeverity: Readonly<Record<BugSeverity, Ratio>>;
+    readonly mttrTiers: readonly MttrTierDef[];
+    readonly decoyLogLines: readonly string[];
+  };
+  readonly scriptedFirstIncident: {
+    readonly triggerAtSec: Seconds;
+    readonly minTicketsShipped: number;
+    readonly bugType: BugType;
+    readonly storyBeatId: string;
+  };
+}

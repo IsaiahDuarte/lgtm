@@ -1,0 +1,214 @@
+/* ───────────────────────── Thumb zone ───────────────────────── */
+.thumb {
+  position: relative;
+  z-index: var(--z-thumb);
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+}
+.quickbuy {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border-subtle);
+}
+.qb {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 0.0625rem;
+  min-height: 3rem;
+  padding: var(--space-1-5) var(--space-3);
+  border-right: 1px solid var(--border-subtle);
+  text-align: left;
+  overflow: hidden;
+}
+.qb:last-child {
+  border-right: 0;
+}
+.qb:hover {
+  background: var(--bg-hover);
+}
+.qb .name {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qb .price {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--fg-strong);
+  font-variant-numeric: var(--font-num-variant);
+  white-space: nowrap;
+}
+.qb .k-lbl {
+  margin-right: 0.125rem;
+  color: var(--accent);
+}
+.qb .k-lbl .icon {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  vertical-align: -0.1em;
+}
+.qb.cant .name,
+.qb.cant .price {
+  color: var(--fg-muted);
+}
+.qb .progress {
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: 0.3rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--bg-selected);
+}
+.qb .progress::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--p, 0) * 100%);
+  border-radius: inherit;
+  background: var(--fg-subtle);
+}
+
+.prompt-wrap {
+  padding: var(--space-2) var(--page-gutter);
+}
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  width: 100%;
+  height: var(--touch-hero);
+  padding: 0 var(--space-2) 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--cmd-fg);
+  background: linear-gradient(180deg, var(--cmd-bg-top), var(--cmd-bg));
+  box-shadow:
+    inset 0 1px 0 var(--cmd-highlight),
+    inset 0 0 0 1px var(--cmd-border),
+    var(--elev-2);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-instant) var(--ease-out);
+}
+.prompt:hover {
+  background: var(--cmd-bg-hover);
+}
+.prompt:active {
+  background: var(--cmd-bg-pressed);
+  transform: translateY(calc(1px * var(--motion-scale)));
+}
+.prompt .tile {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-sm);
+  color: var(--fg-on-accent);
+  background: var(--accent-fill);
+  box-shadow: inset 0 1px 0 var(--cmd-highlight);
+  flex: none;
+}
+.prompt .tile .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  stroke-width: 2;
+}
+.prompt .lbl {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+.prompt .sub {
+  font-size: var(--fs-xs);
+  color: var(--cmd-hint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.prompt .cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  padding-right: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--cmd-hint);
+  font-variant-numeric: var(--font-num-variant);
+  flex: none;
+}
+.prompt .kbd-hint {
+  color: var(--cmd-hint);
+}
+
+/* Bottom tabs */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+}
+.tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.125rem;
+  min-height: var(--touch-min);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  color: var(--fg-muted);
+}
+.tab:hover {
+  color: var(--fg-strong);
+}
+.tab[aria-current="page"] {
+  color: var(--fg-strong);
+}
+.glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 1.5rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+}
+.glyph .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.glyph > .badge {
+  top: -0.25rem;
+  left: calc(50% + 0.5rem);
+  font-family: var(--font-sans);
+}
+
+/* Rate-limited: the glyph tile goes quiet and the label explains the reset (never colour alone). */
+.prompt.is-limited .tile {
+  color: var(--cmd-hint);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--cmd-border);
+}
+.prompt.is-limited .lbl {
+  color: var(--cmd-hint);
+}
+.qb.next .name {
+  color: var(--fg-strong);
+}
+.qb[hidden],
+.thumb-bar [hidden] {
+  display: none;
+}

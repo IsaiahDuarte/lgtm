@@ -1,0 +1,128 @@
+import { assertNever } from "../assert";
+import { BUG_TYPES } from "../content/bugs";
+import { CORE_TUNING } from "../content/events";
+import type { BugTypeDef } from "../content/schemas";
+import type { BugCatcher, BugType, HunkBug, PullRequest } from "../domain-types";
+import { effectiveCiCoverage, hasUpgradeEffect, ownsPracticeCatcher } from "../formulas";
+import { drawFrom } from "../rng";
+import type { RngState } from "../rng";
+import type { GameState } from "../state";
+
+/** Result of evaluating CI checks or code review against a pull request's bugs. */
+export interface StageCheckResult {
+  readonly rngState: RngState;
+  readonly caughtBug: HunkBug | null;
+  readonly bounceBugType: BugType | null;
+  readonly caughtBy: BugCatcher | null;
+  readonly isFlaky: boolean;
+}
+
+function caughtByPractices(state: GameState, bug: HunkBug): boolean {
+  const def: BugTypeDef = BUG_TYPES[bug.bugType];
+  return def.practiceCatchers.some((catcherId) => ownsPracticeCatcher(state, catcherId));
+}
+
+function rollCiBugCatch(
+  state: GameState,
+  rngState: RngState,
+  bug: HunkBug,
+  ciEnabled: boolean,
+): { readonly caught: boolean; readonly rngState: RngState } {
+  const def: BugTypeDef = BUG_TYPES[bug.bugType];
+  if (def.ciCatch.mode === "always" || caughtByPractices(state, bug)) {
+    return { caught: true, rngState };
+  }
+  if (!ciEnabled) {
+    return { caught: false, rngState };
+  }
+  if (def.ciSkillCatchEffect !== undefined && hasUpgradeEffect(state, def.ciSkillCatchEffect)) {
+    return { caught: true, rngState };
+  }
+  switch (def.ciCatch.mode) {
+    case "coverage": {
+      const roll = drawFrom(rngState, "ci", (rng) => rng.nextChance(effectiveCiCoverage(state)));
+      return { caught: roll.value, rngState: roll.rngState };
+    }
+    case "sometimes": {
+      const chance = def.ciCatch.chance;
+      const roll = drawFrom(rngState, "ci", (rng) => rng.nextChance(chance));
+      return { caught: roll.value, rngState: roll.rngState };
+    }
+    case "never":
+      return { caught: false, rngState };
+    default:
+      return assertNever(def.ciCatch);
+  }
+}
+
+/** Evaluates build checks, practices, CI test coverage, and flaky test bounces for a PR. */
+export function evaluateCiStage(state: GameState, pr: PullRequest): StageCheckResult {
+  const ciEnabled = hasUpgradeEffect(state, "enable_ci");
+  let rngState = state.rng;
+
+  for (const bug of pr.bugs) {
+    const check = rollCiBugCatch(state, rngState, bug, ciEnabled);
+    rngState = check.rngState;
+    if (check.caught) {
+      return {
+        rngState,
+        caughtBug: bug,
+        bounceBugType: bug.bugType,
+        caughtBy: "ci",
+        isFlaky: false,
+      };
+    }
+  }
+
+  if (ciEnabled && !hasUpgradeEffect(state, "ci_flaky_retry")) {
+    const flaky = drawFrom(rngState, "ci", (rng) =>
+      rng.nextChance(CORE_TUNING.pipeline.flakyTestChance),
+    );
+    rngState = flaky.rngState;
+    if (flaky.value) {
+      return {
+        rngState,
+        caughtBug: null,
+        bounceBugType: null,
+        caughtBy: "ci",
+        isFlaky: true,
+      };
+    }
+  }
+
+  return { rngState, caughtBug: null, bounceBugType: null, caughtBy: null, isFlaky: false };
+}
+
+/** Evaluates Priya's (or bot's) PR review against remaining bugs using the review RNG stream. */
+export function evaluateReviewStage(state: GameState, pr: PullRequest): StageCheckResult {
+  if (pr.reviewer === "none") {
+    return {
+      rngState: state.rng,
+      caughtBug: null,
+      bounceBugType: null,
+      caughtBy: null,
+      isFlaky: false,
+    };
+  }
+  const hasSeniorReviewer = pr.reviewer === "priya" || state.clock.careerLevel === "senior";
+  const catchRate = CORE_TUNING.pipeline.priyaCatchRate;
+  let rngState = state.rng;
+
+  for (const bug of pr.bugs) {
+    const def: BugTypeDef = BUG_TYPES[bug.bugType];
+    if (def.requiresSeniorReview && !hasSeniorReviewer) continue;
+    const roll = drawFrom(rngState, "review", (rng) => rng.nextChance(catchRate));
+    rngState = roll.rngState;
+    if (roll.value) {
+      return {
+        rngState,
+        caughtBug: bug,
+        bounceBugType: bug.bugType,
+        caughtBy: pr.reviewer,
+        isFlaky: false,
+      };
+    }
+  }
+
+  return { rngState, caughtBug: null, bounceBugType: null, caughtBy: null, isFlaky: false };
+}

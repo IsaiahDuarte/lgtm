@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LGTM · Upgrades</title>
+<link rel="stylesheet" href="../src/ui/tokens.css">
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<!-- icons:begin (inlined copy of icons.svg; file:// pages cannot <use> an external sprite) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" hidden aria-hidden="true">
+  <!-- LGTM icon sprite: 24px grid, round strokes (width set in CSS, 1.75 default), currentColor. Source of truth; pages inline a copy. -->
+  <symbol id="i-squawk" viewBox="0 0 24 24"><path d="M5 4.5h11.5A3.5 3.5 0 0 1 20 8v5a3.5 3.5 0 0 1-3.5 3.5H11l-4.5 3.5v-3.5H5A3.5 3.5 0 0 1 1.5 13V8A3.5 3.5 0 0 1 5 4.5z"/><path d="M14 9.5l4 1.25-4 1.25"/><circle cx="9.5" cy="10.5" r=".6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h9M18 6h2M4 12h3M12 12h8M4 18h11M20 18h0"/><circle cx="15.5" cy="6" r="2.25"/><circle cx="9.5" cy="12" r="2.25"/><circle cx="17.5" cy="18" r="2.25"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><path d="M8 9.5a4 4 0 0 1 8 0V14a4 4 0 0 1-8 0z"/><path d="M12 10v8M3 13h5M16 13h5M4.5 7.5L8 10M19.5 7.5L16 10M4.5 19.5L8 17M19.5 19.5L16 17M9.5 5.8L8 3.5M14.5 5.8L16 3.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-3.9 0-7-2.8-7-6.6 0-3 2-5.2 3.6-6.8.4 1.9 1.4 3 2.4 3.4C11 8 12.2 5 15 3c-.3 3 1 4.7 2.4 6.3A7.5 7.5 0 0 1 19 14.4C19 18.2 15.9 21 12 21z"/></symbol>
+  <symbol id="i-mug" viewBox="0 0 24 24"><path d="M4 8.5h12v6.5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 2.5c-.7.8.7 1.7 0 2.5M12 2.5c-.7.8.7 1.7 0 2.5"/></symbol>
+  <symbol id="i-ci" viewBox="0 0 24 24"><path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 8.5c0 3 3 3.5 6 3.5h4"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5.5 15.5c-1.5 1.5-2 4-2 5 1 0 3.5-.5 5-2"/><path d="M8.5 15.5l-2.5-2.5 3.5-4.5C12 4.5 16 2.8 21 3c.2 5-1.5 9-5.5 11.5L11 18z"/><circle cx="15" cy="9" r="1.6"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/></symbol>
+  <symbol id="i-token" viewBox="0 0 24 24"><path d="M12 3l7 9-7 9-7-9z"/><path d="M12 3v18"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/></symbol>
+  <symbol id="i-brief" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9.5 3.5l-2 17M16.5 3.5l-2 17M4.5 8.5h16M3.5 15.5h16"/></symbol>
+  <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5A6.5 6.5 0 0 1 11.5 21h-.7a6 6 0 0 1-4.6-2.2L3.4 15.4a1.6 1.6 0 0 1 2.4-2.1L9 16"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-quill" viewBox="0 0 24 24"><path d="M20.5 3.5C13 4 8 8.5 6.5 16l-3 4.5"/><path d="M20.5 3.5c-.5 6.5-5 11-12 12.5M11 10.5h5.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 5h16v11H9.5L4 20z"/></symbol>
+  <symbol id="i-prompt" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12.5 17H19"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h9"/><path d="M17 16l2.5 2.5L23 15" transform="translate(-2 0)"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M15.5 3.5a5 5 0 0 0-4.8 6.6L3.9 16.9a2 2 0 0 0 2.8 2.8l6.8-6.8a5 5 0 0 0 6.6-4.8l-3 1.4-2.6-2.6z"/></symbol>
+  <symbol id="i-rollback" viewBox="0 0 24 24"><path d="M4.5 9h10.5a5 5 0 0 1 0 10H8"/><path d="M8 5L4.5 9 8 13"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+  <symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M2.5 12h6M15.5 12h6"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4.5 12h15M13.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+</svg>
+<!-- icons:end -->
+<header class="topbar">
+  <div class="crumbs"><a class="brand" href="index.html">LGTM</a><span class="sep" aria-hidden="true">/</span><span>Design</span><span class="sep" aria-hidden="true">/</span><h1>Upgrades</h1></div>
+  <nav aria-label="Prototypes"><a href="index.html"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-queue"/></svg>All prototypes</a></nav>
+</header>
+<main class="sheet">
+  <p class="sheet-lede">One flat list, <b>affordable first</b>, split by hairlines. Prices are quiet bordered buttons; the <b>single filled button</b> is the featured Next Buy. Saving-up rows carry a progress hairline and an ETA, locked rows a lock and "Locked".</p>
+  <div class="grid-2 upg-layout">
+    <section class="spec" aria-labelledby="h-list">
+      <h2 id="h-list">Upgrade sheet <span class="state">$ Tools tab</span></h2>
+      <div class="specimen">
+        <div class="pane-head"><p class="bal" aria-label="Budget 41.2 thousand dollars, earning 1.3 thousand per minute"><span class="bal-amount"><span class="cur">$</span>41.2K</span><span class="bal-rate">+$1.3K/min</span></p><button class="icon-btn" type="button" aria-label="Close upgrades"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+        <div class="cur-tabs" role="tablist" aria-label="Currency">
+        <button class="cur-tab" role="tab" aria-selected="true" data-cur="usd" type="button"><span class="top"><span class="g">$</span>Tools</span><span class="amt">41.2K<span class="badge">4</span></span></button>
+        <button class="cur-tab" role="tab" aria-selected="false" data-cur="xp" type="button"><span class="top"><span class="g">XP</span>Skills</span><span class="amt">1,240<span class="badge">1</span></span></button>
+        <button class="cur-tab" role="tab" aria-selected="false" data-cur="lessons" type="button"><span class="top"><span class="g"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>Practices</span><span class="amt">18</span></button>
+        <button class="cur-tab" role="tab" aria-selected="false" aria-disabled="true" data-cur="resume" type="button"><span class="top"><span class="g"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>Perks</span><span class="amt">V1.1</span></button>
+      </div>
+        <button class="next-buy" type="button" aria-label="Next buy: Auto-commit, 38 thousand dollars. Changes how you play."><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg><span class="txt"><span class="lbl">Next buy · changes play</span><span class="what">Auto-commit</span></span><span class="btn btn-primary">$38.0K</span></button>
+        <ul class="upg-list">
+          <li class="upg-group"><span>Affordable</span><span class="n">4</span><button class="btn btn-ghost" type="button" aria-label="Buy all: buys cheapest first while money lasts, 3 items for 36.3 thousand">Buy all<span class="num">$36.3K</span></button></li>
+          <li class="upg" data-afford="yes"><div><div class="upg-title"><h3 class="upg-name">More Servers</h3><span class="upg-lv">Lv 3</span></div><p class="upg-effect">+500 user capacity</p><p class="upg-flavor">The cloud is someone else's computer.</p></div><button class="price-btn" type="button" aria-label="Buy More Servers for $9.8K">$9.8K</button></li>
+          <li class="upg" data-afford="yes"><div><div class="upg-title"><h3 class="upg-name">Plus Plan</h3></div><p class="upg-effect">+40% token refill</p><p class="upg-flavor">Now with fewer minuses.</p></div><button class="price-btn" type="button" aria-label="Buy Plus Plan for $12.5K">$12.5K</button></li>
+          <li class="upg" data-afford="yes"><div><div class="upg-title"><h3 class="upg-name">CI Pipeline</h3></div><p class="upg-effect">Tests run on every PR</p><p class="upg-flavor">Green ticks, serotonin-shaped.</p></div><button class="price-btn" type="button" aria-label="Buy CI Pipeline for $14.0K">$14.0K</button></li>
+          <li class="upg" data-afford="yes"><div><div class="upg-title"><h3 class="upg-name">Auto-commit</h3><span class="upg-tag"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Changes play</span></div><p class="upg-effect">Commits land automatically</p><p class="upg-flavor">Git hooks: the only hooks you read.</p></div><button class="price-btn" type="button" aria-label="Buy Auto-commit for $38.0K">$38.0K</button></li>
+          <li class="upg-group"><span>Saving up</span><span class="n">2</span></li>
+          <li class="upg" data-afford="no"><div><div class="upg-title"><h3 class="upg-name">Auto-merge</h3></div><p class="upg-effect">PRs merge themselves</p><p class="upg-flavor">Conflicts are a state of mind.</p></div><button class="price-btn" type="button" aria-disabled="true" style="--p:.48" aria-label="Auto-merge: $85.0K, affordable in 0:34">$85.0K<small>in 0:34</small></button></li>
+          <li class="upg" data-afford="no"><div><div class="upg-title"><h3 class="upg-name">Quill Agent</h3><span class="upg-tag"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>New</span></div><p class="upg-effect">Auto-prompts from the ticket</p><p class="upg-flavor">It wanders off. Lovingly.</p></div><button class="price-btn" type="button" aria-disabled="true" style="--p:.34" aria-label="Quill Agent: $120K, affordable in 1:02">$120K<small>in 1:02</small></button></li>
+          <li class="upg-group"><span>Locked</span><span class="n">1</span></li>
+          <li class="upg" data-afford="locked"><div><div class="upg-title"><h3 class="upg-name">YOLO Mode</h3><span class="upg-lv"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Act 2</span></div><p class="upg-effect">×3 throughput, ×2 bugs</p><p class="upg-flavor">What could go wrong.</p></div><button class="price-btn locked" type="button" aria-disabled="true" aria-label="YOLO Mode: locked"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><small>Locked</small></button></li>
+        </ul>
+      </div>
+      <p class="spec-note">Names ≤ 2 words, effects ≤ 6 words, the joke goes in the <i>italic flavor line</i>. Groups: Affordable (cheapest first) → Saving up → Locked. <b>Buy all</b> buys cheapest-first while money lasts; its label shows the total.</p>
+    </section>
+
+    <section class="spec" aria-labelledby="h-stress">
+      <h2 id="h-stress">Stress test <span class="state">1.23e21 · 99+ · 360px · large text</span></h2>
+      <div class="stress">
+        <div>
+          <p class="frame-label"><span>Header · 360px</span><span class="ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>no wrap</span></p>
+          <div class="frame-360"><header class="hdr">
+      <div class="hdr-row1">
+        <p class="bal" aria-label="Budget 1.23e21 dollars, earning 4.56e19 per minute"><span class="bal-amount"><span class="cur">$</span>1.23e21</span><span class="bal-rate">+$4.56e19/min</span></p>
+        <button class="icon-btn" type="button" aria-label="Squawk, 99+ unread"><svg class="icon" aria-hidden="true"><use href="#i-squawk"/></svg><span class="badge badge-accent" aria-hidden="true">99+</span></button>
+        <button class="icon-btn" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      </div>
+      <div class="hdr-row2">
+        <span class="act">Act 3 · Senior</span>
+        <span class="tokens" aria-label="Tokens: 9.99e15"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-token"/></svg><span class="tok-lbl">Tokens</span><span class="meter meter-tokens" style="--p:1" aria-hidden="true"></span><span class="num">9.99e15</span></span>
+        <span class="clock" aria-label="In-game time 11:59pm"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-moon"/></svg><span>11:59pm</span></span>
+      </div>
+    </header></div>
+        </div>
+        <div>
+          <p class="frame-label"><span>Header · 360px · large text (1.15×)</span><span class="ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>no wrap</span></p>
+          <div class="frame-360" data-text-scale="large"><header class="hdr">
+      <div class="hdr-row1">
+        <p class="bal" aria-label="Budget 1.23e21 dollars, earning 4.56e19 per minute"><span class="bal-amount"><span class="cur">$</span>1.23e21</span><span class="bal-rate">+$4.56e19/min</span></p>
+        <button class="icon-btn" type="button" aria-label="Squawk, 99+ unread"><svg class="icon" aria-hidden="true"><use href="#i-squawk"/></svg><span class="badge badge-accent" aria-hidden="true">99+</span></button>
+        <button class="icon-btn" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      </div>
+      <div class="hdr-row2">
+        <span class="act">Act 3 · Senior</span>
+        <span class="tokens" aria-label="Tokens: 9.99e15"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-token"/></svg><span class="tok-lbl">Tokens</span><span class="meter meter-tokens" style="--p:.6" aria-hidden="true"></span><span class="num">9.99e15</span></span>
+        <span class="clock" aria-label="In-game time 11:59pm"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-moon"/></svg><span>11:59pm</span></span>
+      </div>
+    </header></div>
+        </div>
+        <div>
+          <p class="frame-label"><span>Currency tabs + rows · 360px</span><span class="ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>no wrap</span></p>
+          <div class="frame-360">
+            <div class="cur-tabs" role="tablist" aria-label="Currency (stress)">
+        <button class="cur-tab" role="tab" aria-selected="true" data-cur="usd" type="button"><span class="top"><span class="g">$</span>Tools</span><span class="amt">1.23e21<span class="badge">99+</span></span></button>
+        <button class="cur-tab" role="tab" aria-selected="false" data-cur="xp" type="button"><span class="top"><span class="g">XP</span>Skills</span><span class="amt">9.87e18<span class="badge">99+</span></span></button>
+        <button class="cur-tab" role="tab" aria-selected="false" data-cur="lessons" type="button"><span class="top"><span class="g"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span>Practices</span><span class="amt">4.56e12<span class="badge">99+</span></span></button>
+        <button class="cur-tab" role="tab" aria-selected="false" data-cur="resume" type="button"><span class="top"><span class="g"><svg class="icon" aria-hidden="true"><use href="#i-brief"/></svg></span>Perks</span><span class="amt">7.77e9</span></button>
+      </div>
+            <ul class="upg-list">
+              <li class="upg" data-afford="yes"><div><div class="upg-title"><h3 class="upg-name">Quill Swarm</h3><span class="upg-lv">Lv 999</span></div><p class="upg-effect">+8 parallel agent lanes</p><p class="upg-flavor">They overwrite each other. Efficiently.</p></div><button class="price-btn" type="button" aria-label="Buy Quill Swarm for $1.23e21">$1.23e21</button></li>
+              <li class="upg" data-afford="no"><div><div class="upg-title"><h3 class="upg-name">Review Bot</h3><span class="upg-lv">Lv 998</span></div><p class="upg-effect">+5% bot catch rate</p></div><button class="price-btn" type="button" aria-disabled="true" style="--p:.02" aria-label="Review Bot: $9.99e23, affordable in 99h+">$9.99e23<small>in 99h+</small></button></li>
+            </ul>
+          </div>
+        </div>
+        <div>
+          <p class="frame-label"><span>Thumb zone + tabs · 360px</span><span class="ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>no wrap</span></p>
+          <div class="frame-360">
+            <section class="thumb" aria-label="Actions (stress)">
+              <div class="quickbuy">
+        <button class="qb next" type="button" aria-label="Next buy: Quill Swarm, 1.23e21 dollars"><span class="name"><span class="k-lbl"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></span>Quill Swarm</span><span class="price">$1.23e21</span></button>
+        <button class="qb" type="button" aria-label="Buy More Servers, 4.56e20 dollars"><span class="name">More Servers</span><span class="price">$4.56e20</span></button>
+        <button class="qb cant" type="button" style="--p:.1" aria-label="Review Bot, 9.99e23 dollars, 10 percent saved"><span class="name">Review Bot</span><span class="price">$9.99e23</span><span class="progress" aria-hidden="true"></span></button>
+      </div>
+            </section>
+            <nav class="tabs" aria-label="Panels (stress)">
+      <button class="tab" type="button"><span class="glyph" aria-hidden="true">$<span class="badge">99+</span></span>Tools<span class="sr-only">, 99+ affordable</span></button>
+      <button class="tab" type="button"><span class="glyph" aria-hidden="true">XP<span class="badge">99+</span></span>Skills<span class="sr-only">, 99+ affordable</span></button>
+      <button class="tab" type="button"><span class="glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span class="badge">99+</span></span>Practices<span class="sr-only">, 99+ affordable</span></button>
+      <button class="tab" type="button"><span class="glyph" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-hash"/></svg><span class="badge badge-accent">99+</span></span>Squawk<span class="sr-only">, 99+ unread</span></button>
+    </nav>
+          </div>
+        </div>
+      </div>
+      <p class="spec-note"><b>Number format:</b> &lt; 1,000 as integers with separators; then 3 significant digits with K / M / B / T (<span class="num">41.2K</span>, <span class="num">2.31M</span>); from 1e15, mantissa + exponent (<span class="num">1.23e21</span>). Longest string: <span class="num">$9.99e23</span>. Badges cap at <b>99+</b>. All counters use <code>tabular-nums</code>. Under pressure (large text, 360px, 1.23e21) the tokens meter bar shrinks first; labels and numbers never truncate.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>
