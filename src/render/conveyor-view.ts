@@ -73,6 +73,7 @@ export function renderConveyor(parts: ConveyorParts, model: ConveyorModel): void
   const stub = model.stub;
   writeAttr(parts.root, "aria-label", model.ariaLabel);
   writeAttr(parts.root, "data-idle", stub === null ? "true" : null);
+  writeAttr(parts.root, "data-shipped", stub?.state === "shipped" ? "true" : null);
   parts.stations.forEach((station, index) => {
     writeAttr(station, "data-state", stationState(index, model));
   });
