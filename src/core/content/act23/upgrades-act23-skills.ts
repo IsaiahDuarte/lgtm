@@ -40,6 +40,18 @@ function act23Skill<const Id extends string>(
  */
 export const ACT23_SKILL_UPGRADES = [
   act23Skill({
+    id: "auto_scan",
+    act: 2,
+    branch: "ops",
+    baseCost: 160,
+    maxLevel: 4,
+    costGrowth: 1.85,
+    changesPlay: true,
+    prerequisiteId: "skim_accuracy",
+    effectKind: "auto_scan_chance",
+    effectPerLevel: 0.12,
+  }),
+  act23Skill({
     id: "fast_mttr",
     act: 2,
     branch: "ops",

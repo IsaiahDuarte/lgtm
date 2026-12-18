@@ -1,14 +1,13 @@
-/* ─────────── Notification Slot: at most ONE calm row under the header ─────────── */
-/* Own stacking layer above the editor (z-editor) and flow scrim, below the header menus, padded on
-   every side so a card's ring and the docked Golden bar are never painted over or clipped. */
+/* ─────────── Notification Slot: one overlay band over the editor top (zero layout shift) ─────────── */
+/* Lanes (data-lane): gold opportunity (Golden Prompt, timed challenge, DM decision) with a
+   .tactile-gold CTA; red alarm (incident warning, urgent page); quiet float (celebration / peek). */
 .notice-slot {
   position: relative;
-  z-index: calc(var(--z-header) - 1);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
   min-width: 0;
   padding: var(--space-2) var(--page-gutter);
-  background: var(--bg-app);
 }
 .notice-slot[hidden] {
   display: none;
@@ -17,14 +16,50 @@
   display: flex;
   align-items: center;
   gap: var(--space-2-5);
+  width: 100%;
   min-width: 0;
   min-height: var(--touch-min);
   padding: var(--space-1-5) var(--space-1-5) var(--space-1-5) var(--space-3);
+  border: var(--edge-w) solid var(--edge);
   border-radius: var(--radius-md);
   color: var(--fg);
   background: var(--bg-raised);
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  box-shadow: var(--elev-3);
   animation: notice-in var(--dur-base) var(--ease-out) 1;
+}
+.notice[data-lane="opportunity"] {
+  border-color: var(--gold-edge);
+  background: linear-gradient(var(--gold-bg), var(--gold-bg)), var(--bg-raised);
+}
+.notice[data-lane="opportunity"] .notice-icon {
+  color: var(--gold-fg);
+}
+.notice[data-lane="alarm"] {
+  color: var(--incident-fg);
+  border-color: var(--band-incident);
+  background: linear-gradient(var(--band-incident-bg), var(--band-incident-bg)), var(--bg-raised);
+}
+.notice[data-lane="alarm"] .notice-icon {
+  color: var(--band-incident-fg);
+}
+.notice[data-lane="alarm"] .notice-msg {
+  font-weight: var(--fw-semibold);
+}
+/* Celebrations and peeks: a compact centred float, never a full-width card. */
+.notice[data-lane="float"] {
+  width: auto;
+  max-width: 100%;
+  border-radius: var(--radius-pill);
+}
+.notice .tactile-btn {
+  flex: none;
+}
+.notice-reward {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--gold-fg);
 }
 .notice [hidden] {
   display: none;
@@ -87,22 +122,10 @@
   min-height: var(--touch-min);
   text-align: left;
 }
-.notice.is-urgent {
-  padding-left: var(--space-2);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
-}
-.notice.is-peek {
-  padding-left: var(--space-2);
-  background: var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-
-/* Active timed DM challenge: accent-tinted row with live countdown and bottom progress hairline. */
+/* Active timed DM challenge: gold-lane row with live countdown and bottom progress hairline. */
 .notice.is-challenge {
   position: relative;
   overflow: hidden;
-  background: var(--accent-bg);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 .notice.is-challenge::after {
   content: "";
@@ -112,7 +135,7 @@
   height: 3px;
   width: calc(var(--p, 0) * 100%);
   max-width: 100%;
-  background: var(--accent);
+  background: var(--gold);
 }
 .notice.is-challenge .notice-txt {
   display: flex;
@@ -129,15 +152,15 @@
 
 /* Challenge outcome toasts: unmistakable ok / warn tone. */
 .notice.is-toast-ok {
-  background: var(--ok-bg);
-  box-shadow: inset 0 0 0 1px var(--ok-border);
+  border-color: var(--ok-border);
+  background: linear-gradient(var(--ok-bg), var(--ok-bg)), var(--bg-raised);
 }
 .notice.is-toast-ok .notice-icon {
   color: var(--ok);
 }
 .notice.is-toast-warn {
-  background: var(--sense-bg);
-  box-shadow: inset 0 0 0 1px var(--sense-border);
+  border-color: var(--sense-border);
+  background: linear-gradient(var(--sense-bg), var(--sense-bg)), var(--bg-raised);
 }
 .notice.is-toast-warn .notice-icon {
   color: var(--sense);
@@ -154,18 +177,7 @@
   margin-left: auto;
 }
 
-/* Docked Golden Prompt: one full-width gold bar with a Claim button. Ring + glow are drawn INSIDE the
-   card (the outer --flow-glow spread was clipped by .app and painted over by the editor). */
-.notice.is-golden {
-  color: var(--fg-strong);
-  background: var(--flow-bg);
-  box-shadow:
-    inset 0 0 0 1px var(--sense-border),
-    inset 0 0 1.25rem -0.5rem var(--flow);
-}
-.notice.is-golden .notice-icon {
-  color: var(--flow);
-}
+/* Golden Prompt: title + countdown wrap together; Claim is the gold CTA. */
 .notice.is-golden .notice-txt {
   display: flex;
   flex-wrap: wrap;
@@ -179,44 +191,6 @@
 }
 .notice.is-golden .notice-msg {
   font-weight: var(--fw-semibold);
-}
-.notice.is-golden .btn-golden {
-  flex-shrink: 0;
-}
-.btn-golden {
-  flex: none;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-4);
-  font-weight: var(--fw-semibold);
-  color: var(--flow-ink);
-  background: var(--flow);
-  box-shadow: inset 0 1px 0 var(--cmd-highlight);
-}
-.btn-golden:hover {
-  color: var(--flow-ink);
-  background: var(--flow);
-  filter: brightness(1.06);
-}
-
-/* Incoming-event warnings: incidents red, Golden Prompt heads-up gold. */
-.notice.is-incident {
-  color: var(--incident-fg);
-  background: var(--incident-bg);
-  box-shadow: inset 0 0 0 1px var(--danger-border);
-}
-.notice.is-incident .notice-msg {
-  color: var(--incident-fg);
-  font-weight: var(--fw-semibold);
-}
-.notice.is-incident .notice-icon {
-  color: var(--incident);
-}
-.notice.is-heads-up {
-  background: var(--flow-bg);
-  box-shadow: inset 0 0 0 1px var(--sense-border);
-}
-.notice.is-heads-up .notice-icon {
-  color: var(--flow);
 }
 .notice.is-perf .notice-icon {
   color: var(--ok);

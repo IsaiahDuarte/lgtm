@@ -40,6 +40,7 @@ describe("Next Upgrade quick-buy", () => {
     expect(model).toMatchObject({
       target: { category: "tools", upgradeId: "context_boost" },
       name: "Context Boost",
+      glyph: "$",
       level: "New",
       price: `$${String(price)}`,
       cue: "Buy",
@@ -47,6 +48,8 @@ describe("Next Upgrade quick-buy", () => {
       progress: 1,
     });
     expect(model.ariaLabel).toMatch(/^Next upgrade: Context Boost, .*Tap to buy, hold to keep/);
+    expect(model.iconId).toMatch(/^upg-/);
+    expect(model.effect).not.toBe("");
   });
 
   it("shows the next level tag once owned", () => {
@@ -73,6 +76,7 @@ describe("Next Upgrade quick-buy", () => {
     const revealed = buildQuickBuy(makeState({ lessons: 500 }));
     expect(revealed.target?.category).toBe("practices");
     expect(revealed.affordable).toBe(true);
+    expect(revealed.glyph).toBe("L");
   });
 
   it("says all upgrades are bought when nothing is left", () => {

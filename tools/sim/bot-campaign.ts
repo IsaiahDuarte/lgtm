@@ -80,7 +80,7 @@ function decidePendingHunk(
     choice = !goldenActive && drawBotChance(bot, prob) ? "review" : "lgtm";
     bot.hunkChoice[hunk.id] = choice;
   }
-  if (choice === "review") {
+  if (choice === "review" && !hunk.reviewedByPlayer) {
     const aiReviewCost = effectiveAiReviewTokenCost(state);
     if (
       state.clock.act >= 2 &&

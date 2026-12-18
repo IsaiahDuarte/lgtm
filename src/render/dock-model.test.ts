@@ -56,12 +56,25 @@ function withPrs(state: GameState, pullRequests: readonly PullRequest[]): GameSt
 const base = createInitialState(1);
 
 describe("buildDockPrimary: one spot for every core-loop click", () => {
-  it("prompts at second 0 with PR #N, remaining count, and inline token badge", () => {
+  it("prompts at second 0 with a fuel gauge inside the button (token cost printed once)", () => {
     const primary = buildDockPrimary(base);
-    expect(primary.label).toBe("Prompt Code");
-    expect(primary.badge).toBe("-2 ◆");
-    expect(primary.sub).toBe("PR #1 · 0/1 (1 left) · -2 ◆");
+    expect(primary.label).toBe("Prompt");
+    expect(primary.reward).toBeNull();
+    expect(primary.sub).toBe("1 change left");
+    expect(primary.fuel).toMatchObject({ cost: 2, text: `◆ ${String(base.currencies.tokens)}/10` });
+    expect(primary.fuel?.pips).toBe(10);
+    expect(primary.ariaLabel).toMatch(/^Prompt\. 1 change left\. \d+ of 10 tokens, 2 per prompt$/);
     expect(primary.intent).toEqual({ kind: "prompt" });
+  });
+
+  it("switches the fuel gauge from pips to a bar once the tank outgrows 12 pips", () => {
+    const big: GameState = {
+      ...base,
+      currencies: { ...base.currencies, tokens: tokens(15.7), tokenCap: tokens(40) },
+    };
+    const fuel = buildDockPrimary(big).fuel;
+    expect(fuel).toMatchObject({ tokens: 15, cap: 40, pips: null, text: "◆ 15/40" });
+    expect(fuel?.ratio).toBeCloseTo(0.375);
   });
 
   it("streams with a progress fill and waits when the ticket is fully written", () => {
@@ -71,19 +84,21 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     expect(primary.intent.kind).toBe(base.sprint.hunksRequiredForTicket > 1 ? "prompt" : "wait");
   });
 
-  it("turns into LGTM with its trade-off, then Looks Clean for a legacy reviewing hunk", () => {
+  it("turns into LGTM +$X (no stat soup), then Looks clean +XP while reviewing", () => {
     const lgtm = buildDockPrimary(withHunks(base, [hunk("pending")]));
     expect(lgtm.label).toBe("LGTM");
-    expect(lgtm.sub).toBe("+$2 · Instant (2×)");
-    expect(lgtm.badge).toBeNull();
-    expect(lgtm.ariaLabel).toMatch(/^LGTM/);
+    expect(lgtm.reward).toBe("+$2");
+    expect(lgtm.sub).toBe("");
+    expect(lgtm.fuel).toBeNull();
+    expect(lgtm.ariaLabel).toBe("LGTM +$2");
     expect(lgtm.intent).toEqual({
       kind: "commands",
       commands: [{ type: "AcceptHunk", hunkId: "h-pending" }],
       thenOpenPr: false,
     });
     const clean = buildDockPrimary(withHunks(base, [hunk("reviewing")]));
-    expect(clean.label).toBe("Looks Clean");
+    expect(clean.label).toBe("Looks clean");
+    expect(clean.reward).toBe("+XP");
     expect(clean.intent).toMatchObject({ commands: [{ type: "ReviewMarkClean" }] });
   });
 
@@ -145,7 +160,6 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     const bounce = { bugType: "off_by_one" as const, caughtBy: "ci" as const, isFlaky: false };
     const fix = buildDockPrimary(withPrs(base, [pr({ status: "bounced", bounce })]));
     expect(fix.label).toBe("Fix PR #8");
-    expect(fix.badge).toBe("-2 ◆");
     expect(fix.sub).toBe("Patch caught bug · -2 ◆");
     const lowTokens = { ...base, currencies: { ...base.currencies, tokens: tokens(1) } };
     const cantFix = buildDockPrimary(withPrs(lowTokens, [pr({ status: "bounced", bounce })]));
@@ -180,31 +194,28 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
 });
 
 describe("buildDockModel: secondary + offers", () => {
-  it("shows token-costing AI Review beside LGTM (Scan for a legacy reviewing hunk), nothing otherwise", () => {
+  it("offers the single Review verb beside LGTM only for an unreviewed pending hunk", () => {
     expect(buildDockModel(base).secondary).toBeNull();
-    expect(buildDockModel(withHunks(base, [hunk("pending")])).secondary).toEqual({
+    const pending = buildDockModel(withHunks(base, [hunk("pending")]));
+    expect(pending.secondary).toEqual({
       hunkId: "h-pending",
-      label: "AI Review",
-      sub: "-1 ◆ · 1.8s · 60%",
+      label: "Review",
+      reward: "+XP",
       key: "R",
-      ariaLabel: "AI Review. Costs 1 token, 1.8s scan, 60% catch chance",
-      progress: null,
-      disabled: false,
+      ariaLabel: "Review +XP. Read the change and tap the buggy line",
+      command: { type: "StartReviewHunk", hunkId: "h-pending" },
     });
-    expect(buildDockModel(withHunks(base, [hunk("reviewing")])).secondary).toMatchObject({
-      label: "Scan",
-      key: "R",
-    });
+    expect(pending.hint).toBeNull();
+    const reviewing = buildDockModel(withHunks(base, [hunk("reviewing")]));
+    expect(reviewing.secondary).toBeNull();
+    expect(reviewing.hint).toBe("Tap the buggy line");
   });
 
-  it("turns AI Review into Scanning… with live progress for the scanned hunk only", () => {
-    const state = withHunks(base, [hunk("pending")]);
-    const scanning = buildDockModel(state, { hunkId: "h-pending", progress: 0.42 }).secondary;
-    expect(scanning).toMatchObject({ label: "Scanning…", progress: 0.42, disabled: false });
-    expect(scanning?.sub).toBe("Reading for bugs · 42%");
-    const stale = buildDockModel(state, { hunkId: "h-gone", progress: 0.5 }).secondary;
-    expect(stale).toMatchObject({ label: "AI Review", progress: null });
-    expect(buildDockModel(state, { hunkId: "h-pending", progress: 1 }).primary.label).toBe("LGTM");
+  it("shows only LGTM for an auto-scanned hunk", () => {
+    const scanned = { ...hunk("pending"), reviewedByPlayer: true };
+    const model = buildDockModel(withHunks(base, [scanned]));
+    expect(model.primary.label).toBe("LGTM");
+    expect(model.secondary).toBeNull();
   });
 
   it("offers promotion and calm-moment bosses above the dock", () => {

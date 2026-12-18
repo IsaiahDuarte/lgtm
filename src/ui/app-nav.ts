@@ -1,16 +1,16 @@
 /**
- * App navigation across all three responsive shapes:
- *  - Phone (< 64rem): Haul-style bottom bar (Quick-Buy · Upgrades · Squawk) + full-height side view.
- *  - Medium desktop (64rem–79.99rem): right column with `Upgrades | Squawk` tabs.
- *  - Wide desktop (≥ 80rem) when `desktopOps` is provided: 3-pane IDE workbench where Squawk is
- *    reparented into `.ops-rail` below `.ops-card` and the right column stays permanently on Upgrades.
+ * App navigation across both responsive shapes:
+ *  - Phone (< 60rem): bottom bar (Quick-Buy · Upgrades · Squawk) + full-height side view.
+ *  - Desktop (≥ 60rem): 2 panes; the right pane is a tabbed `Upgrades | Squawk` column.
+ * The Squawk badge only counts what needs the player (decisions + direct mentions); ambient
+ * chatter shows a quiet dot.
  */
 import type { SquawkChannelId } from "../core/squawk-types";
 import type { GameState } from "../core/state";
-import { button, el, icon, srOnly, writeAttr, writeHidden, writeText } from "./dom";
+import { button, el, icon, srOnly, writeAttr, writeClass, writeHidden, writeText } from "./dom";
 import { revealedCategories } from "./disclosure";
 import { formatBadge } from "./format";
-import { unreadTotal } from "./squawk-model";
+import { attentionCount, hasAmbientUnread } from "./squawk-attention";
 import { affordableCount } from "./upgrade-model";
 import type { UiView } from "./view";
 
@@ -19,8 +19,7 @@ export type AppView = "code" | SideTab;
 /** Side panel tab (desktop column / phone full-height view). */
 export type SideTab = "upgrades" | "squawk";
 
-const DESKTOP_QUERY = "(min-width: 64rem)";
-const WIDE_QUERY = "(min-width: 80rem)";
+const DESKTOP_QUERY = "(min-width: 60rem)";
 const TITLES: Readonly<Record<SideTab, string>> = { upgrades: "Upgrades", squawk: "Squawk" };
 
 /** Panels the nav coordinates (owned and updated by the composition root). */
@@ -33,14 +32,11 @@ export interface AppNavPanels {
   readonly quickBuy: HTMLElement;
   /** Called whenever Squawk becomes visible or is targeted by an alert. */
   readonly onSquawkShown: (channelId?: SquawkChannelId) => void;
-  /** Optional desktop left-rail Ops card; enables 3-pane workbench at ≥ 80rem when mounted. */
-  readonly desktopOps?: HTMLElement;
 }
 
-/** Nav view: `element` is the right side panel; mount `opsRail` (if non-null) and `bottomNav` in `.layout`. */
+/** Nav view: `element` is the right side panel; mount `bottomNav` in `.layout`. */
 export interface AppNavView extends UiView {
   readonly bottomNav: HTMLElement;
-  readonly opsRail: HTMLElement | null;
   show(view: AppView): void;
   openSquawk(channelId: SquawkChannelId): void;
 }
@@ -63,11 +59,15 @@ function buildNavTab(className: string, label: string, iconId: string, accent: b
   return { button: node, badge, sr };
 }
 
-function writeBadge(tab: NavTab, count: number, noun: string): void {
+function writeBadge(tab: NavTab, count: number, noun: string, dot = false): void {
   const text = formatBadge(count);
   writeText(tab.badge, text);
-  writeHidden(tab.badge, text === "");
-  writeText(tab.sr, text ? `, ${text} ${noun}` : "");
+  writeClass(tab.badge, "badge-dot", text === "" && dot);
+  writeHidden(tab.badge, text === "" && !dot);
+  let spoken = "";
+  if (text) spoken = `, ${text} ${noun}`;
+  else if (dot) spoken = ", new messages";
+  writeText(tab.sr, spoken);
 }
 
 function affordableTotal(state: GameState): number {
@@ -85,13 +85,11 @@ function buildPane(className: string, title: string, body: HTMLElement): HTMLDiv
 class AppNavController {
   readonly side = el("aside", "side");
   readonly bottomNav = el("nav", "tabs app-bar");
-  readonly opsRail: HTMLElement | null;
   private readonly navTabs: Readonly<Record<SideTab, NavTab>>;
   private readonly sideTabs: Readonly<Record<SideTab, NavTab>>;
   private readonly title = el("h2", "side-title");
   private readonly panes: Readonly<Record<SideTab, HTMLDivElement>>;
   private readonly desktopMedia = window.matchMedia(DESKTOP_QUERY);
-  private readonly wideMedia = window.matchMedia(WIDE_QUERY);
   private view: AppView = "code";
   private sideTab: SideTab = "upgrades";
   private readonly onMediaChange = (): void => {
@@ -100,8 +98,8 @@ class AppNavController {
 
   constructor(private readonly panels: AppNavPanels) {
     this.navTabs = {
-      upgrades: buildNavTab("tab bar-btn", "Upgrades", "up", false),
-      squawk: buildNavTab("tab bar-btn", "Squawk", "squawk", true),
+      upgrades: buildNavTab("tab bar-btn tactile-btn", "Upgrades", "up", false),
+      squawk: buildNavTab("tab bar-btn tactile-btn", "Squawk", "squawk", true),
     };
     this.sideTabs = {
       upgrades: buildNavTab("side-tab", "Upgrades", "up", false),
@@ -111,32 +109,15 @@ class AppNavController {
       upgrades: buildPane("pane-upgrades", "Upgrades", panels.upgrades),
       squawk: buildPane("pane-squawk", "Squawk", panels.squawk),
     };
-    this.opsRail = panels.desktopOps ? this.buildOpsRail(panels.desktopOps) : null;
     this.buildChrome();
     this.sync();
     this.desktopMedia.addEventListener("change", this.onMediaChange);
-    this.wideMedia.addEventListener("change", this.onMediaChange);
     document.addEventListener("keydown", this.onKeyDown);
   }
 
-  private isThreePane(): boolean {
-    return this.opsRail !== null && this.wideMedia.matches;
-  }
-
-  private buildOpsRail(desktopOps: HTMLElement): HTMLElement {
-    const rail = el("aside", "ops-rail");
-    rail.setAttribute("aria-label", "Operations and Squawk");
-    rail.append(desktopOps);
-    return rail;
-  }
-
   show(view: AppView, channelId?: SquawkChannelId): void {
-    if (view === "squawk" && this.isThreePane()) {
-      this.panels.onSquawkShown(channelId);
-      return;
-    }
     const previous = this.view;
-    this.view = view;
+    if (!this.desktopMedia.matches) this.view = view;
     if (view !== "code") this.sideTab = view;
     this.sync();
     if (view === "squawk") this.panels.onSquawkShown(channelId);
@@ -158,20 +139,19 @@ class AppNavController {
 
   update(state: GameState): void {
     const affordable = affordableTotal(state);
-    const unread = unreadTotal(state.squawk);
+    const attention = attentionCount(state.squawk);
+    const ambient = hasAmbientUnread(state.squawk);
     writeBadge(this.navTabs.upgrades, affordable, "affordable");
     writeAttr(this.navTabs.upgrades.button, "data-afford", affordable > 0 ? "true" : null);
     writeBadge(this.sideTabs.upgrades, affordable, "affordable");
-    writeBadge(this.navTabs.squawk, unread, "unread");
-    writeBadge(this.sideTabs.squawk, unread, "unread");
+    writeBadge(this.navTabs.squawk, attention, "need you", ambient);
+    writeBadge(this.sideTabs.squawk, attention, "need you", ambient);
   }
 
   destroy(): void {
     this.panels.workspace.inert = false;
     this.desktopMedia.removeEventListener("change", this.onMediaChange);
-    this.wideMedia.removeEventListener("change", this.onMediaChange);
     document.removeEventListener("keydown", this.onKeyDown);
-    this.opsRail?.remove();
     this.side.remove();
     this.bottomNav.remove();
   }
@@ -190,11 +170,12 @@ class AppNavController {
     const head = el("div", "side-head");
     this.title.tabIndex = -1;
     const tabs = el("div", "side-tabs");
-    tabs.setAttribute("role", "group");
+    tabs.setAttribute("role", "tablist");
     tabs.setAttribute("aria-label", "Side panel");
     for (const tab of ["upgrades", "squawk"] as const) {
       const node = this.sideTabs[tab];
       node.button.dataset["side"] = tab;
+      node.button.setAttribute("role", "tab");
       node.button.addEventListener("click", () => {
         this.selectSideTab(tab);
       });
@@ -210,34 +191,19 @@ class AppNavController {
     this.side.append(head, this.panes.upgrades, this.panes.squawk);
   }
 
-  private syncSquawkHost(threePane: boolean): void {
-    if (threePane && this.opsRail !== null) {
-      if (this.panels.squawk.parentElement !== this.opsRail) {
-        this.opsRail.append(this.panels.squawk);
-      }
-      this.sideTab = "upgrades";
-      return;
-    }
-    if (this.panels.squawk.parentElement !== this.panes.squawk) {
-      this.panes.squawk.append(this.panels.squawk);
-    }
-  }
-
   private sync(): void {
     const { layout, workspace } = this.panels;
-    const threePane = this.isThreePane();
-    this.syncSquawkHost(threePane);
-    writeAttr(layout, "data-workbench", threePane ? "3pane" : null);
-    writeAttr(this.side, "aria-label", threePane ? "Upgrades" : "Upgrades and Squawk");
+    writeAttr(this.side, "aria-label", "Upgrades and Squawk");
     writeAttr(layout, "data-view", this.view);
     writeAttr(layout, "data-side", this.sideTab);
     writeText(this.title, TITLES[this.sideTab]);
     for (const view of ["upgrades", "squawk"] as const) {
       writeAttr(this.navTabs[view].button, "aria-current", view === this.view ? "page" : null);
+      writeAttr(this.navTabs[view].button, "data-pressed", view === this.view ? "true" : null);
     }
     for (const tab of ["upgrades", "squawk"] as const) {
       const isOn = tab === this.sideTab;
-      writeAttr(this.sideTabs[tab].button, "aria-pressed", String(isOn));
+      writeAttr(this.sideTabs[tab].button, "aria-selected", String(isOn));
       writeAttr(this.panes[tab], "data-open", isOn ? "true" : null);
     }
     const coversWorkspace = this.view !== "code" && !this.desktopMedia.matches;
@@ -254,13 +220,12 @@ class AppNavController {
   };
 }
 
-/** Creates the bottom nav, right side panel, and optional wide-desktop left ops rail. */
+/** Creates the bottom nav and the right side panel. */
 export function createAppNav(panels: AppNavPanels): AppNavView {
   const controller = new AppNavController(panels);
   return {
     element: controller.side,
     bottomNav: controller.bottomNav,
-    opsRail: controller.opsRail,
     show: (view) => {
       controller.show(view);
     },

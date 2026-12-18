@@ -24,6 +24,7 @@ const PERCENT_EFFECT_KINDS: ReadonlySet<V1UpgradeEffectKind> = new Set<V1Upgrade
   "bug_rate_reduction",
   "review_speed_pct",
   "skim_accuracy",
+  "auto_scan_chance",
   "eagle_eye_xp_mult",
   "ci_coverage",
   "postmortem_lessons_mult",

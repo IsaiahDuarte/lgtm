@@ -1,36 +1,68 @@
-# LGTM: Design System (Phase 0, v2)
+# LGTM: Design System (v3, "Tactile Terminal")
 
-The visual language for LGTM. **Tokens** live in [`src/ui/tokens.css`](../src/ui/tokens.css), and that file is the single source of truth. **Static prototypes** live in [`design/`](../design/index.html) and use only those tokens. **Screenshots** are in [`design/screenshots/`](../design/screenshots/).
+The visual language for LGTM. **Tokens** live in [`src/ui/tokens.css`](../src/ui/tokens.css), and that file is the single source of truth. **Bundled fonts** are declared in [`src/ui/styles/fonts.css`](../src/ui/styles/fonts.css). **Icons** live in [`src/ui/icons.svg`](../src/ui/icons.svg) with typed ids in [`src/ui/icon-ids.ts`](../src/ui/icon-ids.ts). **Static prototypes** live in [`design/`](../design/index.html) (v2 era) and **screenshots** in [`design/screenshots/`](../design/screenshots/).
 
 > Prototypes are static HTML/CSS: no game logic, no JS, no external URLs. They show *layout and states*, not behaviour. Component CSS lives in `design/proto.css`. It is a reference for the shell lane, not production code.
 
-**v2 direction ("think Zed or Linear").** Graphite surfaces, 1px translucent hairlines, and one indigo accent used sparingly. v2 drops everything that read as loud: the green left rails on accepted hunks, the swipe-reveal gutter (and, since the Clicker Dock, swipe gestures entirely), the coloured PR/stage card stripes, the boxed `LGTM` stamp and the neon `✓ LGTM` pill, the bone keycap and the petrol Squawk sidebar.
+**v3 direction ("Tactile Terminal", approved fork F1-A).** v2 ("think Zed or Linear") got the editor right and the *game* wrong: graphite panes, 1px hairlines, system fonts and one indigo accent on everything is the grammar of a SaaS dashboard, and nothing on screen looked pressable, collectable or physical. v3 keeps the dark editor and real TypeScript, and borrows Rico's Haul's material: every pressable has a 2px edge and a solid 4px drop it presses into, numbers and button labels are set in bundled IBM Plex Mono, one warm **approve** colour owns the money path, **gold** owns the next thing you can buy, indigo is demoted to focus and links, and big moments get their own colour **bands**.
+
+> **Status.** §1–§4 and §9 are v3 and authoritative. §5–§9a still describe the shipped v2 layout; UI Waves A & B (2-pane desktop F2-A, the single Review verb F3-A, the PR card stage, event takeovers) rewrite them. Where they conflict with §1, §1 wins.
 
 ## 1. Principles
 
-1. **Quiet chrome, loud content.** Surfaces are near-neutral graphite (light theme: neutral paper). Chrome is achromatic. Colour is reserved for code (syntax), money/rates, and the single accent.
-2. **Flat panes, hairline splits.** Panes go edge to edge and are separated by 1px translucent hairlines (`--border-subtle` / `--border` / `--border-strong` = 7% / 11% / 18% white in dark). **No boxes inside boxes, and no coloured edge stripes or rails anywhere.** Borders are drawn as `box-shadow: inset 0 0 0 1px …` so they never change layout.
-3. **One accent, used sparingly.** `--accent` (indigo) marks focus, the active tab, the actionable PR, unread mentions and exactly one filled button per region (the Clicker Dock primary in the Game column, Next Buy in Upgrades). Everything else is grey.
-4. **The editor is the stage.** It takes ~50% of the phone viewport, and its canvas (`--bg-editor`) is a step *darker* than the chrome panes around it. Nothing covers the active hunk or the Clicker Dock.
-5. **Never colour alone.** Every state has a glyph, a sign or a label too: diff `+`/`−`, ✓ on accepted rows, ✗ + "Fix" on bounced PRs, flame + amber wash for Bug Sense, lock + "Locked", progress hairline + ETA for "saving up", `@` in mention pills. Status colours (sage / rose / amber / steel blue) are desaturated so they never shout.
-6. **Thumb-first.** Primary actions sit in the bottom ~40% of a phone. Every tappable element is ≥ `--touch-min` (44px). Compact visuals (price buttons, reaction chips, small buttons with `.hit`) keep a 44px hit area through a transparent `::before`.
-7. **Original parody, not pastiche.** Squawk is an original chat app: graphite like the rest of LGTM, with a yellow parrot mark as its only brand colour. Quill is a feather, not anyone's logo.
+1. **Quiet chrome, *tactile* controls, loud payoffs.**
+   - *Chrome* (panes, headers, tab strips, the editor canvas) stays near-neutral graphite (paper in light) split by 1px hairlines.
+   - *Controls* are physical: `.tactile-btn` = 2px `--edge` + a solid `--press-drop` (4px) bottom shadow + a 1px top bevel. On `:active` the face translates down into its drop (`translateY(--press-drop)`, shadow → 0). The drop is reserved with `margin-bottom`, so pressing never moves the layout.
+   - *Payoffs* (a ship, a catch, a buy, a boss) are allowed to be loud: big Plex Mono numbers, a band, a burst. Loudness is earned by an event, never ambient.
+2. **Colour discipline: one colour, one job.**
+
+   | Colour | Token | Owns | Never |
+   | --- | --- | --- | --- |
+   | Approve (LGTM mint-lime) | `--approve*` | The ONE primary path per region: LGTM / Prompt / Commit / Ship in the dock, and `+$` payoff floats | Status, tabs, selection, "on" toggles |
+   | Gold | `--gold*` | **Next Buy** and the **Golden Prompt**: an opportunity you can take right now | Achievements, bosses, warnings |
+   | Indigo | `--accent*`, `--focus-ring` | Focus rings, links, selection / current tab, the **Review** verb | Primary or money actions, "affordable" |
+   | Bands | `--band-{incident,boss,conflict,finale}*` | Event takeovers only (red / orange / cyan / violet) | Anything outside a takeover |
+   | Status | `--ok` `--danger` `--sense` `--info` | Pass/fail/heat/in-progress, always with a glyph or label | Buttons |
+   | Currency | `--cur-*` | The currency glyph tint only; amounts stay neutral | Fills |
+
+   At most **one approve-filled and one gold-filled control are visible per region**. Every other affordable thing is a neutral tactile control (affordable = solid face; saving up = outline + fill bar).
+3. **Pane splits are hairlines; controls are edges.** Panes go edge to edge, split by translucent 1px hairlines (`--border-subtle` / `--border` / `--border-strong`), drawn as `box-shadow: inset` so they never change layout. No boxes inside boxes. The 2px `--edge` belongs to pressables (and takeover bands) only, which is exactly how the eye tells "read" from "press".
+4. **Type has a job.** IBM Plex Sans (400/600) carries UI text. IBM Plex Mono (500/700, `--font-display`) carries code, **every number, price and timer**, and tactile button labels, with tabular, slashed-zero figures. Both are bundled (no network, no tofu-prone system lottery).
+5. **The editor is the stage.** It gets ≥ 55% of a 390×844 phone. Nothing covers the active hunk or the Clicker Dock.
+6. **One icon = one meaning.** `trophy`, `star` and `medal` mean *achievement* and nothing else. Events use their takeover glyph, opportunities use `golden-prompt` / `next-buy`, "new" uses `new-mechanic`, each upgrade effect has its own `upg-*` glyph, and emoji never render raw (§9).
+7. **Never colour alone.** Every state has a glyph, a sign or a label too: diff `+`/`−`, ✓ on accepted rows, ✗ + "Fix" on bounced PRs, flame + amber wash for Bug Sense, lock + "Locked", fill bar + ETA for "saving up", `@` in mention pills, a title + icon on every band.
+8. **Thumb-first.** Primary actions sit in the bottom ~40% of a phone. Every tappable element is ≥ `--touch-min` (44px); compact visuals keep a 44px hit area through `.hit`.
+9. **Original parody, not pastiche.** Squawk is an original chat app with a yellow parrot mark as its only brand colour. Quill is a feather, not anyone's logo.
+
+### 1.1 The 5-second visual gate
+
+The E2E matrix proves *correctness* (no overflow, AA contrast), not *clarity*. Before a UI wave is called done, take 390×844 dark screenshots at **t = 0, t = 30 s and t = 3 min** (plus one 1280×800) and check each in five seconds, without reading body copy:
+
+- [ ] **One focal point:** you can say where to look in under a second.
+- [ ] **One instruction channel:** the next action is stated in exactly one place (the dock), not repeated in a cue row, a coach and a card.
+- [ ] **One approve fill and at most one gold fill** per region; indigo appears only on focus, links, selection or Review.
+- [ ] **≤ 3 header metrics**, and one goal bar.
+- [ ] **Code ≥ 55%** of the phone viewport while a hunk is active.
+- [ ] **Every pressable looks pressable** (edge + drop) and nothing that isn't pressable has an edge.
+- [ ] **No tofu `□`, no achievement glyph outside achievements.**
+- [ ] Squint test: approve, gold and any band are the only saturated areas on screen.
 
 ## 2. Token architecture
 
 ```
 tokens.css
- 1. Theme-independent scales   :root            fonts, type sizes, space, radii, hairline, touch, layout, z, motion
- 2. Dark literals              :root, [data-theme="dark"]   semantic colour tokens as literal values + elevation
- 3. Light literals             [data-theme="light"]          same names, literal values + elevation
- 4. Semantic aliases           :root, [data-theme], [data-text-scale]   var()-derived tokens
- 5. Reduced motion             @media (prefers-reduced-motion) + [data-reduced-motion="true"]
- 6. Large text                 [data-text-scale="large"]
- 7. Wide screens               @media (min-width: 64rem)
+ 1.  Theme-independent scales  :root                    fonts, type, space, radii, hairline, edge/drop, touch, layout, z, motion
+ 2.  Dark literals             :root, [data-theme="dark"]   semantic colour tokens as literal values + elevation
+ 3.  Light literals            [data-theme="light"]          same names, literal values + elevation
+ 4.  Semantic aliases          :root, [data-theme], [data-text-scale]   var()-derived tokens (incl. --press-shadow*)
+ 4b. High contrast             @media (prefers-contrast: more) + [data-contrast="more"]
+ 5.  Reduced motion            @media (prefers-reduced-motion) + [data-reduced-motion="true"]
+ 6.  Large text                [data-text-scale="large"]
+ 7.  Wide screens              @media (min-width: 64rem)
 ```
 
-- **v2 change:** there is no raw palette scale any more (`--ink-*` is gone). Sections 2 and 3 declare the *semantic* tokens (`--bg-*`, `--fg-*`, `--accent*`, `--syn-*` …) directly as literals. A theme is just a different set of literal values for the same names.
-- **Why section 4 exists.** A custom property whose value is `var(--x)` resolves *where it is declared*. If an alias were declared only on `:root`, a `[data-theme="light"]` subtree would inherit the already-resolved dark value. Redeclaring the aliases on every theme/scale hook makes them re-resolve inside any themed subtree. That is what lets `design/index.html` show dark and light side by side, and what lets a future settings card theme one region.
+- Sections 2 and 3 declare the *semantic* tokens (`--bg-*`, `--fg-*`, `--approve*`, `--gold*`, `--band-*`, `--accent*`, `--syn-*` …) directly as literals. A theme is just a different set of literal values for the same names.
+- **Why section 4 exists.** A custom property whose value is `var(--x)` resolves *where it is declared*. Redeclaring the aliases on every theme/scale hook makes them re-resolve inside any themed subtree (dark and light side by side in `design/index.html`). That is why the `--press-shadow*` composites live in section 4: they read `--edge` and `--approve-edge`, which differ per theme.
 - **Rule:** sections 2 and 3 hold literals only, and anything that is a `var()` goes in section 4.
 
 **Hooks**, set by the shell on `<html>`. All of them also work on any subtree.
@@ -38,21 +70,38 @@ tokens.css
 | Attribute | Values | Effect |
 | --- | --- | --- |
 | `data-theme` | `dark` (default, also when absent) · `light` | Swaps every colour + elevation token |
+| `data-contrast` | `more` | Same as `prefers-contrast: more`: solid hairlines (30/45/60%), `--fg-muted`/`--fg-subtle` raised, pure-black `--edge`. No setting writes it yet (a Settings toggle can, via `applyDocumentPrefs`) |
 | `data-reduced-motion` | `true` | Same as the OS media query: durations → 0, `--motion-scale` → 0, `--shake-amp` → 0 |
 | `data-text-scale` | `large` | `--text-scale: 1.15`; taller hunk lines, summary rows and header row 2 |
 | `data-mode` | `flow` · `incident` | Screen-wide moods (Flow State scrim; incident frame + breathing) |
 
-Components read **semantic** tokens only.
+Components read **semantic** tokens only. Forced-colours mode (Windows High Contrast) is separate: `src/ui/styles/forced-colors.css`.
 
 ## 3. Token families
 
 ### 3.1 Typography
 
-- `--font-sans`: Inter / Inter Variable when installed locally, then `system-ui`, SF, Segoe UI, Roboto, Noto Sans, DejaVu Sans.
-- `--font-mono`: JetBrains Mono / Zed Mono when installed, then `ui-monospace`, SF Mono, Cascadia Code, Roboto Mono, Menlo, Consolas, DejaVu Sans Mono.
-- `--font-emoji`: platform emoji fonts.
-- **No web fonts and no network.** The screenshots in `design/screenshots/` were rendered on a machine with only DejaVu installed, so they show the fallback faces (and no colour emoji); on a Mac or a phone the stacks pick up SF / Inter / JetBrains Mono.
-- `--font-num-variant: tabular-nums slashed-zero` goes on every counter, rate, timer, price and hash, so numbers never jitter as they tick.
+Bundled faces (SIL OFL 1.1, [`public/fonts/OFL.txt`](../public/fonts/OFL.txt)), shared with Rico's Haul. Latin-1 woff2 subsets, **≈ 79 KB total**, `font-display: swap`, same-origin (`font-src 'self'`):
+
+| Family | Weight | File | Size | Used for |
+| --- | --- | --- | --- | --- |
+| IBM Plex Sans | 400 | `IBMPlexSans-Regular-Latin1.woff2` | 20.5 KB | Body, labels (also serves 500) |
+| IBM Plex Sans | 600 | `IBMPlexSans-SemiBold-Latin1.woff2` | 21.7 KB | Titles, emphasis (also serves 700) |
+| IBM Plex Mono | 500 | `IBMPlexMono-Medium-Latin1.woff2` | 17.4 KB | Code (also serves 400) |
+| IBM Plex Mono | 700 | `IBMPlexMono-Bold-Latin1.woff2` | 17.4 KB | Numbers, prices, timers, tactile labels (also serves 600) |
+
+- Other weights snap to the nearest bundled face by the CSS matching rules, so nothing is synthesised.
+- Glyphs outside Latin-1 (arrows `→`, `◆`, `·`-adjacent symbols, CJK) fall back per character to the rest of each stack.
+- **Font URLs** are written root-relative (`url("/fonts/…")`) in `fonts.css`. Vite treats `/fonts/` as a `public/` file and, with `base: "./"`, rewrites it to `../fonts/…` next to the hashed CSS in `dist/assets/`, so one build serves `/`, a GitHub Pages / NAS subpath and the Capacitor WebView. Do **not** write `./fonts/…`: Vite can't resolve it at build time (warning) and the browser then looks in `dist/assets/fonts/` (404).
+- The service worker runtime-caches the fonts on first load; they are not in the build-manifest precache list yet (`tools/sw-manifest-plugin.ts` only precaches manifest chunks).
+
+| Token | Value |
+| --- | --- |
+| `--font-sans` | `"IBM Plex Sans"`, Inter, `system-ui`, -apple-system, Segoe UI, Roboto, Noto Sans, Helvetica Neue, DejaVu Sans, Arial, sans-serif |
+| `--font-mono` | `"IBM Plex Mono"`, JetBrains Mono, Zed Mono, `ui-monospace`, SF Mono, Cascadia Code, Roboto Mono, Menlo, Consolas, DejaVu Sans Mono, Liberation Mono, monospace |
+| `--font-display` | `var(--font-mono)`: every number, price, timer and tactile button label |
+| `--font-emoji` | Platform colour-emoji fonts. **Do not rely on it**: render emoji through `reaction-icons.ts` (§9) |
+| `--font-num-variant` | `tabular-nums slashed-zero` on every counter, rate, timer, price and hash |
 
 | Token | Base | Use |
 | --- | --- | --- |
@@ -67,39 +116,45 @@ Components read **semantic** tokens only.
 
 - Each size is `calc(var(--fs-*-base) * var(--text-scale))`, so large text scales everything in one place and still stacks with browser zoom (all sizes are rem).
 - Line heights: `--lh-tight 1.15`, `--lh-snug 1.3`, `--lh-body 1.45`, `--lh-code 1.6`.
-- Weights: 400 / 500 / 600 / 700. Titles and the balance use `--tracking-tight` (−0.011em); small uppercase labels use `--tracking-caps` (0.04em).
+- Weights: 400 / 500 / 600 / 700 (see the snapping above). Titles and the balance use `--tracking-tight`; small uppercase labels use `--tracking-caps`.
 
 ### 3.2 Colour
 
 | Family | Key tokens | Notes |
 | --- | --- | --- |
-| Surfaces | `--bg-sunken` `#09090b`, `--bg-app` / `--bg-editor` `#0d0e11`, `--bg-editor-active` `#111217`, `--bg-surface` `#121317`, `--bg-raised` `#181a20`, `--bg-hover`, `--bg-selected`, `--bg-scrim` | Tiny steps. Separation comes from hairlines, not fills. Light: `#ffffff` app/editor/raised, `#f7f8f9` surface, `#eff1f4` sunken. |
-| Hairlines | `--border-subtle` / `--border` / `--border-strong` | Translucent: `rgb(255 255 255 / .07 / .11 / .18)` dark, `rgb(16 22 35 / .07 / .11 / .2)` light. Pane splits use `-subtle`; control rings use `--border`/`-strong`. |
-| Text | `--fg-strong`, `--fg`, `--fg-muted`, `--fg-subtle`, `--fg-on-accent` | All four text steps are ≥ 4.5:1 on every surface (v2 raised `--fg-subtle` so it can carry meta text). |
-| Accent | `--accent` `#8790f5` (text/icons), `--accent-fill` `#5e6ad2` (filled buttons), `--accent-fill-hover`, `--accent-bg`, `--accent-border`, `--focus-ring` | Light: `--accent` `#4f5ac0`, same fill. The only saturated UI colour. |
-| Status | `--ok` sage `#52b788`, `--danger` rose `#e5777c`, `--sense` amber `#d6a24e`, `--info` steel `#6fa8e6`, each with `-bg` / `-border` | Desaturated; always paired with a glyph or label. `--ok` is no longer "the LGTM colour"; it marks pass / shipped / income. |
-| Currencies | `--cur-usd`, `--cur-tokens`, `--cur-xp`, `--cur-lessons`, `--cur-resume` | Each currency also has a glyph: `$`, ◆ token icon, `XP`, book icon, briefcase icon. |
-| Editor | `--syn-{text,keyword,function,type,string,number,comment,punct,property,line-no,line-no-active}`, `--diff-{add-bg,add-sign,del-bg,del-fg,del-sign}`, `--sense-{bg,bar,heat}` | A One-Dark-like palette (lilac keywords, blue functions, teal types, green strings, tan numbers, rose properties), every colour ≥ 4.5:1 on the editor and on the add-line wash. Deleted lines are struck through as well as tinted. |
-| Dock waiting state | `--cmd-{bg,bg-top,bg-hover,bg-pressed,border,highlight,fg,hint}` | The dock primary goes dark glass in **both** themes while waiting (streaming, refilling, shipping) and fills with indigo. `--cmd-fg` is ≥ 7:1. |
-| Pipeline | `--stage-{ci,review,merge,prod}`, `--test-{pass,fail,pending}` | Stage colour only tints the 12px stage icon; the stage is named by icon + label + position. |
-| Squawk | `--sq-brand` (parrot yellow), `--sq-brand-ink`, `--sq-beak`, `--sq-sidebar-{bg,fg,fg-strong,hover,active,border}`, `--sq-main-{bg,fg}`, `--sq-badge-{bg,fg}`, `--sq-mention-bg`, `--sq-link`, `--sq-presence-on`, `--sq-reaction-*`; avatars `--avatar-*` | The sidebar follows the theme (graphite / paper). Unread counts are neutral; mention pills and DM unread use the accent. Mentions get a faint accent wash, **no edge bar**. |
-| Notices | `--banner-{bg,fg,border}` (boot notices), `--flow{,-bg,-ink,-glow}` (Golden Prompt bar + Claim), `--incident{,-bg,-fg}` (incident warning) | One calm full-width row in the Notification Slot (§6). |
-| Flow State | `--flow`, `--flow-{bg,glow,ink,scrim}` | Warm and calm. |
-| Chaos / incident | `--incident`, `--incident-{bg,fg,frame,hazard}` | A 1.5px static frame, a 3px hazard stripe along the banner's **top** edge, 0.2 Hz breathing, never a flash. |
+| Surfaces | `--bg-sunken` `#09090b`, `--bg-app` / `--bg-editor` `#0d0e11`, `--bg-editor-active` `#111217`, `--bg-surface` `#121317`, `--bg-raised` `#181a20`, `--bg-hover`, `--bg-selected`, `--bg-scrim` | Tiny steps. Light: `#ffffff` app/editor/raised, `#f7f8f9` surface, `#eff1f4` sunken. |
+| Hairlines | `--border-subtle` / `--border` / `--border-strong` | Translucent 7 / 11 / 18% (dark). Pane splits only. |
+| Text | `--fg-strong`, `--fg`, `--fg-muted`, `--fg-subtle`, `--fg-on-accent` | All ≥ 4.5:1 on every surface. |
+| **Tactile** | `--edge`, `--tactile-face{,-hover,-pressed}`, `--tactile-fg`, `--tactile-highlight` | Dark: `--edge #030304`, face `#23262f`. Light: `--edge #2a2e37` (a dark ink edge on paper), face `#ffffff`. |
+| **Approve** | `--approve` (fill), `--approve-hover`, `--approve-ink` (text on fill), `--approve-edge` (the drop under the fill), `--approve-fg` (approve text on surfaces), `--approve-bg` (tint) | Dark fill `#8be17a` / ink `#0a1f0c` / edge `#3f8f35` / fg `#8be17a`. Light fill `#7cd66b` / ink `#0a1f0c` / edge `#2f7a26` / fg `#1c7a2a`. The fill keeps its identity on paper; the outer 2px `--edge` carries the boundary. |
+| **Gold** | `--gold`, `--gold-hover`, `--gold-ink`, `--gold-edge`, `--gold-fg`, `--gold-bg` | Dark fill `#f2c14e` / ink `#1f1503` / edge `#a8771c`. Light fill `#f5c443` / edge `#9a6a10` / fg `#875a00`. |
+| **Bands** | `--band-{incident,boss,conflict,finale}` (fill) + `-ink` (text on band) + `-fg` (band text on surfaces) + `-bg` (region wash) | Dark fills `#ff6b6b` / `#ff9b45` / `#4cc9d6` / `#b79cff`; light fg `#b42318` / `#a34700` / `#0a6b77` / `#6a40d6`. Utility classes `.band-*` in `base.css`. |
+| Accent (indigo) | `--accent` `#8790f5`, `--accent-fill`, `--accent-fill-hover`, `--accent-bg`, `--accent-border`, `--focus-ring` | **Focus, links, selection, Review only.** `--accent-fill` remains for existing components until Waves A/B move primaries to `--approve`. |
+| Status | `--ok`, `--danger`, `--sense`, `--info`, each with `-bg` / `-border` | Desaturated; always paired with a glyph or label. |
+| Currencies | `--cur-usd`, `--cur-tokens`, `--cur-xp`, `--cur-lessons`, `--cur-resume` | Glyph tint only. |
+| Editor | `--syn-*`, `--diff-*`, `--sense-*` | Every colour ≥ 4.5:1 on the editor and on the add-line wash. |
+| Dock waiting | `--cmd-*` | Dark glass while waiting (streaming, refilling, shipping). |
+| Pipeline | `--stage-*`, `--test-*` | Tints the 12px stage icon only. |
+| Squawk | `--sq-*`, `--avatar-*` | Parrot yellow is the only brand colour. |
+| Notices / Flow / Incident | `--banner-*`, `--flow*`, `--incident*` | v2 notice slot tokens; the takeover bands supersede `--incident` for full events. |
 
-Removed in v2: `--ink-*`, `--key-*` (→ `--cmd-*`), `--belt*`, `--pr-card-*`, `--desk-wall` / `--desk-wood` / `--lamp-glow` / `--laptop-body` / `--laptop-code`, `--sq-mention-bar`, `--ok-strong`, `--danger-strong`. No `src/` code consumed them yet.
-
-### 3.3 Space, radii, hairlines, elevation
+### 3.3 Space, radii, hairlines, tactile material, elevation
 
 - **Space** (4px grid): `--space-px`, `0-5` (2), `1` (4), `1-5` (6), `2` (8), `2-5` (10), `3` (12), `4` (16), `5` (20), `6` (24), `8` (32), `10` (40), `12` (48).
-- **Radii** (tight and quiet; panes themselves are square):
-  - `--radius-xs` 3px: code chips, kbd, tiny pills.
-  - `-sm` 5px: buttons, status chips.
-  - `-md` 8px: the Clicker Dock buttons, popovers, specimen frames.
-  - `-lg` 12px: push banners, sheets, device frames.
-  - `-pill`.
+- **Radii:** `--radius-xs` 3px (code chips, kbd), `-sm` 5px (compact tactile, chips), `-md` 8px (tactile buttons, popovers), `-lg` 12px (sheets, banners), `-pill`.
 - **Hairline:** `--hairline: 1px`. Every pane split is exactly this.
-- **Elevation:** `--elev-0…4`, plus `--drop-shadow`. Used only for things that float (banners, the preview card, sheets, the Clicker Dock primary); panes never get shadows.
+- **Tactile material:**
+
+  | Token | Value | Use |
+  | --- | --- | --- |
+  | `--edge-w` | 2px | Border of every pressable and band |
+  | `--press-drop` / `--press-drop-sm` | 4px / 2px | Drop depth = press travel (default / compact) |
+  | `--press-shadow` / `-sm` | `inset 0 1px 0 var(--tactile-highlight), 0 var(--press-drop) 0 var(--edge)` | Neutral resting state |
+  | `--press-shadow-approve` / `-gold` | `0 drop 0 var(--approve-edge), 0 drop 0 var(--edge-w) var(--edge)` | Coloured key side, outlined by the edge (Haul's double drop) |
+  | `--press-shadow-pressed` | `0 0 0 var(--edge)` | `:active` / `[data-pressed="true"]` |
+
+  **`.tactile-btn`** (`base.css`) is opt-in: add one tone (`.tactile-approve`, `.tactile-gold`, `.tactile-danger`) and optionally `.tactile-sm`. It uses `--font-display` bold labels and `min-height: --touch-min`. `data-pressed="true"` mirrors `:active` for Space / hold-repeat. Disabled (`:disabled` or `aria-disabled="true"`) rests flat on a neutral drop, takes `--fg-muted`, and never presses. Under reduced motion the press still happens instantly (it is a state, not an animation). In forced-colours mode the drop and bevel are dropped and the edge becomes `ButtonText` (approve/gold → `Highlight`).
+- **Elevation:** `--elev-0…4` plus `--drop-shadow`, only for things that float (sheets, banners). Pressables use the drop, never elevation.
 
 ### 3.4 Touch & layout
 
@@ -179,9 +234,34 @@ Computed from `tokens.css` (sRGB relative luminance, translucent tokens composit
 | `flow` on `bg-surface` (non-text) | 7.65 | 5.40 | 3 |
 | `border` / `border-strong` on `bg-surface` | 1.35 / 1.72 | 1.25 / 1.53 | decorative |
 
+**v3 pairs** (same method; `#rrggbb` composites for translucent tints over `--bg-surface` / white):
+
+| Pair | Dark | Light | Target |
+| --- | --- | --- | --- |
+| `approve-ink` on `approve` (fill / hover) | 10.83 / 11.98 | 9.63 / 10.74 | 4.5 |
+| `approve-fg` on `bg-app` / `bg-surface` / `bg-raised` | 12.09 / 11.62 / 10.89 | 5.43 (white) / 5.11 / 4.80 (sunken) | 4.5 |
+| `approve-fg` on `approve-bg` | 8.65 | 4.90 | 4.5 |
+| `approve` fill vs `bg-app` (boundary) | 12.09 | — (edge carries it) | 3 |
+| `approve-edge` vs `bg-app` / white | 4.77 | 5.34 | 3 |
+| `gold-ink` on `gold` (fill / hover) | 10.72 / 12.08 | 11.02 / 12.17 | 4.5 |
+| `gold-fg` on `bg-surface` / `bg-raised` / `gold-bg` | 11.06 / 10.36 / 8.36 | 5.65 / 6.01 (white) / 5.40 | 4.5 |
+| `gold-edge` vs `bg-app` / white | 4.89 | 4.73 | 3 |
+| `tactile-fg` on `tactile-face` | 12.92 | 18.90 | 4.5 |
+| `fg-muted` on `tactile-face` | 6.07 | — | 4.5 |
+| `--edge` vs white / sunken (light boundary) | — | 13.60 / 12.02 | 3 |
+| `band-incident-ink` on fill / `-fg` on `bg-surface` / `-fg` on `-bg` wash | 6.96 / 7.40 / 6.46 | 7.65 / 6.57 / 5.82 | 4.5 |
+| `band-boss` ink / fg / wash | 8.94 / 8.86 / 7.36 | 9.40 / 6.07 / 5.48 | 4.5 |
+| `band-conflict` ink / fg / wash | 9.09 / 9.40 / 7.73 | 9.87 / 6.21 / 5.63 | 4.5 |
+| `band-finale` ink / fg / wash | 8.20 / 8.14 / 6.81 | 9.47 / 6.33 / 5.61 | 4.5 |
+| band fills vs `bg-app` (worst: incident) | 6.96 | — (edge carries it) | 3 |
+| `focus-ring` vs `bg-app` (ring sits 2px off the face) | 7.35 | 4.70 | 3 |
+
+- **The focus ring never sits on a fill.** `outline-offset: 2px` puts it on the surrounding surface, so it is measured against `--bg-app`, not against `--approve` (indigo on mint is only 1.6:1 in dark).
+- **Light-theme fills are identified by their edge.** Mint, gold and band fills on white are under 3:1 by themselves; the 2px `--edge` (≥ 12:1) is the boundary and the `-ink` text (≥ 7.6:1) is the label.
+
 - **Hairlines are decorative on purpose.** No control relies on its border to be identified: buttons carry a text label or an icon with an `aria-label`, and selected/active states add a glyph, weight or the accent underline. Focus is always the ≥ 3:1 ring.
 - When you change any colour, re-run the checker (a small luminance script over the pairs above). It isn't committed; the core lane may want it as a unit test over `tokens.css`.
-- `@media (forced-colors: active)` is supported in `proto.css`. Hairlines become `ButtonText`, the primary button / accent badges / Prompt glyph tile use `Highlight`, selected states get an outline, and state stays legible through icons and labels.
+- `@media (forced-colors: active)` lives in `src/ui/styles/forced-colors.css`. Hairlines and tactile edges become `ButtonText`, the drop shadow is dropped, approve/gold primaries use `Highlight`, disabled uses `GrayText`, bands get a 3px `Mark` border, and state stays legible through icons and labels.
 
 ## 5. Breakpoints & test matrix
 
@@ -251,7 +331,7 @@ Every animated element has a reduced-motion end state that carries the same info
   - Name ≤ 2 words ("More Servers").
   - Effect ≤ 6 words ("+500 user capacity").
   - The joke goes in an italic flavor line ("The cloud is someone else's computer.").
-  - Tags: ☆ *Changes play*, ☆ *New*, a lock icon + Act N.
+  - Tags: `new-mechanic` glyph + *Changes play* / *New*, a lock icon + Act N. Never ☆ (achievements only).
 - **Upgrade list:**
   - Linear-style hairline rows, sorted *affordable first*: Affordable (cheapest first) → Saving up (progress hairline + ETA) → Locked.
   - Prices are quiet bordered buttons. **The only filled button is Next Buy**, featured above the list.
@@ -350,11 +430,21 @@ Act 1 at second 0 looks exactly as above: no Acts 2-3 control exists until core 
   them.
 - **Static art** (the Squawk logo) lives in the precached icon sprite, not in JS.
 
-## 9. Icons vs emoji
+## 9. Icons, one meaning each, and no raw emoji
 
-- **Icons** (UI chrome, state, actions) come from `design/icons.svg`: 24px grid, round strokes (1.75 default, set in CSS), `currentColor`, ids `i-*`. Use them wherever meaning matters: Bug Sense flame, check, ✗, lock, commit, stages, currencies.
-- **Emoji** are for *content only*: reactions (🚀 💀 👀), status (🌴), and message text. They render with the platform emoji font (`--font-emoji`). Never rely on an emoji to carry UI state.
-- **Sprite inlining:** pages opened via `file://` cannot `<use>` an external sprite, so each prototype inlines a copy between `<!-- icons:begin -->` and `<!-- icons:end -->`. `icons.svg` is the source of truth. The sprite root uses `width="0" height="0" hidden` plus a `svg[hidden]` rule in `proto.css` (the UA `[hidden]` rule only targets HTML elements), so no inline `style` is needed and it stays CSP-safe. In the real app, the shell should import the sprite once (Vite `?raw` → inject at boot) or switch to per-icon components.
+- **Sprite:** `src/ui/icons.svg` (24px grid, round strokes, 1.75 default width set in CSS, `currentColor`, ids `i-*`) is fetched once at boot by `icon-sprite.ts` and referenced with `icon(id)` from `dom.ts`. `src/ui/icon-ids.ts` mirrors every id as the `SpriteIconId` union; `icon-sprite.test.ts` keeps the two in lockstep and fails on any `icon("…")` literal that has no symbol.
+- **One icon = one meaning.** `ACHIEVEMENT_ICON_IDS` (`trophy`, `star`, `medal`) are reserved for achievements; tests enforce that takeovers and upgrades never use them.
+
+| Family | Ids | Helper |
+| --- | --- | --- |
+| Event takeovers | `incident-siren`, `boss-shield`, `boss-audit` (The Audit), `merge-conflict`, `job-hop-offer`, `finale-rocket`, `conveyor-ship`, `pr-card` | `TAKEOVER_VISUALS[kind]` → `{ iconId, bandClass, label }` for `incident` / `boss` / `conflict` / `finale` |
+| Opportunities & tags | `golden-prompt`, `next-buy`, `new-mechanic` | Replace ☆ on the Golden Prompt, Next Buy and the "New mechanic" tag |
+| Upgrades | 51 `upg-*` glyphs (e.g. `upg-context`, `upg-tokens`, `upg-speed`, `upg-servers`, `upg-review`, `upg-sense`, `upg-auto`, `upg-shield`, `upg-model`, `upg-practice`, `upg-team`), plus `upg-tools` / `upg-skills` / `upg-practice` for tabs and `upg-scan` for the F3-A Auto-scan upgrade | `upgradeIconId(def)` (`upgrade-icons.ts`): id override → unlocked toggle → `UPGRADE_EFFECT_ICONS[effectKind]`, a Record exhaustive over `V1UpgradeEffectKind` |
+| Squawk reactions | 32 `r-*` glyphs (`r-fire`, `r-skull`, `r-eyes`, `r-party`, `r-pray`, `r-laugh`, `r-heart`, `r-thumbs`, `r-shock`, `r-cry`, `r-bot`, `r-100`, …) plus shared one-meaning glyphs (`rocket`, `bug`, `mug`, `bolt`, `key`, `cat`, `alert`, `clock`, `bell`) | `reaction-icons.ts`: `reactionGlyph(raw)`, `renderReactionGlyph(raw)`, `reactionAriaLabel(raw, n)`, `splitEmojiText(text)` |
+
+- **Emoji never render raw.** Linux desktops without a colour-emoji font (Omarchy, CI) draw `□` tofu. Reactions render their sprite glyph with an `aria-label` from `reactionAriaLabel`; message text goes through `splitEmojiText` and swaps each emoji segment for its glyph. Every emoji in `src/core/content` is mapped (`reaction-icons.test.ts`); unknown emoji fall back to the neutral `r-emote` glyph, never tofu and never a misleading picture.
+- `src/render/**` may not import `src/ui/**` (eslint zones). A render-layer view that needs these helpers either receives the icon id from a ui caller or the helper moves to a shared module in a later wave.
+- **Sprite inlining for prototypes:** `file://` pages cannot `<use>` an external sprite, so each prototype inlines a copy between `<!-- icons:begin -->` and `<!-- icons:end -->`. The sprite root uses `width="0" height="0" hidden` plus a `svg[hidden]` rule, so it stays CSP-safe.
 
 ## 10. Accessibility checklist (applies to prototypes and the real shell)
 

@@ -1,13 +1,15 @@
 /*
  * LGTM components: one stylesheet per component under ./styles/, bundled by Vite in this order.
- * Every file reads semantic tokens only (no raw colour literals) and follows design-system.md v2:
- * flat panes, hairline splits, one indigo accent, no coloured edge stripes, ≥ 44px hit areas.
+ * Every file reads semantic tokens only (no raw colour literals) and follows design-system.md v3:
+ * quiet chrome, tactile controls (edge + drop), takeover bands, no coloured edge stripes, ≥ 44px hit areas.
  */
 @import "./styles/controls.css";
 @import "./styles/header.css";
 @import "./styles/notice.css";
 @import "./styles/editor.css";
 @import "./styles/editor-code.css";
+@import "./styles/pr-card.css";
+@import "./styles/conveyor.css";
 @import "./styles/status.css";
 @import "./styles/dock.css";
 @import "./styles/pipeline.css";
@@ -20,9 +22,11 @@
 @import "./styles/squawk-feed.css";
 @import "./styles/modals.css";
 @import "./styles/career.css";
-@import "./styles/tutorial.css";
-@import "./styles/desktop-ops.css";
-@import "./styles/v1.css";
+@import "./styles/help.css";
+@import "./styles/hints.css";
+@import "./styles/takeover.css";
+@import "./styles/takeover-events.css";
+@import "./styles/ending-credits.css";
 @import "./styles/toasts.css";
 @import "./styles/fx.css";
 @import "./styles/forced-colors.css";

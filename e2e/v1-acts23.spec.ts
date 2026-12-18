@@ -1,9 +1,8 @@
 /**
- * Full V1 Acts 2-3 UI: seeded saves (built with the same core fixtures as `?act=2|3`) boot straight
- * into each moment: Act 2 / Act 3 header identity, risk switches, Swarm lanes + Thinking
- * bubble, merge conflict, boss (Space presses the big action), job hop, finale and the Trophies
- * ending view. Every case asserts 0 runtime/CSP errors and 0 horizontal overflow, and saves a frame
- * to e2e/screenshots/v1-*.png.
+ * V4 Acts 2-3 UI & Editor-Region Takeovers: seeded saves boot straight into each moment —
+ * Act 2/3 header identity (no first-run hints for veterans), risk switches, Swarm mini-lanes +
+ * Thinking bubble, merge conflict takeover, boss takeover (Space presses dock action), job hop
+ * offer letter + Stay reopen chip, The PR finale takeover, and Career Endings tab.
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -12,10 +11,11 @@ import type { Page } from "@playwright/test";
 import { V1_ACHIEVEMENTS } from "../src/core/content/act23/achievements";
 import { JOB_HOP_PERKS } from "../src/core/content/act23/bosses-endings";
 import type { ActiveBossState } from "../src/core/domain-types";
-import { serializeSave } from "../src/core/save/save-codec";
 import type { GameState } from "../src/core/state";
 import { seconds, tokens } from "../src/core/units";
 import { createDevActState } from "../src/shell/dev-act";
+import { bootV2 } from "./v2-helpers";
+import type { Watch } from "./v2-helpers";
 
 const SCREENSHOT_DIR = resolve(import.meta.dirname, "screenshots");
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -25,9 +25,9 @@ const act3 = createDevActState(2026, 3);
 
 function bossState(state: GameState, overrides: Partial<ActiveBossState>): GameState {
   const boss: ActiveBossState = {
-    bossId: "act2_the_audit",
+    bossId: "act2_big_migration",
     act: state.clock.act,
-    minigameKind: "audit_secret_hunt",
+    minigameKind: "merge_conflict_gauntlet",
     startedAtSec: state.clock.elapsedSec,
     remainingSec: seconds(90),
     durationSec: seconds(90),
@@ -41,31 +41,8 @@ function bossState(state: GameState, overrides: Partial<ActiveBossState>): GameS
   return { ...state, boss };
 }
 
-interface Watch {
-  readonly errors: string[];
-}
-
 async function boot(page: Page, state: GameState, width = 390, height = 844): Promise<Watch> {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
-  });
-  await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (event) => {
-      console.error(`CSP ${event.violatedDirective}: ${event.blockedURI || "inline"}`);
-    });
-  });
-  await page.addInitScript(
-    (raw) => {
-      window.localStorage.setItem("lgtm:save:slot-1", raw);
-    },
-    serializeSave(state, Date.now()),
-  );
-  await page.setViewportSize({ width, height });
-  await page.goto("./");
-  await expect(page.locator(".layout")).toBeVisible();
-  return { errors };
+  return bootV2(page, { state, width, height });
 }
 
 async function finish(page: Page, watch: Watch, file: string): Promise<void> {
@@ -80,21 +57,23 @@ async function finish(page: Page, watch: Watch, file: string): Promise<void> {
 
 test("Act 1 second 0 adds no Acts 2-3 noise", async ({ page }) => {
   const watch = await boot(page, createDevActState(2026, 1));
-  const trophyBtn = page.getByRole("button", { name: /^Career and Trophies/ });
-  await expect(trophyBtn).toBeVisible();
-  await expect(trophyBtn.locator(".hdr-dot")).toBeHidden();
+  await expect(page.locator("button.hdr-gear")).toBeVisible();
+  await expect(page.locator("button.hdr-gear .hdr-dot")).toBeHidden();
   await expect(page.locator(".agents")).toBeHidden();
-  await expect(page.locator("dialog.v1-modal")).not.toHaveAttribute("open");
+  await expect(page.locator("section.takeover")).toBeHidden();
   await expect(page.locator("dialog.career-modal")).not.toHaveAttribute("open");
+  await expect(page.locator("dialog.ending-credits")).not.toHaveAttribute("open");
   await finish(page, watch, "v1-act1-second-zero-390x844.png");
 });
 
-test("Act 2 at Bluefin: header identity and the YOLO Mode switch", async ({ page }) => {
+test("Act 2 at Bluefin: header identity, zero first-run hints, and YOLO Mode switch", async ({
+  page,
+}) => {
   const tools = { ...act2.upgrades.tools, yolo_mode_unlock: 1 };
   const watch = await boot(page, { ...act2, upgrades: { ...act2.upgrades, tools } });
-  await expect(page.locator(".hdr .act")).toHaveAttribute("aria-label", /Act 2/);
-  await expect(page.locator(".hdr .role-pill")).toHaveText("Mid");
-  await expect(page.locator(".hdr-version")).toHaveText(/^Bluefin v2\.\d+$/);
+  await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Bluefin v2\.\d+/);
+  await expect(page.locator(".hdr-goal")).toContainText("Mid");
+  await expect(page.locator(".first-hint")).toBeHidden();
   await expect(page.locator(".desk-art")).toHaveCount(0);
   await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
   const yolo = page.getByRole("switch", { name: /YOLO/i });
@@ -113,10 +92,13 @@ function withModel(state: GameState, activeModelId: string): GameState {
   };
 }
 
-test("Act 3 at Sprout: Quill Swarm lane badges", async ({ page }) => {
+test("Act 3 at Sprout: live Quill Swarm mini-lanes and zero first-run hints", async ({ page }) => {
   const watch = await boot(page, { ...withModel(act3, "quill-swarm"), swarmLaneCount: 3 });
-  await expect(page.locator(".hdr-version")).toHaveText(/^Sprout v1\.\d+$/);
-  const lanes = page.getByRole("list", { name: "Swarm lanes" }).getByRole("listitem");
+  await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Sprout v1\.\d+/);
+  await expect(page.locator(".first-hint")).toBeHidden();
+  const lanesList = page.locator('ul.swarm-lanes[aria-label="Swarm lanes"]');
+  await expect(lanesList).toBeVisible();
+  const lanes = lanesList.locator("li.swarm-lane[data-status]");
   await expect(lanes.first()).toBeVisible();
   expect(await lanes.count()).toBeGreaterThan(1);
   await expect(page.locator("button.think")).toBeHidden();
@@ -126,14 +108,13 @@ test("Act 3 at Sprout: Quill Swarm lane badges", async ({ page }) => {
 test("Quill 3 Reasoning: the Thinking bubble", async ({ page }) => {
   const watch = await boot(page, {
     ...withModel(act3, "quill-3-reasoning"),
-    // 0 tokens: the Agent can't auto-prompt, and a fresh prompt would replace the bubble.
     currencies: { ...act3.currencies, tokens: tokens(0) },
     thinkingBubbleText: "Weighing whether the watering schedule needs a cron job…",
   });
   const bubble = page.locator("button.think");
   await expect(bubble).toBeVisible();
   await expect(bubble).toContainText("Thinking…");
-  await expect(page.getByRole("list", { name: "Swarm lanes" })).toBeHidden();
+  await expect(page.locator('ul.swarm-lanes[aria-label="Swarm lanes"]')).toBeHidden();
   await finish(page, watch, "v1-act3-thinking-390x844.png");
   await bubble.click();
   await expect(bubble).not.toContainText("watering schedule");
@@ -143,7 +124,9 @@ for (const [width, height] of [
   [360, 800],
   [1280, 800],
 ] as const) {
-  test(`merge conflict: ours vs theirs at ${String(width)}px`, async ({ page }) => {
+  test(`merge conflict takeover: hint, context, ours vs theirs at ${String(width)}px`, async ({
+    page,
+  }) => {
     const watch = await boot(
       page,
       {
@@ -153,8 +136,11 @@ for (const [width, height] of [
           laneA: 0,
           laneB: 1,
           filePath: "src/plants/schedule.ts",
-          oursSnippet: "if (plant.thirsty) water(plant);",
-          theirsSnippet: "water(plant);",
+          hint: "Ticket requires skipping plants that are not thirsty.",
+          contextBefore: ["export function tickPlant(plant: Plant) {"],
+          contextAfter: ["  recordWatering(plant.id);", "}"],
+          oursSnippet: "  if (plant.thirsty) water(plant);",
+          theirsSnippet: "  water(plant);",
           correctSide: "ours",
           createdAtSec: act3.clock.elapsedSec,
           remainingSec: seconds(60),
@@ -164,29 +150,44 @@ for (const [width, height] of [
       width,
       height,
     );
-    const dialog = page.getByRole("dialog", { name: "Merge conflict" });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("button", { name: /^Keep ours/ })).toBeFocused();
+    const takeover = page.locator('section.takeover[data-kind="conflict"]');
+    await expect(takeover).toBeVisible();
+    await expect(page.locator('.app[data-takeover="conflict"]')).toBeVisible();
+    await expect(page.locator("h2.takeover-title#takeover-title")).toHaveText("Merge conflict");
+    await expect(takeover.locator(".mc-hint-text")).toContainText("skipping plants");
+    await expect(takeover.locator(".mc-side.mc-ours")).toBeVisible();
+    await expect(takeover.locator(".mc-side.mc-theirs")).toBeVisible();
+    await expect(takeover.locator(".mc-context").first()).toBeVisible();
+    const keepOurs = page.locator('.dock-takeover [data-action="ours"]');
+    await expect(keepOurs).toBeVisible();
+    await expect(page.locator('.dock-takeover [data-action="theirs"]')).toBeVisible();
     await finish(page, watch, `v1-merge-conflict-${String(width)}x${String(height)}.png`);
-    await dialog.getByRole("button", { name: /^Keep ours/ }).click();
-    await expect(dialog).toBeHidden();
+    await keepOurs.click();
+    await expect(takeover).toBeHidden();
   });
 }
 
-test("boss: one big action that Space presses", async ({ page }) => {
+test("boss takeover: Space presses the dock action and Escape never dismisses", async ({
+  page,
+}) => {
   const watch = await boot(page, bossState(act2, {}));
-  const dialog = page.getByRole("dialog", { name: "The Audit" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Scrub a secret" })).toBeFocused();
+  const takeover = page.locator('section.takeover[data-kind="boss"]');
+  await expect(takeover).toBeVisible();
+  await expect(page.locator('.app[data-takeover="boss"]')).toBeVisible();
+  await expect(page.locator("h2.takeover-title#takeover-title")).toContainText("Boss ·");
+  const bossBtn = page.locator('.dock-takeover [data-action="boss"]');
+  await expect(bossBtn).toBeVisible();
   await page.keyboard.press("Space");
-  await page.keyboard.press("Enter");
-  await expect(dialog.locator(".v1-meter")).toContainText("2 / 10");
+  await bossBtn.click();
+  await expect(takeover.locator(".tk-hp-count")).toContainText("2 / 10");
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeVisible();
+  await expect(takeover).toBeVisible();
   await finish(page, watch, "v1-boss-390x844.png");
 });
 
-test("job hop: three perks, carry-over list, then Sprout", async ({ page }) => {
+test("job hop takeover: offer letter, Stay reopen chip, perk radio, then Sprout", async ({
+  page,
+}) => {
   const watch = await boot(page, {
     ...act2,
     jobHopOffer: {
@@ -196,18 +197,31 @@ test("job hop: three perks, carry-over list, then Sprout", async ({ page }) => {
       offeredAtSec: act2.clock.elapsedSec,
     },
   });
-  const dialog = page.getByRole("dialog", { name: "Sprout wants you" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator(".v1-choice")).toHaveCount(3);
-  await expect(dialog).toContainText("You keep your Skills, Practices, XP");
+  const takeover = page.locator('section.takeover[data-kind="jobhop"]');
+  await expect(takeover).toBeVisible();
+  await expect(takeover.locator(".offer-letter")).toBeVisible();
+  await expect(takeover.locator(".offer-keep")).toBeVisible();
+  await expect(takeover.locator(".offer-reset")).toBeVisible();
+  await expect(takeover.locator('.offer-perk input[name="job-hop-perk"]')).toHaveCount(3);
   await finish(page, watch, "v1-job-hop-390x844.png");
-  await dialog.locator(".v1-choice").first().click();
-  await expect(dialog).toBeHidden();
-  await expect(page.locator(".hdr .act")).toHaveAttribute("aria-label", /Act 3/);
-  await expect(page.locator(".hdr .role-pill")).toHaveText("Senior");
+
+  // Stay dismisses locally and surfaces the calm .dock-offer reopen chip
+  await page.locator('.dock-takeover [data-action="stay"]').click();
+  await expect(takeover).toBeHidden();
+  const reopenChip = page.locator("button.dock-offer");
+  await expect(reopenChip).toBeVisible();
+  await reopenChip.click();
+  await expect(takeover).toBeVisible();
+
+  // Select perk and accept offer → Senior at Sprout
+  await takeover.locator('.offer-perk input[name="job-hop-perk"]').nth(1).check();
+  await page.locator('.dock-takeover [data-action="accept"]').click();
+  await expect(takeover).toBeHidden();
+  await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Sprout v1\.\d+/);
+  await expect(page.locator(".hdr-goal")).toContainText("Senior");
 });
 
-test("finale: LGTM it or review it", async ({ page }) => {
+test("finale takeover: 10,482 files changed with LGTM & Review in the dock", async ({ page }) => {
   const watch = await boot(
     page,
     bossState(act3, {
@@ -216,14 +230,17 @@ test("finale: LGTM it or review it", async ({ page }) => {
       awaitFinaleChoice: true,
     }),
   );
-  const dialog = page.getByRole("dialog", { name: /The PR: 10,482 files changed/ });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^LGTM: ship all/ })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^Review it/ })).toBeVisible();
+  const takeover = page.locator('section.takeover[data-kind="finale"]');
+  await expect(takeover).toBeVisible();
+  await expect(takeover.locator(".fin-count")).toHaveText("10,482");
+  await expect(page.locator('.dock-takeover [data-action="lgtm"]')).toBeVisible();
+  await expect(page.locator('.dock-takeover [data-action="review"]')).toBeVisible();
   await finish(page, watch, "v1-finale-390x844.png");
 });
 
-test("ending + Career modal: Endless Mode, 30 badges, Esc returns focus", async ({ page }) => {
+test("ending + Career modal: Endless Mode, replay copy on locked ending, 30 badges", async ({
+  page,
+}) => {
   const unlocked = V1_ACHIEVEMENTS.slice(0, 3).map((def) => def.id);
   const watch = await boot(page, {
     ...act3,
@@ -236,19 +253,19 @@ test("ending + Career modal: Endless Mode, 30 badges, Esc returns focus", async 
       reachedAtSec: act3.clock.elapsedSec,
     },
   });
-  const opener = page.getByRole("button", { name: /^Career and Trophies/ });
+  const opener = page.locator("button.hdr-goal");
   await expect(opener).toBeVisible();
   await opener.click();
   const dialog = page.locator("dialog.career-modal");
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".badge-tile")).toHaveCount(V1_ACHIEVEMENTS.length);
   await expect(dialog.locator(".badge-shelf")).toHaveCount(5);
-  await expect(dialog.getByRole("tab", { name: /^Badges/ })).toContainText(
-    new RegExp(`^Badges \\(\\d+/${String(V1_ACHIEVEMENTS.length)}\\)$`),
-  );
   await dialog.getByRole("tab", { name: /Endings/ }).click();
   await expect(dialog.getByRole("button", { name: /^Enter Endless Mode/ })).toBeVisible();
   await expect(dialog).toContainText("1 / 2 V1 endings unlocked");
+  await expect(dialog.locator('.ending-card[data-unlocked="false"] .ending-card-tag')).toHaveText(
+    "Play again & choose the other path",
+  );
   await finish(page, watch, "v1-trophies-ending-390x844.png");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

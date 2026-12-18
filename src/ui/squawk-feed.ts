@@ -6,6 +6,7 @@
  */
 import type { CharacterId } from "../core/squawk-types";
 import { button, el, icon, srOnly, writeAttr, writeClass, writeHidden, writeText } from "./dom";
+import { appendEmojiText, renderReactionGlyph } from "./reaction-icons";
 import type { UnifiedSquawkMessage } from "./squawk-model";
 import {
   alertKind,
@@ -66,20 +67,20 @@ export function createAvatar(id: CharacterId, small = false): HTMLSpanElement {
 
 function appendTextWithGrawlix(parent: HTMLElement, text: string, uncensored: boolean): void {
   if (uncensored) {
-    parent.append(document.createTextNode(text));
+    appendEmojiText(parent, text);
     return;
   }
   let cursor = 0;
   for (const match of text.matchAll(GRAWLIX_PATTERN)) {
     const start = match.index;
-    if (start > cursor) parent.append(document.createTextNode(text.slice(cursor, start)));
+    if (start > cursor) appendEmojiText(parent, text.slice(cursor, start));
     const masked = el("span", "grawlix", match[0]);
     masked.title = "Uncensored is off";
     parent.append(masked);
     cursor = start + match[0].length;
   }
   if (cursor < text.length || cursor === 0) {
-    parent.append(document.createTextNode(text.slice(cursor)));
+    appendEmojiText(parent, text.slice(cursor));
   }
 }
 
@@ -88,7 +89,7 @@ function buildMessageBody(text: string, uncensored: boolean): HTMLParagraphEleme
   const alert = alertKind(text);
   if (alert !== null) {
     const line = el("span", `alert-line ${alert}`);
-    line.append(document.createTextNode(text));
+    appendEmojiText(line, text);
     body.append(line);
     return body;
   }
@@ -109,8 +110,7 @@ function buildReactionChip(
   const chip = button(mine ? "react mine" : "react");
   chip.setAttribute("aria-pressed", String(mine));
   chip.setAttribute("aria-label", reactionLabel(emoji, count, mine));
-  const emojiNode = el("span", "emoji", emoji);
-  emojiNode.setAttribute("aria-hidden", "true");
+  const emojiNode = renderReactionGlyph(emoji);
   const countNode = el("span", "num", String(count));
   chip.append(emojiNode, countNode);
   chip.addEventListener("click", () => {

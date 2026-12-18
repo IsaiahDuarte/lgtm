@@ -7,8 +7,8 @@ import type {
   StorageAdapter,
 } from "./platform/storage";
 import type { GameShell } from "./shell/game-loop";
+import { highContrastCallback, readHighContrast, syncDocumentPrefs } from "./main-prefs";
 import type { Announcer } from "./ui/announcer";
-import { applyDocumentPrefs } from "./ui/document-prefs";
 import { button, el, icon, writeText } from "./ui/dom";
 import { formatDollars, formatNumber } from "./ui/format";
 import { CAREER_LABELS } from "./ui/labels";
@@ -24,16 +24,6 @@ import type {
 const REVOKE_DELAY_MS = 1000;
 const IDX_TO_SLOT: Readonly<Record<SaveSlotIndex, SaveSlotId>> = { 0: 1, 1: 2, 2: 3 };
 const SLOT_TO_IDX: Readonly<Record<SaveSlotId, SaveSlotIndex>> = { 1: 0, 2: 1, 3: 2 };
-
-/** Applies device theme, text scale, and reduced-motion attributes on `<html>`. */
-export function syncDocumentPrefs(prefs: DevicePreferences): void {
-  applyDocumentPrefs({
-    theme: prefs.theme,
-    largeText: prefs.textScale === "large",
-    reducedMotion: prefs.reducedMotion,
-    keyboardShortcuts: prefs.keyboardShortcuts,
-  });
-}
 
 function downloadJson(filename: string, payload: string): void {
   const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
@@ -100,6 +90,7 @@ function readSettingsSnapshot(shell: GameShell): SettingsSnapshot {
     uncensoredChat: prefs.uncensoredChat,
     reducedMotion: prefs.reducedMotion,
     largeText: prefs.textScale === "large",
+    highContrast: readHighContrast(),
     keyboardVolume: prefs.keyboardVolume,
     sfxVolume: prefs.sfxVolume,
     haptics: prefs.haptics,
@@ -143,7 +134,6 @@ function buildSlotActions(shell: GameShell, storage: StorageAdapter) {
 /** Optional Help & Guided Onboarding actions exposed in Settings. */
 export interface SettingsHelpCallbacks {
   readonly onOpenHelp?: ((opener: HTMLElement | null) => void) | undefined;
-  readonly onReplayTutorial?: (() => void) | undefined;
 }
 
 /** Wires Settings modal callbacks to shell preferences, audio engine, slots, and playtest export. */
@@ -174,6 +164,7 @@ export function buildSettingsCallbacks(
     onLargeTextChange: (large) => {
       apply({ textScale: large ? "large" : "normal" });
     },
+    onHighContrastChange: highContrastCallback(shell, rerender),
     onKeyboardVolumeChange: pref("keyboardVolume"),
     onSfxVolumeChange: pref("sfxVolume"),
     onHapticsChange: pref("haptics"),
@@ -183,7 +174,6 @@ export function buildSettingsCallbacks(
       downloadJson("lgtm-playtest-log.json", shell.exportPlaytestLog());
     },
     onOpenHelp: help.onOpenHelp,
-    onReplayTutorial: help.onReplayTutorial,
   };
 }
 

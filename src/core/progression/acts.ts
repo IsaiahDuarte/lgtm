@@ -56,7 +56,11 @@ function performAct1ToAct2Promotion(state: GameState): StepResult {
       commitsSinceLastPr: 0,
       pendingPrBugs: [],
       pendingPrCommitHashes: [],
+      pendingPrBlocks: [],
     },
+    tutorial: state.tutorial.introCompleted
+      ? state.tutorial
+      : { ...state.tutorial, introCompleted: true },
     stats: {
       ...state.stats,
       act1ClearSec: state.stats.act1ClearSec ?? state.clock.elapsedSec,

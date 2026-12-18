@@ -40,7 +40,7 @@ export function buildSwitch(
   const hintEl = el("span", "settings-hint", hint);
   hintEl.id = hintId;
   txt.append(el("span", "settings-lbl", label), hintEl);
-  const toggle = button("settings-toggle", "Off");
+  const toggle = button("settings-toggle tactile-btn tactile-sm", "Off");
   toggle.setAttribute("role", "switch");
   toggle.setAttribute("aria-checked", "false");
   toggle.setAttribute("aria-label", label);
@@ -54,6 +54,7 @@ export function buildSwitch(
     button: toggle,
     setChecked(checked) {
       writeAttr(toggle, "aria-checked", String(checked));
+      writeAttr(toggle, "data-pressed", checked ? "true" : null);
       writeText(toggle, checked ? "On" : "Off");
     },
   };
@@ -109,8 +110,8 @@ export function buildThemeControl(onTheme: (theme: "dark" | "light") => void): T
   const group = el("div", "seg-group");
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", "Theme");
-  const darkBtn = button("btn btn-sm seg-btn", "Dark");
-  const lightBtn = button("btn btn-sm seg-btn", "Light");
+  const darkBtn = button("tactile-btn tactile-sm seg-btn", "Dark");
+  const lightBtn = button("tactile-btn tactile-sm seg-btn", "Light");
   darkBtn.addEventListener("click", () => {
     onTheme("dark");
   });
@@ -126,6 +127,8 @@ export function buildThemeControl(onTheme: (theme: "dark" | "light") => void): T
     setTheme(theme) {
       writeAttr(darkBtn, "aria-pressed", String(theme === "dark"));
       writeAttr(lightBtn, "aria-pressed", String(theme === "light"));
+      writeAttr(darkBtn, "data-pressed", theme === "dark" ? "true" : null);
+      writeAttr(lightBtn, "data-pressed", theme === "light" ? "true" : null);
     },
   };
 }

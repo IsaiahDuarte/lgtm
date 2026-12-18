@@ -1,8 +1,8 @@
 /**
- * Calm-layout regressions: a real Production Incident modal at 360px and at 390px with large text
- * (zero horizontal overflow on the modal, its body, the log and every row / choice), the docked
- * Golden Prompt bar in the single Notification Slot, and the always-visible Squawk channel tabs on
- * phone and desktop. Saves frames to e2e/screenshots/v1-*.png.
+ * Calm-layout regressions: Production Incident editor-region takeover at 360px and 390px large text
+ * (non-truncated SEV-2 title, zero overflow, expandable raw log detail, dock resolution choices),
+ * docked Golden Prompt bar in the single Notification Slot, and unified Squawk ticker on phone
+ * and 2-pane desktop.
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -10,12 +10,12 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { IncidentState } from "../src/core/domain-types";
 import { spawnIncident } from "../src/core/events/incidents";
-import { serializeSave } from "../src/core/save/save-codec";
 import type { CharacterId, SquawkChannelState } from "../src/core/squawk-types";
 import { createInitialState } from "../src/core/state";
 import type { GameState } from "../src/core/state";
 import { seconds } from "../src/core/units";
 import { createDevActState } from "../src/shell/dev-act";
+import { bootV2, withTipsDismissed } from "./v2-helpers";
 
 const SCREENSHOT_DIR = resolve(import.meta.dirname, "screenshots");
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -24,7 +24,7 @@ const LONG_LOG =
   "ERR upstream=claims-api.internal.bluefin-insurance.example/v2/policies/holder/renewals?expand=coverage,riders,beneficiaries&trace=7f3c9e0a1b2d4c6e8f0a2b4c6d8e0f1a timeout_after_ms=30000";
 
 function incidentState(phase: IncidentState["phase"]): GameState {
-  const spawned = spawnIncident(createInitialState(2026), undefined, true).state;
+  const spawned = spawnIncident(withTipsDismissed(createInitialState(2026)), undefined, true).state;
   const incident = spawned.events.activeEvent;
   if (incident?.kind !== "incident") throw new Error("spawnIncident did not start an incident");
   const logLines = incident.logLines.map((line, index) =>
@@ -51,32 +51,7 @@ interface Boot {
 }
 
 async function boot(page: Page, options: Boot): Promise<string[]> {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
-  });
-  await page.addInitScript(
-    ([raw, large]) => {
-      window.localStorage.setItem("lgtm:save:slot-1", raw);
-      const prefs = {
-        theme: "dark",
-        textScale: large ? "large" : "normal",
-        reducedMotion: true,
-        uncensoredChat: false,
-        keyboardVolume: 0,
-        sfxVolume: 0,
-        haptics: false,
-        activeSlot: 1,
-      };
-      window.localStorage.setItem("lgtm:prefs:v1", JSON.stringify(prefs));
-    },
-    [serializeSave(options.state, Date.now()), options.largeText === true] as const,
-  );
-  await page.setViewportSize({ width: options.width, height: options.height });
-  await page.goto("./");
-  await expect(page.locator(".layout")).toBeVisible();
-  return errors;
+  return (await bootV2(page, options)).errors;
 }
 
 /** Worst horizontal overflow (px) across every element matching `selector`, and the match count. */
@@ -105,31 +80,49 @@ const INCIDENT_CASES = [
 ] as const;
 
 for (const entry of INCIDENT_CASES) {
-  test(`incident modal has zero horizontal overflow: ${entry.file}`, async ({ page }) => {
+  test(`incident takeover has zero overflow and expandable log: ${entry.file}`, async ({
+    page,
+  }) => {
     const errors = await boot(page, { ...entry, state: incidentState("triage") });
-    const modal = page.locator("dialog.incident-modal");
-    await expect(modal).toBeVisible();
-    await expect(modal.locator(".log-row").first()).toBeVisible();
-    await expect(modal).toContainText("timeout_after_ms");
-    for (const sel of ["dialog.incident-modal", "dialog.incident-modal .modal-body"]) {
+    const takeover = page.locator('section.takeover[data-kind="incident"]');
+    await expect(takeover).toBeVisible();
+    await expect(page.locator('.app[data-takeover="incident"]')).toBeVisible();
+    const title = page.locator("h2.takeover-title#takeover-title");
+    await expect(title).toHaveText(/^SEV-[123] · Prod incident$/);
+    await expectNoOverflow(page, "h2.takeover-title");
+    await expect(
+      takeover.locator(".incident-log .log-item[data-state] > button.log-row").first(),
+    ).toBeVisible();
+
+    for (const sel of [
+      "section.takeover",
+      "section.takeover .takeover-body",
+      "section.takeover .incident-log",
+    ]) {
       await expectNoOverflow(page, sel);
     }
-    await expectNoOverflow(page, "dialog.incident-modal .incident-log");
-    await expectNoOverflow(page, "dialog.incident-modal .log-row", 3);
-    await expectNoOverflow(page, "dialog.incident-modal .log-text", 3);
-    const skipBtn = page.locator("button.tut-skip");
-    if (await skipBtn.isVisible()) await skipBtn.click();
+    await expectNoOverflow(page, "section.takeover .log-item", 3);
+    await expectNoOverflow(page, "section.takeover button.log-row", 3);
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, entry.file) });
+
+    // Expanding the first row reveals code.log-detail with the long URL cleanly wrapped (0 overflow)
+    const firstItem = takeover.locator(".incident-log .log-item").first();
+    await firstItem.locator("button.log-expand").click();
+    await expect(firstItem.locator("code.log-detail")).toBeVisible();
+    await expect(firstItem.locator("code.log-detail")).toContainText("timeout_after_ms");
+    await expectNoOverflow(page, "section.takeover .incident-log");
     expect(errors).toEqual([]);
   });
 
-  test(`incident choices fit too: ${entry.file}`, async ({ page }) => {
+  test(`incident dock choices fit with zero overflow: ${entry.file}`, async ({ page }) => {
     const errors = await boot(page, { ...entry, state: incidentState("choose_resolution") });
-    const modal = page.locator("dialog.incident-modal");
-    await expect(modal.locator(".incident-choice").first()).toBeVisible();
-    await expectNoOverflow(page, "dialog.incident-modal");
-    await expectNoOverflow(page, "dialog.incident-modal .modal-body");
-    await expectNoOverflow(page, "dialog.incident-modal .incident-choice", 2);
+    const rollback = page.locator('.dock-takeover [data-action="rollback"]');
+    const hotfix = page.locator('.dock-takeover [data-action="hotfix"]');
+    await expect(rollback).toBeVisible();
+    await expect(hotfix).toBeVisible();
+    await expectNoOverflow(page, "section.takeover");
+    await expectNoOverflow(page, ".dock-takeover");
+    await expectNoOverflow(page, ".dock-takeover .dock-tk", 2);
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, entry.file.replace("v1-incident-", "v1-incident-choices-")),
     });
@@ -138,7 +131,7 @@ for (const entry of INCIDENT_CASES) {
 }
 
 function goldenState(): GameState {
-  const base = createInitialState(2026);
+  const base = withTipsDismissed(createInitialState(2026));
   const golden = {
     kind: "golden_prompt" as const,
     id: "gp-e2e",
@@ -196,19 +189,21 @@ async function assertGoldenGeometry(
   expect(docScrollWidth, "document scrollWidth").toBeLessThanOrEqual(width);
 
   const slotBox = await readBox(page, "section.notice-slot");
-  const editorBox = await readBox(page, "section.editor");
+  const hdrBox = await readBox(page, "header.hdr");
+  const dockBox = await readBox(page, "section.thumb");
   const parts = [
     ".notice.is-golden",
     ".notice.is-golden .notice-msg",
     ".notice.is-golden .notice-timer",
   ];
-  if (hasClaimBtn) parts.push(".notice.is-golden .btn-golden");
+  if (hasClaimBtn) parts.push(".notice.is-golden .notice-cta");
 
   for (const selector of parts) {
     const box = await readBox(page, selector);
     expectInside(box, viewport, `${selector} vs viewport`);
     expectInside(box, slotBox, `${selector} vs notice-slot`);
-    expectDisjoint(box, editorBox, `${selector} vs editor`);
+    expectDisjoint(box, hdrBox, `${selector} vs header`);
+    expectDisjoint(box, dockBox, `${selector} vs dock`);
   }
 }
 
@@ -236,11 +231,9 @@ for (const entry of GOLDEN_CASES) {
     await expect(page.locator(".golden-note")).toHaveCount(0);
     await expectNoOverflow(page, "section.notice-slot");
     await assertGoldenGeometry(page, entry.width, entry.height, true);
-    const skipBtn = page.locator("button.tut-skip");
-    if (await skipBtn.isVisible()) await skipBtn.click();
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, entry.file) });
 
-    await bar.locator(".btn-golden").click();
+    await bar.locator(".notice-cta").click();
     await expect(bar.locator(".notice-msg")).toHaveText("Golden Prompt · 5× speed");
     await expect(bar.locator(".notice-timer")).toHaveText(/\d:\d\d left/);
     await assertGoldenGeometry(page, entry.width, entry.height, false);
@@ -254,43 +247,41 @@ for (const [width, height] of [
 ] as const) {
   const size = `${String(width)}x${String(height)}`;
 
-  test(`Unified Squawk stream works with zero channel tabs ${size}`, async ({ page }) => {
+  test(`Unified Squawk ticker works on phone & 2-pane desktop (${size})`, async ({ page }) => {
     const errors = await boot(page, { state: squawkState(), width, height });
-    const skipBtn = page.locator("button.tut-skip");
-    if (await skipBtn.isVisible()) await skipBtn.click();
-    let streamRoot = page.locator(".ops-rail .sq-pane");
-    if (width < 1024) {
+    if (width < 960) {
       await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="squawk"]').click();
-      streamRoot = page.locator(".pane-squawk .sq-pane");
+    } else {
+      await page.locator('.side .side-tab[data-side="squawk"]').click();
     }
+    const streamRoot = page.locator(".pane-squawk .sq-pane");
     await expect(streamRoot).toBeVisible();
     await expect(streamRoot.locator(".sq-tabs")).toHaveCount(0);
-    const filters = streamRoot.locator(".sq-filters");
-    await expect(filters.locator(".sq-filter")).toHaveCount(3);
-    await expect(filters.locator('.sq-filter[aria-pressed="true"]')).toContainText("Unread");
+    await expect(streamRoot.locator(".sq-filters")).toHaveCount(0);
+    await expect(streamRoot.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
     await expect(streamRoot.locator(".msg-origin").first()).toBeVisible();
-    await expectNoOverflow(page, width < 1024 ? ".pane-squawk" : ".ops-rail");
+    await expect(streamRoot.locator("button.react svg").first()).toBeVisible();
+    await expectNoOverflow(page, ".pane-squawk");
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, `v1-squawk-tabs-${size}.png`) });
-
-    await filters.locator(".sq-filter", { hasText: "All" }).click();
-    await expect(filters.locator('.sq-filter[aria-pressed="true"]')).toContainText("All");
-
-    await streamRoot.getByRole("button", { name: "Mark all read" }).click();
-    await expect(streamRoot.getByRole("button", { name: "Mark all read" })).toBeDisabled();
     expect(errors).toEqual([]);
   });
 }
 
-function channel(lineId: string, sender: CharacterId, unreadCount: number): SquawkChannelState {
-  const message = { id: `m-${lineId}`, sender, lineId, createdAtSec: seconds(1), reactions: {} };
+function channel(
+  lineId: string,
+  sender: CharacterId,
+  unreadCount: number,
+  reactions: Readonly<Record<string, number>> = {},
+): SquawkChannelState {
+  const message = { id: `m-${lineId}`, sender, lineId, createdAtSec: seconds(1), reactions };
   return { unreadCount, mentionCount: 0, messages: [message] };
 }
 
 function squawkState(): GameState {
-  const base = createDevActState(2026, 1);
+  const base = withTipsDismissed(createDevActState(2026, 1));
   const channels = {
     ...base.squawk.channels,
-    general: channel("sq-act1-welcome-general", "dana", 0),
+    general: channel("sq-act1-welcome-general", "dana", 0, { "🚀": 2 }),
     incidents: channel("sq-act1-scripted-incident-dana", "dana", 3),
     random: channel("sq-act1-banter-survey", "dana", 1),
     "dm:priya": channel("sq-act1-welcome-priya", "priya", 1),

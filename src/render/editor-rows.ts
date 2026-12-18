@@ -1,29 +1,11 @@
-/** Builders for the quiet buffer rows: accepted summaries, commits, queued hunks, notes. */
-import type { EditorHunk } from "../core/domain-types";
-import { el, icon, srOnly } from "./dom";
-import type { EditorNote, EditorRow } from "./editor-model";
+/** Builders for the quiet buffer pieces: diffstat, file label and compact queued hunk heads. */
+import { el, srOnly } from "./dom";
+import type { EditorRow } from "./editor-model";
 import type { RowView } from "./editor-list";
 import type { DiffStat } from "./hunk-meta";
-import {
-  bugTypeLabel,
-  findTicket,
-  formatDiffStat,
-  hunkDiffStat,
-  resolveHunkFilePath,
-  splitFilePath,
-} from "./hunk-meta";
+import { formatDiffStat, hunkDiffStat, resolveHunkFilePath, splitFilePath } from "./hunk-meta";
 
 type RowOf<K extends EditorRow["kind"]> = Extract<EditorRow, { kind: K }>;
-
-const SUMMARY_VERBS: Readonly<Record<"accepted" | "fixed", string>> = {
-  accepted: "Accepted",
-  fixed: "Fixed",
-};
-
-const NOTE_TITLES: Readonly<Record<"review" | "skim", string>> = {
-  review: "Eagle Eye",
-  skim: "Caught on skim",
-};
 
 /** `span.diffstat > span.a + span.d`, returning the spans for later guarded writes. */
 export function buildDiffStat(stat: DiffStat): {
@@ -48,44 +30,6 @@ export function buildFileLabel(path: string): HTMLSpanElement {
   return file;
 }
 
-function settledVerb(hunk: EditorHunk): string {
-  return hunk.status === "fixed" ? SUMMARY_VERBS.fixed : SUMMARY_VERBS.accepted;
-}
-
-/** Accepted / fixed hunk: one 28px row (check + file + diffstat + hash). */
-export function buildSummaryRow(row: RowOf<"summary">): RowView {
-  const { hunk, hash } = row;
-  const { name } = splitFilePath(resolveHunkFilePath(hunk));
-  const stat = hunkDiffStat(hunk);
-  const item = el("li", "hunk");
-  item.dataset["state"] = hunk.status;
-  const summary = el("div", "hunk-row");
-  summary.append(
-    icon("check"),
-    srOnly(`${settledVerb(hunk)} `),
-    el("span", "file", name),
-    buildDiffStat(stat).element,
-    el("span", "hash", hash),
-  );
-  item.append(summary);
-  return { element: item, signature: row.signature };
-}
-
-/** Commit landed: commit glyph + hash + message (+ ticket number). */
-export function buildCommitRow(row: RowOf<"commit">): RowView {
-  const { commit } = row;
-  const ticket = findTicket(commit.ticketId);
-  const item = el("li", "commit-row");
-  item.setAttribute("aria-label", `Commit ${commit.hash}: ${commit.message}`);
-  item.append(
-    icon("commit"),
-    el("span", "hash", commit.hash),
-    el("span", "msgtxt", commit.message),
-  );
-  if (ticket) item.append(el("span", "num", `#${String(ticket.number)}`));
-  return { element: item, signature: row.signature };
-}
-
 /** A pending hunk waiting behind the active one: compact head only. */
 export function buildQueuedRow(row: RowOf<"queued">): RowView {
   const path = resolveHunkFilePath(row.hunk);
@@ -100,44 +44,5 @@ export function buildQueuedRow(row: RowOf<"queued">): RowView {
     el("span", "status", "queued"),
   );
   item.append(head);
-  return { element: item, signature: row.signature };
-}
-
-function xpText(note: EditorNote): string {
-  return `+${String(note.xpEarned)} XP`;
-}
-
-function buildCaughtAnnotation(
-  note: Extract<EditorNote, { kind: "caught" }>,
-  tell: string,
-): HTMLDivElement {
-  const annotation = el("div", "annot");
-  annotation.setAttribute("role", "status");
-  const title = el("span");
-  title.append(
-    el("b", "", NOTE_TITLES[note.source]),
-    document.createTextNode(` · ${bugTypeLabel(note.bugType)}`),
-  );
-  annotation.append(icon("eye"), title, el("span", "chip chip-xp num", xpText(note)));
-  if (tell) annotation.append(el("p", "", tell));
-  return annotation;
-}
-
-function buildCleanNote(note: EditorNote): HTMLDivElement {
-  const wrap = el("div", "hunk-note");
-  wrap.setAttribute("role", "status");
-  const text = el("span", "done-note");
-  text.append(icon("check", "icon-sm"), document.createTextNode(`Clean · ${xpText(note)}`));
-  wrap.append(text);
-  return wrap;
-}
-
-/** Eagle Eye diagnostic row or the quiet "Clean · +N XP" note. */
-export function buildNoteRow(row: RowOf<"note">): RowView {
-  const item = el("li", "hunk-feedback");
-  const { note } = row;
-  item.append(
-    note.kind === "caught" ? buildCaughtAnnotation(note, row.tell) : buildCleanNote(note),
-  );
   return { element: item, signature: row.signature };
 }

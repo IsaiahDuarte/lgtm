@@ -210,8 +210,19 @@ describe("Squawk messaging, banners, MarkAllRead, no-repeat, roster filter, and 
     expect(new Set(seen).size).toBe(3);
     expect(state.squawk.recentLineIds).toHaveLength(3);
 
-    // Next draw wraps around cleanly once all 3 have been shown
-    const fourth = triggerSquawk(state, { kind: "deploy_clean" }, undefined, TEST_POOL_LINES);
+    // Within duplicate-line cooldown, exhausted pool suppresses immediate repeats; after cooldown it wraps cleanly
+    const blocked = triggerSquawk(state, { kind: "deploy_clean" }, undefined, TEST_POOL_LINES);
+    expect(blocked.state.squawk.channels.deploys?.messages).toHaveLength(3);
+    const afterCooldown = {
+      ...state,
+      clock: { ...state.clock, elapsedSec: seconds(CORE_TUNING.squawk.duplicateLineCooldownSec) },
+    };
+    const fourth = triggerSquawk(
+      afterCooldown,
+      { kind: "deploy_clean" },
+      undefined,
+      TEST_POOL_LINES,
+    );
     expect(fourth.state.squawk.channels.deploys?.messages).toHaveLength(4);
 
     // Mark priya ooo and deploy-bot laid_off -> only dana can post
@@ -274,7 +285,7 @@ describe("Squawk messaging, banners, MarkAllRead, no-repeat, roster filter, and 
         ...banterTick.state.clock,
         elapsedSec: seconds(CORE_TUNING.squawk.dmDecisionCooldownSec + 5),
       },
-      stats: { ...banterTick.state.stats, careerTicketsShipped: 1 },
+      stats: { ...banterTick.state.stats, ticketsShipped: 1, careerTicketsShipped: 1 },
     };
     const dmTick = step(dmReady, { type: "Tick", dt: seconds(1) });
     expect(dmTick.state.squawk.pendingDmDecision).not.toBeNull();

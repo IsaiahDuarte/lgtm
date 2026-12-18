@@ -13,6 +13,7 @@ import type {
   SquawkTemplateVars,
 } from "../core/squawk-types";
 import { formatDayClock, formatSquawkText } from "./format";
+import { reactionGlyph } from "./reaction-icons";
 
 /** Public channels in deterministic order. */
 export const PUBLIC_CHANNELS = [
@@ -50,7 +51,6 @@ const BOT_ICONS: Readonly<Partial<Record<CharacterId, string>>> = {
 const MENTION_PATTERN = /@(?:you|player)\b/gi;
 const TRAILING_DIGITS = /(\d+)$/;
 
-export type SquawkStreamFilter = "all" | "unread" | "decisions";
 export type OriginTone = "dm" | "incidents" | "deploys" | "default";
 
 /** One chronological entry in the unified Squawk stream. */
@@ -150,12 +150,9 @@ function messageSeq(id: string): number {
 
 /**
  * Merges every public channel and DM into one chronological unified stream, tagged with origin
- * pills and unread flags. Applies `filter` (`all`, `unread`, or `decisions`) and caps to FEED_CAP.
+ * pills and unread flags, capped to FEED_CAP.
  */
-export function buildUnifiedMessages(
-  squawk: SquawkState,
-  filter: SquawkStreamFilter = "all",
-): readonly UnifiedSquawkMessage[] {
+export function buildUnifiedMessages(squawk: SquawkState): readonly UnifiedSquawkMessage[] {
   const unified: UnifiedSquawkMessage[] = [];
   for (const channelId of channelIds(squawk)) {
     const channel = squawk.channels[channelId];
@@ -169,8 +166,6 @@ export function buildUnifiedMessages(
       if (!message) continue;
       const isUnread = i >= unreadStart;
       const isDecision = getSquawkLineDef(message.lineId)?.decision !== undefined;
-      if (filter === "unread" && !isUnread) continue;
-      if (filter === "decisions" && !isDecision) continue;
       unified.push({ message, channelId, originLabel, originTone, isUnread, isDecision });
     }
   }
@@ -183,7 +178,7 @@ export function buildUnifiedMessages(
   return unified.slice(-FEED_CAP);
 }
 
-/** Total unread messages across every channel (tab/header badge + Unread filter chip). */
+/** Total unread messages across every channel (drives the quiet ambient dot only). */
 export function unreadTotal(squawk: SquawkState): number {
   return Object.values(squawk.channels).reduce((sum, channel) => sum + channel.unreadCount, 0);
 }
@@ -251,7 +246,7 @@ export function reactionEntries(
 /** Accessible name of a reaction chip (`4 🚀 reactions, including yours`). */
 export function reactionLabel(emoji: string, count: number, mine: boolean): string {
   const noun = count === 1 ? "reaction" : "reactions";
-  return `${String(count)} ${emoji} ${noun}${mine ? ", including yours" : ""}`;
+  return `${reactionGlyph(emoji).label}, ${String(count)} ${noun}${mine ? ", including yours" : ""}`;
 }
 
 /** Plans an append-only feed update when the new id list continues the rendered one. */

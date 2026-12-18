@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
 
 const CACHE_VERSION_PLACEHOLDER = "__CACHE_VERSION__";
 const PRECACHE_URLS_PLACEHOLDER = "/* __PRECACHE_URLS__ */ []";
 
-interface ManifestChunk {
+/** Manifest chunk metadata extracted from Vite's build manifest. */
+export interface ManifestChunk {
   readonly file: string;
   readonly css?: readonly string[];
   readonly assets?: readonly string[];
@@ -53,13 +54,29 @@ function collectManifestIcons(distDir: string): readonly string[] {
   return icons;
 }
 
-function collectPrecacheUrls(distDir: string, chunks: readonly ManifestChunk[]): readonly string[] {
+function collectBundledFonts(distDir: string): readonly string[] {
+  const fontsDir = resolve(distDir, "fonts");
+  if (!existsSync(fontsDir)) return [];
+  return readdirSync(fontsDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".woff2"))
+    .map((entry) => `./fonts/${entry.name}`)
+    .sort();
+}
+
+/** Collects every precached URL for dist/sw.js from Vite's manifest, web manifest icons, and bundled fonts. */
+export function collectPrecacheUrls(
+  distDir: string,
+  chunks: readonly ManifestChunk[],
+): readonly string[] {
   const urls = new Set<string>(["./", "./index.html"]);
   if (existsSync(resolve(distDir, "manifest.webmanifest"))) {
     urls.add("./manifest.webmanifest");
   }
   for (const iconUrl of collectManifestIcons(distDir)) {
     urls.add(iconUrl);
+  }
+  for (const fontUrl of collectBundledFonts(distDir)) {
+    urls.add(fontUrl);
   }
   for (const chunk of chunks) {
     urls.add(`./${chunk.file}`);

@@ -1,0 +1,235 @@
+/* ───────── PR Card (top of the editor): the active PR as a card, one block per hunk ───────── */
+.pr-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1-5);
+  padding: var(--space-2) var(--page-gutter);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-sm);
+}
+.pr-card [hidden] {
+  display: none;
+}
+.pr-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.pr-card-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-1);
+  margin-top: 0.0625rem;
+  padding: 0.0625rem var(--space-1-5);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--fg-strong);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.pr-card-badge .icon {
+  color: var(--fg-subtle);
+}
+.pr-card[data-ready="true"] .pr-card-badge {
+  color: var(--ok);
+  background: var(--ok-bg);
+  box-shadow: inset 0 0 0 1px var(--ok-border);
+}
+.pr-card[data-ready="true"] .pr-card-badge .icon {
+  color: var(--ok);
+}
+/* The full joke: wraps cleanly (2 lines on a phone for real titles; 3 is only a safety net). */
+.pr-card-title {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--tracking-tight);
+  color: var(--fg-strong);
+}
+.pr-card-extras {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-1);
+  margin-block: calc(-1 * var(--space-2));
+}
+.pr-card-extras:empty {
+  display: none;
+}
+.pr-card-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+}
+
+/* Block tray: hollow slot → filled tactile block → ✓ shine (reviewed) / crisp fixed block (caught). */
+.pr-tray {
+  display: grid;
+  flex: 1 1 7rem;
+  grid-template-columns: repeat(var(--n, 1), minmax(0, 1.125rem));
+  gap: 3px;
+  min-width: 0;
+}
+.pr-tray[data-dense="true"] {
+  grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
+  gap: 2px;
+}
+.pr-block {
+  display: grid;
+  place-items: center;
+  height: 1.125rem;
+  border-radius: 3px;
+  color: var(--fg-strong);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.pr-tray[data-dense="true"] .pr-block {
+  height: 0.875rem;
+  border-radius: 2px;
+}
+.pr-block[data-state="accepted_unreviewed"],
+.pr-block[data-state="reviewed_clean"],
+.pr-block[data-state="bug_caught"] {
+  background: var(--tactile-face);
+  box-shadow:
+    inset 0 1px 0 var(--tactile-highlight),
+    inset 0 0 0 1px var(--edge),
+    0 2px 0 var(--edge);
+  animation: pr-block-drop var(--dur-stamp) var(--ease-stamp) 1;
+}
+.pr-block[data-state="reviewed_clean"] {
+  color: var(--ok);
+  background:
+    linear-gradient(135deg, transparent 40%, var(--ok-bg) 50%, transparent 60%), var(--ok-bg);
+}
+.pr-block[data-state="bug_caught"] {
+  color: var(--info);
+  background: var(--info-bg);
+}
+.pr-block-ico {
+  display: none;
+  width: 0.6875rem;
+  height: 0.6875rem;
+}
+.pr-block[data-state="reviewed_clean"] .pr-ico-ok,
+.pr-block[data-state="bug_caught"] .pr-ico-fix {
+  display: block;
+}
+.pr-tray[data-dense="true"] .pr-block-ico {
+  display: none;
+}
+@keyframes pr-block-drop {
+  from {
+    transform: translateY(calc(-8px * var(--motion-scale)));
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.pr-card-count {
+  flex: none;
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  color: var(--fg-strong);
+}
+.pr-card[data-ready="true"] .pr-card-count {
+  color: var(--ok);
+}
+.pr-card-payout {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-1);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.pr-card-payout .icon {
+  color: var(--fg-subtle);
+}
+.pr-sep {
+  color: var(--fg-subtle);
+}
+.pr-rate {
+  font-weight: var(--fw-bold);
+  color: var(--approve-fg);
+}
+
+/* Commit & Open PR: a one-shot "ka-chunk" stamp as the card hands off to the conveyor. */
+.pr-card-stamp {
+  position: absolute;
+  right: var(--page-gutter);
+  bottom: var(--space-1-5);
+  z-index: 1;
+  padding: 0.0625rem var(--space-2);
+  border: var(--edge-w) solid var(--approve-edge);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--approve-fg);
+  background: var(--bg-surface);
+  transform: rotate(-6deg);
+  pointer-events: none;
+}
+.pr-card.is-stamping .pr-card-stamp {
+  animation: pr-stamp var(--dur-stamp) var(--ease-stamp) 1;
+}
+.pr-card.is-stamping .pr-tray {
+  animation: pr-handoff var(--dur-slow) var(--ease-out) 1;
+}
+@keyframes pr-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(calc(1 + 0.6 * var(--motion-scale)));
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-6deg) scale(1);
+  }
+}
+@keyframes pr-handoff {
+  from {
+    transform: translateY(calc(6px * var(--motion-scale)));
+    opacity: 0.3;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@container app (max-width: 26rem) {
+  .pr-card-title {
+    font-size: var(--fs-sm);
+  }
+  .pr-card-extras .flow-mug {
+    padding: 0 var(--space-1);
+    gap: var(--space-1);
+  }
+  .pr-card-extras .mug-text,
+  .pr-card-extras .model-chip {
+    display: none;
+  }
+}

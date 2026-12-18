@@ -71,5 +71,7 @@ export const ACT23_TUNING = {
     automatedThroughputFactor: 1,
     retryCooldownSec: seconds(30),
     minRewardDollars: dollars(100),
+    auditWrongTapPenaltySec: seconds(2),
+    auditCleanLinesCount: 8,
   },
 } as const;

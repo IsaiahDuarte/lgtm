@@ -5,9 +5,9 @@ import {
   buildSettingsCallbacks,
   createNoticeLayer,
   surfaceBootNotices,
-  syncDocumentPrefs,
   updateDebugPill,
 } from "./main-chrome";
+import { syncDocumentPrefs } from "./main-prefs";
 import { createSoundDispatcher } from "./main-sound";
 import { buildAppTree, collectFrameViews, createAppViews } from "./main-views";
 import type { AppRoots, AppViews } from "./main-views";
@@ -117,10 +117,8 @@ function mountRootChildren(
   root.replaceChildren(
     layoutEl,
     noticeLayer,
-    views.tutorialCoach.element,
     views.pipeline.sheet,
-    views.incidentModal.element,
-    views.v1Overlay.element,
+    views.endingCredits.element,
     views.career.element,
     views.helpModal.element,
     settingsEl,
@@ -139,9 +137,6 @@ function buildSettings(
     buildSettingsCallbacks(runtime.shell, runtime.storage, runtime.audio, rerender, {
       onOpenHelp: (opener) => {
         views.helpModal.open(opener);
-      },
-      onReplayTutorial: () => {
-        views.tutorialCoach.replay();
       },
     }),
   );

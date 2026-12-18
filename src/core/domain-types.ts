@@ -1,4 +1,4 @@
-import type { Dollars, Ratio, Seconds, Xp } from "./units";
+import type { Ratio, Seconds } from "./units";
 
 /** Semantic ID aliases — tightened to derived literal unions when content lands in Phase 1. */
 export type TicketId = string;
@@ -26,6 +26,9 @@ export type BugType =
   | "n_plus_one"
   | "agent_wandered";
 
+/** Alias for BugType used by ReviewAutoScanned and V4 UI contracts. */
+export type BugKind = BugType;
+
 /** Severity weight used for incident hazard and impact calculations. */
 export type BugSeverity = "minor" | "major" | "critical";
 
@@ -34,6 +37,16 @@ export type CodeLineKind = "add" | "remove" | "context";
 
 /** Lifecycle stage of an editor diff hunk. */
 export type HunkStatus = "streaming" | "pending" | "reviewing" | "accepted" | "fixed";
+
+/** Per-hunk visual block state on the active PR card (never leaks hidden bugs). */
+export type ActivePrBlockState =
+  "pending" | "accepted_unreviewed" | "reviewed_clean" | "bug_caught";
+
+/** Single hunk block tracked for the active PR card across commits. */
+export interface ActivePrBlock {
+  readonly hunkId: string;
+  readonly state: ActivePrBlockState;
+}
 
 /** Ordered stages on the delivery pipeline conveyor. */
 export type PipelineStage = "ci" | "review" | "merge" | "deploy";
@@ -117,6 +130,7 @@ export interface EditorHunk {
   readonly stallRemainingSec?: Seconds;
   readonly reviewPenaltySec?: Seconds;
   readonly diffStatOverride?: HunkDiffStat;
+  readonly autoScannedBugFixed?: boolean;
 }
 
 /** Previously LGTM'd hunk queued for optional review during rate-limit downtime. */
@@ -178,112 +192,18 @@ export interface RolledBackTicket {
   readonly untilSec: Seconds;
 }
 
-/** Scrollable log row inside the incident triage minigame. */
-export interface IncidentLogLine {
-  readonly index: number;
-  readonly text: string;
-  readonly isRootCause: boolean;
-  readonly tapped: boolean;
-}
-
-/** Active production incident minigame state. */
-export interface IncidentState {
-  readonly kind: "incident";
-  readonly id: string;
-  readonly bugId: string;
-  readonly ticketId: TicketId;
-  readonly bugType: BugType;
-  readonly severity: BugSeverity;
-  readonly errorCode: string;
-  readonly startedAtSec: Seconds;
-  readonly elapsedSec: Seconds;
-  readonly logLines: readonly IncidentLogLine[];
-  readonly matchedCount: number;
-  readonly requiredMatches: number;
-  readonly phase: "triage" | "choose_resolution";
-}
-
-/** Active Golden Prompt drifting sticky-note / burst state. */
-export interface GoldenPromptState {
-  readonly kind: "golden_prompt";
-  readonly id: string;
-  readonly phase: "drifting" | "active";
-  readonly remainingSec: Seconds;
-  readonly durationSec: Seconds;
-  readonly speedMultiplier: number;
-}
-
-/** At most one chaotic event or burst minigame is active at a time. */
-export type ActiveEvent = IncidentState | GoldenPromptState | null;
-
-/** Heads-up banner shown for 3 s before a chaotic event triggers. */
-export interface PendingEventWarning {
-  readonly kind: "incident" | "golden_prompt";
-  readonly message: string;
-  readonly remainingSec: Seconds;
-  readonly incidentBugId?: string;
-  readonly incidentScripted?: boolean;
-}
-
-/** Pending job-hop prestige offer presenting a pick-1-of-N perk choice. */
-export interface JobHopOfferState {
-  readonly fromAct: ActNumber;
-  readonly toAct: ActNumber;
-  readonly perkChoices: readonly PerkId[];
-  readonly offeredAtSec: Seconds;
-}
-
-/** Active Act boss climax encounter tracked separately from normal random events. */
-export interface ActiveBossState {
-  readonly bossId: string;
-  readonly act: ActNumber;
-  readonly minigameKind: BossMinigameKind;
-  readonly startedAtSec: Seconds;
-  readonly remainingSec: Seconds;
-  readonly durationSec: Seconds;
-  readonly stage: number;
-  readonly totalStages: number;
-  readonly progress: number;
-  readonly target: number;
-  readonly awaitFinaleChoice: boolean;
-}
-
-/** Finale ending state unlocked after clearing The PR (10,482 files changed). */
-export interface EndingState {
-  readonly chosenEndingId: GameEndingId;
-  readonly unlockedEndingIds: readonly GameEndingId[];
-  readonly endlessUnlocked: boolean;
-  readonly endlessActive: boolean;
-  readonly reachedAtSec: Seconds;
-}
-
-/** Active interactive Swarm ours/theirs merge conflict minigame state. */
-export interface MergeConflictState {
-  readonly id: string;
-  readonly laneA: number;
-  readonly laneB: number;
-  readonly filePath: string;
-  readonly oursSnippet: string;
-  readonly theirsSnippet: string;
-  readonly correctSide: MergeConflictSide;
-  readonly createdAtSec: Seconds;
-  readonly remainingSec: Seconds;
-  readonly durationSec: Seconds;
-}
-
-/** Category of timed mini-challenge launched by accepting a coworker DM decision. */
-export type ChallengeKind = "eod_demo" | "review_sprint" | "skip_tests";
-
-/** Active timed mini-challenge started by accepting a coworker Squawk DM decision. */
-export interface ActiveChallengeState {
-  readonly id: string;
-  readonly kind: ChallengeKind;
-  readonly title: string;
-  readonly description: string;
-  readonly remainingSec: Seconds;
-  readonly durationSec: Seconds;
-  readonly progress: number;
-  readonly target: number;
-  readonly rewardDollars: Dollars;
-  readonly rewardXp: Xp;
-}
+export type {
+  ActiveBossState,
+  ActiveChallengeState,
+  ActiveEvent,
+  BossSecretLine,
+  ChallengeKind,
+  EndingState,
+  GoldenPromptState,
+  IncidentLogKind,
+  IncidentLogLine,
+  IncidentState,
+  JobHopOfferState,
+  MergeConflictState,
+  PendingEventWarning,
+} from "./domain-types-events";

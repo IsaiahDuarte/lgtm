@@ -25,7 +25,7 @@ export const ACT1_UPGRADE_COPY = {
   },
   more_servers: {
     name: "More Servers",
-    effectText: "+{{effect}} user capacity",
+    effectText: "Holds +{{effect}} more users safely",
     flavorLine: "Vertical scaling solves everything until Tuesday.",
   },
   auto_commit: {
@@ -35,7 +35,7 @@ export const ACT1_UPGRADE_COPY = {
   },
   pro_plan: {
     name: "Pro Plan",
-    effectText: "+{{effect}}% token refill",
+    effectText: "+{{effect}}% faster prompt fuel refill",
     flavorLine: "Rate limits are now more of a suggestion.",
   },
   dnd_mode: {
@@ -65,42 +65,42 @@ export const ACT1_UPGRADE_COPY = {
   },
   review_speed: {
     name: "Speed Reading",
-    effectText: "+{{effect}}% review speed",
+    effectText: "+{{effect}}% faster diff reviews",
     flavorLine: "Your eyes skip straight to the diff. And the bug.",
   },
   bigger_hunks: {
     name: "Bigger Hunks",
-    effectText: "Hunk size +{{effect}}",
+    effectText: "+{{effect}} lines per prompt",
     flavorLine: "Ask for the whole component in one shot.",
   },
   unit_tests: {
     name: "Unit Tests",
-    effectText: "+{{effect}}% CI coverage",
+    effectText: "+{{effect}}% bugs caught by CI",
     flavorLine: "Priya almost smiled during standup.",
   },
   prompt_efficiency: {
     name: "Tight Prompts",
-    effectText: "-{{effect}}% prompt token cost",
+    effectText: "-{{effect}}% fuel spent per prompt",
     flavorLine: "Stopped saying please to the model. It's fine. It's fine.",
   },
   skim_accuracy: {
     name: "Sharp Skim",
-    effectText: "+{{effect}}% skim catch rate",
+    effectText: "+{{effect}}% auto-scan bug catch",
     flavorLine: "Glancing at diffs, but professionally.",
   },
   coffee_pot: {
     name: "Coffee Pot",
-    effectText: "+{{effect}}% Flow fill speed",
+    effectText: "+{{effect}}% faster Flow meter charge",
     flavorLine: "Brewed strong enough to pass strict mode.",
   },
   clear_spec: {
     name: "Clear Spec",
-    effectText: "-{{effect}}% model bug chance",
+    effectText: "-{{effect}}% bugs in AI diffs",
     flavorLine: "Two bullet points beat three paragraphs of vibes.",
   },
   eagle_eye: {
     name: "Eagle Eye",
-    effectText: "+{{effect}}% bug catch XP",
+    effectText: "+{{effect}}% XP per caught bug",
     flavorLine: "Spotted the off-by-one before the coffee kicked in.",
   },
   flaky_retry: {

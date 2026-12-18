@@ -1,9 +1,10 @@
 /**
- * The single-spot Clicker Dock (`div.dock`): one big primary button that Space always presses
- * (Prompt Code → LGTM → Commit & Open PR #N → Merge PR #N …), the 1-step `AI Review` secondary
- * right beside it (R runs a real timed scan, then dispatches `SkimHunk`), an optional calm offer
- * chip above, a slim desktop IDE shortcut hint bar, and floating `+$` / `+XP` / `-N ◆` pops.
- * Hold the primary to keep prompting. Guarded writes only; an idle update performs zero DOM work.
+ * The single-spot Clicker Dock (`div.dock`): one big tactile-approve primary that Space always
+ * presses (Prompt → LGTM → Commit & Open PR #N → Merge PR #N …) with the token fuel gauge inside
+ * it, the single `Review +XP` verb beside LGTM (R dispatches `StartReviewHunk`; while reviewing, R
+ * and Space both mean `Looks clean`), an optional calm offer chip, and floating `+$` / `+XP` pops.
+ * Hold the primary to keep prompting. While an event takeover owns the editor, the whole row becomes
+ * that event's action buttons (`dock-takeover.ts`). Guarded writes only; an idle update does no DOM work.
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
@@ -11,19 +12,20 @@ import type { GameState } from "../core/state";
 import {
   button,
   el,
-  icon,
   shouldIgnoreShortcut,
   writeAttr,
   writeHidden,
   writeStyle,
   writeText,
 } from "./dom";
+import { createFuelGauge } from "./dock-fuel-view";
+import type { FuelGaugeView } from "./dock-fuel-view";
 import { buildDockModel, hasPrRoom } from "./dock-model";
+import { REVIEW_KEY } from "./dock-review";
 import type { DockModel } from "./dock-model";
+import { DockTakeoverRow } from "./dock-takeover";
+import type { DockOfferOverride, DockTakeover } from "./dock-takeover";
 import { DockPops } from "./dock-pops";
-import { isScannable, scanDurationMs } from "./dock-review";
-import { DockScan } from "./dock-scan";
-import { findActiveHunk } from "./hunk-meta";
 import { canOpenPullRequest } from "./pipeline-status-model";
 import type { RenderContext, RenderView } from "./view";
 
@@ -35,143 +37,137 @@ const HOLD_REPEAT_INTERVAL_MS = 220;
 /** The dock view; `anchor` is the primary button (the fx canvas sparks from it). */
 export interface ClickerDockView extends RenderView {
   readonly anchor: HTMLButtonElement;
-  /** Hunk the AI Review scan is reading right now (the editor marks its card), or null. */
-  readonly scanningHunkId: () => string | null;
+}
+
+/** Providers the composition root wires from the ui takeover host. */
+export interface ClickerDockOptions {
+  readonly takeover?: () => DockTakeover | null;
+  readonly offer?: () => DockOfferOverride | null;
 }
 
 interface DockNodes {
   readonly root: HTMLDivElement;
+  readonly row: HTMLDivElement;
+  readonly takeover: DockTakeoverRow;
   readonly offer: HTMLButtonElement;
+  readonly hint: HTMLParagraphElement;
   readonly primary: HTMLButtonElement;
   readonly label: HTMLSpanElement;
-  readonly badge: HTMLSpanElement;
+  readonly reward: HTMLSpanElement;
   readonly sub: HTMLSpanElement;
+  readonly fuel: FuelGaugeView;
   readonly secondary: HTMLButtonElement;
   readonly secondaryLabel: HTMLSpanElement;
-  readonly secondarySub: HTMLSpanElement;
-  readonly secondaryKey: HTMLElement;
+  readonly secondaryReward: HTMLSpanElement;
 }
 
-function buildPrimary(): Pick<DockNodes, "primary" | "label" | "badge" | "sub"> {
-  const primary = button("dock-primary");
+function hiddenKbd(text: string): HTMLElement {
+  const kbd = el("kbd", "kbd-hint", text);
+  kbd.setAttribute("aria-hidden", "true");
+  return kbd;
+}
+
+function buildPrimary(): Pick<DockNodes, "primary" | "label" | "reward" | "sub" | "fuel"> {
+  const primary = button("tactile-btn tactile-approve dock-primary");
   primary.setAttribute("aria-keyshortcuts", "Space");
   const fill = el("span", "dock-fill");
   fill.setAttribute("aria-hidden", "true");
   const text = el("span", "dock-text");
   const labelRow = el("span", "dock-lbl-row");
   const label = el("span", "dock-lbl");
-  const badge = el("span", "dock-badge num");
-  badge.hidden = true;
-  labelRow.append(label, badge);
+  const reward = el("span", "dock-reward num");
+  reward.hidden = true;
+  labelRow.append(label, reward);
   const sub = el("span", "dock-sub");
-  text.append(labelRow, sub);
-  const kbd = el("kbd", "kbd-hint", "Space");
-  kbd.setAttribute("aria-hidden", "true");
-  primary.append(fill, text, kbd);
-  return { primary, label, badge, sub };
+  const fuel = createFuelGauge();
+  text.append(labelRow, sub, fuel.element);
+  primary.append(fill, text, hiddenKbd("Space"));
+  return { primary, label, reward, sub, fuel };
 }
 
-function buildSecondary(): Pick<
-  DockNodes,
-  "secondary" | "secondaryLabel" | "secondarySub" | "secondaryKey"
-> {
-  const secondary = button("dock-secondary");
-  const fill = el("span", "dock-fill");
-  fill.setAttribute("aria-hidden", "true");
-  const text = el("span", "dock-text");
+function buildSecondary(): Pick<DockNodes, "secondary" | "secondaryLabel" | "secondaryReward"> {
+  const secondary = button("tactile-btn dock-secondary");
+  secondary.setAttribute("aria-keyshortcuts", REVIEW_KEY);
+  const labelRow = el("span", "dock-lbl-row");
   const secondaryLabel = el("span", "dock-lbl");
-  const secondarySub = el("span", "dock-sub");
-  text.append(secondaryLabel, secondarySub);
-  const secondaryKey = el("kbd", "kbd-hint");
-  secondaryKey.setAttribute("aria-hidden", "true");
-  secondary.append(fill, icon("eye", "icon-sm"), text, secondaryKey);
+  const secondaryReward = el("span", "dock-reward num");
+  labelRow.append(secondaryLabel, secondaryReward);
+  secondary.append(labelRow, hiddenKbd(REVIEW_KEY));
   secondary.hidden = true;
-  return { secondary, secondaryLabel, secondarySub, secondaryKey };
-}
-
-function buildDesktopHints(): HTMLDivElement {
-  const hints = el("div", "dock-hints");
-  hints.setAttribute("aria-hidden", "true");
-  const items: readonly [string, string][] = [
-    ["Space", "Primary action (hold to prompt)"],
-    ["R", "AI Review"],
-    ["Click line", "Eagle Eye free (+15 XP)"],
-  ];
-  for (const [keyText, desc] of items) {
-    const item = el("span", "dock-hint-item");
-    item.append(el("kbd", "dock-hint-kbd", keyText), document.createTextNode(desc));
-    hints.append(item);
-  }
-  return hints;
+  return { secondary, secondaryLabel, secondaryReward };
 }
 
 function buildNodes(pops: HTMLElement): DockNodes {
   const root = el("div", "dock");
-  const offer = button("btn dock-offer");
+  const offer = button("tactile-btn tactile-sm dock-offer");
   offer.hidden = true;
+  const hint = el("p", "dock-hint");
+  hint.hidden = true;
   const row = el("div", "dock-row");
   const main = buildPrimary();
   const side = buildSecondary();
   row.append(main.primary, side.secondary, pops);
-  root.append(offer, row, buildDesktopHints());
-  return { root, offer, ...main, ...side };
+  const takeover = new DockTakeoverRow();
+  root.append(offer, hint, row, takeover.element);
+  return { root, row, takeover, offer, hint, ...main, ...side };
+}
+
+function renderOffer(nodes: DockNodes, model: DockModel, override: DockOfferOverride | null): void {
+  const label = override?.label ?? model.offer?.label ?? null;
+  writeHidden(nodes.offer, label === null || nodes.takeover.isActive);
+  writeText(nodes.offer, label ?? "");
 }
 
 function renderModel(nodes: DockNodes, model: DockModel): void {
-  const { primary, secondary, offer } = model;
+  const { primary, secondary, hint } = model;
   writeAttr(nodes.primary, "data-focus", primary.focus);
   writeText(nodes.label, primary.label);
-  writeHidden(nodes.badge, primary.badge === null);
-  writeText(nodes.badge, primary.badge ?? "");
+  writeHidden(nodes.reward, primary.reward === null);
+  writeText(nodes.reward, primary.reward ?? "");
+  writeHidden(nodes.sub, primary.sub === "");
   writeText(nodes.sub, primary.sub);
+  nodes.fuel.update(primary.fuel);
   writeAttr(nodes.primary, "aria-label", primary.ariaLabel);
   writeAttr(nodes.primary, "aria-disabled", primary.intent.kind === "wait" ? "true" : null);
+  writeAttr(nodes.primary, "aria-keyshortcuts", hint === null ? "Space" : `Space ${REVIEW_KEY}`);
   writeStyle(nodes.primary, "--p", (primary.progress ?? 0).toFixed(3));
   writeAttr(nodes.primary, "data-progress", primary.progress === null ? null : "true");
   writeHidden(nodes.secondary, secondary === null);
-  writeAttr(nodes.secondary, "data-scanning", secondary?.progress != null ? "true" : null);
-  writeAttr(nodes.secondary, "aria-disabled", secondary?.disabled ? "true" : null);
-  writeStyle(nodes.secondary, "--p", (secondary?.progress ?? 0).toFixed(3));
+  writeHidden(nodes.hint, hint === null || nodes.takeover.isActive);
+  writeText(nodes.hint, hint ?? "");
   if (secondary) {
     writeText(nodes.secondaryLabel, secondary.label);
-    writeText(nodes.secondarySub, secondary.sub);
-    writeText(nodes.secondaryKey, secondary.key);
-    writeAttr(nodes.secondary, "aria-keyshortcuts", secondary.key);
+    writeText(nodes.secondaryReward, secondary.reward);
     writeAttr(nodes.secondary, "aria-label", secondary.ariaLabel);
   }
-  writeHidden(nodes.offer, offer === null);
-  writeText(nodes.offer, offer?.label ?? "");
 }
 
 class ClickerDockController {
   private readonly pops = new DockPops();
   readonly nodes = buildNodes(this.pops.element);
-  readonly scan = new DockScan((hunkId) => {
-    this.finishScan(hunkId);
-  });
   private state: GameState | null = null;
   private model: DockModel | null = null;
   private delayTimer: ReturnType<typeof setTimeout> | undefined;
   private repeatTimer: ReturnType<typeof setInterval> | undefined;
 
-  constructor(private readonly ctx: RenderContext) {
+  constructor(
+    private readonly ctx: RenderContext,
+    private readonly options: ClickerDockOptions,
+  ) {
     this.bindPrimary();
     this.nodes.secondary.addEventListener("click", () => {
       this.fireSecondary();
     });
     this.nodes.offer.addEventListener("click", () => {
-      const offer = this.model?.offer;
-      if (offer) ctx.dispatch(offer.command);
+      const override = options.offer?.() ?? null;
+      if (override) override.run();
+      else if (this.model?.offer) ctx.dispatch(this.model.offer.command);
     });
     document.addEventListener("keydown", this.onKeyDown);
   }
 
   update(state: GameState, events: readonly DomainEvent[]): void {
     this.state = state;
-    const scanning = this.scan.hunkId;
-    if (scanning !== null && !isScannable(findActiveHunk(state.editor.hunks), scanning)) {
-      this.scan.cancel();
-    }
     this.render();
     if (this.model?.primary.intent.kind !== "prompt") this.stopHold();
     this.pops.show(events);
@@ -179,7 +175,6 @@ class ClickerDockController {
 
   destroy(): void {
     this.stopHold();
-    this.scan.cancel();
     this.pops.destroy();
     document.removeEventListener("keydown", this.onKeyDown);
     this.nodes.root.remove();
@@ -187,16 +182,20 @@ class ClickerDockController {
 
   private render(): void {
     if (!this.state) return;
-    this.model = buildDockModel(this.state, this.scan.snapshot());
+    const isTakeover = this.nodes.takeover.isActive;
+    this.nodes.takeover.sync(this.options.takeover?.() ?? null);
+    if (this.nodes.takeover.isActive && !isTakeover) this.stopHold();
+    writeHidden(this.nodes.row, this.nodes.takeover.isActive);
+    this.model = buildDockModel(this.state);
     renderModel(this.nodes, this.model);
+    renderOffer(this.nodes, this.model, this.options.offer?.() ?? null);
   }
 
   /** Presses the primary action; returns true when it was a prompt (so a hold may repeat it). */
   fire(): boolean {
+    if (this.nodes.takeover.isActive) return false;
     const intent = this.model?.primary.intent;
     if (!intent || intent.kind === "wait") return false;
-    // LGTM mid-scan aborts the scan and ships right away.
-    this.scan.cancel();
     if (intent.kind === "prompt") {
       this.dispatch({ type: "Prompt" });
       return true;
@@ -214,19 +213,10 @@ class ClickerDockController {
     this.ctx.dispatch(command);
   }
 
-  /** AI Review: start the timed scan (blocked when out of tokens or already scanning). */
+  /** Review: start a player review of the pending hunk (lines become tappable). */
   private fireSecondary(): void {
     const secondary = this.model?.secondary;
-    if (!secondary || secondary.disabled || !this.state || this.scan.hunkId !== null) return;
-    this.scan.start(secondary.hunkId, scanDurationMs(this.state));
-    this.render();
-  }
-
-  /** The scan ran its full time: dispatch the skim if that hunk is still the one being judged. */
-  private finishScan(hunkId: string): void {
-    const state = this.state;
-    if (!state || !isScannable(findActiveHunk(state.editor.hunks), hunkId)) return;
-    this.dispatch({ type: "SkimHunk", hunkId });
+    if (secondary) this.dispatch(secondary.command);
   }
 
   private bindPrimary(): void {
@@ -259,34 +249,42 @@ class ClickerDockController {
     this.repeatTimer = undefined;
   }
 
-  /** Space = primary (unless a keyboard-focused control should get it); R = AI Review scan. */
+  /** Space = primary (unless a keyboard-focused control should get it); R = Review / Looks clean. */
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || shouldIgnoreShortcut(event)) return;
     if (this.nodes.root.closest("[inert]") !== null) return;
+    const target = event.target;
+    const isKeyboardFocus = target instanceof HTMLButtonElement && target.matches(":focus-visible");
+    if (event.code === "Space" && isKeyboardFocus) return;
+    if (this.nodes.takeover.isActive) {
+      this.nodes.takeover.pressKey(event);
+      return;
+    }
     if (event.code === "Space") {
-      const target = event.target;
-      const isKeyboardFocus =
-        target instanceof HTMLButtonElement && target.matches(":focus-visible");
-      if (isKeyboardFocus) return;
       event.preventDefault();
       this.fire();
       return;
     }
-    const key = this.model?.secondary?.key.toLowerCase();
-    if (key !== undefined && event.key.toLowerCase() === key) {
+    if (event.key.toLowerCase() !== REVIEW_KEY.toLowerCase() || !this.model) return;
+    if (this.model.secondary) {
       event.preventDefault();
       this.fireSecondary();
+    } else if (this.model.primary.focus === "reviewing") {
+      event.preventDefault();
+      this.fire();
     }
   };
 }
 
 /** Creates the Clicker Dock (spec: one fixed thumb spot for every core-loop click). */
-export function createClickerDock(ctx: RenderContext): ClickerDockView {
-  const controller = new ClickerDockController(ctx);
+export function createClickerDock(
+  ctx: RenderContext,
+  options: ClickerDockOptions = {},
+): ClickerDockView {
+  const controller = new ClickerDockController(ctx, options);
   return {
     element: controller.nodes.root,
     anchor: controller.nodes.primary,
-    scanningHunkId: () => controller.scan.hunkId,
     update: (state, events) => {
       controller.update(state, events);
     },

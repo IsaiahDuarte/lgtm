@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ActiveChallengeState, GoldenPromptState } from "../core/domain-types";
+import type { ActiveChallengeState, GoldenPromptState, IncidentState } from "../core/domain-types";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import type { SquawkBanner, SquawkDmDecision } from "../core/squawk-types";
@@ -14,6 +14,7 @@ import {
   goldenClaimLabel,
   goldenTimer,
   goldenTitle,
+  noticeLane,
   offlineToast,
   pickNotice,
   urgentBanner,
@@ -112,6 +113,26 @@ describe("pickNotice: one notification at a time, by strict priority", () => {
     expect(pickNotice(state, null)).toBeNull();
   });
 
+  it("routes each item to one lane: gold opportunity, red alarm, or a quiet float", () => {
+    let state = withAll();
+    const lanes: string[] = [];
+    const clears: ((s: GameState) => GameState)[] = [
+      (s) => ({ ...s, squawk: { ...s.squawk, pendingDmDecision: null } }),
+      (s) => ({ ...s, events: { ...s.events, activeChallenge: null } }),
+      (s) => ({ ...s, events: { ...s.events, activeEvent: null } }),
+      (s) => ({ ...s, events: { ...s.events, pendingWarning: null } }),
+      (s) => ({ ...s, squawk: { ...s.squawk, activeBanners: [] } }),
+    ];
+    for (const clear of clears) {
+      const item = pickNotice(state, toast);
+      if (item) lanes.push(noticeLane(item));
+      state = clear(state);
+    }
+    const last = pickNotice(state, toast);
+    if (last) lanes.push(noticeLane(last));
+    expect(lanes).toEqual(["opportunity", "opportunity", "opportunity", "alarm", "alarm", "float"]);
+  });
+
   it("separates urgent alerts from calm peeks and mutes peeks during Flow State", () => {
     expect(urgentBanner([banner("a", "normal")])).toBeNull();
     expect(urgentBanner([banner("a", "urgent"), banner("b", "urgent")])?.id).toBe("b");
@@ -126,6 +147,31 @@ describe("pickNotice: one notification at a time, by strict priority", () => {
     };
     expect(calmPeekBanner(inFlow)).toBeNull();
     expect(pickNotice(inFlow, null)).toBeNull();
+  });
+
+  it("never repeats the incident takeover with its own urgent #incidents page", () => {
+    const incident: IncidentState = {
+      kind: "incident",
+      id: "inc-1",
+      bugId: "bug-1",
+      ticketId: "t-01-blue-button",
+      bugType: "null_check",
+      severity: "major",
+      errorCode: "ERR_NULL",
+      startedAtSec: seconds(0),
+      elapsedSec: seconds(1),
+      logLines: [],
+      matchedCount: 0,
+      requiredMatches: 3,
+      phase: "triage",
+    };
+    const paged: GameState = {
+      ...base,
+      events: { ...base.events, activeEvent: incident },
+      squawk: { ...base.squawk, activeBanners: [banner("page", "urgent")] },
+    };
+    expect(pickNotice(paged, null)).toBeNull();
+    expect(pickNotice(paged, toast)?.kind).toBe("toast");
   });
 });
 

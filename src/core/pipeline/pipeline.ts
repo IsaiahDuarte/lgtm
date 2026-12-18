@@ -1,17 +1,17 @@
 import { assertNever } from "../assert";
 import { CORE_TUNING } from "../content/events";
-import type { BugCatcher, BugType, HunkBug, PullRequest } from "../domain-types";
+import type { PipelineStage, PullRequest } from "../domain-types";
 import { checkMilestones } from "../economy/milestones";
 import type { DomainEvent } from "../events";
 import { hasUpgradeEffect } from "../formulas";
 import { effectiveMaxInFlightPrs } from "../formulas-v1";
 import { getTicketDef } from "../progression/tickets";
-import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { allocateEntityId, mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
-import { seconds, tokens } from "../units";
+import { seconds } from "../units";
 import type { Seconds } from "../units";
+import { bouncePr, replacePr } from "./bounce";
 import {
   evaluateCiStage,
   evaluateReviewStage,
@@ -21,52 +21,15 @@ import {
 } from "./ci-checks";
 import { advanceSprintOnPrOpen, shipPullRequest } from "./ship";
 
-const FIRST_BOUNCE_BEAT_ID = "first_pr_bounced_seen";
+export { fixBouncedPr } from "./bounce";
 
-function replacePr(state: GameState, updated: PullRequest): GameState {
+function stageEnteredEvent(pr: PullRequest, stage: PipelineStage): DomainEvent {
   return {
-    ...state,
-    pipeline: {
-      ...state.pipeline,
-      pullRequests: state.pipeline.pullRequests.map((item) =>
-        item.id === updated.id ? updated : item,
-      ),
-    },
+    type: "PrStageEntered",
+    prId: pr.id,
+    ticketNumber: getTicketDef(pr.ticketId).number,
+    stage,
   };
-}
-
-function bouncePr(
-  state: GameState,
-  pr: PullRequest,
-  bugType: BugType | null,
-  caughtBy: BugCatcher,
-  isFlaky: boolean,
-): StepResult {
-  const bouncedPr: PullRequest = {
-    ...pr,
-    status: "bounced",
-    stageRemainingSec: seconds(0),
-    bounce: { bugType, caughtBy, isFlaky },
-  };
-  let next = replacePr(state, bouncedPr);
-  if (caughtBy === "ci" && !isFlaky) {
-    next = { ...next, stats: { ...next.stats, bugsCaughtByCi: next.stats.bugsCaughtByCi + 1 } };
-  }
-  const events: DomainEvent[] = [{ type: "PrBounced", prId: pr.id, bugType, caughtBy, isFlaky }];
-  if (!isFlaky && bugType !== null && !next.story.firedBeatIds.includes(FIRST_BOUNCE_BEAT_ID)) {
-    next = {
-      ...next,
-      story: { ...next.story, firedBeatIds: [...next.story.firedBeatIds, FIRST_BOUNCE_BEAT_ID] },
-    };
-    const sq = triggerSquawk(
-      next,
-      { kind: "first_pr_bounced" },
-      { bugType, ticketTitle: getTicketDef(pr.ticketId).title },
-    );
-    next = sq.state;
-    events.push(...sq.events);
-  }
-  return mergeResult(events, checkMilestones(next));
 }
 
 function completeCiStage(state: GameState, pr: PullRequest): StepResult {
@@ -85,7 +48,10 @@ function completeCiStage(state: GameState, pr: PullRequest): StepResult {
   };
   return {
     state: replacePr(withRng, nextPr),
-    events: [{ type: "PrAdvanced", prId: pr.id, from: "ci", to: "review" }],
+    events: [
+      { type: "PrAdvanced", prId: pr.id, from: "ci", to: "review" },
+      stageEnteredEvent(nextPr, "review"),
+    ],
   };
 }
 
@@ -105,7 +71,10 @@ function completeReviewStage(state: GameState, pr: PullRequest): StepResult {
   };
   return {
     state: replacePr(withRng, nextPr),
-    events: [{ type: "PrAdvanced", prId: pr.id, from: "review", to: "merge" }],
+    events: [
+      { type: "PrAdvanced", prId: pr.id, from: "review", to: "merge" },
+      stageEnteredEvent(nextPr, "merge"),
+    ],
   };
 }
 
@@ -123,7 +92,10 @@ function completeMergeStage(state: GameState, pr: PullRequest): StepResult {
     stats: { ...state.stats, prsMerged: state.stats.prsMerged + 1 },
   };
   return mergeResult(
-    [{ type: "PrAdvanced", prId: pr.id, from: "merge", to: "deploy" }],
+    [
+      { type: "PrAdvanced", prId: pr.id, from: "merge", to: "deploy" },
+      stageEnteredEvent(nextPr, "deploy"),
+    ],
     checkMilestones(mergedState),
   );
 }
@@ -201,6 +173,7 @@ export function openPullRequest(state: GameState): StepResult {
         commitsSinceLastPr: 0,
         pendingPrBugs: [],
         pendingPrCommitHashes: [],
+        pendingPrBlocks: [],
       },
       reviewQueue: linkedQueue,
       pipeline: {
@@ -208,7 +181,10 @@ export function openPullRequest(state: GameState): StepResult {
         pullRequests: [...alloc.state.pipeline.pullRequests, pr],
       },
     },
-    events: [{ type: "PrOpened", prId: pr.id, ticketId: activeTicketId }],
+    events: [
+      { type: "PrOpened", prId: pr.id, ticketId: activeTicketId },
+      stageEnteredEvent(pr, pr.stage),
+    ],
   };
 }
 
@@ -252,48 +228,4 @@ export function manualAdvancePr(state: GameState, prId: string): StepResult {
     return reject(state, "ManualAdvancePr", "invalid_state");
   }
   return completePrStage(state, pr);
-}
-
-function removeOneMatchingBug(bugs: readonly HunkBug[], bugType: BugType): readonly HunkBug[] {
-  const idx = bugs.findIndex((bug) => bug.bugType === bugType);
-  if (idx < 0) return bugs;
-  return [...bugs.slice(0, idx), ...bugs.slice(idx + 1)];
-}
-
-/** Spends tokens to fix a bounced PR (removing a bug only when !isFlaky) and restarts CI. */
-export function fixBouncedPr(state: GameState, prId: string): StepResult {
-  const pr = state.pipeline.pullRequests.find((item) => item.id === prId);
-  if (pr === undefined) return reject(state, "FixBouncedPr", "not_found");
-  if (pr.status !== "bounced" || pr.bounce === null) {
-    return reject(state, "FixBouncedPr", "invalid_state");
-  }
-  const cost = CORE_TUNING.pipeline.bouncedPrFixTokenCost;
-  if (state.currencies.tokens < cost) {
-    return reject(state, "FixBouncedPr", "insufficient_tokens");
-  }
-
-  const nextBugs =
-    !pr.bounce.isFlaky && pr.bounce.bugType !== null
-      ? removeOneMatchingBug(pr.bugs, pr.bounce.bugType)
-      : pr.bugs;
-  const fixedPr: PullRequest = {
-    ...pr,
-    stage: "ci",
-    status: "active",
-    stageDurationSec: CORE_TUNING.pipeline.ciStageDurationSec,
-    stageRemainingSec: CORE_TUNING.pipeline.ciStageDurationSec,
-    ciChecksPassed: 0,
-    bugs: nextBugs,
-    bounce: null,
-  };
-  return {
-    state: {
-      ...replacePr(state, fixedPr),
-      currencies: {
-        ...state.currencies,
-        tokens: tokens(Math.max(0, state.currencies.tokens - cost)),
-      },
-    },
-    events: [],
-  };
 }

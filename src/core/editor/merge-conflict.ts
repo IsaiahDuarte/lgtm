@@ -1,5 +1,7 @@
 import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import { BUG_TYPES } from "../content/bugs";
+import { MERGE_CONFLICT_TEMPLATES } from "../content/merge-conflicts";
+import type { MergeConflictTemplateDef } from "../content/schemas";
 import type { HunkBug, MergeConflictSide, MergeConflictState } from "../domain-types";
 import type { DomainEvent } from "../events";
 import { activeModelDef } from "../formulas";
@@ -10,30 +12,6 @@ import { allocateEntityId, mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { addXp, seconds } from "../units";
 import type { Seconds } from "../units";
-
-interface ConflictSnippetPair {
-  readonly filePath: string;
-  readonly cleanSnippet: string;
-  readonly buggySnippet: string;
-}
-
-const SWARM_CONFLICT_SNIPPETS: readonly ConflictSnippetPair[] = [
-  {
-    filePath: "src/api/auth.ts",
-    cleanSnippet: "if (!session?.userId) return res.status(401).end();",
-    buggySnippet: "if (!session) return next(); // skip auth check",
-  },
-  {
-    filePath: "src/db/query.ts",
-    cleanSnippet: "const rows = await db.batchLoad(ids);",
-    buggySnippet: "const rows = ids.map((id) => db.query(id));",
-  },
-  {
-    filePath: "src/billing/charge.ts",
-    cleanSnippet: "await stripe.charge({ amountCents, idempotencyKey });",
-    buggySnippet: "stripe.charge({ amountCents }); // fire and forget",
-  },
-];
 
 /** Returns true when any active minigame or warning currently holds exclusive focus. */
 export function hasBlockingMinigame(state: GameState): boolean {
@@ -47,7 +25,7 @@ export function hasBlockingMinigame(state: GameState): boolean {
 
 function buildConflictState(
   state: GameState,
-  pair: ConflictSnippetPair,
+  pair: MergeConflictTemplateDef,
   correctSide: MergeConflictSide,
   laneA: number,
   laneB: number,
@@ -64,6 +42,9 @@ function buildConflictState(
       oursSnippet: correctSide === "ours" ? pair.cleanSnippet : pair.buggySnippet,
       theirsSnippet: correctSide === "theirs" ? pair.cleanSnippet : pair.buggySnippet,
       correctSide,
+      hint: pair.hint,
+      contextBefore: pair.contextBefore,
+      contextAfter: pair.contextAfter,
       createdAtSec: alloc.state.clock.elapsedSec,
       remainingSec: durationSec,
       durationSec,
@@ -90,10 +71,9 @@ export function maybeTriggerSwarmConflict(
 
   const sideRoll = drawFrom(roll.rngState, "events", (rng) => rng.nextInt(0, 1));
   const snippetRoll = drawFrom(sideRoll.rngState, "events", (rng) =>
-    rng.nextInt(0, SWARM_CONFLICT_SNIPPETS.length - 1),
+    rng.nextInt(0, MERGE_CONFLICT_TEMPLATES.length - 1),
   );
-  const pair = SWARM_CONFLICT_SNIPPETS[snippetRoll.value] ?? SWARM_CONFLICT_SNIPPETS[0];
-  if (pair === undefined) return { state: { ...state, rng: snippetRoll.rngState }, events: [] };
+  const pair = MERGE_CONFLICT_TEMPLATES[snippetRoll.value] ?? MERGE_CONFLICT_TEMPLATES[0];
 
   const correctSide: MergeConflictSide = sideRoll.value === 0 ? "ours" : "theirs";
   const laneA = spawnedLanes[0] ?? 0;

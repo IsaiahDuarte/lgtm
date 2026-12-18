@@ -1,16 +1,16 @@
 /**
- * DOM builders for one big, full-row tappable upgrade card (`li.upg > button.upg-card`, Rico's Haul
- * style) and its guarded per-frame updates. Text block: bold name + level badge (+ `New mechanic`
- * chip), then ONE plain effect line (or a lock line). Right: a `Buy` / `Need` / `Locked` / `Owned`
- * pill with the price, a saving-up fill and an ETA. Tapping is wired by the panel (hold repeats).
+ * DOM builders for one quiet, full-row tappable upgrade (`li.upg > button.upg-card`): the upgrade's
+ * `upg-*` icon · name (+ `New mechanic` tag) over ONE plain effect line (or a lock line) · a subtle
+ * `3/15` level and ETA · a `.tactile-sm` price pill (solid face when affordable; an outline with a
+ * saving-up fill otherwise). Tapping is wired by the panel (hold repeats).
  */
 import { button, el, icon, writeAttr, writeHidden, writeStyle, writeText } from "./dom";
+import { upgradeIconId } from "./upgrade-icons";
 import type { UpgradeRow } from "./upgrade-model";
 import {
-  formatEta,
+  formatEtaShort,
   formatPrice,
   levelBadge,
-  pillLabel,
   plainLockReason,
   upgradeCardLabel,
 } from "./upgrades-format";
@@ -31,11 +31,9 @@ export function upgradeRowKey(row: UpgradeRow): string {
 function buildTitle(row: UpgradeRow): HTMLSpanElement {
   const title = el("span", "upg-title");
   title.append(el("span", "upg-name", row.name));
-  const badge = levelBadge(row);
-  if (badge) title.append(el("span", row.maxed ? "upg-lv is-max" : "upg-lv", badge));
   if (row.def.changesPlay && !row.maxed) {
     const tag = el("span", "upg-tag");
-    tag.append(icon("star"), "New mechanic");
+    tag.append(icon("new-mechanic"), "New mechanic");
     title.append(tag);
   }
   return title;
@@ -50,12 +48,11 @@ function buildEffect(row: UpgradeRow): HTMLSpanElement | null {
   return row.effectText ? el("span", "upg-effect", row.effectText) : null;
 }
 
-function buildPill(row: UpgradeRow, eta: HTMLElement): HTMLSpanElement {
-  const pill = el("span", "upg-pill");
+function buildPill(row: UpgradeRow): HTMLSpanElement {
+  const pill = el("span", "upg-pill tactile-btn tactile-sm");
   pill.setAttribute("aria-hidden", "true");
-  pill.append(el("span", "upg-pill-lbl", pillLabel(row)));
   if (row.status === "maxed") {
-    pill.append(icon("check"));
+    pill.append(icon("check"), "Owned");
     return pill;
   }
   if (row.status === "locked") {
@@ -63,8 +60,15 @@ function buildPill(row: UpgradeRow, eta: HTMLElement): HTMLSpanElement {
     return pill;
   }
   pill.append(el("span", "upg-pill-price num", formatPrice(row.cost, row.def.currency)));
-  if (row.status === "no") pill.append(eta);
   return pill;
+}
+
+function buildMeta(row: UpgradeRow, eta: HTMLElement): HTMLSpanElement {
+  const meta = el("span", "upg-meta num");
+  const badge = levelBadge(row);
+  if (badge) meta.append(el("span", row.maxed ? "upg-lv is-max" : "upg-lv", badge));
+  if (row.status === "no") meta.append(eta);
+  return meta;
 }
 
 /** Builds a fresh `li.upg` card for a row (called only when the row key changes). */
@@ -75,12 +79,15 @@ export function createUpgradeRowView(row: UpgradeRow): UpgradeRowView {
   const card = button("upg-card");
   card.dataset["upgradeId"] = row.def.id;
   if (row.status !== "yes") card.setAttribute("aria-disabled", "true");
+  const glyph = el("span", "upg-icon");
+  glyph.setAttribute("aria-hidden", "true");
+  glyph.append(icon(upgradeIconId(row.def)));
   const text = el("span", "upg-text");
   text.append(buildTitle(row));
   const effect = buildEffect(row);
   if (effect) text.append(effect);
-  const eta = el("small", "upg-eta num");
-  card.append(text, buildPill(row, eta));
+  const eta = el("small", "upg-eta");
+  card.append(glyph, text, buildMeta(row, eta), buildPill(row));
   element.append(card);
   const view = { key: upgradeRowKey(row), element, card, eta };
   updateUpgradeRowView(view, row);
@@ -92,7 +99,7 @@ export function updateUpgradeRowView(view: UpgradeRowView, row: UpgradeRow): voi
   writeAttr(view.card, "aria-label", upgradeCardLabel(row));
   if (row.status !== "no") return;
   writeStyle(view.card, "--p", row.progress.toFixed(3));
-  const eta = formatEta(row.etaSec);
+  const eta = formatEtaShort(row.etaSec);
   writeText(view.eta, eta);
   writeHidden(view.eta, eta === "");
 }

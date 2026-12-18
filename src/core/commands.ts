@@ -51,6 +51,8 @@ export type Command =
   | { readonly type: "SquawkDismissBanner"; readonly bannerId: string }
   | { readonly type: "SquawkAnswerDm"; readonly decisionId: string; readonly accept: boolean }
   | { readonly type: "DismissTip"; readonly tipId: string }
+  | { readonly type: "CompleteTutorialIntro" }
+  | { readonly type: "DismissTutorialStep"; readonly stepId: string }
   | { readonly type: "UpdateSetting"; readonly patch: SettingPatch }
   | {
       readonly type: "ToggleFeature";
@@ -60,6 +62,7 @@ export type Command =
   | { readonly type: "JobHop"; readonly perkId: PerkId }
   | { readonly type: "StartBoss"; readonly bossId: string }
   | { readonly type: "TriggerBossAction" }
+  | { readonly type: "BossTapLine"; readonly lineIndex: number }
   | { readonly type: "ChooseFinaleEnding"; readonly choice: FinaleEndingChoice }
   | { readonly type: "EnterEndlessMode" }
   | { readonly type: "TapThinkingBubble" }

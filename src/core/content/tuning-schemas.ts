@@ -35,6 +35,7 @@ export interface CoreTuningDef {
     readonly aiReviewTokenCost: Tokens;
     readonly baseSkimCatchRate: Ratio;
     readonly maxSkimCatchRate: Ratio;
+    readonly maxAutoScanChance: Ratio;
     readonly eagleEyeBaseXp: Xp;
     readonly cleanReviewBaseXp: Xp;
     readonly skimCatchBaseXp: Xp;
@@ -73,6 +74,7 @@ export interface CoreTuningDef {
     readonly rateLimitChatterCooldownSec: Seconds;
     readonly ambientBanterCooldownSec: Seconds;
     readonly dmDecisionCooldownSec: Seconds;
+    readonly duplicateLineCooldownSec: Seconds;
     readonly recentLineHistorySize: number;
     readonly maxChannelMessages: number;
     readonly skipTestsCoverageDebt: Ratio;

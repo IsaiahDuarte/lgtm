@@ -108,6 +108,14 @@
   background: var(--accent-fill);
   box-shadow: none;
 }
+/* Quiet "something new" dot: ambient chatter, no number. */
+.badge.badge-dot {
+  min-width: 0.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+  background: var(--fg-muted);
+}
 .icon-btn > .badge,
 .glyph > .badge {
   position: absolute;

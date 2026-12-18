@@ -3,6 +3,7 @@ import type { Result } from "../assert";
 import type {
   ActiveBossState,
   BossMinigameKind,
+  BossSecretLine,
   EndingState,
   GameEndingId,
   IncidentTier,
@@ -49,16 +50,72 @@ function validateBossHeader(
   path: string,
 ): Result<BossHeader, SaveParseError> {
   const bossId = requireStr(raw, "bossId", `${path}.bossId`);
-  if (!bossId.ok) return bossId;
   const act = pickActNumber(raw["act"], `${path}.act`);
+  const kind = pickLiteral(raw["minigameKind"], BOSS_MINIGAME_KINDS, `${path}.minigameKind`);
+  if (!bossId.ok) return bossId;
   if (!act.ok) return act;
-  const minigameKind = pickLiteral(
-    raw["minigameKind"],
-    BOSS_MINIGAME_KINDS,
-    `${path}.minigameKind`,
-  );
-  if (!minigameKind.ok) return minigameKind;
-  return ok({ bossId: bossId.value, act: act.value, minigameKind: minigameKind.value });
+  if (!kind.ok) return kind;
+  return ok({ bossId: bossId.value, act: act.value, minigameKind: kind.value });
+}
+
+function validateBossSecretLine(
+  raw: unknown,
+  path: string,
+): Result<BossSecretLine, SaveParseError> {
+  if (!isPlainObject(raw)) return corrupt(`${path} must be an object`);
+  const index = readClampedInt(raw, "index", 0, `${path}.index`, 0);
+  const code = requireStr(raw, "code", `${path}.code`);
+  const isSecret = readBool(raw, "isSecret", false, `${path}.isSecret`);
+  const scrubbed = readBool(raw, "scrubbed", false, `${path}.scrubbed`);
+  const labelRaw = raw["secretLabel"];
+  if (!index.ok) return index;
+  if (!code.ok) return code;
+  if (!isSecret.ok) return isSecret;
+  if (!scrubbed.ok) return scrubbed;
+  if (labelRaw !== undefined && typeof labelRaw !== "string") {
+    return corrupt(`${path}.secretLabel must be a string`);
+  }
+  return ok({
+    index: index.value,
+    code: code.value,
+    isSecret: isSecret.value,
+    scrubbed: scrubbed.value,
+    ...(labelRaw !== undefined ? { secretLabel: labelRaw } : {}),
+  });
+}
+
+type BossTimingSlice = Pick<
+  ActiveBossState,
+  "startedAtSec" | "remainingSec" | "durationSec" | "stage" | "totalStages" | "progress" | "target"
+>;
+
+function validateBossProgress(
+  raw: Record<string, unknown>,
+  path: string,
+): Result<BossTimingSlice, SaveParseError> {
+  const started = readNonNeg(raw, "startedAtSec", 0, `${path}.startedAtSec`);
+  const remaining = readNonNeg(raw, "remainingSec", 0, `${path}.remainingSec`);
+  const duration = readNonNeg(raw, "durationSec", 1, `${path}.durationSec`);
+  const totalStages = readClampedInt(raw, "totalStages", 1, `${path}.totalStages`, 1);
+  const stage = readClampedInt(raw, "stage", 1, `${path}.stage`, 1);
+  const target = readClampedInt(raw, "target", 1, `${path}.target`, 1);
+  const progress = readClampedInt(raw, "progress", 0, `${path}.progress`, 0);
+  if (!started.ok) return started;
+  if (!remaining.ok) return remaining;
+  if (!duration.ok) return duration;
+  if (!totalStages.ok) return totalStages;
+  if (!stage.ok) return stage;
+  if (!target.ok) return target;
+  if (!progress.ok) return progress;
+  return ok({
+    startedAtSec: seconds(started.value),
+    remainingSec: seconds(remaining.value),
+    durationSec: seconds(Math.max(1, duration.value)),
+    stage: Math.min(stage.value, totalStages.value),
+    totalStages: totalStages.value,
+    progress: progress.value,
+    target: target.value,
+  });
 }
 
 /** Validates an ActiveBossState or null. */
@@ -70,32 +127,20 @@ export function validateActiveBoss(
   if (!isPlainObject(raw)) return corrupt(`${path} must be an object or null`);
   const header = validateBossHeader(raw, path);
   if (!header.ok) return header;
-  const startedAtSec = readNonNeg(raw, "startedAtSec", 0, `${path}.startedAtSec`);
-  if (!startedAtSec.ok) return startedAtSec;
-  const remainingSec = readNonNeg(raw, "remainingSec", 0, `${path}.remainingSec`);
-  if (!remainingSec.ok) return remainingSec;
-  const durationSec = readNonNeg(raw, "durationSec", 1, `${path}.durationSec`);
-  if (!durationSec.ok) return durationSec;
-  const totalStages = readClampedInt(raw, "totalStages", 1, `${path}.totalStages`, 1);
-  if (!totalStages.ok) return totalStages;
-  const stage = readClampedInt(raw, "stage", 1, `${path}.stage`, 1);
-  if (!stage.ok) return stage;
-  const target = readClampedInt(raw, "target", 1, `${path}.target`, 1);
-  if (!target.ok) return target;
-  const progress = readClampedInt(raw, "progress", 0, `${path}.progress`, 0);
-  if (!progress.ok) return progress;
+  const timing = validateBossProgress(raw, path);
+  if (!timing.ok) return timing;
   const awaitFinaleChoice = readBool(raw, "awaitFinaleChoice", false, `${path}.awaitFinaleChoice`);
   if (!awaitFinaleChoice.ok) return awaitFinaleChoice;
+  const secretLines =
+    raw["secretLines"] === undefined
+      ? ok(undefined)
+      : validateArray(raw["secretLines"], `${path}.secretLines`, validateBossSecretLine);
+  if (!secretLines.ok) return secretLines;
   return ok({
     ...header.value,
-    startedAtSec: seconds(startedAtSec.value),
-    remainingSec: seconds(remainingSec.value),
-    durationSec: seconds(Math.max(1, durationSec.value)),
-    stage: Math.min(stage.value, totalStages.value),
-    totalStages: totalStages.value,
-    progress: progress.value,
-    target: target.value,
+    ...timing.value,
     awaitFinaleChoice: awaitFinaleChoice.value,
+    ...(secretLines.value !== undefined ? { secretLines: secretLines.value } : {}),
   });
 }
 

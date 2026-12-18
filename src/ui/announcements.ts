@@ -157,7 +157,7 @@ const ANNOUNCEMENTS: AnnouncementTable = {
   BugCaught: (event) => {
     const xpText = `+${formatNumber(event.xpEarned)} XP`;
     if (event.source === "review")
-      return polite(`Eagle Eye! Fixed ${bugLabel(event.bugType)}, ${xpText}`);
+      return polite(`Bug caught: ${bugLabel(event.bugType)}, ${xpText}`);
     return polite(`Review fixed ${bugLabel(event.bugType)}, ${xpText}`);
   },
   ReviewCompletedClean: (event) => polite(`Code clean, +${formatNumber(event.xpEarned)} XP`),

@@ -1,61 +1,64 @@
 /*
- * Next Upgrade quick-buy (src/ui/quick-buy.ts), first in the phone bottom bar (thumb.css): name,
- * level tag and price over a saving-up fill; lights up with a `Buy` cue when affordable.
+ * Next Upgrade Quick-Buy (src/ui/quick-buy.ts), first in the phone bottom bar (thumb.css): a
+ * .tactile-btn with a currency glyph, name, level tag and price over a saving-up fill. Affordable =
+ * .tactile-gold with a `Buy` cue; saving up = the quiet disabled key. Hidden (space kept) while the
+ * phone Upgrades sheet is open, where the gold Next Buy card is the one CTA.
  */
 .quick-buy {
-  position: relative;
-  display: flex;
-  align-items: center;
+  justify-content: flex-start;
   gap: var(--space-2);
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 3.75rem;
-  height: 3.75rem;
-  padding: var(--space-1-5) var(--space-2-5);
+  min-height: 3.25rem;
+  margin-bottom: calc(var(--press-drop) + var(--edge-w));
+  padding: var(--space-1) var(--space-2-5);
   overflow: hidden;
-  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
   text-align: left;
-  color: var(--fg);
-  background: var(--bg-raised);
-  box-shadow: inset 0 0 0 1px var(--border);
-  touch-action: manipulation;
-  user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 [data-text-scale="large"] .quick-buy {
-  min-height: 4.25rem;
-  height: 4.25rem;
+  min-height: 3.75rem;
 }
-/* Saving-up fill: a tint plus an accent underline (like a card's NEED pill), visible from 1%. */
+.layout[data-view="upgrades"] .quick-buy {
+  visibility: hidden;
+}
+/* Saving-up fill behind the disabled key, visible from 1%. */
 .qb-fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: calc(var(--p, 0) * 100%);
   max-width: 100%;
-  background: var(--accent-bg);
-  box-shadow: inset 0 -3px 0 var(--accent);
+  background: var(--bg-selected);
   pointer-events: none;
+}
+.quick-buy[data-afford="true"] .qb-fill {
+  opacity: 0;
 }
 .qb-glyph,
 .qb-text,
 .qb-cue {
   position: relative;
 }
+/* Currency glyph ($ / XP / L) so the price's unit reads before the number. */
 .qb-glyph {
   display: grid;
   place-items: center;
   flex: none;
-  width: 2rem;
-  height: 2rem;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.25rem;
   border-radius: var(--radius-sm);
-  color: var(--accent);
-  background: var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--fg-muted);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
-.qb-glyph .icon {
-  width: 1.125rem;
-  height: 1.125rem;
+.quick-buy[data-afford="true"] .qb-glyph {
+  color: var(--gold-ink);
+  box-shadow: inset 0 0 0 1.5px var(--gold-ink);
 }
 .qb-text {
   display: grid;
@@ -68,7 +71,6 @@
   overflow: hidden;
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -78,7 +80,8 @@
   min-width: 0;
   overflow: hidden;
   font-size: var(--fs-xs);
-  color: var(--fg-muted);
+  font-weight: var(--fw-medium);
+  opacity: 0.85;
   white-space: nowrap;
 }
 .qb-price {
@@ -87,8 +90,6 @@
   text-overflow: ellipsis;
   font-family: var(--font-mono);
   font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
-  font-variant-numeric: var(--font-num-variant);
 }
 .qb-cue {
   flex: none;
@@ -97,60 +98,33 @@
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  color: var(--fg-muted);
-  font-variant-numeric: var(--font-num-variant);
-}
-.quick-buy[data-afford="true"] {
-  background: var(--accent-bg);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
-}
-.quick-buy[data-afford="true"] .qb-fill {
-  opacity: 0;
 }
 .quick-buy[data-afford="true"] .qb-cue {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-size: var(--fs-sm);
-  color: var(--fg-on-accent);
-  background: var(--accent-fill);
-  box-shadow: inset 0 1px 0 var(--cmd-highlight);
+  color: var(--gold);
+  background: var(--gold-ink);
 }
-.quick-buy[data-afford="true"]:active {
-  transform: scale(calc(1 - 0.015 * var(--motion-scale)));
-}
-.quick-buy[aria-disabled="true"] {
-  cursor: default;
-}
-.quick-buy[data-empty="true"] .qb-glyph {
+.quick-buy[data-empty="true"] .qb-name {
   color: var(--ok);
-  box-shadow: inset 0 0 0 1px var(--ok-border);
 }
 .quick-buy [hidden] {
   display: none;
 }
 /* ≤ 400px: the name gets the full first line; price and a compact `Buy` share the second (the
-   level tag drops while affordable). No glyph, and no ETA cue while saving (fill + price show it),
-   so "Context Boost" and "2 Lessons" never truncate at 360px, Large Text included. */
+   level tag drops while affordable) and no ETA cue while saving (fill + price show it), so
+   "Context Boost" and "2 Lessons" never truncate at 360px, Large Text included. */
 @media (max-width: 25rem) {
   .quick-buy {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-content: center;
-    gap: 0.125rem var(--space-1-5);
-    padding: var(--space-1-5) var(--space-2-5);
+    gap: 0 var(--space-1-5);
+    padding-inline: var(--space-2);
   }
-  .qb-text {
-    display: contents;
-  }
-  .qb-name {
-    grid-column: 1 / -1;
-  }
-  .qb-glyph,
   .quick-buy:not([data-afford="true"]) .qb-cue,
   .quick-buy[data-afford="true"] .qb-lvl {
     display: none;
-  }
-  .qb-price {
-    font-family: var(--font-sans);
   }
   .quick-buy[data-afford="true"] .qb-cue {
     padding: 0.125rem var(--space-2);

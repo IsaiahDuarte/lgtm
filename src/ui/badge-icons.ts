@@ -46,7 +46,7 @@ export const BADGE_META: Readonly<Record<V1AchievementId, BadgeVisualMeta>> = {
   },
   read_the_diff: {
     iconId: "eye",
-    tip: "Press R to AI Review or tap a buggy line directly in the diff.",
+    tip: "Press R to Review, then tap the buggy line in the diff.",
   },
   eagle_eye_streak: {
     iconId: "sparkle",

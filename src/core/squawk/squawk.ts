@@ -15,6 +15,7 @@ import type { GameState } from "../state";
 import { allocateEntityId } from "../step-result";
 import type { StepResult } from "../step-result";
 import { matchesTriggerExact, matchesTriggerFallback } from "./match-trigger";
+import { hasPostedLineInRun, isOneShotLine, wasPostedWithinCooldown } from "./squawk-dedup";
 
 function findMatchingCandidates(
   lines: readonly V1SquawkLineDef[],
@@ -51,11 +52,15 @@ function recordRecentLineId(recent: readonly string[], lineId: string): readonly
 function pickFromPool(
   state: GameState,
   candidates: readonly V1SquawkLineDef[],
+  trigger: V1SquawkTrigger,
+  vars: SquawkTemplateVars | undefined,
+  catalogLines: readonly V1SquawkLineDef[],
 ): { readonly lines: readonly V1SquawkLineDef[]; readonly state: GameState } {
   const active = candidates.filter(
     (line) => isSenderAvailable(state, line.sender) && !isBotMutedByFocusFilter(state, line),
   );
   if (active.length === 0) return { lines: [], state };
+  const isInteractiveDm = trigger.kind === "dm_decision";
   const fresh = active.filter((line) => !state.squawk.recentLineIds.includes(line.id));
   const pool = fresh.length > 0 ? fresh : active;
 
@@ -70,15 +75,24 @@ function pickFromPool(
   }
   if (chosen === undefined) return { lines: [], state: { ...state, rng: nextRng } };
   const recentLineIds = recordRecentLineId(state.squawk.recentLineIds, chosen.id);
+  const nextState: GameState = {
+    ...state,
+    rng: nextRng,
+    squawk: { ...state.squawk, recentLineIds },
+  };
+  if (!isInteractiveDm && wasPostedWithinCooldown(state, chosen, vars, catalogLines)) {
+    return { lines: [], state: nextState };
+  }
   return {
     lines: [chosen],
-    state: { ...state, rng: nextRng, squawk: { ...state.squawk, recentLineIds } },
+    state: nextState,
   };
 }
 
 function selectMatchingLines(
   state: GameState,
   trigger: V1SquawkTrigger,
+  vars: SquawkTemplateVars | undefined,
   allLines: readonly V1SquawkLineDef[],
 ): { readonly lines: readonly V1SquawkLineDef[]; readonly state: GameState } {
   const unfired = allLines.filter(
@@ -93,7 +107,9 @@ function selectMatchingLines(
   const firstBeat = candidates.find((line) => line.beatId !== undefined)?.beatId;
   if (firstBeat !== undefined) {
     const beatLines = unfired
-      .filter((line) => line.beatId === firstBeat)
+      .filter(
+        (line) => line.beatId === firstBeat && !hasPostedLineInRun(state, line, vars, allLines),
+      )
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     const nextState: GameState = {
       ...state,
@@ -101,7 +117,7 @@ function selectMatchingLines(
     };
     return { lines: beatLines, state: nextState };
   }
-  return pickFromPool(state, candidates);
+  return pickFromPool(state, candidates, trigger, vars, allLines);
 }
 
 function canShowUrgentBanner(line: V1SquawkLineDef): boolean {
@@ -248,11 +264,12 @@ export function triggerSquawk(
   vars?: SquawkTemplateVars,
   catalogLines: readonly V1SquawkLineDef[] = ALL_SQUAWK_LINES,
 ): StepResult {
-  const picked = selectMatchingLines(state, trigger, catalogLines);
+  const picked = selectMatchingLines(state, trigger, vars, catalogLines);
   if (picked.lines.length === 0) return { state: picked.state, events: [] };
   let current = picked.state;
   const events: DomainEvent[] = [];
   for (const line of picked.lines) {
+    if (isOneShotLine(line) && hasPostedLineInRun(current, line, vars, catalogLines)) continue;
     const stepRes = appendLineToState(current, line, vars);
     current = stepRes.state;
     events.push(...stepRes.events);

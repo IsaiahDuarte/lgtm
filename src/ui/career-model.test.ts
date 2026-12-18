@@ -141,6 +141,10 @@ describe("career-stats & endings models", () => {
     expect(overview.endlessUnlocked).toBe(true);
     expect(overview.cards.find((c) => c.id === "ending_review_true")?.unlocked).toBe(true);
     expect(overview.cards.find((c) => c.id === "ending_lgtm_chaos")?.unlocked).toBe(false);
+    expect(overview.cards.find((c) => c.id === "ending_lgtm_chaos")?.lockedHint).toBe(
+      "Play again & choose the other path",
+    );
+    expect(buildEndingsOverview(base).cards[0]?.lockedHint).toMatch(/Reach Act 3/);
   });
 
   it("validates leaderboard handles and formats known error codes", () => {

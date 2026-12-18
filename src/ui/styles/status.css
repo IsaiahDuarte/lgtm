@@ -1,141 +1,10 @@
-/*
- * Ticket status strip (src/render/editor-status.ts): one calm line under the ticket header (a ship
- * celebration, the review cue, a first-hunks tip), the Act 2-3 agent strip, and the compact
- * second-zero 3-step starter card.
- */
-.status-strip {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--page-gutter);
-  background: var(--bg-editor);
-  border-bottom: 1px solid var(--border-subtle);
-}
-.status-line {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  min-width: 0;
-  font-size: var(--fs-sm);
-  line-height: var(--lh-snug);
-  color: var(--fg);
-}
-.status-icon {
-  flex: none;
-  align-self: center;
-  color: var(--accent);
-}
-/* Transient outcome notes: the tone is also carried by the words ("Eagle Eye!", "missed a bug"). */
-.status-line[data-tone] {
-  color: var(--fg-strong);
-  font-weight: var(--fw-medium);
-  animation: notice-in var(--dur-base) var(--ease-out) 1;
-}
-.status-line[data-tone="shipped"] .status-icon,
-.status-line[data-tone="ok"] .status-icon {
-  color: var(--ok);
-}
-.status-line[data-tone="warn"] .status-icon {
-  color: var(--sense);
-}
-.status-line[data-tone="info"] .status-icon {
-  color: var(--info);
-}
-
-/* Second-zero compact 3-step starter card instead of a dark void; vanishes on first hunk. */
-.hunks,
-.editor-empty {
+/* Editor hunk list placement and the Act 2-3 agent strip (src/render/editor-agents). */
+.hunks {
   grid-row: 2;
   grid-column: 1;
 }
-.editor-empty {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  padding: var(--space-4) var(--page-gutter);
-  pointer-events: none;
-}
-.editor-empty[hidden] {
-  display: none;
-}
-.starter-card {
-  display: grid;
-  gap: var(--space-3);
-  width: 100%;
-  max-width: 24rem;
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
-  text-align: left;
-}
-.starter-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-}
-.empty-glyph {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius-sm);
-  color: var(--accent);
-  background: var(--accent-bg);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
-}
-.empty-glyph .icon {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-.empty-title {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
-}
-.starter-steps {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.starter-step {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2-5);
-}
-.starter-num {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 1.375rem;
-  height: 1.375rem;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  color: var(--accent);
-  background: var(--bg-raised);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.starter-copy {
-  display: grid;
-  gap: 0.0625rem;
-  min-width: 0;
-}
-.starter-step-title {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
-}
-.starter-step-sub {
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-  line-height: var(--lh-snug);
-}
 
-/* Act 2-3 agent strip: Swarm lane badges + Quill 3's "Thinking…" bubble (hidden until relevant). */
+/* Act 2-3 agent strip: Swarm mini-lanes + Quill 3's "Thinking…" bubble (hidden until relevant). */
 .agents {
   display: flex;
   flex-wrap: wrap;
@@ -143,24 +12,127 @@
   gap: var(--space-2);
   min-width: 0;
 }
-.lanes {
+/* Quill Swarm mini-lanes: live mini-editor cards in one horizontally scrollable row. */
+.swarm-lanes {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 100%;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-1-5) var(--page-gutter) var(--space-2);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--page-gutter);
+  scrollbar-width: none;
+  list-style: none;
+}
+.swarm-lanes[hidden] {
+  display: none;
+}
+.swarm-lane {
+  display: grid;
+  flex: 0 0 min(13rem, 70%);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem;
+  min-width: 0;
+  padding: var(--space-1-5) var(--space-2) var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--bg-editor);
+  box-shadow: inset 0 0 0 1px var(--border);
+  scroll-snap-align: start;
+}
+.sl-head {
+  display: flex;
+  align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--fs-2xs);
+}
+.sl-head .icon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.sl-agent {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sl-status {
+  flex: none;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  color: var(--fg-muted);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.swarm-lane[data-status="streaming"] .sl-status {
+  color: var(--info);
+  box-shadow: inset 0 0 0 1px var(--info-border);
+}
+.swarm-lane[data-status="reviewing"] .sl-status {
+  color: var(--sense);
+  box-shadow: inset 0 0 0 1px var(--sense-border);
+}
+.swarm-lane[data-status="shipping"] .sl-status {
+  color: var(--ok);
+  box-shadow: inset 0 0 0 1px var(--ok-border);
+}
+.sl-file {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sl-code {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.lane {
-  padding: 0.125rem 0.4rem;
-  border-radius: var(--radius-xs);
+.sl-line {
+  min-height: 1.25em;
+  overflow: hidden;
+  font-family: var(--font-mono);
   font-size: var(--fs-2xs);
-  color: var(--fg-muted);
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  line-height: 1.25;
+  color: var(--syn-text);
+  white-space: pre;
+  text-overflow: ellipsis;
 }
-.lane[data-busy] {
-  color: var(--accent);
-  background: var(--accent-bg);
+.swarm-lane[data-status="streaming"] .sl-line[data-last="true"]::after {
+  content: "";
+  display: inline-block;
+  width: 0.4em;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: -0.15em;
+  background: var(--info);
+  animation: caret 2s steps(1) infinite;
+}
+.sl-bar {
+  height: 2px;
+  margin-top: 0.125rem;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    var(--info) calc(var(--p, 0) * 100%),
+    var(--bg-selected) calc(var(--p, 0) * 100%)
+  );
+}
+.swarm-lane[data-status="shipping"] .sl-bar {
+  background: linear-gradient(
+    90deg,
+    var(--ok) calc(var(--p, 0) * 100%),
+    var(--bg-selected) calc(var(--p, 0) * 100%)
+  );
 }
 .think {
   display: inline-flex;

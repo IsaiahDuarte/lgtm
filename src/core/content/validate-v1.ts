@@ -1,6 +1,7 @@
 import { V1_ACHIEVEMENTS } from "./act23/achievements";
 import { ACT_BOSSES, GAME_ENDINGS, JOB_HOP_PERKS } from "./act23/bosses-endings";
 import { QUILL_REASONING_MONOLOGUES } from "./act23/copy-act23";
+import { MERGE_CONFLICT_TEMPLATES } from "./merge-conflicts";
 import { checkUniqueIds } from "./validate-rules";
 import type { ContentCatalog } from "./validate-rules";
 
@@ -77,6 +78,38 @@ function validateEndingsAndAchievements(
   checkUniqueIds("monologue", catalog.monologues ?? QUILL_REASONING_MONOLOGUES, errors);
 }
 
+const MIN_MERGE_CONFLICT_CONTEXT_LINES = 2;
+
+function validateMergeConflictTemplates(catalog: ContentCatalog, errors: string[]): void {
+  const conflicts = catalog.mergeConflicts ?? MERGE_CONFLICT_TEMPLATES;
+  checkUniqueIds("mergeConflict", conflicts, errors);
+  if (conflicts.length === 0) {
+    errors.push("V1 requires >= 1 merge conflict template");
+    return;
+  }
+  for (const tpl of conflicts) {
+    if (tpl.filePath.trim().length === 0) {
+      errors.push(`MergeConflict "${tpl.id}" has empty filePath`);
+    }
+    if (tpl.hint.trim().length === 0) {
+      errors.push(`MergeConflict "${tpl.id}" must have a non-empty spec hint`);
+    }
+    if (tpl.contextBefore.length < MIN_MERGE_CONFLICT_CONTEXT_LINES) {
+      errors.push(`MergeConflict "${tpl.id}" needs >= 2 contextBefore lines`);
+    }
+    if (tpl.contextAfter.length < MIN_MERGE_CONFLICT_CONTEXT_LINES) {
+      errors.push(`MergeConflict "${tpl.id}" needs >= 2 contextAfter lines`);
+    }
+    if (
+      tpl.cleanSnippet.trim().length === 0 ||
+      tpl.buggySnippet.trim().length === 0 ||
+      tpl.cleanSnippet === tpl.buggySnippet
+    ) {
+      errors.push(`MergeConflict "${tpl.id}" needs distinct non-empty clean and buggy snippets`);
+    }
+  }
+}
+
 /** Validates Full V1 completeness across Acts 1-3 tickets, templates, bosses, perks, endings, and achievements. */
 export function validateV1Completeness(catalog: ContentCatalog, errors: string[]): void {
   for (const act of [1, 2, 3] as const) {
@@ -98,4 +131,5 @@ export function validateV1Completeness(catalog: ContentCatalog, errors: string[]
   const squawkIds = new Set(catalog.squawkLines.map((l) => l.id));
   validateBossesAndPerks(catalog, ticketIds, modelIds, upgradeIds, squawkIds, errors);
   validateEndingsAndAchievements(catalog, squawkIds, errors);
+  validateMergeConflictTemplates(catalog, errors);
 }

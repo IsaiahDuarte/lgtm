@@ -1,7 +1,11 @@
 /*
- * LGTM base layer: reset, typography, sprite hiding, focus ring, sr-only, hit areas, keyboard hints,
- * screen-wide moods (data-mode) and reduced motion. Reads only semantic tokens from tokens.css.
+ * LGTM base layer: bundled fonts, reset, typography, sprite hiding, focus ring, sr-only, hit areas, the
+ * tactile pressable material (.tactile-btn), keyboard hints, screen-wide moods (data-mode) and reduced
+ * motion. Reads only semantic tokens from tokens.css.
  */
+
+@import "./styles/fonts.css";
+@import "./styles/tactile.css";
 
 *,
 *::before,
@@ -149,6 +153,12 @@ code {
 .icon-xs {
   width: 0.75rem;
   height: 0.75rem;
+}
+/* Emoji swapped for a sprite glyph inside running text (zero tofu). */
+.icon-inline {
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.15em;
 }
 
 /* Hit-area extender: a compact visual keeps a ≥ 44×44 target. Only for controls with room around them. */

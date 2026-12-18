@@ -12,6 +12,7 @@ import {
   incidentHazardPerMin,
 } from "../formulas";
 import { effectiveIncidentWarningSec } from "../formulas-v1";
+import { isTutorialIntroCompleted } from "../progression/tutorial";
 import { drawFrom } from "../rng";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
@@ -225,9 +226,8 @@ function maybeIssueHazardIncident(state: GameState, dt: Seconds): StepResult {
 }
 
 function maybeIssueWarning(state: GameState, dt: Seconds): StepResult {
-  if (state.events.activeEvent !== null || state.events.pendingWarning !== null) {
-    return { state, events: [] };
-  }
+  const blocked = state.events.activeEvent !== null || state.events.pendingWarning !== null;
+  if (blocked || !isTutorialIntroCompleted(state)) return { state, events: [] };
   return (
     maybeIssueScriptedIncident(state) ??
     maybeIssueGoldenPrompt(state) ??

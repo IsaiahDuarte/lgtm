@@ -1,0 +1,40 @@
+/*
+ * Bundled IBM Plex (SIL OFL 1.1, see public/fonts/OFL.txt): Latin-1 woff2 subsets shared with Rico's Haul, ~79 KB.
+ *
+ * Faces: Plex Sans 400 + 600 (UI text), Plex Mono 500 + 700 (code, numbers, tactile button labels). Requests
+ * for other weights snap to the nearest bundled face (sans 500 -> 400, sans 700 -> 600, mono 400 -> 500,
+ * mono 600 -> 700), so nothing is synthesised. Glyphs outside the subset (arrows, ◆, emoji) fall back per
+ * character to the --font-* stacks in tokens.css.
+ *
+ * URLs are root-relative to public/: Vite rewrites `/fonts/x.woff2` to `../fonts/x.woff2` next to the hashed
+ * CSS in assets/, so the same build loads from `/`, a GitHub Pages / NAS subpath and the Capacitor WebView.
+ * (A literal `./fonts/...` would resolve against assets/ at runtime and 404.) Same-origin: CSP `font-src 'self'`.
+ */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/IBMPlexSans-Regular-Latin1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/IBMPlexSans-SemiBold-Latin1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/IBMPlexMono-Medium-Latin1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/IBMPlexMono-Bold-Latin1.woff2") format("woff2");
+}

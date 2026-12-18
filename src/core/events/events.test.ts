@@ -31,7 +31,10 @@ describe("events, Flow State, Golden Prompt, and incidents", () => {
   });
 
   it("spawns Golden Prompt after 3s warning, awards bonus on tap, and reschedules after expiry", () => {
-    const base = createInitialState(2);
+    const base = {
+      ...createInitialState(2),
+      stats: { ...createInitialState(2).stats, ticketsShipped: 1, careerTicketsShipped: 1 },
+    };
     const warned = step(base, {
       type: "Tick",
       dt: seconds(base.events.nextGoldenPromptAtSec + 1),
@@ -184,6 +187,7 @@ describe("events, Flow State, Golden Prompt, and incidents", () => {
         ...base,
         clock: { ...base.clock, elapsedSec: seconds(50) },
         product: { ...base.product, users: users(5000), arr: arr(50000) },
+        stats: { ...base.stats, ticketsShipped: 1, careerTicketsShipped: 1 },
         events: { ...base.events, nextGoldenPromptAtSec: seconds(9999) },
         prod: {
           ...base.prod,

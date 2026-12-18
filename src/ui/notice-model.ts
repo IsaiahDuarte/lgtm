@@ -1,7 +1,9 @@
 /**
- * Pure model of the single Notification Slot under the header: AT MOST ONE item at a time, picked
- * by strict priority (DM decision → Active Timed Challenge → Golden Prompt → incoming-event
- * warning → urgent Squawk alert → one celebration toast → calm rate-capped Squawk peek).
+ * Pure model of the single Notification Slot, an overlay band over the top of the editor (zero
+ * layout shift): AT MOST ONE item at a time, picked by strict priority (DM decision → Active Timed
+ * Challenge → Golden Prompt → incoming-event warning → urgent Squawk alert → one celebration toast
+ * → calm rate-capped Squawk peek). Each item rides one lane: gold opportunity, red alarm, or a
+ * small non-pushing float.
  */
 import { EVENTS_TUNING } from "../core/content/events";
 import type {
@@ -23,6 +25,26 @@ export type NoticeItem =
   | { readonly kind: "toast"; readonly key: string; readonly toast: ToastItem }
   | { readonly kind: "peek"; readonly key: string; readonly banner: SquawkBanner };
 
+/** Visual lane: gold opportunity (has a CTA), red alarm, or a compact celebration/peek float. */
+export type NoticeLane = "opportunity" | "alarm" | "float";
+
+/** Which lane an item rides. */
+export function noticeLane(item: NoticeItem): NoticeLane {
+  switch (item.kind) {
+    case "dm":
+    case "challenge":
+    case "golden":
+      return "opportunity";
+    case "warning":
+      return item.warning.kind === "incident" ? "alarm" : "opportunity";
+    case "urgent":
+      return "alarm";
+    case "toast":
+    case "peek":
+      return "float";
+  }
+}
+
 /** Newest urgent Squawk alert (incident / boss pages). */
 export function urgentBanner(banners: readonly SquawkBanner[]): SquawkBanner | null {
   return banners.filter((banner) => banner.priority === "urgent").at(-1) ?? null;
@@ -42,7 +64,12 @@ function goldenEvent(state: GameState): GoldenPromptState | null {
 }
 
 /** The one item the slot shows right now (or null: the slot collapses to nothing). */
-export function pickNotice(state: GameState, toast: ToastItem | null): NoticeItem | null {
+export function pickNotice(
+  state: GameState,
+  toast: ToastItem | null,
+  suppressForTakeover = false,
+): NoticeItem | null {
+  if (suppressForTakeover) return null;
   const decision = state.squawk.pendingDmDecision;
   if (decision) return { kind: "dm", key: `dm:${decision.id}`, decision };
   const challenge = state.events.activeChallenge;
@@ -53,7 +80,10 @@ export function pickNotice(state: GameState, toast: ToastItem | null): NoticeIte
   if (warning)
     return { kind: "warning", key: `warning:${warning.kind}:${warning.message}`, warning };
   const banner = urgentBanner(state.squawk.activeBanners);
-  if (banner) return { kind: "urgent", key: `urgent:${banner.id}:${String(banner.count)}`, banner };
+  // The incident takeover already owns the page; its #incidents page would just repeat it.
+  if (banner && state.events.activeEvent?.kind !== "incident") {
+    return { kind: "urgent", key: `urgent:${banner.id}:${String(banner.count)}`, banner };
+  }
   if (toast) return { kind: "toast", key: `toast:${toast.id}`, toast };
   const peek = calmPeekBanner(state);
   return peek ? { kind: "peek", key: `peek:${peek.id}`, banner: peek } : null;

@@ -1,5 +1,6 @@
 /**
- * V3 UI Polish, Timed Challenges, Calm Squawk Peeks, and WCAG 2.1 AA Playwright Regression Suite.
+ * V3/V4 UI Polish, Always-Visible Buy max Zero-Shift, Timed Challenges, Calm Squawk Peeks,
+ * and WCAG 2.1 AA Playwright Regression Suite.
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -8,18 +9,24 @@ import type { Page } from "@playwright/test";
 import { createInitialState } from "../src/core/state";
 import type { GameState } from "../src/core/state";
 import { dollars, lessons, seconds, tokens, xp } from "../src/core/units";
-import { assertZeroOverflow, bootV2, mockLeaderboardApi, withTipsDismissed } from "./v2-helpers";
+import {
+  assertZeroOverflow,
+  bootV2,
+  mockLeaderboardApi,
+  openHeaderMenuItem,
+  withTipsDismissed,
+} from "./v2-helpers";
 
 const SCREENSHOT_DIR = resolve(import.meta.dirname, "screenshots");
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 async function drivePrToShip(page: Page): Promise<void> {
-  const version = page.locator(".hdr-version");
+  const goal = page.locator(".hdr-goal");
   const dock = page.locator("button.dock-primary");
-  const start = (await version.textContent())?.trim() ?? "";
+  const start = (await goal.getAttribute("title")) ?? "";
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
-    if (((await version.textContent())?.trim() ?? "") !== start) return;
+    if (((await goal.getAttribute("title")) ?? "") !== start) return;
     if ((await dock.getAttribute("aria-disabled")) !== "true") await dock.click();
     await page.waitForTimeout(200);
   }
@@ -38,7 +45,7 @@ for (const [width, height] of [
       currencies: { ...base.currencies, dollars: dollars(10), xp: xp(20), lessons: lessons(2) },
     });
     const watch = await bootV2(page, { state: seeded, width, height });
-    if (width < 1024) {
+    if (width < 960) {
       await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
     }
     const pane = page.locator(".pane-upgrades");
@@ -59,7 +66,7 @@ for (const [width, height] of [
   });
 }
 
-test("Buy all resting style, zero jump, locked quick-buy height, and full tab border", async ({
+test("Always-visible Buy max zero-shift, tactile-gold toggle, and locked quick-buy height", async ({
   page,
 }) => {
   const base = createInitialState(2026);
@@ -76,26 +83,30 @@ test("Buy all resting style, zero jump, locked quick-buy height, and full tab bo
   expect(qbBefore).not.toBeNull();
 
   await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
+  await expect(qb).toBeHidden();
   const pane = page.locator(".pane-upgrades");
   const buyAll = pane.locator("button.buy-all");
   await expect(buyAll).toBeVisible();
-  const rest = await buyAll.evaluate((node) => {
-    const s = window.getComputedStyle(node);
-    return { bg: s.backgroundColor, shadow: s.boxShadow };
-  });
-  expect(rest.bg).not.toBe("rgba(0, 0, 0, 0)");
-  expect(rest.shadow).not.toBe("none");
+  await expect(buyAll).toBeEnabled();
+  await expect(buyAll).toHaveClass(/\btactile-gold\b/);
+  await expect(buyAll).toContainText("Buy max");
 
   const activeTab = pane.locator('.cur-tab[aria-selected="true"]');
-  const tabShadow = await activeTab.evaluate((node) => window.getComputedStyle(node).boxShadow);
-  expect(tabShadow).toContain("inset");
-  expect(tabShadow).not.toMatch(/0px -[23]px 0px/);
+  const tabBorders = await activeTab.evaluate((node) => {
+    const s = window.getComputedStyle(node);
+    return { top: s.borderTopColor, bottom: s.borderBottomColor };
+  });
+  expect(tabBorders.top).not.toBe("rgba(0, 0, 0, 0)");
+  expect(tabBorders.bottom).toBe(tabBorders.top);
 
   const firstSaving = pane.locator('li.upg[data-afford="no"] button.upg-card').first();
   const savingId = (await firstSaving.getAttribute("data-upgrade-id")) ?? "";
   const savingBefore = await firstSaving.boundingBox();
   await buyAll.click();
-  await expect(buyAll).toBeHidden();
+  // Always-visible Buy max stays mounted and becomes disabled with zero layout shift
+  await expect(buyAll).toBeVisible();
+  await expect(buyAll).toBeDisabled();
+  await expect(buyAll).not.toHaveClass(/\btactile-gold\b/);
   const savingAfter = await pane
     .locator(`button.upg-card[data-upgrade-id="${savingId}"]`)
     .boundingBox();
@@ -104,6 +115,7 @@ test("Buy all resting style, zero jump, locked quick-buy height, and full tab bo
   }
 
   await page.getByRole("button", { name: "Back to code" }).click();
+  await expect(qb).toBeVisible();
   await expect(qb).not.toHaveAttribute("data-afford", "true");
   const qbAfter = await qb.boundingBox();
   expect(qbAfter).not.toBeNull();
@@ -111,39 +123,26 @@ test("Buy all resting style, zero jump, locked quick-buy height, and full tab bo
   expect(watch.errors).toEqual([]);
 });
 
-test("Squawk defaults to Unread with All caught up empty state and 1-tap Show all messages", async ({
-  page,
-}) => {
+test("Squawk empty ticker shows clean prompt when no messages exist", async ({ page }) => {
   const base = createInitialState(2026);
-  const readChannels = Object.fromEntries(
-    Object.entries(base.squawk.channels).map(([id, ch]) => [id, { ...ch, unreadCount: 0 }]),
+  const emptyChannels = Object.fromEntries(
+    Object.entries(base.squawk.channels).map(([id, ch]) => [
+      id,
+      { ...ch, unreadCount: 0, mentionCount: 0, messages: [] },
+    ]),
   );
-  const msg = {
-    id: "m-read-1",
-    sender: "dana" as const,
-    lineId: "sq-act1-welcome-general",
-    createdAtSec: seconds(5),
-    reactions: {},
-  };
   const seeded = withTipsDismissed({
     ...base,
     story: { ...base.story, firedBeatIds: ["game_start"] },
-    squawk: {
-      ...base.squawk,
-      channels: { ...readChannels, general: { unreadCount: 0, mentionCount: 0, messages: [msg] } },
-    },
+    squawk: { ...base.squawk, channels: emptyChannels },
   });
   const watch = await bootV2(page, { state: seeded, width: 390, height: 844 });
   await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="squawk"]').click();
   const pane = page.locator(".pane-squawk");
-  await expect(pane.locator('.sq-filter[aria-pressed="true"]')).toContainText("Unread");
-  await expect(pane.locator(".sq-empty-msg")).toHaveText("All caught up!");
-  const showAll = pane.getByRole("button", { name: "Show all messages" });
-  await expect(showAll).toBeVisible();
-  expect((await showAll.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await showAll.click();
-  await expect(pane.locator('.sq-filter[aria-pressed="true"]')).toContainText("All");
-  expect(await pane.locator(".feed .msg").count()).toBeGreaterThanOrEqual(1);
+  await expect(pane.locator(".sq-filters")).toHaveCount(0);
+  await expect(pane.locator(".sq-empty")).toHaveText(
+    "No messages yet — ship a PR to get the team talking.",
+  );
   expect(watch.errors).toEqual([]);
 });
 
@@ -229,12 +228,12 @@ test("WCAG 2.1 AA: skip link, DOM order, tablist/tabpanel, markup, shortcuts tog
   await expect(skip).toBeFocused();
   expect((await skip.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
 
-  const mainBeforeRail = await page.evaluate(() => {
+  const mainBeforeSide = await page.evaluate(() => {
     const main = document.querySelector("main#main-playfield");
-    const rail = document.querySelector(".ops-rail");
-    return Boolean(main && rail && main.compareDocumentPosition(rail) & 4);
+    const side = document.querySelector("aside.side");
+    return Boolean(main && side && main.compareDocumentPosition(side) & 4);
   });
-  expect(mainBeforeRail).toBe(true);
+  expect(mainBeforeSide).toBe(true);
 
   const toolsTab = page.locator('.cur-tabs[role="tablist"] #upg-tab-tools');
   await expect(toolsTab).toHaveAttribute("aria-controls", "upg-tabpanel");
@@ -250,7 +249,7 @@ test("WCAG 2.1 AA: skip link, DOM order, tablist/tabpanel, markup, shortcuts tog
     "upg-tab-practices",
   );
 
-  await page.getByRole("button", { name: "Settings" }).click();
+  await openHeaderMenuItem(page, "Settings");
   const settings = page.locator("dialog.settings-modal");
   await expect(settings.locator("ul.slot-list > input")).toHaveCount(0);
   const kbdSwitch = settings.getByRole("switch", { name: "Keyboard shortcuts" });
@@ -261,7 +260,7 @@ test("WCAG 2.1 AA: skip link, DOM order, tablist/tabpanel, markup, shortcuts tog
   await page.keyboard.press("?");
   await expect(page.locator("dialog.help-modal")).toBeHidden();
 
-  await page.getByRole("button", { name: /^Career and Trophies/ }).click();
+  await page.locator("button.hdr-goal").click();
   await page
     .locator("dialog.career-modal")
     .getByRole("tab", { name: /Leaders/ })

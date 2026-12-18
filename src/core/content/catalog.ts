@@ -56,10 +56,10 @@ const DEFAULT_MODEL_CAPABILITIES: Act23ModelCapabilityDef = {
 /** All 6 V1 AI coding models from Tab-complete through Quill Swarm. */
 export const ALL_MODELS: readonly ModelDef[] = [...ACT1_MODELS, ...ACT23_MODELS];
 
-/** All 54 V1 upgrades (28 Act 1 + 26 Acts 2-3). */
+/** All 55 V1 upgrades (29 Act 1 + 26 Acts 2-3). */
 export const ALL_UPGRADES: readonly V1UpgradeDef[] = [...ACT1_UPGRADES, ...ACT23_UPGRADES];
 
-/** Unified V1 upgrade copy lookup covering all 54 upgrades. */
+/** Unified V1 upgrade copy lookup covering all 55 upgrades. */
 export const ALL_UPGRADE_COPY: Readonly<Record<string, UpgradeCopyDef | undefined>> = {
   ...ACT1_UPGRADE_COPY,
   ...ACT23_UPGRADE_COPY,

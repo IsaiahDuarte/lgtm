@@ -1,29 +1,21 @@
 /*
- * LGTM responsive workbench layout:
- *  - Phone (< 64rem): 1 column above the Haul-style bottom bar (Quick-Buy · Upgrades · Squawk).
- *  - Medium desktop (64rem–79.99rem): 2 columns (Center editor + Right Upgrades/Squawk).
- *  - Wide desktop (≥ 80rem / 1280px) with .ops-rail: 3-pane IDE workbench
- *    (Left Ops + Persistent Squawk │ Center Editor + Dock │ Right Always-Open Upgrades).
- *  Supports both `.hdr` inside `.app` (pre-Stage 3) and full-width `.layout > .hdr` (Stage 3+).
+ * LGTM responsive layout (Tactile Terminal shell):
+ *  - Phone (< 60rem): 1 column above the bottom bar (Quick-Buy · Upgrades · Squawk).
+ *  - Desktop (≥ 60rem / 960px): 2 panes — game stage (~64%) │ tabbed Upgrades | Squawk (~36%).
+ *  The single-row header spans the full width; the notice band overlays the top of the editor.
  */
 
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "main"
-    "nav";
-  height: 100dvh;
-  background: var(--bg-sunken);
-  overflow: hidden;
-}
-.layout:has(> .hdr) {
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "hdr"
     "main"
     "nav";
+  height: 100dvh;
+  background: var(--bg-sunken);
+  overflow: hidden;
 }
 .layout > .hdr {
   grid-area: hdr;
@@ -31,28 +23,18 @@
   max-width: var(--main-col-max);
   min-width: 0;
   margin: 0 auto;
-  border-bottom: 1px solid var(--border-subtle);
   overflow-x: clip;
 }
 
-/* Left rail (Ops card + Persistent Squawk): visible only in 3-pane wide desktop (≥ 80rem). */
-.ops-rail {
-  display: none;
-  min-width: 0;
-  min-height: 0;
-}
-
-/* Game workspace: header (when nested) · notice slot · editor (~fills) · Clicker Dock. */
+/* Game workspace: editor (fills; notice band + first-run hint overlay its top) · Clicker Dock. */
 .app {
   container: app / inline-size;
   position: relative;
   grid-area: main;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
-    "hdr"
-    "notice"
     "editor"
     "thumb";
   width: 100%;
@@ -62,19 +44,21 @@
   background: var(--bg-app);
   overflow: hidden;
 }
-.layout:has(> .hdr) > .app {
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "notice"
-    "editor"
-    "thumb";
-}
-/* Named areas so a hidden notice slot never shifts the editor / dock into the wrong row. */
-.app > .hdr {
-  grid-area: hdr;
-}
+/* The notice band floats over the top of the editor: zero layout shift when it appears. */
 .app > .notice-slot {
-  grid-area: notice;
+  grid-area: editor;
+  align-self: start;
+  z-index: var(--z-banner);
+  pointer-events: none;
+}
+.app > .notice-slot > * {
+  pointer-events: auto;
+}
+/* Phone: a full-height Upgrades / Squawk view covers the workspace, so its notice band hides too. */
+@media (max-width: 59.99rem) {
+  .layout:not([data-view="code"]) .app > .notice-slot {
+    visibility: hidden;
+  }
 }
 .app > .editor {
   grid-area: editor;
@@ -126,18 +110,8 @@
   grid-template-rows: minmax(0, 1fr);
 }
 
-/* Smallest phones (360px): tighten gutters before anything truncates. */
-@container app (max-width: 22.5rem) {
-  .hdr-row1 {
-    gap: var(--space-1);
-  }
-  .hdr-row2 {
-    gap: var(--space-1-5);
-  }
-}
-
 /* Small tablets / foldables (≥ 700px): still one column, centred, with a hairline frame. */
-@media (min-width: 43.75rem) and (max-width: 63.99rem) {
+@media (min-width: 43.75rem) and (max-width: 59.99rem) {
   .layout > .hdr,
   .app,
   .side {
@@ -147,14 +121,10 @@
   }
 }
 
-/* Medium desktop / landscape tablet (64rem–79.99rem): 2 columns (Center │ Right Upgrades/Squawk). */
-@media (min-width: 64rem) {
+/* Desktop (≥ 60rem / 960px): 2 panes — game stage (~64%) │ tabbed Upgrades | Squawk (~36%). */
+@media (min-width: 60rem) {
   .layout {
-    grid-template-columns: minmax(0, 1.25fr) minmax(21rem, 24rem);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: "main side";
-  }
-  .layout:has(> .hdr) {
+    grid-template-columns: minmax(0, 64fr) minmax(20rem, 36fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
       "hdr hdr"
@@ -182,38 +152,6 @@
   }
   .model-chip {
     display: inline-flex;
-  }
-}
-
-/* Wide desktop (≥ 80rem / 1280px): 3-pane IDE workbench when .ops-rail is present. */
-@media (min-width: 80rem) {
-  .layout:has(> .ops-rail) {
-    grid-template-columns: minmax(17.5rem, 20rem) minmax(0, 1.35fr) minmax(20rem, 24rem);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: "rail main side";
-  }
-  .layout:has(> .hdr):has(> .ops-rail) {
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      "hdr hdr hdr"
-      "rail main side";
-  }
-  .layout > .ops-rail {
-    grid-area: rail;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    border-right: 1px solid var(--border-subtle);
-    background: var(--bg-app);
-    overflow: hidden;
-  }
-  .ops-rail > .ops-card {
-    max-height: 42dvh;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .ops-rail > .sq {
-    min-height: 0;
   }
 }
 

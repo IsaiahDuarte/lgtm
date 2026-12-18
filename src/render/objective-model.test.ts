@@ -4,7 +4,7 @@ import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import { getStoryTicketsForAct } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
-import { dollars, hunkCount, ratio, seconds, users, xp } from "../core/units";
+import { hunkCount, ratio, seconds, xp } from "../core/units";
 import {
   availableBossId,
   canPromoteToAct2,
@@ -12,11 +12,8 @@ import {
   changeProgress,
   changesText,
   compactDollars,
-  formatPayoutPreview,
   hunkAcceptBounty,
   isTicketFullyPrompted,
-  promptProgressText,
-  statusCue,
 } from "./objective-model";
 
 function hunk(status: HunkStatus, id = `h-${status}`): EditorHunk {
@@ -39,36 +36,6 @@ function hunk(status: HunkStatus, id = `h-${status}`): EditorHunk {
 function withHunks(state: GameState, hunks: readonly EditorHunk[]): GameState {
   return { ...state, editor: { ...state.editor, hunks } };
 }
-
-describe("statusCue", () => {
-  const base = createInitialState(1);
-
-  it("teaches the loop at second 0, then explains LGTM vs AI Review on the first hunks", () => {
-    expect(statusCue(base)).toMatch(/^Tap Prompt Code/);
-    expect(statusCue(withHunks(base, [hunk("pending")]))).toBe(
-      "LGTM ships now (+$2) · AI Review scans for bugs (+XP) · or tap a buggy line",
-    );
-    const seasoned = withHunks({ ...base, stats: { ...base.stats, hunksAccepted: 5 } }, [
-      hunk("pending"),
-    ]);
-    expect(statusCue(seasoned)).toBeNull();
-    expect(statusCue({ ...base, clock: { ...base.clock, act: 3 } })).toBeNull();
-  });
-
-  it("guides a review in progress", () => {
-    expect(statusCue(withHunks(base, [hunk("reviewing")]))).toMatch(/buggy line/);
-  });
-
-  it("nudges the very first commit, then stays quiet", () => {
-    const accepted = {
-      ...base,
-      stats: { ...base.stats, hunksAccepted: 1 },
-      editor: { ...base.editor, hunksAcceptedSinceLastCommit: hunkCount(1) },
-    };
-    expect(statusCue(accepted)).toMatch(/open a PR/);
-    expect(statusCue({ ...accepted, stats: { ...accepted.stats, ticketsShipped: 1 } })).toBeNull();
-  });
-});
 
 describe("helpers", () => {
   it("tracks tri-state prompt progress: done, generated in editor, and remainingPrompts", () => {
@@ -93,32 +60,11 @@ describe("helpers", () => {
       nextWrite: 4,
       nextAccept: 3,
     });
-    expect(promptProgressText(progress)).toBe("2/5 prompts · 2 left");
-    expect(promptProgressText({ ...progress, done: 4, generated: 5, remainingPrompts: 0 })).toBe(
-      "4/5 done · 1 to LGTM",
-    );
-    expect(promptProgressText({ ...progress, done: 5, generated: 5, remainingPrompts: 0 })).toBe(
-      "5/5 ready → Open PR",
-    );
     const idle = { ...base, sprint: { ...base.sprint, activeTicketId: null } };
     expect(changeProgress(idle).hasTicket).toBe(false);
     expect(changesText(2, 5)).toBe("2 of 5 changes → PR");
     expect(changesText(0, 1)).toBe("0 of 1 change → PR");
     expect(changeOf(3, 5)).toBe("change 3 of 5");
-  });
-
-  it("formats active ticket payout preview for desktop and compact 360px phone", () => {
-    const copy = formatPayoutPreview({
-      usersGained: users(4),
-      dollarsPerMin: dollars(10),
-      isFridayDeploy: true,
-    });
-    expect(copy.desktopLead).toBe("Ships for +4 users · ");
-    expect(copy.desktopRate).toBe("+$10/min");
-    expect(copy.compactLead).toBe("→ +4u · ");
-    expect(copy.compactRate).toBe("+$10/m");
-    expect(copy.isFridayDeploy).toBe(true);
-    expect(copy.ariaLabel).toContain("Friday Deploys");
   });
 
   it("detects a fully prompted ticket", () => {

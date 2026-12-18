@@ -3,6 +3,7 @@ import type {
   ActiveBossState,
   ActiveChallengeState,
   ActiveEvent,
+  ActivePrBlock,
   ActNumber,
   CareerLevel,
   EditorHunk,
@@ -34,7 +35,7 @@ import type { Arr, Dollars, HunkCount, Lessons, Ratio, Seconds, Tokens, Users, X
 export type { StatsState } from "./state-stats";
 
 /** Monotonic schema version incremented on every breaking GameState change. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** In-game day length in seconds (~6 minutes per spec-v1.md §6a). */
 export const DAY_DURATION_SEC = seconds(360);
@@ -93,6 +94,7 @@ export interface EditorState {
   readonly commitsSinceLastPr: number;
   readonly pendingPrBugs: readonly HunkBug[];
   readonly pendingPrCommitHashes: readonly string[];
+  readonly pendingPrBlocks: readonly ActivePrBlock[];
 }
 
 export interface PipelineState {
@@ -141,6 +143,8 @@ export interface TutorialState {
   readonly dismissedTips: readonly string[];
   readonly ghostSwipeShown: boolean;
   readonly firstIncidentScripted: boolean;
+  readonly introCompleted: boolean;
+  readonly dismissedStepIds: readonly string[];
 }
 
 /** Gameplay-affecting settings stored in GameState (device/presentation prefs live in platform/storage.ts). */
@@ -239,6 +243,16 @@ function createInitialUpgrades(): UpgradesState {
   };
 }
 
+function createInitialTutorial(): TutorialState {
+  return {
+    dismissedTips: [],
+    ghostSwipeShown: false,
+    firstIncidentScripted: false,
+    introCompleted: false,
+    dismissedStepIds: [],
+  };
+}
+
 /** Creates a deterministic initial Act 1 GameState for a given numeric seed. */
 export function createInitialState(seed: number): GameState {
   return {
@@ -260,6 +274,7 @@ export function createInitialState(seed: number): GameState {
       commitsSinceLastPr: 0,
       pendingPrBugs: [],
       pendingPrCommitHashes: [],
+      pendingPrBlocks: [],
     },
     reviewQueue: [],
     pipeline: { pullRequests: [], gitHistory: [] },
@@ -270,7 +285,7 @@ export function createInitialState(seed: number): GameState {
     squawk: createInitialSquawkState(),
     story: { firedBeatIds: [], layoffsOccurred: false },
     jobHopOffer: null,
-    tutorial: { dismissedTips: [], ghostSwipeShown: false, firstIncidentScripted: false },
+    tutorial: createInitialTutorial(),
     settings: { easyMode: false },
     stats: createInitialStats(),
     ...createInitialV1Extras(),

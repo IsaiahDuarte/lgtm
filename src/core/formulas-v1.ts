@@ -203,3 +203,10 @@ export function effectiveAiReviewTokenCost(state: GameState): Tokens {
   }
   return CORE_TUNING.review.aiReviewTokenCost;
 }
+
+/** Effective passive probability a completed streaming hunk is auto-scanned for bugs/XP (F3-A). */
+export function effectiveAutoScanChance(state: GameState): Ratio {
+  return ratio(
+    Math.min(CORE_TUNING.review.maxAutoScanChance, sumUpgradeEffect(state, "auto_scan_chance")),
+  );
+}

@@ -208,6 +208,8 @@ describe("validateGameState complex state and section rejection", () => {
       { ...base, tutorial: { dismissedTips: "bad" } },
       { ...base, tutorial: { ghostSwipeShown: 1 } },
       { ...base, tutorial: { firstIncidentScripted: 1 } },
+      { ...base, tutorial: { introCompleted: "yes" } },
+      { ...base, tutorial: { dismissedStepIds: "bad" } },
       { ...base, settings: { easyMode: "no" } },
       { ...base, stats: { hunksAccepted: "bad" } },
       { ...base, stats: { deadTimeSec: "bad" } },

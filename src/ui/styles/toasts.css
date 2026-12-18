@@ -12,7 +12,7 @@
 
 .toast-stack {
   position: absolute;
-  top: calc(var(--header-row1-h) + var(--header-row2-h) + var(--space-2));
+  top: calc(var(--header-h) + var(--space-2));
   left: 50%;
   transform: translateX(-50%);
   display: grid;

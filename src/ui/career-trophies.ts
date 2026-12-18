@@ -10,7 +10,7 @@ import type { MedallionState } from "./badge-icons";
 import type { BadgeShelfModel, BadgeTileModel, EndingCardModel } from "./career-model";
 import { buildBadgesOverview, buildEndingsOverview } from "./career-model";
 import { button, el, icon, writeHidden, writeStyle, writeText } from "./dom";
-import { THE_PR_ID } from "./v1-model";
+import { THE_PR_ID } from "./takeover-model";
 import type { Dispatch } from "./view";
 
 export interface CareerBadgesTab {
@@ -243,7 +243,7 @@ function buildEndingCard(card: EndingCardModel): HTMLElement {
     el("h3", "ending-card-title", card.unlocked ? card.title : card.badgeLabel),
     el("span", endingBadgeClass(card), card.unlocked ? card.badgeLabel : "Locked"),
   );
-  const tag = card.unlocked ? card.tagline : "Reach Act 3's final PR to unlock this ending.";
+  const tag = card.unlocked ? card.tagline : card.lockedHint;
   const sum = card.unlocked ? card.summary : "Make your call on 10,482 files changed.";
   article.append(head, el("p", "ending-card-tag", tag), el("p", "ending-card-sum", sum));
   return article;

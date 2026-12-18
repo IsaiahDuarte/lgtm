@@ -1,0 +1,420 @@
+/* ───────── Editor-region event takeovers: band · timer bar · pane; the dock becomes the actions ───────── */
+.app[data-takeover] .editor > :not(.takeover) {
+  display: none;
+}
+/* One focal point: celebration floats wait while an event owns the editor. */
+.app[data-takeover] > .notice-slot > [data-lane="float"] {
+  display: none;
+}
+.takeover {
+  grid-row: 1 / -1;
+  grid-column: 1;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  background: var(--bg-editor);
+}
+.takeover[hidden],
+.takeover [hidden] {
+  display: none;
+}
+.takeover-band {
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1-5) var(--page-gutter);
+}
+/* The job-hop offer is unbanded: a quiet paper header, so gold stays Next Buy's alone. */
+.band-offer {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  border-bottom: 1px solid var(--border-strong);
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--fg-strong);
+  background: var(--bg-raised);
+}
+.band-offer .takeover-glyph {
+  color: var(--gold-fg);
+}
+.takeover-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+.takeover-glyph .icon {
+  width: 1.375rem;
+  height: 1.375rem;
+  stroke-width: 2;
+}
+/* Wraps instead of truncating: "SEV-2 · PROD INCIDENT" always reads whole at 360px. */
+.takeover-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-md);
+  line-height: var(--lh-tight);
+}
+.takeover-title:focus {
+  outline: none;
+}
+.takeover-title:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.takeover-timer {
+  display: inline-flex;
+  align-items: baseline;
+  flex: none;
+  gap: var(--space-1);
+  font-size: var(--fs-xl);
+  letter-spacing: 0;
+}
+.takeover-caption {
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--tracking-caps);
+  opacity: 0.8;
+}
+.takeover-timer-bar {
+  position: relative;
+  height: 0.375rem;
+  background: var(--bg-sunken);
+}
+.takeover-timer-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--p, 0) * 100%);
+  background: var(--takeover-tint, var(--fg-muted));
+  transition: width var(--dur-base) linear;
+}
+.takeover-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(var(--takeover-wash, transparent), var(--takeover-wash, transparent)),
+    var(--bg-editor);
+}
+.takeover[data-kind="incident"],
+.takeover[data-kind="result"] {
+  --takeover-tint: var(--band-incident);
+  --takeover-wash: var(--band-incident-bg);
+}
+.takeover[data-kind="boss"],
+.takeover[data-kind="audit"] {
+  --takeover-tint: var(--band-boss);
+  --takeover-wash: var(--band-boss-bg);
+}
+.takeover[data-kind="conflict"] {
+  --takeover-tint: var(--band-conflict);
+  --takeover-wash: var(--band-conflict-bg);
+}
+.takeover[data-kind="finale"] {
+  --takeover-tint: var(--band-finale);
+  --takeover-wash: var(--band-finale-bg);
+}
+
+.tk-pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--page-gutter) var(--space-4);
+}
+.tk-lede {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-body);
+  color: var(--fg);
+}
+.tk-hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+}
+.tk-progress {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--fg-strong);
+}
+.meter-danger {
+  --meter-fill: var(--band-incident);
+}
+.meter-boss {
+  --meter-fill: var(--band-boss);
+}
+
+/* ── Incident: status row + structured tappable log ── */
+.tk-incident-live {
+  display: grid;
+  gap: var(--space-2-5);
+  min-width: 0;
+}
+.tk-incident-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.tk-incident-status .meter {
+  flex: 1 1 auto;
+  width: auto;
+  height: 0.375rem;
+}
+.incident-code {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.0625rem var(--space-1-5);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--band-incident-fg);
+  background: var(--band-incident-bg);
+  box-shadow: inset 0 0 0 1px var(--danger-border);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.incident-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.log-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.log-item:last-child {
+  border-bottom: 0;
+}
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-1) 0 var(--space-2-5);
+  text-align: left;
+  color: var(--fg);
+}
+@media (hover: hover) {
+  .log-row:not([aria-disabled="true"]):hover {
+    background: var(--bg-hover);
+  }
+}
+.log-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+.log-check .icon {
+  display: none;
+  stroke-width: 2.5;
+}
+.log-item[data-state="matched"] .log-check {
+  color: var(--ok-ink, var(--bg-app));
+  background: var(--ok);
+  box-shadow: none;
+}
+.log-item[data-state="matched"] .log-ico-ok,
+.log-item[data-state="wrong"] .log-ico-no {
+  display: block;
+}
+.log-item[data-state="wrong"] .log-check {
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1.5px var(--danger-border);
+}
+.log-item[data-state="wrong"] .log-summary {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.log-kind {
+  flex: none;
+  min-width: 2.75rem;
+  padding: 0.0625rem 0.25rem;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  text-align: center;
+  color: var(--fg-muted);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.log-kind[data-kind="error"] {
+  color: var(--danger);
+  background: var(--danger-bg);
+  box-shadow: inset 0 0 0 1px var(--danger-border);
+}
+.log-kind[data-kind="warn"] {
+  color: var(--sense);
+  background: var(--sense-bg);
+  box-shadow: inset 0 0 0 1px var(--sense-border);
+}
+.log-kind[data-kind="stack"] {
+  color: var(--info);
+  box-shadow: inset 0 0 0 1px var(--info-border);
+}
+.log-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.log-hint {
+  display: inline-flex;
+  flex: none;
+  color: var(--sense);
+}
+.log-expand {
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  min-height: var(--touch-min);
+  color: var(--fg-subtle);
+}
+.log-expand .icon {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.log-expand[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+.log-detail {
+  grid-column: 1 / -1;
+  display: block;
+  margin: 0 var(--space-2-5) var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-snug);
+  color: var(--fg);
+  background: var(--bg-sunken);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.log-code {
+  padding: 0 0.125rem;
+  border-radius: 2px;
+  color: var(--band-incident-fg);
+  background: var(--band-incident-bg);
+}
+
+/* Post-incident result card (inside the takeover). */
+.incident-result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.incident-result .tier {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+}
+.tier-caption {
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.tier-letter {
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-weight: var(--fw-bold);
+  line-height: 1;
+  color: var(--fg-strong);
+}
+.incident-result[data-tier="S"] .tier-letter,
+.incident-result[data-tier="A"] .tier-letter {
+  color: var(--ok);
+}
+.result-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.result-verdict {
+  margin: 0;
+  font-size: var(--fs-lg);
+  color: var(--fg-strong);
+}
+.result-outcome {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--fg-muted);
+}
+.result-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reward-lessons {
+  color: var(--cur-lessons);
+}
+.reward-xp {
+  color: var(--cur-xp);
+}
+
+/* ── The dock in takeover mode: event choices in the thumb zone ── */
+.dock-takeover {
+  display: grid;
+  gap: var(--space-2);
+}
+.dock-takeover[hidden],
+.dock-takeover [hidden],
+.dock-row[hidden] {
+  display: none;
+}
+.dock-takeover-actions {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.dock-takeover-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-dock);
+  margin: 0;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-align: center;
+  color: var(--fg-muted);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.dock-tk {
+  flex: 1 1 0;
+}
+.dock-tk .dock-lbl {
+  font-size: var(--fs-md);
+}
+.dock-tk.dock-primary .dock-lbl {
+  font-size: var(--fs-lg);
+}

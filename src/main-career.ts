@@ -117,7 +117,6 @@ function createLeaderboardPair(deps: CareerSubsystemDeps) {
 function handleCareerEvents(
   holder: RecordsHolder,
   boardSync: BoardSync,
-  modal: CareerModalView,
   state: GameState,
   events: readonly DomainEvent[],
 ): void {
@@ -127,7 +126,6 @@ function handleCareerEvents(
     holder.fold(state, ending);
   }
   boardSync.onEvents(events);
-  if (ending && !modal.isOpen()) modal.open(null, "endings");
 }
 
 /** Wires offline CareerRecords, opt-in LeaderboardClient + BoardSync, and CareerModal. */
@@ -157,7 +155,7 @@ export function createCareerSubsystem(deps: CareerSubsystemDeps): CareerSubsyste
       boardSync.start();
     },
     update(state, events) {
-      handleCareerEvents(holder, boardSync, modal, state, events);
+      handleCareerEvents(holder, boardSync, state, events);
       modal.update(state, events);
     },
     destroy() {

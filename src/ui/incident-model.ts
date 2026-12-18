@@ -1,9 +1,9 @@
 /**
- * Pure view-model helpers for the incident triage modal (spec-v1.md §6a). No DOM access, so the
- * copy, state glyphs and progress maths are unit-tested in node.
+ * Pure view-model helpers for the incident takeover (spec-v1.md §6a): row states, severity badges,
+ * concise row summaries, progress maths and the result card copy. No DOM access (unit-tested in node).
  */
 import type {
-  BugSeverity,
+  IncidentLogKind,
   IncidentLogLine,
   IncidentResolution,
   IncidentState,
@@ -20,18 +20,6 @@ export interface ErrorCodeSplit {
   readonly after: string;
 }
 
-export interface SeverityChip {
-  readonly className: string;
-  readonly label: string;
-}
-
-export interface ResolutionChoice {
-  readonly resolution: IncidentResolution;
-  readonly iconId: string;
-  readonly title: string;
-  readonly detail: string;
-}
-
 export interface ResolutionSummary {
   readonly tier: IncidentTier;
   readonly verdict: string;
@@ -42,40 +30,12 @@ export interface ResolutionSummary {
 
 type IncidentResolvedEvent = Extract<DomainEvent, { type: "IncidentResolved" }>;
 
-/** Visible glyph per tapped state; state is never carried by colour alone. */
-export const LOG_ROW_GLYPH: Readonly<Record<LogRowState, string>> = {
-  idle: "",
-  matched: "✓",
-  wrong: "✗",
-};
-
 /** Screen-reader suffix per tapped state. */
 export const LOG_ROW_STATE_LABEL: Readonly<Record<LogRowState, string>> = {
   idle: "",
   matched: "root cause, matched",
   wrong: "not the root cause",
 };
-
-export const SEVERITY_CHIPS: Readonly<Record<BugSeverity, SeverityChip>> = {
-  minor: { className: "chip", label: "Minor" },
-  major: { className: "chip chip-sense", label: "Major" },
-  critical: { className: "chip chip-danger", label: "Critical" },
-};
-
-export const RESOLUTION_CHOICES: readonly ResolutionChoice[] = [
-  {
-    resolution: "rollback",
-    iconId: "rollback",
-    title: "Rollback",
-    detail: "Safe · feature pulled 60 s",
-  },
-  {
-    resolution: "hotfix",
-    iconId: "wrench",
-    title: "Hotfix",
-    detail: "Fast · small chance of a new bug",
-  },
-];
 
 const TIER_VERDICTS: Readonly<Record<IncidentTier, string>> = {
   S: "Textbook response",
@@ -99,6 +59,32 @@ export function activeIncident(state: GameState): IncidentState | null {
 export function logRowState(line: IncidentLogLine): LogRowState {
   if (!line.tapped) return "idle";
   return line.isRootCause ? "matched" : "wrong";
+}
+
+/** Severity badge text per structured log kind. */
+export const LOG_KIND_LABEL: Readonly<Record<IncidentLogKind, string>> = {
+  error: "ERROR",
+  warn: "WARN",
+  info: "INFO",
+  stack: "STACK",
+};
+
+const LEVEL_PREFIX = /^\s*(ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)\b\s*/i;
+
+/** Structured kind, falling back to the text's level prefix for older saves (`DEBUG` reads as info). */
+export function logKind(line: IncidentLogLine): IncidentLogKind {
+  if (line.kind) return line.kind;
+  const level = LEVEL_PREFIX.exec(line.text)?.[1]?.toUpperCase() ?? "";
+  if (level.startsWith("ERR")) return "error";
+  if (level.startsWith("WARN")) return "warn";
+  return line.text.trimStart().startsWith("at ") ? "stack" : "info";
+}
+
+/** One concise line for the row: the structured summary, else the text minus its level prefix. */
+export function logSummary(line: IncidentLogLine): string {
+  const summary = line.summary?.trim();
+  if (summary) return summary;
+  return line.text.replace(LEVEL_PREFIX, "").trim();
 }
 
 /** Splits a log line around the first occurrence of the error code (empty `match` when absent). */

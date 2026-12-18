@@ -1,7 +1,8 @@
 /**
  * Currency tab strip for the Upgrades panel: `$ Tools`, `XP Skills`, `L Practices`, each with its
- * balance in its unit (`$40`, `30 XP`, `2 Lessons`) beside the affordable count. A tab appears once
- * its currency is earned; with only Tools revealed the strip hides entirely.
+ * category glyph (`UPGRADE_CATEGORY_ICONS`) and its balance in its unit (`$40`, `30 XP`, `2 Lessons`)
+ * beside the affordable count; the active tab gets a clean rounded border in its currency colour.
+ * A tab appears once its currency is earned; with only Tools revealed the strip hides entirely.
  */
 import type { UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
@@ -9,21 +10,20 @@ import { button, el, icon, srOnly, writeAttr, writeHidden, writeText } from "./d
 import { formatBadge } from "./format";
 import { isCategoryRevealed } from "./disclosure";
 import { affordableCount, currencyBalance, UPGRADE_CATEGORIES } from "./upgrade-model";
-import { formatPrice } from "./upgrades-format";
+import { UPGRADE_CATEGORY_ICONS } from "./upgrade-icons";
+import { CURRENCY_GLYPHS, formatPrice } from "./upgrades-format";
 import type { UpgradeCurrency } from "../core/content/schemas";
 
 interface TabSpec {
   readonly label: string;
   readonly cur: string;
-  readonly glyph: string;
-  readonly iconId: string;
   readonly currency: UpgradeCurrency;
 }
 
 const TAB_SPECS: Readonly<Record<UpgradeCategory, TabSpec>> = {
-  tools: { label: "Tools", cur: "usd", glyph: "$", iconId: "", currency: "dollars" },
-  skills: { label: "Skills", cur: "xp", glyph: "XP", iconId: "", currency: "xp" },
-  practices: { label: "Practices", cur: "lessons", glyph: "L", iconId: "", currency: "lessons" },
+  tools: { label: "Tools", cur: "usd", currency: "dollars" },
+  skills: { label: "Skills", cur: "xp", currency: "xp" },
+  practices: { label: "Practices", cur: "lessons", currency: "lessons" },
 };
 
 interface TabNodes {
@@ -40,11 +40,13 @@ export interface CurrencyTabsView {
   destroy(): void;
 }
 
-function buildTop(glyph: string, iconId: string, label: string): HTMLElement {
+function buildTop(category: UpgradeCategory, spec: TabSpec): HTMLElement {
   const top = el("span", "top");
-  const g = el("span", "g", glyph);
-  if (iconId) g.append(icon(iconId));
-  top.append(g, label);
+  top.append(
+    icon(UPGRADE_CATEGORY_ICONS[category], "tab-icon"),
+    el("span", "g", CURRENCY_GLYPHS[spec.currency]),
+    spec.label,
+  );
   return top;
 }
 
@@ -62,7 +64,7 @@ function buildTab(category: UpgradeCategory): TabNodes {
   const amt = el("span", "amt");
   amt.append(amount, badge);
   const sr = srOnly();
-  tab.append(buildTop(spec.glyph, spec.iconId, spec.label), amt, sr);
+  tab.append(buildTop(category, spec), amt, sr);
   return { tab, amount, badge, sr };
 }
 

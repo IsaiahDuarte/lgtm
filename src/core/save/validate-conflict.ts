@@ -9,6 +9,7 @@ import {
   pickLiteral,
   readClampedInt,
   readNonNeg,
+  readStrArray,
   requireStr,
 } from "./guard-utils";
 import type { SaveParseError } from "./guard-utils";
@@ -36,6 +37,33 @@ function validateConflictTiming(
   });
 }
 
+type ConflictContextSlice = Pick<MergeConflictState, "hint" | "contextBefore" | "contextAfter">;
+
+function validateConflictContext(
+  raw: Record<string, unknown>,
+  path: string,
+): Result<ConflictContextSlice, SaveParseError> {
+  const hintRaw = raw["hint"];
+  if (hintRaw !== undefined && typeof hintRaw !== "string") {
+    return corrupt(`${path}.hint must be a string`);
+  }
+  const before =
+    raw["contextBefore"] === undefined
+      ? ok(undefined)
+      : readStrArray(raw, "contextBefore", [], `${path}.contextBefore`);
+  if (!before.ok) return before;
+  const after =
+    raw["contextAfter"] === undefined
+      ? ok(undefined)
+      : readStrArray(raw, "contextAfter", [], `${path}.contextAfter`);
+  if (!after.ok) return after;
+  return ok({
+    ...(hintRaw !== undefined ? { hint: hintRaw } : {}),
+    ...(before.value !== undefined ? { contextBefore: before.value } : {}),
+    ...(after.value !== undefined ? { contextAfter: after.value } : {}),
+  });
+}
+
 /** Validates an interactive MergeConflictState or null. */
 export function validateMergeConflict(
   raw: unknown,
@@ -50,6 +78,7 @@ export function validateMergeConflict(
   const ours = requireStr(raw, "oursSnippet", `${path}.oursSnippet`);
   const theirs = requireStr(raw, "theirsSnippet", `${path}.theirsSnippet`);
   const side = pickLiteral(raw["correctSide"], MERGE_CONFLICT_SIDES, `${path}.correctSide`);
+  const context = validateConflictContext(raw, path);
   const timing = validateConflictTiming(raw, path);
   if (!id.ok) return id;
   if (!laneA.ok) return laneA;
@@ -58,6 +87,7 @@ export function validateMergeConflict(
   if (!ours.ok) return ours;
   if (!theirs.ok) return theirs;
   if (!side.ok) return side;
+  if (!context.ok) return context;
   if (!timing.ok) return timing;
   return ok({
     id: id.value,
@@ -67,6 +97,7 @@ export function validateMergeConflict(
     oursSnippet: ours.value,
     theirsSnippet: theirs.value,
     correctSide: side.value,
+    ...context.value,
     ...timing.value,
   });
 }

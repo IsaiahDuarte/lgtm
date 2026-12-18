@@ -10,6 +10,7 @@ import type {
   BugTypeDef,
   CharacterDef,
   HunkTemplateDef,
+  MergeConflictTemplateDef,
   MilestoneCopyDef,
   MilestoneDef,
   ModelDef,
@@ -74,6 +75,7 @@ export interface ContentCatalog {
   readonly jobHopPerks?: readonly JobHopPerkDef[];
   readonly endings?: readonly EndingDef[];
   readonly monologues?: readonly QuillMonologueDef[];
+  readonly mergeConflicts?: readonly MergeConflictTemplateDef[];
 }
 
 function wordCount(text: string): number {

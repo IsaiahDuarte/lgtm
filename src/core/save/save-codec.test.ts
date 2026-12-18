@@ -10,9 +10,14 @@ import type { SaveMigrationStep } from "./migrations";
 import { parseSave, serializeSave } from "./save-codec";
 
 const V1_FIXTURE_PATH = resolve(import.meta.dirname, "fixtures/v1-save.json");
+const V2_FIXTURE_PATH = resolve(import.meta.dirname, "fixtures/v2-save.json");
 
 function loadV1FixtureJson(): string {
   return readFileSync(V1_FIXTURE_PATH, "utf8");
+}
+
+function loadV2FixtureJson(): string {
+  return readFileSync(V2_FIXTURE_PATH, "utf8");
 }
 
 describe("save codec serialization and v1 fixture", () => {
@@ -29,13 +34,13 @@ describe("save codec serialization and v1 fixture", () => {
     expect(parsed.value.state).toEqual(initial);
   });
 
-  it("loads and round-trips the v1-save.json fixture identically", () => {
+  it("migrates v1-save.json cleanly to v2 with veteran tutorial introCompleted and round-trips", () => {
     const fixtureJson = loadV1FixtureJson();
     const parsed = parseSave(fixtureJson);
 
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.version).toBe(1);
+    expect(parsed.value.version).toBe(SAVE_VERSION);
     expect(parsed.value.state.clock.act).toBe(1);
     expect(parsed.value.state.currencies.dollars).toBe(1840.25);
     expect(parsed.value.state.model.activeModelId).toBe("quill-chat");
@@ -46,9 +51,23 @@ describe("save codec serialization and v1 fixture", () => {
     expect(parsed.value.state.prod.coverageDebt).toBe(0.15);
     expect(parsed.value.state.squawk.channels["dm:priya"]?.unreadCount).toBe(1);
     expect(parsed.value.state.squawk.lastRateLimitChatterAtSec).toBe(540);
+    expect(parsed.value.state.tutorial.introCompleted).toBe(true);
+    expect(parsed.value.state.tutorial.dismissedStepIds).toEqual([]);
+    expect(parsed.value.state.story.firedBeatIds).toContain("game_start_emitted");
 
     const reserialized = serializeSave(parsed.value.state, parsed.value.savedAt);
     const reparsed = parseSave(reserialized);
+    expect(reparsed).toEqual(parsed);
+  });
+
+  it("loads and round-trips the v2-save.json fixture identically", () => {
+    const parsed = parseSave(loadV2FixtureJson());
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.version).toBe(2);
+    expect(parsed.value.state.tutorial.introCompleted).toBe(true);
+    expect(parsed.value.state.tutorial.dismissedStepIds).toEqual(["intro_prompt", "intro_judge"]);
+    const reparsed = parseSave(serializeSave(parsed.value.state, parsed.value.savedAt));
     expect(reparsed).toEqual(parsed);
   });
 

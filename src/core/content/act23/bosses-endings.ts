@@ -64,7 +64,7 @@ export const ACT_BOSSES = [
     triggerTicketId: "t2-10-the-audit",
     storyBeatId: "act2_boss_audit",
     name: "The Audit",
-    subtitle: "Spot and scrub 5 hardcoded secrets before the SOC 2 auditor pulls main.",
+    subtitle: "Spot and scrub every hardcoded secret before the SOC 2 auditor pulls main.",
     durationSec: seconds(45),
     minigameKind: "audit_secret_hunt",
     stages: 5,

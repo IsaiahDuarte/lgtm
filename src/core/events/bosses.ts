@@ -1,12 +1,7 @@
-import { ACT_BOSSES, getActBoss, getGameEnding } from "../content/act23/bosses-endings";
+import { ACT_BOSSES, getActBoss } from "../content/act23/bosses-endings";
 import type { BossEventDef } from "../content/act23/schemas-act23";
 import { ACT23_TUNING } from "../content/act23/tuning-act23";
-import type {
-  ActiveBossState,
-  EndingState,
-  FinaleEndingChoice,
-  GameEndingId,
-} from "../domain-types";
+import type { ActiveBossState, FinaleEndingChoice } from "../domain-types";
 import type { DomainEvent } from "../events";
 import { effectiveDollarsPerSec } from "../formulas";
 import { computeBossTarget } from "../formulas-v1";
@@ -16,12 +11,19 @@ import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { addDollars, addLessons, addXp, dollars, lessons, seconds, xp } from "../units";
 import type { Seconds } from "../units";
+import { buildAuditSecretLines, evaluateAuditBossTapLine, scrubNextSecretLine } from "./boss-audit";
 import { THE_PR_BOSS_ID, isBossStartable, isBossTicketReached } from "./boss-availability";
+import { completeEnding, enterEndlessMode, resolveFinaleChoice } from "./boss-finale";
 
 export { computeBossTarget } from "../formulas-v1";
+export { enterEndlessMode };
 
-function buildActiveBoss(state: GameState, boss: BossEventDef, target: number): ActiveBossState {
-  return {
+function buildActiveBoss(
+  state: GameState,
+  boss: BossEventDef,
+  target: number,
+): { readonly boss: ActiveBossState; readonly rngState: GameState["rng"] } {
+  const baseBoss: ActiveBossState = {
     bossId: boss.id,
     act: boss.act,
     minigameKind: boss.minigameKind,
@@ -34,18 +36,27 @@ function buildActiveBoss(state: GameState, boss: BossEventDef, target: number): 
     target,
     awaitFinaleChoice: boss.id === THE_PR_BOSS_ID,
   };
+  if (boss.minigameKind !== "audit_secret_hunt") {
+    return { boss: baseBoss, rngState: state.rng };
+  }
+  const built = buildAuditSecretLines(state.rng, target);
+  return {
+    boss: { ...baseBoss, secretLines: built.lines },
+    rngState: built.rngState,
+  };
 }
 
 /** Starts a specific Act boss encounter cleanly and fires its Squawk warning beat. */
 export function startBoss(state: GameState, boss: BossEventDef): StepResult {
   const target = computeBossTarget(state, boss);
-  const activeBoss = buildActiveBoss(state, boss, target);
+  const built = buildActiveBoss(state, boss, target);
   const firedBeatIds = state.story.firedBeatIds.includes(boss.storyBeatId)
     ? state.story.firedBeatIds
     : [...state.story.firedBeatIds, boss.storyBeatId];
   const next: GameState = {
     ...state,
-    boss: activeBoss,
+    rng: built.rngState,
+    boss: built.boss,
     story: { ...state.story, firedBeatIds },
     stats: {
       ...state.stats,
@@ -88,13 +99,10 @@ function maybeAnnounceAct1Boss(state: GameState): StepResult {
 
 /**
  * Triggers any eligible undefeated Act 2-3 boss matching the active or shipped trigger ticket.
- * Act 1 bosses announce Marcus's @here Squawk warning and start on explicit StartBoss so Phase 2
- * Act 1 balance pacing stays 100% intact while remaining discoverable and playable.
+ * Act 1 bosses announce Marcus's @here Squawk warning and start on explicit StartBoss.
  */
 export function maybeStartActBoss(state: GameState): StepResult {
-  if (state.clock.act === 1) {
-    return maybeAnnounceAct1Boss(state);
-  }
+  if (state.clock.act === 1) return maybeAnnounceAct1Boss(state);
   if (hasBlockingMinigame(state) || state.bossRetryCooldownSec > 0) {
     return { state, events: [] };
   }
@@ -104,14 +112,10 @@ export function maybeStartActBoss(state: GameState): StepResult {
       !state.defeatedBossIds.includes(boss.id) &&
       isBossTicketReached(state, boss),
   );
-  if (candidate === undefined) return { state, events: [] };
-  return startBoss(state, candidate);
+  return candidate === undefined ? { state, events: [] } : startBoss(state, candidate);
 }
 
-/**
- * Explicitly starts an eligible Act 1-3 boss (including undefeated earlier-act bosses or
- * re-opening The PR while the second ending is still locked), respecting one-minigame-at-a-time.
- */
+/** Explicitly starts an eligible Act 1-3 boss respecting one-minigame-at-a-time. */
 export function startBossById(state: GameState, bossId: string): StepResult {
   const boss = getActBoss(bossId);
   if (boss === undefined) return reject(state, "StartBoss", "not_found");
@@ -120,38 +124,6 @@ export function startBossById(state: GameState, bossId: string): StepResult {
   if (!isBossTicketReached(state, boss)) return reject(state, "StartBoss", "locked");
   if (!isBossStartable(state, boss)) return reject(state, "StartBoss", "invalid_state");
   return startBoss(state, boss);
-}
-
-function completeEnding(state: GameState, endingId: GameEndingId): StepResult {
-  const endingDef = getGameEnding(endingId);
-  if (endingDef === undefined) return { state, events: [] };
-  const prevUnlocked = state.ending?.unlockedEndingIds ?? [];
-  const unlockedEndingIds = prevUnlocked.includes(endingId)
-    ? prevUnlocked
-    : [...prevUnlocked, endingId];
-  const ending: EndingState = {
-    chosenEndingId: endingId,
-    unlockedEndingIds,
-    endlessUnlocked: endingDef.unlocksEndless,
-    endlessActive: state.ending?.endlessActive ?? false,
-    reachedAtSec: state.clock.elapsedSec,
-  };
-  const stats =
-    state.stats.v1ClearSec === null
-      ? {
-          ...state.stats,
-          v1ClearSec: state.clock.elapsedSec,
-          v1Incidents: state.stats.incidentsSurvived,
-          v1BugsShipped: state.stats.bugsShipped,
-          v1EndingId: endingId,
-        }
-      : state.stats;
-  const withEnding: GameState = { ...state, ending, stats };
-  const epilogue = mergeResult(
-    [{ type: "EndingReached", endingId }],
-    triggerSquawk(withEnding, { kind: "ending_beat", endingId }),
-  );
-  return mergeResult(epilogue.events, triggerSquawk(epilogue.state, { kind: "v2_hook" }));
 }
 
 function completeBossVictory(state: GameState, bossDef: BossEventDef): StepResult {
@@ -190,69 +162,6 @@ function completeBossVictory(state: GameState, bossDef: BossEventDef): StepResul
   );
 }
 
-/** Advances progress on the active Act boss minigame; pays rewards and victory beat on completion. */
-export function triggerBossAction(state: GameState): StepResult {
-  const active = state.boss;
-  if (active === null) return reject(state, "TriggerBossAction", "not_found");
-  if (active.awaitFinaleChoice) return reject(state, "TriggerBossAction", "invalid_stage");
-
-  const nextProgress = active.progress + 1;
-  if (nextProgress < active.target) {
-    const nextStage = Math.min(
-      active.totalStages,
-      Math.floor((nextProgress / active.target) * active.totalStages) + 1,
-    );
-    return {
-      state: { ...state, boss: { ...active, progress: nextProgress, stage: nextStage } },
-      events: [],
-    };
-  }
-  const bossDef = getActBoss(active.bossId);
-  if (bossDef === undefined) {
-    return { state: { ...state, boss: null }, events: [] };
-  }
-  const victory = completeBossVictory(state, bossDef);
-  if (bossDef.id === THE_PR_BOSS_ID) {
-    return mergeResult(victory.events, completeEnding(victory.state, "ending_review_true"));
-  }
-  return victory;
-}
-
-/** Handles the Act 3 finale decision on The PR (10,482 files changed): blind LGTM vs Review gauntlet. */
-export function chooseFinaleEnding(state: GameState, choice: FinaleEndingChoice): StepResult {
-  const active = state.boss;
-  if (active?.bossId !== THE_PR_BOSS_ID || !active.awaitFinaleChoice) {
-    return reject(state, "ChooseFinaleEnding", "invalid_state");
-  }
-  const targetEnding: GameEndingId =
-    choice === "review" ? "ending_review_true" : "ending_lgtm_chaos";
-  if (state.ending?.unlockedEndingIds.includes(targetEnding)) {
-    return { state: { ...state, boss: null }, events: [] };
-  }
-  if (choice === "review") {
-    return {
-      state: { ...state, boss: { ...active, awaitFinaleChoice: false } },
-      events: [],
-    };
-  }
-  const bossDef = getActBoss(THE_PR_BOSS_ID);
-  if (bossDef === undefined) return reject(state, "ChooseFinaleEnding", "not_found");
-  const victory = completeBossVictory(state, bossDef);
-  return mergeResult(victory.events, completeEnding(victory.state, "ending_lgtm_chaos"));
-}
-
-/** Enters Endless mode once either V1 story ending has been reached. */
-export function enterEndlessMode(state: GameState): StepResult {
-  if (!state.ending?.endlessUnlocked) {
-    return reject(state, "EnterEndlessMode", "locked");
-  }
-  if (state.ending.endlessActive) return { state, events: [] };
-  return {
-    state: { ...state, ending: { ...state.ending, endlessActive: true } },
-    events: [],
-  };
-}
-
 function expireActiveBoss(state: GameState, active: ActiveBossState): StepResult {
   const failEvent: DomainEvent = {
     type: "BossCompleted",
@@ -277,6 +186,60 @@ function expireActiveBoss(state: GameState, active: ActiveBossState): StepResult
     state: { ...state, boss: null, bossRetryCooldownSec: ACT23_TUNING.boss.retryCooldownSec },
     events: [failEvent],
   };
+}
+
+/** Advances progress on the active Act boss minigame; pays rewards and victory beat on completion. */
+export function triggerBossAction(state: GameState): StepResult {
+  const active = state.boss;
+  if (active === null) return reject(state, "TriggerBossAction", "not_found");
+  if (active.awaitFinaleChoice) return reject(state, "TriggerBossAction", "invalid_stage");
+
+  const nextProgress = active.progress + 1;
+  if (nextProgress < active.target) {
+    const nextStage = Math.min(
+      active.totalStages,
+      Math.floor((nextProgress / active.target) * active.totalStages) + 1,
+    );
+    const secretLines = scrubNextSecretLine(active.secretLines);
+    return {
+      state: {
+        ...state,
+        boss: {
+          ...active,
+          progress: nextProgress,
+          stage: nextStage,
+          ...(secretLines !== undefined ? { secretLines } : {}),
+        },
+      },
+      events: [],
+    };
+  }
+  const bossDef = getActBoss(active.bossId);
+  if (bossDef === undefined) return { state: { ...state, boss: null }, events: [] };
+  const victory = completeBossVictory(state, bossDef);
+  if (bossDef.id === THE_PR_BOSS_ID) {
+    return mergeResult(victory.events, completeEnding(victory.state, "ending_review_true"));
+  }
+  return victory;
+}
+
+/** Taps a specific code line during The Audit secret-spotting boss takeover. */
+export function bossTapLine(state: GameState, lineIndex: number): StepResult {
+  const outcome = evaluateAuditBossTapLine(state, lineIndex);
+  if (outcome.kind === "result") return outcome.stepResult;
+  if (outcome.kind === "expired") {
+    return mergeResult(outcome.events, expireActiveBoss(outcome.state, outcome.active));
+  }
+  const bossDef = getActBoss(outcome.state.boss?.bossId ?? "");
+  if (bossDef === undefined) {
+    return { state: { ...outcome.state, boss: null }, events: outcome.events };
+  }
+  return mergeResult(outcome.events, completeBossVictory(outcome.state, bossDef));
+}
+
+/** Handles the Act 3 finale decision on The PR (10,482 files changed): blind LGTM vs Review gauntlet. */
+export function chooseFinaleEnding(state: GameState, choice: FinaleEndingChoice): StepResult {
+  return resolveFinaleChoice(state, choice, completeBossVictory);
 }
 
 /** Advances the active Act boss timer (paused while awaiting the Act 3 finale choice) and spawns due bosses. */

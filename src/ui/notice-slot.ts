@@ -1,5 +1,5 @@
 /**
- * The single calm Notification Slot (`section.notice-slot`) right under the header: shows AT MOST
+ * The single Notification Slot (`section.notice-slot`), an overlay band over the editor top: AT MOST
  * ONE card, chosen by `pickNotice` (DM decision → Golden Prompt → warning → urgent Squawk → toast).
  * Celebration toasts queue one at a time and their 4s timer only runs while they are on screen.
  * The card DOM is rebuilt only when the chosen item changes; ticking countdowns use guarded writes.
@@ -22,7 +22,7 @@ import {
   updateGoldenCard,
 } from "./notice-cards";
 import type { ChallengeCard, GoldenCard } from "./notice-cards";
-import { pickNotice } from "./notice-model";
+import { noticeLane, pickNotice } from "./notice-model";
 import type { NoticeItem } from "./notice-model";
 import type { UiContext, UiView } from "./view";
 
@@ -31,9 +31,10 @@ export const TOAST_VISIBLE_MS = 4000;
 /** Calm Squawk feed peeks auto-dismiss after this long on screen. */
 export const PEEK_VISIBLE_MS = 4500;
 
-/** Hooks the composition root passes (open Squawk on an urgent alert tap). */
+/** Hooks the composition root passes (open Squawk on an urgent alert tap, takeover state). */
 export interface NoticeSlotCallbacks {
   readonly onOpenChannel?: (channelId: SquawkChannelId) => void;
+  readonly isTakeoverActive?: () => boolean;
 }
 
 /** Notice slot view; `pushToast` lets the shell surface the offline catch-up as a toast. */
@@ -52,6 +53,7 @@ class NoticeSlotController {
   private golden: GoldenCard | null = null;
   private challenge: ChallengeCard | null = null;
   private lastState: GameState | null = null;
+  private destroyed = false;
 
   constructor(
     private readonly ctx: UiContext,
@@ -63,6 +65,17 @@ class NoticeSlotController {
 
   update(state: GameState, events: readonly DomainEvent[]): void {
     this.lastState = state;
+    if (events.some((event) => event.type === "IncidentResolved")) {
+      const stale = state.squawk.activeBanners.filter((banner) => banner.channelId === "incidents");
+      if (stale.length > 0) {
+        queueMicrotask(() => {
+          if (this.destroyed) return;
+          for (const banner of stale) {
+            this.ctx.dispatch({ type: "SquawkDismissBanner", bannerId: banner.id });
+          }
+        });
+      }
+    }
     this.enqueue(toastsForEvents(events, state));
     this.render(state);
   }
@@ -73,6 +86,7 @@ class NoticeSlotController {
   }
 
   destroy(): void {
+    this.destroyed = true;
     clearTimeout(this.toastTimer);
     clearTimeout(this.peekTimer);
     this.element.remove();
@@ -98,14 +112,17 @@ class NoticeSlotController {
   }
 
   private render(state: GameState): void {
-    const item = pickNotice(state, this.activeToast);
+    const suppressUrgent = this.callbacks.isTakeoverActive?.() ?? false;
+    const item = pickNotice(state, this.activeToast, suppressUrgent);
     const uncensored = this.ctx.prefs().uncensoredChat;
     const key = item === null ? "" : `${item.key}:${uncensored ? "u" : "c"}`;
     if (key !== this.renderedKey) {
       this.renderedKey = key;
       this.golden = null;
       this.challenge = null;
-      this.element.replaceChildren(...(item ? [this.buildCard(item, uncensored)] : []));
+      const node = item ? this.buildCard(item, uncensored) : null;
+      if (item && node) node.dataset["lane"] = noticeLane(item);
+      this.element.replaceChildren(...(node ? [node] : []));
       writeHidden(this.element, item === null);
     }
     if (item?.kind === "golden" && this.golden) updateGoldenCard(this.golden, item.golden);

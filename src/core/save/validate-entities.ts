@@ -1,6 +1,8 @@
 import { ok } from "../assert";
 import type { Result } from "../assert";
 import type {
+  ActivePrBlock,
+  ActivePrBlockState,
   BugSeverity,
   BugType,
   CodeLine,
@@ -132,6 +134,7 @@ interface HunkOptionalExtras {
   readonly stallRemainingSec?: Seconds;
   readonly reviewPenaltySec?: Seconds;
   readonly diffStatOverride?: HunkDiffStat;
+  readonly autoScannedBugFixed?: boolean;
 }
 
 function readOptionalSeconds(
@@ -159,10 +162,18 @@ function validateHunkExtras(
     if (!parsed.ok) return parsed;
     diffStatOverride = parsed.value;
   }
+  const autoScannedBugFixed = readBool(
+    raw,
+    "autoScannedBugFixed",
+    false,
+    `${path}.autoScannedBugFixed`,
+  );
+  if (!autoScannedBugFixed.ok) return autoScannedBugFixed;
   return ok({
     ...(stall.value !== undefined ? { stallRemainingSec: stall.value } : {}),
     ...(penalty.value !== undefined ? { reviewPenaltySec: penalty.value } : {}),
     ...(diffStatOverride !== undefined ? { diffStatOverride } : {}),
+    ...(autoScannedBugFixed.value ? { autoScannedBugFixed: true } : {}),
   });
 }
 
@@ -220,6 +231,26 @@ export function validateEditorHunk(raw: unknown, path: string): Result<EditorHun
     createdAtSec: seconds(createdAtSec.value),
     ...extras.value,
   });
+}
+
+const ACTIVE_PR_BLOCK_STATES = [
+  "pending",
+  "accepted_unreviewed",
+  "reviewed_clean",
+  "bug_caught",
+] as const satisfies readonly ActivePrBlockState[];
+
+/** Validates a persisted ActivePrBlock on EditorState.pendingPrBlocks. */
+export function validateActivePrBlock(
+  raw: unknown,
+  path: string,
+): Result<ActivePrBlock, SaveParseError> {
+  if (!isPlainObject(raw)) return corrupt(`${path} must be an object`);
+  const hunkId = requireStr(raw, "hunkId", `${path}.hunkId`);
+  if (!hunkId.ok) return hunkId;
+  const state = pickLiteral(raw["state"], ACTIVE_PR_BLOCK_STATES, `${path}.state`);
+  if (!state.ok) return state;
+  return ok({ hunkId: hunkId.value, state: state.value });
 }
 
 /** Validates a QueuedReviewItem in the rate-limit review queue. */

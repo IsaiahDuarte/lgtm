@@ -21,6 +21,7 @@ import { addDollars, addHunkCount, addXp, hunkCount, ratio, seconds, tokens } fr
 import type { Seconds } from "../units";
 import { maybeAutoCommit } from "./commit";
 import { renderEditorHunk } from "./hunk-render";
+import { tryAutoScanCompletedHunks } from "../review/auto-scan";
 
 function canEmitRateLimitChatter(state: GameState): boolean {
   if (state.currencies.tokens >= effectivePromptTokenCost(state)) return false;
@@ -160,6 +161,20 @@ export function tickEditorStreaming(state: GameState, dt: Seconds): GameState {
     ...state,
     editor: { ...state.editor, hunks: updatedHunks },
   };
+}
+
+/** Advances streaming hunks and triggers passive F3-A Auto-Scan on newly completed hunks. */
+export function tickEditorStreamingWithAutoScan(state: GameState, dt: Seconds): StepResult {
+  const streamingIds = state.editor.hunks
+    .filter((hunk) => hunk.status === "streaming")
+    .map((hunk) => hunk.id);
+  if (streamingIds.length === 0) return { state, events: [] };
+
+  const streamed = tickEditorStreaming(state, dt);
+  const completedIds = streamingIds.filter((id) =>
+    streamed.editor.hunks.some((hunk) => hunk.id === id && hunk.status === "pending"),
+  );
+  return tryAutoScanCompletedHunks(streamed, completedIds);
 }
 
 function enqueueUnreviewedHunk(

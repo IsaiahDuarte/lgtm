@@ -146,6 +146,7 @@ export type UpgradeEffectKind =
   | "bug_rate_reduction"
   | "review_speed_pct"
   | "skim_accuracy"
+  | "auto_scan_chance"
   | "eagle_eye_xp_mult"
   | "bug_sense"
   | "ci_coverage"
@@ -277,4 +278,15 @@ export interface CharacterDef {
   readonly displayName: string;
   readonly role: string;
   readonly defaultStatusEmoji?: string;
+}
+
+/** Fair skill-read Swarm merge conflict template with spec hint and surrounding context lines. */
+export interface MergeConflictTemplateDef {
+  readonly id: string;
+  readonly filePath: string;
+  readonly hint: string;
+  readonly contextBefore: readonly string[];
+  readonly contextAfter: readonly string[];
+  readonly cleanSnippet: string;
+  readonly buggySnippet: string;
 }

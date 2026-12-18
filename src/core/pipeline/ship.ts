@@ -1,5 +1,6 @@
 import { assertNever } from "../assert";
 import { BUG_TYPES } from "../content/bugs";
+import { resolveTicketProductFeature } from "../content/product-features";
 import type { BugType, LatentBug, PullRequest, TicketId } from "../domain-types";
 import { syncAvailableModels, syncDerivedEconomy } from "../economy/income";
 import { checkMilestones } from "../economy/milestones";
@@ -207,8 +208,29 @@ function applyShipRewards(
       pullRequests: state.pipeline.pullRequests.filter((item) => item.id !== pr.id),
     },
     reviewQueue: state.reviewQueue.filter((item) => item.prId !== pr.id),
+    tutorial: state.tutorial.introCompleted
+      ? state.tutorial
+      : { ...state.tutorial, introCompleted: true },
     stats: buildShipStats(state, pr, rewards, escapedBugCount),
   });
+}
+
+function buildProductFeatureEvent(
+  state: GameState,
+  ticket: ReturnType<typeof getTicketDef>,
+): DomainEvent | null {
+  const feature = resolveTicketProductFeature(ticket);
+  if (feature === null) return null;
+  const alreadyShipped = state.sprint.shippedTicketIds.some(
+    (id) => resolveTicketProductFeature(getTicketDef(id))?.featureId === feature.featureId,
+  );
+  if (alreadyShipped) return null;
+  return {
+    type: "ProductFeatureShipped",
+    featureId: feature.featureId,
+    label: feature.label,
+    ticketNumber: feature.ticketNumber,
+  };
 }
 
 /** Ships a deployed Pull Request: awards users/ARR/XP, handles escaped bugs, and records shipment. */
@@ -217,15 +239,20 @@ export function shipPullRequest(state: GameState, pr: PullRequest): StepResult {
   const rewards = effectiveShipRewards(state, ticket);
   const escaped = applyBugEscapes(state, pr);
   const rewarded = applyShipRewards(escaped.state, pr, rewards, escaped.escapedBugCount);
-  const shipEvent: DomainEvent = {
-    type: "TicketShipped",
-    ticketId: pr.ticketId,
-    prId: pr.id,
-    usersGained: rewards.usersGained,
-    arrGained: rewards.arrGained,
-    escapedBugCount: escaped.escapedBugCount,
-  };
-  const modelsRes = mergeResult([shipEvent], syncAvailableModels(rewarded));
+  const events: DomainEvent[] = [
+    {
+      type: "TicketShipped",
+      ticketId: pr.ticketId,
+      prId: pr.id,
+      usersGained: rewards.usersGained,
+      arrGained: rewards.arrGained,
+      escapedBugCount: escaped.escapedBugCount,
+    },
+    { type: "PrStageEntered", prId: pr.id, ticketNumber: ticket.number, stage: "prod" },
+  ];
+  const featureEvent = buildProductFeatureEvent(state, ticket);
+  if (featureEvent !== null) events.push(featureEvent);
+  const modelsRes = mergeResult(events, syncAvailableModels(rewarded));
   const squawkRes = mergeResult(
     modelsRes.events,
     emitDeploySquawk(

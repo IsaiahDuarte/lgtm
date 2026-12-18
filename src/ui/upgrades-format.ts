@@ -17,6 +17,13 @@ export const CATEGORY_EXPLAINERS: Readonly<Record<UpgradeCategory, string>> = {
   practices: "Earned from incidents · blocks bugs automatically",
 };
 
+/** Compact currency glyph shown beside prices and on the Quick-Buy: `$`, `XP`, `L`. */
+export const CURRENCY_GLYPHS: Readonly<Record<UpgradeCurrency, string>> = {
+  dollars: "$",
+  xp: "XP",
+  lessons: "L",
+};
+
 /** Price or balance with its unit spelled out: `$9.8K`, `120 XP`, `1 Lesson`, `18 Lessons`. */
 export function formatPrice(cost: number, currency: UpgradeCurrency): string {
   if (currency === "dollars") return formatDollars(cost);
@@ -48,22 +55,11 @@ export function plainLockReason(reason: string): string {
   return reason === "" ? "Locked" : `Needs ${reason}`;
 }
 
-/** Card level badge: `MAX`, `Lv 1/5`, or empty for a one-time upgrade not yet bought. */
+/** Subtle row level: `MAX`, `3/15`, or empty for a one-time upgrade not yet bought. */
 export function levelBadge(row: UpgradeRow): string {
   if (row.maxed) return "MAX";
   if (row.def.maxLevel <= 1) return "";
-  return `Lv ${String(row.level)}/${String(row.def.maxLevel)}`;
-}
-
-/** Small word above the price on a card's pill. */
-export function pillLabel(row: UpgradeRow): string {
-  const labels: Readonly<Record<UpgradeRow["status"], string>> = {
-    yes: "Buy",
-    no: "Need",
-    locked: "Locked",
-    maxed: "Owned",
-  };
-  return labels[row.status];
+  return `${String(row.level)}/${String(row.def.maxLevel)}`;
 }
 
 /** Next level as a quick-buy tag: `New` for a first purchase, then `Lv 2`, `Lv 3`, … */
@@ -101,8 +97,14 @@ export function nextBuyLabel(row: UpgradeRow): string {
   return `Saving up for ${row.name}, ${price}${eta ? `, affordable ${eta}` : ""}.${play}`;
 }
 
-/** Accessible name of the Buy all ghost button. */
+/** Visible Buy max text: `Buy max (+3)` when affordable, `Buy max` when nothing is affordable. */
+export function buyAllText(count: number): string {
+  return count > 0 ? `Buy max (+${String(count)})` : "Buy max";
+}
+
+/** Accessible name of the Buy max button. */
 export function buyAllLabel(count: number, total: number, currency: UpgradeCurrency): string {
+  if (count <= 0) return "Buy max: nothing affordable right now";
   const items = count === 1 ? "1 item" : `${String(count)} items`;
-  return `Buy all: buys cheapest first while money lasts, ${items} for ${spokenPrice(total, currency)}`;
+  return `Buy max: buys cheapest first while funds last, ${items} for ${spokenPrice(total, currency)}`;
 }

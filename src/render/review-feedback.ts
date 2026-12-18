@@ -1,7 +1,7 @@
 /**
- * Pure DomainEvent → status-strip feedback: one short transient note right above the diff that says
- * what just happened and why (Eagle Eye, AI Review catch, clean code, a scan that missed, a tapped
- * line that looked fine, a bounced PR, a ship). DOM-free so it runs in Vitest (node).
+ * Pure DomainEvent → feedback float: one short transient note that says what just happened (bug
+ * caught, review clean, auto-scanned, a tapped line that looked fine, a missed bug, a bounced PR, a
+ * ship). DOM-free so it runs in Vitest (node).
  */
 import type { BugType } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
@@ -10,10 +10,10 @@ import { bugTypeLabel } from "./hunk-meta";
 import { compactDollars } from "./objective-model";
 import { prNumber } from "./pipeline-model";
 
-/** Visual tone of the status line (`data-tone`). */
+/** Visual tone of the feedback float (`data-tone`). */
 export type StatusTone = "ok" | "warn" | "info" | "shipped";
 
-/** One transient status-strip note and how long it stays. */
+/** One transient feedback note and how long it stays. */
 export interface StatusNote {
   readonly text: string;
   readonly tone: StatusTone;
@@ -45,14 +45,14 @@ function xpText(xpEarned: number): string {
 
 function caughtNote(source: "review" | "skim", bugType: BugType, xpEarned: number): StatusNote {
   const label = bugTypeLabel(bugType);
-  const lead = source === "review" ? `Eagle Eye! Fixed ${label}` : `AI Review fixed ${label}`;
+  const lead = source === "review" ? `Bug caught: ${label}` : `Scan fixed ${label}`;
   return review(`${lead} · ${xpText(xpEarned)}`, "ok");
 }
 
 function lineMissNote(state: GameState, hunkId: string, lineIndex: number): StatusNote {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   const lineNo = hunk?.lines[lineIndex]?.lineNumber ?? lineIndex + 1;
-  return review(`Line ${String(lineNo)} looks fine — tap another line or press AI Review`, "info");
+  return review(`Line ${String(lineNo)} looks fine — tap another line`, "info");
 }
 
 function bouncedNote(state: GameState, event: EventMap["PrBounced"]): StatusNote {
@@ -92,7 +92,16 @@ const RANKS: RankTable = {
   HunkAccepted: (event) =>
     event.viaLgtm || !event.hadBug
       ? null
-      : { rank: 5, note: review("AI Review missed a bug — may bounce in CI", "warn") },
+      : { rank: 5, note: review("Missed a bug — it may bounce in CI", "warn") },
+  ReviewAutoScanned: (event) => ({
+    rank: 5,
+    note: review(
+      event.caughtBug
+        ? `Auto-scan fixed a bug · ${xpText(event.xpGained)}`
+        : "Auto-scanned · looks clean",
+      "ok",
+    ),
+  }),
   ReviewLineMiss: (event, state) => ({
     rank: 4,
     note: lineMissNote(state, event.hunkId, event.lineIndex),

@@ -4,6 +4,7 @@ import type { DomainEvent } from "../events";
 import { effectiveDollarsPerSec } from "../formulas";
 import type { SquawkDmDecisionKind } from "../squawk-types";
 import { triggerSquawk } from "../squawk/squawk";
+import { isTutorialIntroCompleted } from "../progression/tutorial";
 import type { GameState } from "../state";
 import { allocateEntityId, mergeResult } from "../step-result";
 import type { StepResult } from "../step-result";
@@ -94,6 +95,15 @@ function dmKindToChallengeKind(kind: SquawkDmDecisionKind): ChallengeKind | null
   if (kind === "review_request") return "review_sprint";
   if (kind === "skip_tests") return "skip_tests";
   return null;
+}
+
+/** Returns true when natural DM challenge offers are eligible (never during first-PR onboarding). */
+export function canSpawnNaturalChallenge(state: GameState): boolean {
+  return (
+    isTutorialIntroCompleted(state) &&
+    state.events.activeChallenge === null &&
+    state.squawk.pendingDmDecision === null
+  );
 }
 
 /** Starts a timed mini-challenge when accepting a coworker DM decision (adds debt on skip_tests). */

@@ -365,3 +365,31 @@ Commands: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 30
 | **Full V1 Holdout** parity / incident ratio   | `<= 15%` / `2.0x–4.5x`                    | `4.8%` → **`5.0%`** / `3.93x` → **`2.89x`**       | —                                                 | **PASS (29/29)** |
 
 **Decision:** Keep `v3-decisions-balance` knobs. All **28 / 28 Act 1** + **29 / 29 Full V1 training** + **29 / 29 Full V1 holdout** targets pass cleanly with a crisp **2×–2.5×** LGTM instant cash advantage vs. **1× / 1.8 s → 0.8 s / −1 token / +XP** AI Review, timed DM challenges with explicit Pass/Fail outcomes, and 40 s rate-capped calm Squawk feed peeks.
+
+---
+
+# V4 F3-A Single Review Verb + Passive Auto-Scan Upgrade (`v4-auto-scan`)
+
+## Context & Knobs Added (`v3-decisions-balance` → `v4-auto-scan`)
+
+Per Izzy's F3-A decision, manual Review stays the single active review verb while the old paid AI Review mechanic folds into a passive **Auto-Scan** upgrade progression (`auto_scan`, `effectKind: "auto_scan_chance"`). Legacy `SkimHunk` remains backwards-compatible until UI Wave A migrates.
+
+- `src/core/content/act23/upgrades-act23-skills.ts`: added Act 2 skill `auto_scan` (`act: 2`, `branch: "ops"`, `baseCost: 160 XP`, `maxLevel: 4`, `costGrowth: 1.85`, `prerequisiteId: "skim_accuracy"`, `effectKind: "auto_scan_chance"`, `effectPerLevel: 0.12`, `changesPlay: true`) so players master manual Review in Act 1 and unlock passive Auto-Scan automation in Act 2 while preserving Act 1 golden snapshots untouched.
+- `src/core/content/events.ts`: added `CORE_TUNING.review.maxAutoScanChance: 0.80` and `CORE_TUNING.squawk.duplicateLineCooldownSec: 300 s`.
+- `src/core/review/auto-scan.ts`: passive Auto-Scan pre-scans newly completed streaming hunks in place (fixing caught bugs & awarding XP while preserving the player's LGTM cadence and standing down while YOLO Mode is active).
+- `tools/sim/campaign-types.ts`: added Act 2/3 `auto_scan` weights (`careful: 86`, `yolo: 30`).
+
+### Before (`v3-decisions-balance`) → After (`v4-auto-scan`)
+
+Command: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 303, 404, 505]`, `dt = 0.2 s`).
+
+| Suite / Metric                      | Target                                    | Before Careful → After Careful                    | Before YOLO → After YOLO                          | Status           |
+| ----------------------------------- | ----------------------------------------- | ------------------------------------------------- | ------------------------------------------------- | ---------------- |
+| **Act 1** completion (20 tickets)   | `1500–1800 s`                             | `1732.1s` → **`1732.1s`**                         | `1512.8s` → **`1511.8s`**                         | **PASS**         |
+| **Act 1** parity / incident ratio   | `<= 15%` / `2.0x–4.0x`                    | `13.5%` → **`13.6%`** / `2.86x` → **`2.86x`**     | —                                                 | **PASS (28/28)** |
+| **Full V1** Act 1 / Act 2 / Act 3   | `1500–1860` / `2700–3300` / `3600–4500 s` | `1819 / 3251 / 4372s` → **`1819 / 3262 / 4371s`** | `1692 / 3216 / 4100s` → **`1700 / 3230 / 4118s`** | **PASS**         |
+| **Full V1** Total time (2.5–3.0 h)  | `9000–10800 s`                            | `9442.0s` → **`9451.8s`**                         | `9008.9s` → **`9047.5s`**                         | **PASS**         |
+| **Full V1** Act 2 / Act 3 dead time | `< 10 %`                                  | `0.1% / 1.9%` → **`0.2% / 2.3%`**                 | `8.0% / 4.0%` → **`7.9% / 4.7%`**                 | **PASS**         |
+| **Full V1** parity / incident ratio | `<= 15%` / `2.0x–4.5x`                    | `4.7%` → **`4.4%`** / `2.77x` → **`3.04x`**       | —                                                 | **PASS (29/29)** |
+
+**Decision:** Keep `v4-auto-scan` knobs. All **57 / 57** Act 1 + Full V1 targets (plus 29 / 29 holdout seeds and Act 1 golden snapshots `1733s / 1481s`) pass with tighter Full V1 parity (`4.4%`) and centered incident ratio (`3.04x`).

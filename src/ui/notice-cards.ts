@@ -1,7 +1,8 @@
 /**
- * DOM builders for the single Notification Slot's five cards (`div.notice`): DM decision, docked
- * Golden Prompt bar, incoming-event warning, urgent Squawk alert and one celebration toast. Each card
- * is one calm full-width row; buttons keep ≥ 44px hit areas.
+ * DOM builders for the single Notification Slot's cards (`div.notice`): DM decision, timed
+ * challenge, Golden Prompt bar, incoming-event warning, urgent Squawk alert, celebration toast and
+ * calm peek. The slot stamps each card's lane (`data-lane`); opportunity CTAs are `.tactile-gold`.
+ * Buttons keep ≥ 44px hit areas.
  */
 import type {
   ActiveChallengeState,
@@ -21,6 +22,7 @@ import {
   goldenTimer,
   goldenTitle,
 } from "./notice-model";
+import { appendEmojiText } from "./reaction-icons";
 import { createAvatar } from "./squawk-feed";
 import { bannerChannelText, bannerLabel, displayName, lineText } from "./squawk-model";
 
@@ -49,7 +51,9 @@ function card(kind: string): HTMLDivElement {
 function textBlock(meta: string | HTMLElement, body: string): HTMLSpanElement {
   const txt = el("span", "notice-txt");
   const metaNode = typeof meta === "string" ? el("span", "notice-meta", meta) : meta;
-  txt.append(metaNode, el("span", "notice-msg", body));
+  const msg = el("span", "notice-msg");
+  appendEmojiText(msg, body);
+  txt.append(metaNode, msg);
   return txt;
 }
 
@@ -73,11 +77,13 @@ export function buildDmCard(
   node.setAttribute("role", "group");
   node.setAttribute("aria-label", `Direct message from ${sender}: ${text}`);
   const acts = el("span", "notice-acts");
-  const decline = button("btn", decision.declineLabel);
+  const decline = button("tactile-btn");
+  appendEmojiText(decline, decision.declineLabel);
   decline.addEventListener("click", () => {
     onAnswer(false);
   });
-  const accept = button("btn btn-primary", decision.acceptLabel);
+  const accept = button("tactile-btn tactile-gold");
+  appendEmojiText(accept, decision.acceptLabel);
   accept.addEventListener("click", () => {
     onAnswer(true);
   });
@@ -93,9 +99,9 @@ export function buildGoldenCard(onClaim: () => void): GoldenCard {
   const timer = el("span", "notice-timer num");
   const txt = el("span", "notice-txt");
   txt.append(title, timer);
-  const claim = button("btn btn-golden", "Claim");
+  const claim = button("tactile-btn tactile-gold notice-cta", "Claim");
   claim.addEventListener("click", onClaim);
-  element.append(icon("sparkle", "notice-icon"), txt, claim);
+  element.append(icon("golden-prompt", "notice-icon"), txt, claim);
   return { element, title, timer, claim };
 }
 
@@ -116,7 +122,7 @@ export function buildWarningCard(warning: PendingEventWarning): HTMLDivElement {
   node.setAttribute("role", "status");
   const msg = el("span", "notice-txt");
   msg.append(el("span", "notice-msg", warning.message));
-  node.append(icon(isIncident ? "alert" : "sparkle", "notice-icon"), msg);
+  node.append(icon(isIncident ? "alert" : "golden-prompt", "notice-icon"), msg);
   return node;
 }
 
@@ -128,7 +134,7 @@ export function buildChallengeCard(): ChallengeCard {
   const timer = el("span", "notice-timer num");
   const txt = el("span", "notice-txt");
   txt.append(goal, timer);
-  const reward = el("span", "chip chip-ok num challenge-reward");
+  const reward = el("span", "notice-reward num challenge-reward");
   element.append(icon("bolt", "notice-icon"), txt, reward);
   return { element, goal, timer, reward };
 }

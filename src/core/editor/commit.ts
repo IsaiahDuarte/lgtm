@@ -1,6 +1,6 @@
 import { CORE_TUNING } from "../content/events";
 import type { TicketDef } from "../content/schemas";
-import type { GitCommit, HunkBug } from "../domain-types";
+import type { ActivePrBlock, EditorHunk, GitCommit, HunkBug } from "../domain-types";
 import { checkMilestones } from "../economy/milestones";
 import type { DomainEvent } from "../events";
 import { effectiveFlowMeterPerCommit, hasUpgradeEffect } from "../formulas";
@@ -56,10 +56,20 @@ function shouldAutoOpenPr(state: GameState): boolean {
   );
 }
 
+/** Maps an editor hunk to its public PR-card block state without leaking hidden bugs. */
+export function classifyHunkBlockState(hunk: EditorHunk): ActivePrBlock["state"] {
+  if (hunk.status === "fixed" || hunk.autoScannedBugFixed === true) return "bug_caught";
+  if (hunk.status === "accepted") {
+    return hunk.reviewedByPlayer ? "reviewed_clean" : "accepted_unreviewed";
+  }
+  return "pending";
+}
+
 function partitionCommittedHunks(state: GameState): {
-  readonly committed: readonly (typeof state.editor.hunks)[number][];
-  readonly remaining: readonly (typeof state.editor.hunks)[number][];
+  readonly committed: readonly EditorHunk[];
+  readonly remaining: readonly EditorHunk[];
   readonly newBugs: readonly HunkBug[];
+  readonly newBlocks: readonly ActivePrBlock[];
 } {
   const committed = state.editor.hunks.filter(
     (hunk) => hunk.status === "accepted" || hunk.status === "fixed",
@@ -70,13 +80,18 @@ function partitionCommittedHunks(state: GameState): {
   const newBugs: readonly HunkBug[] = committed
     .map((hunk) => hunk.bug)
     .filter((bug): bug is HunkBug => bug !== null);
-  return { committed, remaining, newBugs };
+  const newBlocks: readonly ActivePrBlock[] = committed.map((hunk) => ({
+    hunkId: hunk.id,
+    state: classifyHunkBlockState(hunk),
+  }));
+  return { committed, remaining, newBugs, newBlocks };
 }
 
 function buildCommitEditorState(
   state: GameState,
-  remaining: readonly (typeof state.editor.hunks)[number][],
+  remaining: readonly EditorHunk[],
   newBugs: readonly HunkBug[],
+  newBlocks: readonly ActivePrBlock[],
   hash: string,
 ): GameState["editor"] {
   return {
@@ -86,6 +101,7 @@ function buildCommitEditorState(
     commitsSinceLastPr: state.editor.commitsSinceLastPr + 1,
     pendingPrBugs: [...state.editor.pendingPrBugs, ...newBugs],
     pendingPrCommitHashes: [...state.editor.pendingPrCommitHashes, hash],
+    pendingPrBlocks: [...state.editor.pendingPrBlocks, ...newBlocks],
   };
 }
 
@@ -96,7 +112,7 @@ function buildCommitState(
   rngState: RngState,
   message: string,
 ): GameState {
-  const { committed, remaining, newBugs } = partitionCommittedHunks(state);
+  const { committed, remaining, newBugs, newBlocks } = partitionCommittedHunks(state);
   const committedIds = new Set(committed.map((hunk) => hunk.id));
   const commit: GitCommit = {
     hash,
@@ -117,7 +133,7 @@ function buildCommitState(
     ...state,
     rng: rngState,
     sprint: { ...state.sprint, hunksCommittedInTicket },
-    editor: buildCommitEditorState(state, remaining, newBugs, hash),
+    editor: buildCommitEditorState(state, remaining, newBugs, newBlocks, hash),
     reviewQueue: state.reviewQueue.map((item) =>
       committedIds.has(item.hunkId) ? { ...item, commitHash: hash } : item,
     ),

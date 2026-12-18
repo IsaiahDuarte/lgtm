@@ -16,34 +16,19 @@
   background: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
 }
+/* Bottom-bar tabs are .tactile-btn pressables; only sizing lives here (face/edge come from tactile). */
 .tab {
-  position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
   gap: 0.125rem;
   min-width: 4.5rem;
-  min-height: 3.5rem;
+  min-height: 3.25rem;
   padding: var(--space-1) var(--space-1-5);
   flex: none;
-  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  color: var(--fg-muted);
-  background: var(--bg-raised);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.tab:hover {
-  color: var(--fg-strong);
-  background: var(--bg-hover);
-}
-.tab[data-afford="true"] {
-  color: var(--fg-strong);
-  background: var(--accent-bg);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
-}
-.tab[data-afford="true"] .glyph {
-  color: var(--accent);
 }
 .tab[aria-current="page"] {
   color: var(--fg-strong);
@@ -137,11 +122,12 @@
   color: var(--fg-strong);
   background: var(--bg-hover);
 }
-.side-tab[aria-pressed="true"] {
+.side-tab[aria-selected="true"] {
   color: var(--fg-strong);
   background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1.5px var(--accent-border);
 }
-.side-tab[aria-pressed="true"] .glyph {
+.side-tab[aria-selected="true"] .glyph {
   color: var(--accent);
 }
 
@@ -150,7 +136,7 @@
   height: 3rem;
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 60rem) {
   .side-head {
     min-height: var(--touch-min);
     padding: var(--space-1) var(--page-gutter);
@@ -161,20 +147,5 @@
   .side-title,
   .side-close {
     display: none;
-  }
-}
-
-/* 3-pane wide desktop (≥ 80rem): Squawk lives in the left rail, so the right rail stays on Upgrades. */
-@media (min-width: 80rem) {
-  .layout[data-workbench="3pane"] .side-tabs,
-  .layout:has(> .ops-rail) .side-tabs {
-    display: none;
-  }
-  .layout[data-workbench="3pane"] .side-title,
-  .layout:has(> .ops-rail) .side-title {
-    display: block;
-    font-size: var(--fs-md);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-tight);
   }
 }

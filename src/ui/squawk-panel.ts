@@ -1,15 +1,14 @@
 /**
- * Unified unread-first Squawk stream panel (`div.sq.sq-pane`): sticky filter bar
- * (`All | Unread (N) | Decisions` + `Mark all read`), inline pending DM decision card with 44px
- * Decline / Accept buttons, chronological unified message feed, and bottom-pinned typing bar.
+ * Unified Squawk stream panel (`div.sq.sq-pane`): the active DM decision pinned at the top with
+ * tactile Decline / Accept keys, one chronological feed of every channel and DM (no filters; opening
+ * Squawk marks everything read), and a bottom-pinned typing bar.
  */
 import type { SquawkChannelId, SquawkDmDecision } from "../core/squawk-types";
 import type { GameState } from "../core/state";
-import { button, el, writeAttr, writeClass, writeDisabled, writeHidden, writeText } from "./dom";
-import { formatBadge } from "./format";
+import { button, el, writeClass, writeHidden, writeText } from "./dom";
+import { appendEmojiText } from "./reaction-icons";
 import { createAvatar, createSquawkFeed } from "./squawk-feed";
 import type { SquawkFeedView } from "./squawk-feed";
-import type { SquawkStreamFilter } from "./squawk-model";
 import {
   buildUnifiedMessages,
   clampActiveChannel,
@@ -17,9 +16,7 @@ import {
   dmChannelId,
   lineText,
   originPillLabel,
-  pendingDecisionCount,
   typingText,
-  unreadTotal,
 } from "./squawk-model";
 import type { UiContext, UiView } from "./view";
 
@@ -29,11 +26,9 @@ export interface SquawkPanelView extends UiView {
   getActiveChannel(): SquawkChannelId;
 }
 
-const EMPTY_COPY: Readonly<Record<SquawkStreamFilter, string>> = {
-  all: "No messages yet — ship a PR to get the team talking.",
-  unread: "All caught up!",
-  decisions: "No pending coworker decisions right now.",
-};
+const EMPTY_COPY = "No messages yet — ship a PR to get the team talking.";
+/** The feed has one stream now; the key only resets it when censoring flips. */
+const STREAM_KEY = "stream";
 
 function buildTypingBar(): { readonly bar: HTMLParagraphElement; readonly label: HTMLSpanElement } {
   const bar = el("p", "typing");
@@ -44,28 +39,6 @@ function buildTypingBar(): { readonly bar: HTMLParagraphElement; readonly label:
   const label = el("span");
   bar.append(dots, label);
   return { bar, label };
-}
-
-interface FilterChip {
-  readonly button: HTMLButtonElement;
-  readonly count: HTMLSpanElement | null;
-}
-
-function buildFilterChip(
-  label: string,
-  withCount: boolean,
-  accent: boolean,
-  onClick: () => void,
-): FilterChip {
-  const node = button("sq-filter");
-  node.append(el("span", "", label));
-  const count = withCount ? el("span", accent ? "badge badge-accent" : "sq-chip-count") : null;
-  if (count) {
-    count.hidden = true;
-    node.append(count);
-  }
-  node.addEventListener("click", onClick);
-  return { button: node, count };
 }
 
 function buildDecisionCard(
@@ -90,17 +63,21 @@ function buildDecisionCard(
   );
 
   const acts = el("div", "sq-decision-acts");
-  const decline = button("btn", decision.declineLabel);
+  const decline = button("tactile-btn");
+  appendEmojiText(decline, decision.declineLabel);
   decline.addEventListener("click", () => {
     onAnswer(false);
   });
-  const accept = button("btn btn-primary", decision.acceptLabel);
+  const accept = button("tactile-btn tactile-gold");
+  appendEmojiText(accept, decision.acceptLabel);
   accept.addEventListener("click", () => {
     onAnswer(true);
   });
   acts.append(decline, accept);
 
-  card.append(head, el("p", "sq-decision-body", text), acts);
+  const body = el("p", "sq-decision-body");
+  appendEmojiText(body, text);
+  card.append(head, body, acts);
   return card;
 }
 
@@ -108,78 +85,22 @@ class SquawkPanelController {
   readonly element = el("div", "sq sq-pane");
   private readonly feed: SquawkFeedView = createSquawkFeed();
   private readonly decisionSlot = el("div", "sq-decision-slot");
-  private readonly empty = el("div", "sq-empty");
-  private readonly emptyMsg = el("p", "sq-empty-msg");
-  private readonly showAllBtn = button("btn sq-empty-btn", "Show all messages");
+  private readonly empty = el("p", "sq-empty", EMPTY_COPY);
   private readonly typing = buildTypingBar();
-  private readonly filters: Readonly<Record<SquawkStreamFilter, FilterChip>>;
-  private readonly markAllRead: HTMLButtonElement;
-  private filter: SquawkStreamFilter = "unread";
   private activeChannel: SquawkChannelId = "general";
   private lastState: GameState | null = null;
   private lastDecisionKey = "";
 
   constructor(private readonly ctx: UiContext) {
-    this.filters = {
-      all: buildFilterChip("All", false, false, () => {
-        this.setFilter("all");
-      }),
-      unread: buildFilterChip("Unread", true, true, () => {
-        this.setFilter("unread");
-      }),
-      decisions: buildFilterChip("Decisions", true, true, () => {
-        this.setFilter("decisions");
-      }),
-    };
-    this.markAllRead = button("btn btn-ghost btn-sm sq-mark-read", "Mark all read");
-    this.markAllRead.addEventListener("click", () => {
-      this.ctx.dispatch({ type: "SquawkMarkAllRead" });
-    });
-    this.showAllBtn.addEventListener("click", () => {
-      this.setFilter("all");
-    });
-    this.empty.append(this.emptyMsg, this.showAllBtn);
-    this.buildLayout();
-  }
-
-  private buildLayout(): void {
-    const bar = el("div", "sq-bar");
-    const group = el("div", "sq-filters");
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", "Squawk stream filter");
-    group.append(
-      this.filters.all.button,
-      this.filters.unread.button,
-      this.filters.decisions.button,
-    );
-    bar.append(group, this.markAllRead);
-
     this.decisionSlot.hidden = true;
+    this.feed.element.tabIndex = -1;
     const body = el("div", "sq-pane-body");
     body.append(this.decisionSlot, this.feed.element, this.empty);
-    this.element.append(bar, body, this.typing.bar);
-    this.syncFilterButtons();
-  }
-
-  private setFilter(next: SquawkStreamFilter): void {
-    if (this.filter === next) return;
-    this.filter = next;
-    this.syncFilterButtons();
-    if (this.lastState) this.render(this.lastState);
-  }
-
-  private syncFilterButtons(): void {
-    for (const key of ["all", "unread", "decisions"] as const) {
-      writeAttr(this.filters[key].button, "aria-pressed", String(this.filter === key));
-    }
+    this.element.append(body, this.typing.bar);
   }
 
   selectChannel(channelId: SquawkChannelId): void {
     this.activeChannel = channelId;
-    if (this.filter !== "all") {
-      this.filter = "all";
-      this.syncFilterButtons();
-    }
     if (this.lastState) this.render(this.lastState);
   }
 
@@ -199,20 +120,16 @@ class SquawkPanelController {
 
   private updateDecisionSlot(decision: SquawkDmDecision | null, uncensored: boolean): void {
     const key = decision ? `${decision.id}:${uncensored ? "u" : "m"}` : "";
-    const hadFocus = this.decisionSlot.contains(document.activeElement);
     writeHidden(this.decisionSlot, decision === null);
     if (key === this.lastDecisionKey) return;
     this.lastDecisionKey = key;
     if (decision === null) {
       this.decisionSlot.replaceChildren();
-      if (hadFocus) this.filters[this.filter].button.focus();
       return;
     }
     const card = buildDecisionCard(decision, uncensored, (accept) => {
+      if (this.decisionSlot.contains(document.activeElement)) this.feed.element.focus();
       this.ctx.dispatch({ type: "SquawkAnswerDm", decisionId: decision.id, accept });
-      if (this.decisionSlot.contains(document.activeElement)) {
-        this.filters[this.filter].button.focus();
-      }
     });
     this.decisionSlot.replaceChildren(card);
   }
@@ -220,29 +137,10 @@ class SquawkPanelController {
   private render(state: GameState): void {
     this.activeChannel = clampActiveChannel(state.squawk, this.activeChannel);
     const uncensored = this.ctx.prefs().uncensoredChat;
-    const unread = unreadTotal(state.squawk);
-    const decisions = pendingDecisionCount(state.squawk);
-
-    const unreadBadge = formatBadge(unread);
-    if (this.filters.unread.count) {
-      writeText(this.filters.unread.count, unreadBadge);
-      writeHidden(this.filters.unread.count, unreadBadge === "");
-    }
-    const decBadge = formatBadge(decisions);
-    if (this.filters.decisions.count) {
-      writeText(this.filters.decisions.count, decBadge);
-      writeHidden(this.filters.decisions.count, decBadge === "");
-    }
-    writeDisabled(this.markAllRead, unread === 0);
-
     this.updateDecisionSlot(state.squawk.pendingDmDecision, uncensored);
-    const items = buildUnifiedMessages(state.squawk, this.filter);
-    this.feed.update(items, this.filter, uncensored);
-    const showEmpty = items.length === 0 && state.squawk.pendingDmDecision === null;
-    writeHidden(this.empty, !showEmpty);
-    writeText(this.emptyMsg, EMPTY_COPY[this.filter]);
-    writeHidden(this.showAllBtn, this.filter !== "unread");
-
+    const items = buildUnifiedMessages(state.squawk);
+    this.feed.update(items, STREAM_KEY, uncensored);
+    writeHidden(this.empty, items.length > 0 || state.squawk.pendingDmDecision !== null);
     const typing = typingText(state.squawk.roster);
     writeText(this.typing.label, typing);
     writeClass(this.typing.bar, "is-empty", typing === "");

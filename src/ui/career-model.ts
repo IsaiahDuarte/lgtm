@@ -16,7 +16,7 @@ import { getAvailableBossIds } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 import { BADGE_SHELVES, getBadgeMeta } from "./badge-icons";
 import { formatDollars, formatNumber } from "./format";
-import { THE_PR_ID } from "./v1-model";
+import { THE_PR_ID } from "./takeover-model";
 
 const PRACTICE_UPGRADE_IDS: readonly string[] = ALL_UPGRADES.filter(
   (upg) => upg.category === "practices",
@@ -63,6 +63,7 @@ export interface BadgesOverview {
   readonly shelves: readonly BadgeShelfModel[];
 }
 
+const REACH_FINALE_HINT = "Reach Act 3's final PR to unlock this ending."; // before any ending
 export interface EndingCardModel {
   readonly id: GameEndingId;
   readonly title: string;
@@ -71,6 +72,7 @@ export interface EndingCardModel {
   readonly summary: string;
   readonly unlocked: boolean;
   readonly isCurrent: boolean;
+  readonly lockedHint: string;
 }
 
 export interface EndingsOverview {
@@ -275,6 +277,7 @@ export function buildBadgesOverview(
 /** Builds Endings cards and Endless Mode / Replay controls state. */
 export function buildEndingsOverview(state: GameState): EndingsOverview {
   const seen = state.ending?.unlockedEndingIds ?? [];
+  const lockedHint = seen.length > 0 ? "Play again & choose the other path" : REACH_FINALE_HINT;
   const cards: EndingCardModel[] = GAME_ENDINGS.map((def) => ({
     id: def.id,
     title: def.title,
@@ -283,6 +286,7 @@ export function buildEndingsOverview(state: GameState): EndingsOverview {
     badgeLabel: def.id === "ending_review_true" ? "True Ending" : "LGTM Chaos",
     unlocked: seen.includes(def.id),
     isCurrent: state.ending?.chosenEndingId === def.id,
+    lockedHint,
   }));
   return {
     cards,

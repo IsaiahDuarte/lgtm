@@ -1,6 +1,6 @@
 /**
- * Pure deterministic Claude-style prompt echo, spinner verbs, tool micro-beats, sycophant replies,
- * and AI Review scan labels for editor hunks. Zero save-schema bloat; keyed deterministically by
+ * Pure deterministic Claude-style prompt echo, spinner verbs, tool micro-beats and sycophant
+ * replies (Quill's quote) for editor hunks. Zero save-schema bloat; keyed deterministically by
  * `hunkId` + `ticketTitle` + active context flags so identical inputs always produce identical copy.
  */
 import type { ActNumber, ModelId } from "../core/domain-types";
@@ -40,8 +40,6 @@ export interface HunkFlavor {
   readonly streamToolBeat: string | null;
   /** Single-line sycophant/quirky AI reply whisper shown on pending hunks; collapses on settle. */
   readonly aiReply: string;
-  /** Single-line status label shown while AI Review scans the diff (`data-scanning="true"`). */
-  readonly scanLabel: string;
 }
 
 interface ModelBeatPool {
@@ -162,13 +160,6 @@ const POST_CATCH_REPLIES: readonly string[] = [
   "✦ You're right — my earlier confidence was misplaced:",
 ];
 
-const SCAN_LABELS: readonly string[] = [
-  "✦ AI Reviewing AI's diff…",
-  "✦ Checking if tests were deleted…",
-  "✦ Asking another AI if this AI lied…",
-  "✦ Scanning for vibes & off-by-ones…",
-];
-
 function fnvHash(seed: string): number {
   let hash = FNV_OFFSET_BASIS;
   for (const char of seed) {
@@ -265,7 +256,6 @@ export function resolveHunkFlavor(ctx: PromptFlavorContext): HunkFlavor {
     fileName,
     shortTitle,
   );
-  const scanLabel = pick(SCAN_LABELS, hash, 17, "✦ AI Reviewing AI's diff…");
 
-  return { userPrompt, streamVerb, streamToolBeat, aiReply, scanLabel };
+  return { userPrompt, streamVerb, streamToolBeat, aiReply };
 }

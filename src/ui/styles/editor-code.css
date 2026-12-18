@@ -1,44 +1,33 @@
-/* Editor code lines: inline prompt echo & AI whisper, syntax colours, 44px review lines, Eagle Eye. */
+/* Editor code lines: syntax colours, 44px review lines, compact head (quill quote, Auto-scanned). */
 
-/* 1-line Claude-style prompt echo at top of streaming/active card; fixed height, collapses on settle. */
-.hunk-prompt {
-  height: 1.5rem;
-  line-height: 1.5rem;
-  padding: 0 var(--page-gutter);
-  font-family: var(--font-mono);
+/* Quill's one-line quote, shown once per PR beside the diffstat. */
+.hunk-quote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
   font-size: var(--fs-xs);
+  font-style: italic;
   color: var(--fg-muted);
-  background: var(--bg-sunken);
-  border-bottom: 1px solid var(--border-subtle);
-  white-space: nowrap;
+}
+.hunk-quote q {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  quotes: none;
 }
-
-/* 1-line sycophant AI reply whisper on pending hunks; fixed height, collapses on settle. */
-.hunk-reply {
-  height: 1.5rem;
-  line-height: 1.5rem;
-  padding: 0 var(--page-gutter);
-  font-size: var(--fs-xs);
+.hunk-quote .icon {
+  flex: none;
+  width: 0.8125rem;
+  height: 0.8125rem;
   color: var(--accent);
-  background: var(--accent-bg);
-  border-bottom: 1px solid var(--border-subtle);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-
-/* Quiet 1-line fallback hint on active diff card when out of tokens for AI Review. */
-.hunk-token-hint {
-  padding: var(--space-1-5) var(--page-gutter);
-  border-top: 1px solid var(--border-subtle);
-  font-size: var(--fs-xs);
-  color: var(--sense);
-  background: var(--sense-bg);
-}
-.hunk-token-hint[hidden] {
-  display: none;
+.chip-autoscan .icon {
+  width: 0.75rem;
+  height: 0.75rem;
 }
 
 /* syntax */
@@ -91,81 +80,6 @@
   box-shadow: inset 0 0 0 1px var(--info-border);
 }
 
-/* AI Review scan running: witty scan chip and a soft sweep down the card (static under reduced motion). */
-.chip-scan {
-  display: none;
-  max-width: 15rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hunk.is-active[data-scanning="true"] .chip-scan {
-  display: inline-flex;
-}
-.hunk.is-active[data-scanning="true"] {
-  box-shadow: inset 0 0 0 1px var(--accent-border);
-}
-.hunk.is-active[data-scanning="true"] > article {
-  position: relative;
-}
-.hunk.is-active[data-scanning="true"] > article::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent, var(--accent-bg) 50%, transparent);
-  background-size: 100% 40%;
-  background-repeat: no-repeat;
-  pointer-events: none;
-  animation: hunk-scan 1s var(--ease-in-out) infinite alternate;
-}
-@keyframes hunk-scan {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: 0 100%;
-  }
-}
-
-.done-note {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-}
-.done-note .icon {
-  color: var(--ok);
-}
-
-/* Streaming hunk: keep full syntax contrast while streaming. */
-
-/* Eagle Eye inline annotation (like an inline diagnostic, not a box) */
-.annot {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-2-5) var(--page-gutter);
-  border-top: 1px solid var(--border-subtle);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--accent-bg);
-  font-size: var(--fs-sm);
-}
-.annot > .icon {
-  margin-top: 0.1rem;
-  color: var(--accent);
-}
-.annot b {
-  color: var(--fg-strong);
-  font-weight: var(--fw-semibold);
-}
-.annot p {
-  grid-column: 2 / -1;
-  color: var(--fg-muted);
-  font-size: var(--fs-xs);
-}
-
 /* The active diff card: generous type and line height so the TypeScript reads like a real review. */
 .hunk.is-active .hunk-head {
   height: 2.5rem;
@@ -177,22 +91,6 @@
   line-height: var(--hunk-line-h-active);
 }
 
-/* Accept "settle": the new summary row grows down from the old hunk height, no flash. */
-.hunk.is-settling > .hunk-row {
-  overflow: hidden;
-  animation: hunk-settle var(--dur-stamp) var(--ease-stamp) both;
-}
-@keyframes hunk-settle {
-  from {
-    height: var(--settle-from, var(--hunk-row-h));
-    opacity: 0.6;
-  }
-  to {
-    height: var(--hunk-row-h);
-    opacity: 1;
-  }
-}
-
 /* Pending hunks queued behind the active one: a compact, quiet head. */
 .hunk.is-queued .hunk-head {
   color: var(--fg-subtle);
@@ -200,15 +98,6 @@
 }
 .hunk.is-queued .hunk-head .file {
   color: var(--fg-muted);
-}
-
-/* Clean review: one quiet note row. */
-.hunk-note {
-  display: flex;
-  align-items: center;
-  min-height: var(--hunk-row-h);
-  padding: 0 var(--page-gutter);
-  border-bottom: 1px solid var(--border-subtle);
 }
 
 /* Long lines wrap inside the active card instead of hiding behind a fade (phones especially). */
@@ -226,4 +115,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding-right: var(--page-gutter);
+}
+.hunk.is-active .ln .src {
+  overflow: visible;
+  text-overflow: clip;
 }

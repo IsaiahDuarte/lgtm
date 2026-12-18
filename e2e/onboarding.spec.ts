@@ -4,9 +4,8 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 /**
- * Onboarding screenshots: second 0, the first active hunk and a mid-run frame (ticket #2 in flight)
- * at phone and desktop sizes in both themes, driven ONLY through the single-spot Clicker Dock: the
- * same bottom button prompts, LGTMs, commits + opens the PR and merges. No swipe UI anywhere.
+ * Onboarding screenshots: second 0, the first active hunk, and a mid-run frame (PR #2 in flight)
+ * at phone and desktop sizes in both themes, driven ONLY through the single-spot Clicker Dock.
  */
 const SCREENSHOT_DIR = resolve(import.meta.dirname, "screenshots");
 
@@ -32,7 +31,7 @@ async function seedPrefs(page: Page, theme: (typeof THEMES)[number]): Promise<vo
   }, theme);
 }
 
-/** Presses the dock's primary whenever it is actionable (never hunting around the screen). */
+/** Presses the dock's primary whenever it is actionable. */
 async function pressDockUntil(page: Page, done: () => Promise<boolean>, budgetMs: number) {
   const dock = page.locator("button.dock-primary");
   const deadline = Date.now() + budgetMs;
@@ -44,20 +43,32 @@ async function pressDockUntil(page: Page, done: () => Promise<boolean>, budgetMs
 }
 
 async function shipFirstTicket(page: Page): Promise<void> {
-  const version = page.locator(".hdr-version");
+  const goal = page.locator(".hdr-goal");
   await pressDockUntil(
     page,
-    async () => (await version.textContent())?.trim() !== "Bluefin v0.0",
+    async () => !((await goal.getAttribute("title")) ?? "").startsWith("Bluefin v0.0"),
     35_000,
   );
 }
 
-/** Plays ticket #2 until its PR is in the pipeline, then prompts so a fresh hunk is on screen. */
+/** Plays ticket #2 until its PR is on the conveyor, then prompts so a fresh hunk is on screen. */
 async function playIntoMidRun(page: Page): Promise<void> {
-  const strip = page.locator('.pr-strip:not([hidden]):not([data-tone="shipped"])');
-  await pressDockUntil(page, async () => (await strip.count()) > 0, 25_000);
+  const activeStub = page.locator('.cv-stub:not([hidden]):not([data-state="shipped"])');
+  await pressDockUntil(page, async () => (await activeStub.count()) > 0, 25_000);
   const lgtm = page.getByRole("button", { name: /^LGTM/ });
   await pressDockUntil(page, () => lgtm.isVisible(), 15_000);
+}
+
+async function assertHintClearsStage(page: Page): Promise<void> {
+  const hintBox = await page.locator(".first-hint").boundingBox();
+  const cardBox = await page.locator(".pr-card").boundingBox();
+  const dockBox = await page.locator(".dock").boundingBox();
+  expect(hintBox).not.toBeNull();
+  expect(cardBox).not.toBeNull();
+  expect(dockBox).not.toBeNull();
+  if (!hintBox || !cardBox || !dockBox) return;
+  expect(hintBox.y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height - 1);
+  expect(hintBox.y + hintBox.height).toBeLessThanOrEqual(dockBox.y + 1);
 }
 
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -77,44 +88,63 @@ for (const viewport of VIEWPORTS) {
 
       await page.goto("./");
       const dock = page.locator("button.dock-primary");
-      const status = page.locator(".status-line");
-      await expect(dock).toHaveAccessibleName(/^Prompt Code/);
-      await expect(status).toContainText("Tap Prompt Code");
-      await expect(page.locator(".editor-empty")).toBeVisible();
-      await expect(page.locator(".pr-strip")).toBeHidden();
-      await expect(page.locator(".desk, .quickbuy, .golden-note")).toHaveCount(0);
-      await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.0");
-      await expect(page.locator(".ticket-progress")).toContainText(/0\/\d+ prompts? · \d+ left/);
-      await expect(dock).toContainText(/PR #1 · 0\/\d+ \(\d+ left\) · -2 ◆/);
+      const hint = page.locator(".first-hint");
+      await expect(dock).toHaveAccessibleName(/^Prompt/);
+      await expect(dock.locator(".dock-fuel")).toBeVisible();
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText("Tap Prompt to write code");
+      await assertHintClearsStage(page);
+      await expect(page.locator(".pr-card .pr-card-badge")).toHaveText("PR #1");
+      await expect(page.locator('.pr-tray .pr-block[data-state="pending"]').first()).toBeVisible();
+      await expect(page.locator(".conveyor")).toHaveAttribute("data-idle", "true");
+      await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Bluefin v0\.0/);
+      await expect(page.locator(".desk, .tut, .golden-note")).toHaveCount(0);
       await shot("0-second-zero");
 
       await dock.click();
       const lgtm = page.getByRole("button", { name: /^LGTM/ });
       await expect(lgtm).toBeVisible({ timeout: 10_000 });
-      await expect(dock).toHaveAccessibleName(/^LGTM\. \+\$\d/);
-      await expect(page.getByRole("button", { name: /^AI Review/ })).toBeVisible();
-      await expect(status).toContainText(
-        /^LGTM ships now \(\+\$\d+[^)]*\) · AI Review scans for bugs \(\+XP\) · or tap a buggy line$/,
-      );
+      await expect(dock).toHaveAccessibleName(/^LGTM \+\$\d/);
+      await expect(page.getByRole("button", { name: /^Review \+XP/ })).toBeVisible();
+      await expect(hint).toContainText("LGTM ships · Review catches bugs");
       expect(await page.locator(".hunk.is-active .ln").count()).toBeGreaterThanOrEqual(5);
-      await expect(page.locator(".swipe-progress, .ghost-hand, .hunk-actions, .guide")).toHaveCount(
+      await expect(page.locator(".swipe-progress, .ghost-hand, .hunk-actions, .tut")).toHaveCount(
         0,
       );
       await shot("1-active-hunk");
 
       await lgtm.click();
+      await expect(hint).toBeHidden();
       await expect(page.locator(".dock-pop.is-cash")).toHaveText(/^\+\$\d/);
-      await expect(dock).toHaveAccessibleName(/^Commit & Open PR/);
+      await expect(page.locator(".pr-card")).toHaveAttribute("data-ready", "true");
+      await expect(dock).toHaveAccessibleName(/^Commit & Open PR #1/);
       await dock.click();
-      await expect(page.locator(".pr-strip .pr-heading")).toHaveText(/^(Shipping )?PR #1/);
+      await expect(page.locator(".conveyor")).not.toHaveAttribute("data-idle", "true");
+      await expect(page.locator(".conveyor .cv-stub")).toBeVisible();
       await shipFirstTicket(page);
       await playIntoMidRun(page);
-      if (viewport.width < 1280) {
-        await expect(page.locator(".pr-strip")).toBeVisible();
-      } else {
-        await expect(page.locator(".ops-rail .ops-pr").first()).toBeVisible();
-      }
-      await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.1");
+      await expect(page.locator(".conveyor .cv-stub")).toBeVisible();
+      await expect(page.locator('.product-preview[role="img"]')).toBeVisible();
+      await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Bluefin v0\.1/);
+      const conveyorFits = await page.locator(".conveyor").evaluate((conveyor) => {
+        const box = conveyor.getBoundingClientRect();
+        const thumb = document.querySelector(".thumb")?.getBoundingClientRect();
+        const labels = [...conveyor.querySelectorAll(".cv-lbl")].filter(
+          (node) => getComputedStyle(node).display !== "none",
+        );
+        return (
+          labels.length > 0 &&
+          labels.every((node) => {
+            const r = node.getBoundingClientRect();
+            return (
+              r.top >= box.top - 1 &&
+              r.bottom <= box.bottom + 1 &&
+              (thumb === undefined || r.bottom <= thumb.top + 1)
+            );
+          })
+        );
+      });
+      expect(conveyorFits).toBe(true);
       await shot("2-mid-run");
       expect(errors).toEqual([]);
     });

@@ -52,7 +52,7 @@ function note(events: readonly DomainEvent[]) {
 }
 
 describe("statusNoteForEvents: every review outcome is spelled out", () => {
-  it("celebrates Eagle Eye taps and AI Review scan catches", () => {
+  it("celebrates player catches and scan catches", () => {
     const tap: DomainEvent = {
       type: "BugCaught",
       hunkId: "h1",
@@ -61,17 +61,17 @@ describe("statusNoteForEvents: every review outcome is spelled out", () => {
       xpEarned: xp(15),
     };
     expect(note([tap])).toEqual({
-      text: "Eagle Eye! Fixed Off-by-one · +15 XP",
+      text: "Bug caught: Off-by-one · +15 XP",
       tone: "ok",
       durationMs: REVIEW_NOTE_MS,
     });
     expect(note([{ ...tap, source: "skim", xpEarned: xp(8) }])?.text).toBe(
-      "AI Review fixed Off-by-one · +8 XP",
+      "Scan fixed Off-by-one · +8 XP",
     );
     expect(note([{ ...tap, source: "queue" }])).toBeNull();
   });
 
-  it("confirms clean code and warns when AI Review missed a bug", () => {
+  it("confirms clean code and warns when a review missed a bug", () => {
     expect(note([{ type: "ReviewCompletedClean", hunkId: "h1", xpEarned: xp(4) }])).toMatchObject({
       text: "Code clean · +4 XP",
       tone: "ok",
@@ -84,7 +84,7 @@ describe("statusNoteForEvents: every review outcome is spelled out", () => {
       bountyDollars: dollars(1),
     };
     expect(note([accepted])).toMatchObject({
-      text: "AI Review missed a bug — may bounce in CI",
+      text: "Missed a bug — it may bounce in CI",
       tone: "warn",
     });
     expect(note([{ ...accepted, viaLgtm: true }])).toBeNull();
@@ -93,13 +93,25 @@ describe("statusNoteForEvents: every review outcome is spelled out", () => {
 
   it("answers a tapped clean line with its real line number, never silence", () => {
     expect(note([{ type: "ReviewLineMiss", hunkId: "h1", lineIndex: 1 }])).toEqual({
-      text: "Line 13 looks fine — tap another line or press AI Review",
+      text: "Line 13 looks fine — tap another line",
       tone: "info",
       durationMs: REVIEW_NOTE_MS,
     });
     expect(note([{ type: "ReviewLineMiss", hunkId: "gone", lineIndex: 4 }])?.text).toMatch(
       /^Line 5 looks fine/,
     );
+  });
+
+  it("confirms passive auto-scans", () => {
+    const scanned: DomainEvent = {
+      type: "ReviewAutoScanned",
+      hunkId: "h",
+      caughtBug: false,
+      bugKind: null,
+      xpGained: xp(3),
+    };
+    expect(note([scanned])?.text).toBe("Auto-scanned · looks clean");
+    expect(note([{ ...scanned, caughtBug: true }])?.text).toBe("Auto-scan fixed a bug · +3 XP");
   });
 
   it("explains bounced PRs and celebrates ships", () => {

@@ -8,12 +8,6 @@ import { CORE_TUNING } from "../core/content/events";
 import type { ActiveTicketPreview } from "../core/selectors/selectors";
 import { getAvailableBossIds, getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
-import { findActiveHunk } from "./hunk-meta";
-
-/** Accepts + reviews during which the status strip explains LGTM vs AI Review. */
-export const CHECK_LESSON_HUNKS = 2;
-/** Max ticket size rendered as discrete segmented prompt pips (larger uses dual-fill meter). */
-export const MAX_PROMPT_PIPS = 12;
 
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
@@ -80,45 +74,6 @@ export function changesText(done: number, required: number): string {
   return `${String(done)} of ${String(required)} ${noun} → PR`;
 }
 
-/** Crisp prompt counter: `2/5 prompts · 3 left` → `4/5 done · 1 to LGTM` → `5/5 ready → Open PR`. */
-export function promptProgressText(progress: ChangeProgress): string {
-  const { done, required, remainingPrompts } = progress;
-  if (done >= required) return `${String(required)}/${String(required)} ready → Open PR`;
-  if (remainingPrompts === 0) {
-    const toJudge = Math.max(1, required - done);
-    return `${String(done)}/${String(required)} done · ${String(toJudge)} to LGTM`;
-  }
-  const noun = required === 1 ? "prompt" : "prompts";
-  return `${String(done)}/${String(required)} ${noun} · ${String(remainingPrompts)} left`;
-}
-
-/** Formatted desktop & compact phone payout strings for the active ticket header. */
-export interface PayoutPreviewCopy {
-  readonly desktopLead: string;
-  readonly desktopRate: string;
-  readonly compactLead: string;
-  readonly compactRate: string;
-  readonly isFridayDeploy: boolean;
-  readonly ariaLabel: string;
-}
-
-/** Formats `ActiveTicketPreview` for desktop (`Ships for +4 users · +$10/min`) and 360px phone. */
-export function formatPayoutPreview(preview: ActiveTicketPreview): PayoutPreviewCopy {
-  const usersCount = Math.max(0, Math.round(preview.usersGained));
-  const usersText = compactCount(usersCount);
-  const userNoun = usersCount === 1 ? "user" : "users";
-  const rateDollars = compactDollars(Math.round(preview.dollarsPerMin));
-  const friNote = preview.isFridayDeploy ? " (2× Friday Deploys)" : "";
-  return {
-    desktopLead: `Ships for +${usersText} ${userNoun} · `,
-    desktopRate: `+${rateDollars}/min`,
-    compactLead: `→ +${usersText}u · `,
-    compactRate: `+${rateDollars}/m`,
-    isFridayDeploy: preview.isFridayDeploy,
-    ariaLabel: `Ships for +${usersText} ${userNoun}, +${rateDollars} per minute${friNote}`,
-  };
-}
-
 /** Subtitle for `Open PR #N` / `Commit & Open PR #N` including projected payout when available. */
 export function formatPrReadySub(required: number, preview: ActiveTicketPreview | null): string {
   const ready = required === 1 ? "Prompt ready" : `All ${String(required)} prompts ready`;
@@ -153,36 +108,4 @@ export function availableBossId(state: GameState): string | null {
     state.jobHopOffer !== null ||
     state.bossRetryCooldownSec > 0;
   return busy ? null : (getAvailableBossIds(state)[0] ?? null);
-}
-
-function judgedCount(state: GameState): number {
-  return state.stats.hunksAccepted + state.stats.hunksReviewed;
-}
-
-function isSecondZero(state: GameState): boolean {
-  return state.clock.act === 1 && state.stats.ticketsShipped === 0 && judgedCount(state) === 0;
-}
-
-/** One calm line under the ticket header, or null when the dock label says it all. */
-export function statusCue(state: GameState): string | null {
-  const active = findActiveHunk(state.editor.hunks);
-  if (active?.status === "reviewing") {
-    return "Tap the buggy line to squash it (+XP), or mark it clean.";
-  }
-  if (active && judgedCount(state) < CHECK_LESSON_HUNKS) {
-    const bounty = compactDollars(hunkAcceptBounty(state));
-    return `LGTM ships now (+${bounty}) · AI Review scans for bugs (+XP) · or tap a buggy line`;
-  }
-  if (active) return null;
-  if (isSecondZero(state) && state.editor.hunks.length === 0) {
-    return "Tap Prompt Code: the AI writes each change, you LGTM it, a PR ships it to users.";
-  }
-  if (
-    state.clock.act === 1 &&
-    state.stats.ticketsShipped === 0 &&
-    state.editor.hunksAcceptedSinceLastCommit > 0
-  ) {
-    return "Commit and open a PR to ship it to users.";
-  }
-  return null;
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { openHeaderMenuItem } from "./v2-helpers";
 
 function attachErrorCollectors(page: Page): readonly string[] {
   const errors: string[] = [];
@@ -31,19 +32,19 @@ async function readCspViolations(page: Page): Promise<readonly string[]> {
   });
 }
 
-/** Every core-loop click lands on the same dock button (Commit & Open PR, Merge, Fix …). */
+/** Drives PR #1 to Prod via the single-spot Clicker Dock until passive income starts. */
 async function driveFirstPullRequestToShip(page: Page): Promise<void> {
-  const version = page.locator(".hdr-version");
+  const goal = page.locator(".hdr-goal");
   const dock = page.locator("button.dock-primary");
   const deadline = Date.now() + 35_000;
 
   while (Date.now() < deadline) {
-    const text = (await version.textContent())?.trim() ?? "";
-    if (text !== "Bluefin v0.0") return;
+    const title = (await goal.getAttribute("title")) ?? "";
+    if (!title.startsWith("Bluefin v0.0")) return;
     if ((await dock.getAttribute("aria-disabled")) !== "true") await dock.click();
     await page.waitForTimeout(250);
   }
-  await expect(version).not.toHaveText("Bluefin v0.0");
+  await expect(goal).not.toHaveAttribute("title", /^Bluefin v0\.0/);
 }
 
 test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, and reload persistence", async ({
@@ -64,29 +65,40 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
     /default-src 'self'.*style-src 'self'/,
   );
 
-  // 1. Space prompts → LGTM (+$ pop) → one-click Commit & Open PR → ship Ticket #1, all from the dock
-  const dock = page.locator("button.dock-primary");
-  await expect(dock).toHaveAccessibleName(/^Prompt Code/);
+  // 1. Space prompts → LGTM (+$ pop) → Commit & Open PR #1 → Conveyor ships to Prod
+  const dock = page.locator("button.dock-primary.tactile-approve");
+  await expect(dock).toHaveAccessibleName(/^Prompt/);
+  await expect(dock.locator(".dock-fuel")).toBeVisible();
+  await expect(page.locator(".pr-card .pr-card-badge")).toHaveText("PR #1");
+  await expect(page.locator(".conveyor")).toHaveAttribute("data-idle", "true");
+
   await page.keyboard.press("Space");
   const lgtmBtn = page.getByRole("button", { name: /^LGTM/ });
   await expect(lgtmBtn).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator("button.dock-secondary")).toHaveAccessibleName(/^Review \+XP/);
+  await expect(page.getByRole("button", { name: /^AI Review/ })).toHaveCount(0);
   await expect(page.locator(".hunk-actions, .swipe-progress, .ghost-hand")).toHaveCount(0);
+
   await page.keyboard.press("Space");
   await expect(page.locator(".bal-amount")).not.toHaveText("$0");
+  await expect(page.locator(".pr-card")).toHaveAttribute("data-ready", "true");
 
-  await expect(dock).toHaveAccessibleName(/^Commit & Open PR/, { timeout: 5_000 });
+  await expect(dock).toHaveAccessibleName(/^Commit & Open PR #1/, { timeout: 5_000 });
   await dock.click();
-  const strip = page.locator(".pr-strip");
-  await expect(strip).toBeVisible();
-  await expect(strip.locator(".pr-heading")).toHaveText(/^(Shipping )?PR #1/);
+  const conveyor = page.locator(".conveyor");
+  await expect(conveyor).not.toHaveAttribute("data-idle", "true");
+  await expect(conveyor.locator(".cv-station")).toHaveCount(5);
+  await expect(conveyor.locator(".cv-stub")).toBeVisible();
 
   await driveFirstPullRequestToShip(page);
 
-  await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.1");
+  await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Bluefin v0\.1/);
   await expect(page.locator(".bal-rate")).not.toHaveText("$0/min");
   await expect(page.locator(".bal-amount")).not.toHaveText("$0");
+  await expect(page.locator('.product-preview[role="img"]')).toBeVisible();
+  expect(await page.locator(".product-preview .pp-tile").count()).toBeGreaterThanOrEqual(1);
 
-  // 2. Open the full-height Upgrades view from the phone bar and buy Context Boost (full-row card)
+  // 2. Open the full-height Upgrades view from the phone bar and buy Context Boost
   const nav = page.locator("nav.tabs.app-bar");
   await expect(nav.locator("button.quick-buy")).toBeVisible();
   await expect(nav.locator('[data-view="code"]')).toHaveCount(0);
@@ -94,6 +106,8 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await upgradesTab.click();
   const upgradesPane = page.locator(".pane-upgrades");
   await expect(upgradesPane).toHaveAttribute("data-open", "true");
+  await expect(nav.locator("button.quick-buy")).toBeHidden();
+  await expect(upgradesPane.locator("button.buy-all")).toBeVisible();
 
   const contextBoostRow = upgradesPane.locator("li.upg", { hasText: "Context Boost" });
   await expect(contextBoostRow).toBeVisible();
@@ -101,8 +115,9 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   const balanceBeforeBuy = await page.locator(".bal-amount").textContent();
   await contextBoostRow.locator("button.upg-card[data-upgrade-id]").click();
 
-  await expect(contextBoostRow.locator(".upg-lv")).toHaveText("Lv 1/15");
+  await expect(contextBoostRow.locator(".upg-lv")).toHaveText("1/15");
   await expect(page.locator(".bal-amount")).not.toHaveText(balanceBeforeBuy ?? "");
+
   // Tapping the active bar button returns to Code (same as ✕ / Esc)
   await upgradesTab.click();
   await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
@@ -115,20 +130,18 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
   await expect(page.locator(".side")).toBeHidden();
 
-  // 3. Open Squawk: unified unread-first stream (no top channel tabs); Esc returns to Code
+  // 3. Open Squawk: unified story ticker (no filter tabs, no Mark all read); Esc returns to Code
   await nav.locator('button.tab.bar-btn[data-view="squawk"]').click();
   const squawkPane = page.locator(".pane-squawk");
   await expect(squawkPane).toHaveAttribute("data-open", "true");
   await expect(squawkPane.locator(".sq-tabs")).toHaveCount(0);
-  await expect(squawkPane.locator('.sq-filters .sq-filter[aria-pressed="true"]')).toContainText(
-    "Unread",
-  );
-  await expect(squawkPane.getByRole("button", { name: "Mark all read" })).toBeVisible();
+  await expect(squawkPane.locator(".sq-filters")).toHaveCount(0);
+  await expect(squawkPane.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
 
-  // 4. Open Settings dialog, toggle dark → light → dark, close cleanly
-  await page.getByRole("button", { name: "Settings" }).click();
+  // 4. Open Settings via ⚙ header menu, toggle dark → light → dark, close cleanly
+  await openHeaderMenuItem(page, "Settings");
   const settingsDialog = page.locator("dialog.settings-modal");
   await expect(settingsDialog).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -142,7 +155,7 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
 
   // 5. Reload and verify autosaved progress + users > 0 persist cleanly (pagehide flushes save)
   await page.reload();
-  await expect(page.locator(".hdr-version")).toHaveText("Bluefin v0.1");
+  await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Bluefin v0\.1/);
   await expect(page.locator(".bal-rate")).not.toHaveText("$0/min");
   const savedUsers = await page.evaluate(() => {
     const raw = window.localStorage.getItem("lgtm:save:slot-1");
@@ -161,7 +174,7 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
   await expect(
     page.locator(".pane-upgrades li.upg", { hasText: "Context Boost" }).locator(".upg-lv"),
-  ).toHaveText("Lv 1/15");
+  ).toHaveText("1/15");
 
   expect(await readCspViolations(page)).toEqual([]);
   expect(errors).toEqual([]);

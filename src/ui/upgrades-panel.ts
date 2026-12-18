@@ -1,18 +1,19 @@
 /**
- * Upgrades panel body (`div.panel-body`): big currency tabs, a 1-line plain-English explainer of the
- * selected currency, and roomy Rico's Haul–style cards grouped Affordable (with `Buy all`) → Saving up
- * → Locked → Owned. Tap a card to buy, hold to keep buying. The list DOM is rebuilt only when the
- * keyed row signature changes; every other frame performs guarded writes only.
+ * Upgrades panel body (`div.panel-body`): currency tabs, a 1-line explainer, ONE always-visible
+ * full-width `Buy max` key (gold when ≥ 1 upgrade is affordable, disabled otherwise), and quiet
+ * rows grouped Affordable → Saving up → Locked → Owned. Tap a row to buy, hold to keep buying.
  */
 import type { UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
 import { clampSelectedCategory } from "./disclosure";
-import { button, el, writeAttr, writeHidden, writeText } from "./dom";
+import { button, el, writeAttr, writeClass, writeHidden, writeText } from "./dom";
 import { bindHoldToRepeat } from "./hold-repeat";
 import type { HoldStep } from "./hold-repeat";
 import type { UpgradeRow, UpgradeRowStatus } from "./upgrade-model";
 import { buildUpgradeRows, buyAllPlan } from "./upgrade-model";
-import { buyAllLabel, CATEGORY_EXPLAINERS, formatPrice } from "./upgrades-format";
+import { buyAllLabel, buyAllText, CATEGORY_EXPLAINERS, formatPrice } from "./upgrades-format";
+import { buildBuyAll, buildGroupHeader, GROUP_LABELS } from "./upgrades-panel-parts";
+import type { BuyAllNodes, GroupHeader } from "./upgrades-panel-parts";
 import { createUpgradeRowView, updateUpgradeRowView, upgradeRowKey } from "./upgrades-row";
 import type { UpgradeRowView } from "./upgrades-row";
 import { createRiskToggles } from "./risk-toggles";
@@ -27,25 +28,11 @@ export interface UpgradesPanelView extends UiView {
 }
 
 const EXTRA_GROUPS = ["locked", "maxed"] as const satisfies readonly UpgradeRowStatus[];
-const GROUP_LABELS: Readonly<Record<UpgradeRowStatus, string>> = {
-  yes: "Affordable",
-  no: "Saving up",
-  locked: "Locked",
-  maxed: "Owned",
-};
-/** `Buy all` appears from two affordable buys up (one is just a tap on its card). */
-const BUY_ALL_MIN_COUNT = 2;
 const CATEGORY_LABELS: Readonly<Record<UpgradeCategory, string>> = {
   tools: "Tools",
   skills: "Skills",
   practices: "Practices",
 };
-
-interface GroupHeader {
-  readonly element: HTMLLIElement;
-  readonly label: HTMLSpanElement;
-  readonly count: HTMLElement;
-}
 
 interface PanelDom {
   readonly element: HTMLDivElement;
@@ -55,8 +42,7 @@ interface PanelDom {
   readonly list: HTMLUListElement;
   readonly topHeader: GroupHeader;
   readonly headers: ReadonlyMap<UpgradeRowStatus, GroupHeader>;
-  readonly buyAll: HTMLButtonElement;
-  readonly buyAllTotal: HTMLElement;
+  readonly buyAll: BuyAllNodes;
   readonly lockedToggle: HTMLButtonElement;
   readonly risk: RiskTogglesView;
 }
@@ -70,14 +56,6 @@ interface PanelModel {
   readonly pool: Map<string, UpgradeRowView>;
 }
 
-function buildGroupHeader(status: UpgradeRowStatus, extraClass = ""): GroupHeader {
-  const element = el("li", extraClass ? `upg-group ${extraClass}` : "upg-group");
-  const label = el("span", "upg-group-lbl", GROUP_LABELS[status]);
-  const count = el("span", "n");
-  element.append(label, count);
-  return { element, label, count };
-}
-
 function buildPanelDom(
   onSelect: (category: UpgradeCategory) => void,
   dispatch: Dispatch,
@@ -88,20 +66,16 @@ function buildPanelDom(
   const tabpanel = el("div", "upg-tabpanel");
   tabpanel.id = "upg-tabpanel";
   tabpanel.setAttribute("role", "tabpanel");
-  tabpanel.setAttribute("aria-labelledby", "upg-tab-tools");
   const list = el("ul", "upg-list");
   const topHeader = buildGroupHeader("yes", "upg-group-top");
   const headers = new Map(EXTRA_GROUPS.map((status) => [status, buildGroupHeader(status)]));
-  const buyAll = button("btn buy-all", "Buy all");
-  const buyAllTotal = el("span", "num");
-  buyAll.append(buyAllTotal);
-  topHeader.element.append(buyAll);
+  const buyAll = buildBuyAll();
   const lockedToggle = button("btn btn-ghost locked-toggle", "Show");
   headers.get("locked")?.element.append(lockedToggle);
   const risk = createRiskToggles(dispatch);
   const head = el("div", "upg-head");
   head.append(tabs.element, explainer);
-  tabpanel.append(risk.element, list);
+  tabpanel.append(risk.element, buyAll.button, list);
   element.append(head, tabpanel);
   return {
     element,
@@ -112,7 +86,6 @@ function buildPanelDom(
     topHeader,
     headers,
     buyAll,
-    buyAllTotal,
     lockedToggle,
     risk,
   };
@@ -140,7 +113,6 @@ function captureListFocus(dom: PanelDom): string | null {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || !dom.list.contains(active)) return null;
   if (active === dom.lockedToggle) return ":locked";
-  if (active === dom.buyAll) return ":buyAll";
   return active.dataset["upgradeId"] ?? null;
 }
 
@@ -148,9 +120,6 @@ function restoreListFocus(dom: PanelDom, model: PanelModel, target: string | nul
   if (target === null) return;
   if (target === ":locked") {
     if (dom.lockedToggle.isConnected) dom.lockedToggle.focus();
-  } else if (target === ":buyAll") {
-    const dest = !dom.buyAll.hidden && dom.buyAll.isConnected ? dom.buyAll : null;
-    (dest ?? dom.list.querySelector<HTMLButtonElement>(".upg-card"))?.focus();
   } else {
     model.pool.get(target)?.card.focus();
   }
@@ -195,9 +164,13 @@ function updateHeaders(
   }
   const plan = buyAllPlan(state, model.selected);
   const currency = rows[0]?.def.currency ?? "dollars";
-  writeText(dom.buyAllTotal, formatPrice(plan.total, currency));
-  writeAttr(dom.buyAll, "aria-label", buyAllLabel(plan.count, plan.total, currency));
-  writeHidden(dom.buyAll, plan.count < BUY_ALL_MIN_COUNT);
+  const canBuyMax = plan.count > 0;
+  writeText(dom.buyAll.text, buyAllText(plan.count));
+  writeText(dom.buyAll.total, canBuyMax ? formatPrice(plan.total, currency) : "");
+  writeHidden(dom.buyAll.total, !canBuyMax);
+  writeAttr(dom.buyAll.button, "aria-label", buyAllLabel(plan.count, plan.total, currency));
+  dom.buyAll.button.disabled = !canBuyMax;
+  writeClass(dom.buyAll.button, "tactile-gold", canBuyMax);
   writeText(dom.lockedToggle, model.showLocked ? "Hide" : "Show");
   writeAttr(dom.lockedToggle, "aria-expanded", String(model.showLocked));
   writeAttr(
@@ -226,7 +199,7 @@ function renderPanel(dom: PanelDom, model: PanelModel, state: GameState): void {
     if (rowView) updateUpgradeRowView(rowView, row);
   }
   updateHeaders(dom, model, state, rows);
-  if (rebuilt || focusTarget === ":buyAll") restoreListFocus(dom, model, focusTarget);
+  if (rebuilt) restoreListFocus(dom, model, focusTarget);
 }
 
 /** Tap / hold step for the card under `target` (by upgrade id, so a rebuilt card keeps buying). */
@@ -254,7 +227,7 @@ function handleClick(
   if (target === dom.lockedToggle) {
     model.showLocked = !model.showLocked;
     if (model.lastState) renderPanel(dom, model, model.lastState);
-  } else if (target === dom.buyAll) {
+  } else if (target === dom.buyAll.button) {
     dispatch({ type: "BuyAllAffordable", category: model.selected });
   }
 }

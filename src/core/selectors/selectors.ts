@@ -28,10 +28,12 @@ import {
 } from "../formulas";
 import {
   effectiveAiReviewTokenCost,
+  effectiveAutoScanChance,
   effectiveShipRewards,
   effectiveSkimDurationSec,
 } from "../formulas-v1";
 import { getTicketDef } from "../progression/tickets";
+import { isTutorialIntroCompleted as selectTutorialIntroCompleted } from "../progression/tutorial";
 import type { GameState } from "../state";
 import { dollars } from "../units";
 import type { Dollars, Ratio, Seconds, Tokens, Users } from "../units";
@@ -55,6 +57,7 @@ export interface DerivedStatsSnapshot {
   readonly streamDurationSec: Seconds;
   readonly bugChance: Ratio;
   readonly skimAccuracy: Ratio;
+  readonly autoScanChance: Ratio;
   readonly skimDurationSec: Seconds;
   readonly lgtmBountyDollars: Dollars;
   readonly reviewBountyDollars: Dollars;
@@ -106,6 +109,7 @@ export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
     streamDurationSec: effectiveStreamDurationSec(state),
     bugChance: effectiveBugChance(state),
     skimAccuracy: effectiveSkimAccuracy(state),
+    autoScanChance: effectiveAutoScanChance(state),
     skimDurationSec: effectiveSkimDurationSec(state),
     lgtmBountyDollars: hunkAcceptBountyDollars(state, true),
     reviewBountyDollars: hunkAcceptBountyDollars(state, false),
@@ -191,6 +195,11 @@ export function canPrompt(state: GameState): boolean {
 /** Lists boss IDs eligible to start via StartBoss (including earlier-act bosses & 2nd ending). */
 export function getAvailableBossIds(state: GameState): readonly string[] {
   return selectAvailableBossIds(state);
+}
+
+/** Returns true when first-PR onboarding intro is done (or player is an Act 2+ / shipped veteran). */
+export function isTutorialIntroCompleted(state: GameState): boolean {
+  return selectTutorialIntroCompleted(state);
 }
 
 /** Returns true when the Flow State coffee mug is full and not already active. */

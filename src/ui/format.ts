@@ -1,5 +1,5 @@
-import type { V1UpgradeDef as UpgradeDef } from "../core/content/catalog";
-import type { SquawkLineDef, UpgradeCopyDef, UpgradeEffectKind } from "../core/content/schemas";
+import type { V1UpgradeDef as UpgradeDef, V1UpgradeEffectKind } from "../core/content/catalog";
+import type { SquawkLineDef, UpgradeCopyDef } from "../core/content/schemas";
 import type { SquawkTemplateVars } from "../core/squawk-types";
 
 const THOUSAND = 1000;
@@ -121,13 +121,14 @@ export function formatSquawkText(
   return interpolate(template, vars);
 }
 
-const PERCENT_EFFECT_KINDS: ReadonlySet<string> = new Set<UpgradeEffectKind>([
+const PERCENT_EFFECT_KINDS: ReadonlySet<string> = new Set<V1UpgradeEffectKind>([
   "token_refill_pct",
   "token_cost_reduction",
   "stream_speed_pct",
   "bug_rate_reduction",
   "review_speed_pct",
   "skim_accuracy",
+  "auto_scan_chance",
   "eagle_eye_xp_mult",
   "ci_coverage",
   "postmortem_lessons_mult",

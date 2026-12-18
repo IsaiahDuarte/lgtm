@@ -14,8 +14,60 @@ export interface SaveMigrationStep {
   ) => Result<Record<string, unknown>, SaveParseError>;
 }
 
+function isVeteranV1Save(state: Record<string, unknown>): boolean {
+  const clock = isPlainObject(state["clock"]) ? state["clock"] : undefined;
+  const stats = isPlainObject(state["stats"]) ? state["stats"] : undefined;
+  const act = clock !== undefined && isFiniteNumber(clock["act"]) ? clock["act"] : 1;
+  const shipped =
+    stats !== undefined && isFiniteNumber(stats["ticketsShipped"]) ? stats["ticketsShipped"] : 0;
+  const careerShipped =
+    stats !== undefined && isFiniteNumber(stats["careerTicketsShipped"])
+      ? stats["careerTicketsShipped"]
+      : 0;
+  return act > 1 || shipped >= 1 || careerShipped >= 1;
+}
+
+function migrateV1StoryBeats(state: Record<string, unknown>): Record<string, unknown> | undefined {
+  const rawStory = state["story"];
+  if (!isPlainObject(rawStory) || !Array.isArray(rawStory["firedBeatIds"])) return undefined;
+  const beats: readonly unknown[] = rawStory["firedBeatIds"];
+  if (beats.includes("game_start") && !beats.includes("game_start_emitted")) {
+    return { ...rawStory, firedBeatIds: [...beats, "game_start_emitted"] };
+  }
+  return rawStory;
+}
+
+function migrateV1ToV2(
+  state: Record<string, unknown>,
+): Result<Record<string, unknown>, SaveParseError> {
+  const rawTutorial = isPlainObject(state["tutorial"]) ? state["tutorial"] : {};
+  const introCompleted =
+    typeof rawTutorial["introCompleted"] === "boolean"
+      ? rawTutorial["introCompleted"]
+      : isVeteranV1Save(state);
+  const dismissedStepIds = Array.isArray(rawTutorial["dismissedStepIds"])
+    ? rawTutorial["dismissedStepIds"]
+    : [];
+  const nextStory = migrateV1StoryBeats(state);
+  return ok({
+    ...state,
+    ...(nextStory !== undefined ? { story: nextStory } : {}),
+    tutorial: {
+      ...rawTutorial,
+      introCompleted,
+      dismissedStepIds,
+    },
+  });
+}
+
 /** Ordered registry of shipped vN -> vN+1 migrations. Append new steps when SAVE_VERSION bumps. */
-export const SAVE_MIGRATIONS: readonly SaveMigrationStep[] = [];
+export const SAVE_MIGRATIONS: readonly SaveMigrationStep[] = [
+  {
+    fromVersion: 1,
+    toVersion: 2,
+    migrate: migrateV1ToV2,
+  },
+];
 
 interface RawSaveEnvelope {
   readonly version: number;

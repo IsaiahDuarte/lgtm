@@ -1,4 +1,4 @@
-/* ───────────────────────── Squawk (Unified Unread-First Stream) ───────────────────────── */
+/* ───────────────────────── Squawk (Unified Stream, decisions pinned) ───────────────────────── */
 .sq-logo {
   flex: none;
 }
@@ -9,10 +9,10 @@
   color: var(--sq-main-fg);
 }
 
-/* Pane: sticky filter bar + stream body (inline decision + feed) + bottom-pinned typing bar. */
+/* Pane: stream body (pinned decision + feed) + bottom-pinned typing bar. */
 .sq-pane {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -32,88 +32,7 @@
   visibility: hidden;
 }
 
-/* Sticky stream bar: All | Unread (N) | Decisions + Mark all read. */
-.sq-bar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-1) var(--space-2);
-  background: var(--sq-sidebar-bg);
-  border-bottom: 1px solid var(--sq-sidebar-border);
-}
-.sq-filters {
-  display: flex;
-  align-items: center;
-  gap: var(--space-0-5);
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.sq-filters::-webkit-scrollbar {
-  display: none;
-}
-.sq-filter {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--touch-min);
-  padding: 0 var(--space-1-5);
-  border-radius: var(--radius-md);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-medium);
-  color: var(--sq-sidebar-fg);
-  background: transparent;
-  white-space: nowrap;
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
-.sq-filter:focus-visible {
-  outline-offset: -2px;
-}
-.sq-filter:hover {
-  color: var(--sq-sidebar-fg-strong);
-  background: var(--sq-sidebar-hover);
-}
-.sq-filter[aria-pressed="true"] {
-  color: var(--fg-strong);
-  font-weight: var(--fw-semibold);
-  background: var(--bg-selected);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.sq-filter .badge {
-  position: static;
-}
-.sq-chip-count {
-  min-width: 1.125rem;
-  padding: 0 0.3rem;
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  line-height: 1.125rem;
-  text-align: center;
-  color: var(--fg-strong);
-  background: var(--bg-raised);
-  font-variant-numeric: var(--font-num-variant);
-}
-.sq-mark-read {
-  position: relative;
-  flex: none;
-  min-height: var(--touch-min);
-  padding: 0 var(--space-1-5);
-  font-size: var(--fs-2xs);
-}
-.sq-mark-read:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-/* Inline pending DM decision card (44px Decline / Accept buttons). */
+/* Active DM decision pinned above the feed (gold-edged; tactile Decline / Accept keys). */
 .sq-decision-slot {
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border-subtle);
@@ -124,8 +43,8 @@
   gap: var(--space-2);
   padding: var(--space-2-5);
   border-radius: var(--radius-sm);
-  background: var(--bg-raised);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
+  border: var(--edge-w) solid var(--gold-edge);
+  background: linear-gradient(var(--gold-bg), var(--gold-bg)), var(--bg-raised);
 }
 .sq-decision-head {
   display: flex;
@@ -151,9 +70,8 @@
   display: flex;
   gap: var(--space-2);
 }
-.sq-decision-acts .btn {
+.sq-decision-acts .tactile-btn {
   flex: 1 1 0;
-  min-height: var(--touch-min);
 }
 
 .sq-empty {
@@ -167,12 +85,6 @@
   text-align: center;
   font-size: var(--fs-sm);
   color: var(--fg-subtle);
-}
-.sq-empty-msg {
-  margin: 0;
-}
-.sq-empty-btn {
-  min-height: var(--touch-min);
 }
 
 .bot-tag {

@@ -5,6 +5,7 @@ import type {
   ActiveEvent,
   ChallengeKind,
   GoldenPromptState,
+  IncidentLogKind,
   IncidentLogLine,
   IncidentState,
   JobHopOfferState,
@@ -28,6 +29,12 @@ import type { SaveParseError } from "./guard-utils";
 import { BUG_SEVERITY_VALUES, BUG_TYPE_VALUES } from "./validate-entities";
 
 const INCIDENT_PHASES = ["triage", "choose_resolution"] as const;
+const INCIDENT_LOG_KINDS = [
+  "error",
+  "warn",
+  "info",
+  "stack",
+] as const satisfies readonly IncidentLogKind[];
 const GOLDEN_PROMPT_PHASES = ["drifting", "active"] as const;
 const EVENT_WARNING_KINDS = ["incident", "golden_prompt"] as const;
 const CHALLENGE_KINDS = [
@@ -49,9 +56,20 @@ function validateIncidentLogLine(
   if (!isRootCause.ok) return isRootCause;
   const tapped = readBool(raw, "tapped", false, `${path}.tapped`);
   if (!tapped.ok) return tapped;
+  const kind =
+    raw["kind"] === undefined
+      ? ok(undefined)
+      : pickLiteral(raw["kind"], INCIDENT_LOG_KINDS, `${path}.kind`);
+  if (!kind.ok) return kind;
+  const summaryRaw = raw["summary"];
+  if (summaryRaw !== undefined && typeof summaryRaw !== "string") {
+    return corrupt(`${path}.summary must be a string`);
+  }
   return ok({
     index: index.value,
     text: text.value,
+    ...(kind.value !== undefined ? { kind: kind.value } : {}),
+    ...(summaryRaw !== undefined ? { summary: summaryRaw } : {}),
     isRootCause: isRootCause.value,
     tapped: tapped.value,
   });

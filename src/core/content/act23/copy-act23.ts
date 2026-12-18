@@ -16,7 +16,7 @@ export const ACT23_UPGRADE_COPY = {
   },
   max_plan: {
     name: "Max Plan",
-    effectText: "+{{effect}} token cap",
+    effectText: "+{{effect}} max prompt fuel",
     flavorLine: "Finance asked what Parallax is. Marcus said 'synergy.'",
   },
   yolo_mode_unlock: {
@@ -41,12 +41,12 @@ export const ACT23_UPGRADE_COPY = {
   },
   cloud_autoscale: {
     name: "Cloud Auto-scale",
-    effectText: "+{{effect}}% server capacity",
+    effectText: "Holds +{{effect}}% more live users",
     flavorLine: "The cloud bill scales even faster than traffic.",
   },
   enterprise_plan: {
     name: "Enterprise Plan",
-    effectText: "+{{effect}}% token refill",
+    effectText: "+{{effect}}% faster prompt fuel refill",
     flavorLine: "Includes a dedicated rep who also uses Quill to reply.",
   },
   quill_3_reasoning: {
@@ -63,6 +63,11 @@ export const ACT23_UPGRADE_COPY = {
     name: "Quill Swarm",
     effectText: "Parallel agent lanes in one editor",
     flavorLine: "Eight agents, one repo, zero communication.",
+  },
+  auto_scan: {
+    name: "Auto-Scan",
+    effectText: "Auto-scans {{effect}}% of new hunks",
+    flavorLine: "A passive diff scanner with an eye for bugs and an XP bar.",
   },
   fast_mttr: {
     name: "Fast MTTR",
@@ -86,12 +91,12 @@ export const ACT23_UPGRADE_COPY = {
   },
   pricing_tiers: {
     name: "Pricing Tiers",
-    effectText: "+{{effect}}% ARR per user",
+    effectText: "+{{effect}}% cash earned per user",
     flavorLine: "Put the dark mode toggle in the Pro plan. Classic.",
   },
   viral_loop: {
     name: "Viral Loop",
-    effectText: "+{{effect}}% users per feature",
+    effectText: "+{{effect}}% users gained per ship",
     flavorLine: "Added a 'Share your fern' button. People actually clicked it.",
   },
   retention_shield: {

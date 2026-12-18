@@ -99,7 +99,6 @@ async function assertZeroHorizontalOverflow(page: Page): Promise<void> {
     const hdr = document.querySelector(".hdr");
     const app = document.querySelector(".app");
     const side = document.querySelector(".side");
-    const rail = document.querySelector(".ops-rail");
     return {
       docScroll: doc.scrollWidth,
       docClient: doc.clientWidth,
@@ -111,8 +110,6 @@ async function assertZeroHorizontalOverflow(page: Page): Promise<void> {
       appClient: app ? app.clientWidth : 0,
       sideScroll: side ? side.scrollWidth : 0,
       sideClient: side ? side.clientWidth : 0,
-      railScroll: rail ? rail.scrollWidth : 0,
-      railClient: rail ? rail.clientWidth : 0,
     };
   });
   expect(metrics.docScroll).toBeLessThanOrEqual(metrics.docClient);
@@ -120,13 +117,12 @@ async function assertZeroHorizontalOverflow(page: Page): Promise<void> {
   expect(metrics.hdrScroll).toBeLessThanOrEqual(metrics.hdrClient);
   expect(metrics.appScroll).toBeLessThanOrEqual(metrics.appClient);
   expect(metrics.sideScroll).toBeLessThanOrEqual(metrics.sideClient);
-  expect(metrics.railScroll).toBeLessThanOrEqual(metrics.railClient);
 }
 
 /** The primary is ≥ 56px tall and Review sits beside it, both inside the bottom of the viewport. */
 async function assertDockInThumbZone(page: Page, viewportHeight: number): Promise<void> {
   const primary = await page.locator("button.dock-primary").boundingBox();
-  const review = await page.getByRole("button", { name: /^AI Review/ }).boundingBox();
+  const review = await page.getByRole("button", { name: /^Review \+XP/ }).boundingBox();
   expect(primary).not.toBeNull();
   expect(review).not.toBeNull();
   if (!primary || !review) return;
@@ -171,13 +167,12 @@ for (const entry of MATRIX_CASES) {
 
     await page.goto("./");
     await expect(page.locator(".layout")).toBeVisible();
+    await expect(page.locator(".ops-rail")).toHaveCount(0);
 
-    // Prompt once (the dock's primary) so the editor shows a real multi-line highlighted diff
+    // Prompt once so the editor shows a real multi-line highlighted diff with LGTM + Review
     const dock = page.locator("button.dock-primary");
     await dock.click();
     await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
-    const skipBtn = page.locator("button.tut-skip");
-    if (await skipBtn.isVisible()) await skipBtn.click();
     await assertDockInThumbZone(page, entry.height);
 
     if (entry.largeText) {

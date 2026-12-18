@@ -11,10 +11,11 @@ import {
   formatEta,
   formatEtaShort,
   formatPrice,
+  buyAllText,
+  CURRENCY_GLYPHS,
   levelBadge,
   nextBuyLabel,
   nextLevelTag,
-  pillLabel,
   plainLockReason,
   spokenPrice,
   upgradeCardLabel,
@@ -88,25 +89,22 @@ describe("upgrade labels", () => {
     expect(upgradeCardLabel(maxed)).toMatch(/^Auto-commit: owned, max level/);
   });
 
-  it("writes plain lock lines, level badges, pill words and quick-buy level tags", () => {
+  it("writes plain lock lines, level badges, Buy all text and quick-buy level tags", () => {
     expect(plainLockReason("Act 2")).toBe("Needs Act 2");
     expect(plainLockReason("Mid level")).toBe("Needs Mid level");
     expect(plainLockReason("Needs Plus Plan")).toBe("Buy Plus Plan first");
     expect(plainLockReason("")).toBe("Locked");
     const boost = buildUpgradeRow(makeState({ tools: { context_boost: 1 } }), def("context_boost"));
-    expect(levelBadge(boost)).toBe(`Lv 1/${String(def("context_boost").maxLevel)}`);
+    expect(levelBadge(boost)).toBe(`1/${String(def("context_boost").maxLevel)}`);
     expect(nextLevelTag(boost)).toBe("Lv 2");
-    expect(pillLabel(boost)).toBe("Need");
     const auto = buildUpgradeRow(makeState(), def("auto_commit"));
     expect(levelBadge(auto)).toBe("");
     expect(nextLevelTag(auto)).toBe("New");
     const owned = buildUpgradeRow(makeState({ tools: { auto_commit: 1 } }), def("auto_commit"));
     expect(levelBadge(owned)).toBe("MAX");
-    expect(pillLabel(owned)).toBe("Owned");
-    expect(pillLabel(buildUpgradeRow(makeState(), def("pro_plan")))).toBe("Locked");
-    const cost = upgradeCost(def("context_boost"), 0);
-    const affordable = buildUpgradeRow(makeState({ dollars: cost }), def("context_boost"));
-    expect(pillLabel(affordable)).toBe("Buy");
+    expect(buyAllText(0)).toBe("Buy max");
+    expect(buyAllText(3)).toBe("Buy max (+3)");
+    expect(CURRENCY_GLYPHS).toEqual({ dollars: "$", xp: "XP", lessons: "L" });
   });
 
   it("labels the Next Upgrade quick-buy", () => {
@@ -135,9 +133,10 @@ describe("upgrade labels", () => {
     });
   });
 
-  it("labels buy all", () => {
+  it("labels buy max", () => {
+    expect(buyAllLabel(0, 0, "dollars")).toBe("Buy max: nothing affordable right now");
     expect(buyAllLabel(1, 12, "dollars")).toBe(
-      "Buy all: buys cheapest first while money lasts, 1 item for $12",
+      "Buy max: buys cheapest first while funds last, 1 item for $12",
     );
     expect(buyAllLabel(3, 7, "lessons")).toContain("3 items for 7 Lessons");
   });

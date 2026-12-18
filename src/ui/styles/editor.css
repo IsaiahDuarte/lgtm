@@ -3,201 +3,61 @@
   position: relative;
   z-index: var(--z-editor);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   background: var(--bg-editor);
+}
+/* Wave B slots: PR Card (top, inside .editor-top) and the Conveyor (bottom). */
+.editor-conveyor {
+  grid-row: 3;
+  min-width: 0;
+}
+.editor-conveyor:empty {
+  display: none;
+}
+/* Review outcome float: overlays the bottom of the code above the conveyor, never pushes layout. */
+.editor-float {
+  position: absolute;
+  inset-inline: var(--page-gutter);
+  bottom: 4.25rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--page-gutter));
+  margin: 0 auto;
+  padding: var(--space-1-5) var(--space-3);
+  border: var(--edge-w) solid var(--edge);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  background: var(--bg-raised);
+  box-shadow: var(--elev-2);
+  pointer-events: none;
+  animation: notice-in var(--dur-base) var(--ease-out) 1;
+}
+.editor-float[hidden] {
+  display: none;
+}
+.editor-float[data-tone="ok"] .icon,
+.editor-float[data-tone="shipped"] .icon {
+  color: var(--ok);
+}
+.editor-float[data-tone="warn"] .icon {
+  color: var(--sense);
+}
+.editor-float[data-tone="info"] .icon {
+  color: var(--info);
 }
 .editor-chrome {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
-/* Active PR Progress Header: unmistakable PR #N pill + bold title, Flow mug / model / Review queue,
-   and tri-state segmented prompt pips + projected payout preview. */
-.tabstrip {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  padding: var(--space-1) var(--page-gutter) var(--space-2);
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-sm);
-}
-.ticket-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--touch-min);
-  white-space: nowrap;
-}
-.ticket {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 1 1 auto;
-  min-width: 0;
-  color: var(--fg-strong);
-}
-.ticket .ticket-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--tracking-tight);
-  color: var(--fg-strong);
-}
-.ticket .pr-badge {
-  flex: none;
-  padding: 0.0625rem 0.4375rem;
-  border-radius: var(--radius-xs);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: var(--font-num-variant);
-  color: var(--accent);
-  background: var(--accent-bg);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
-}
-.ticket .pr-badge[data-ready="true"] {
-  color: var(--ok);
-  background: var(--ok-bg);
-  box-shadow: inset 0 0 0 1px var(--ok-border);
-}
-.ticket .pr-badge[hidden] {
-  display: none;
-}
-
-.ticket-progress {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-  font-variant-numeric: var(--font-num-variant);
-}
-.ticket-progress[hidden] {
-  display: none;
-}
-.progress-left {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.progress-count {
-  flex: none;
-  white-space: nowrap;
-}
-.progress-count[data-ready="true"] {
-  color: var(--ok);
-  font-weight: var(--fw-semibold);
-}
-
-/* Tri-state segmented prompt pips (required <= 12): done (--accent/--ok), generated (--info hatch), left. */
-.pr-pips {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex: none;
-}
-.pr-pips[hidden] {
-  display: none;
-}
-.pr-pip {
-  width: 0.75rem;
-  height: 0.4375rem;
-  border-radius: 2px;
-  background: var(--bg-selected);
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
-}
-.pr-pip[hidden] {
-  display: none;
-}
-.pr-pip[data-pip="done"] {
-  background: var(--accent);
-  box-shadow: none;
-}
-.pr-pips[data-ready="true"] .pr-pip[data-pip="done"] {
-  background: var(--ok);
-}
-.pr-pip[data-pip="gen"] {
-  background: repeating-linear-gradient(-45deg, var(--info) 0 2px, var(--info-bg) 2px 4px);
-  box-shadow: inset 0 0 0 1px var(--info-border);
-}
-
-/* Dual-fill continuous meter fallback when ticket requires > 12 prompts. */
-.pr-dual-meter {
-  position: relative;
-  display: inline-block;
-  width: 5.5rem;
-  height: 0.4375rem;
-  border-radius: var(--radius-pill);
-  background: var(--bg-selected);
-  overflow: hidden;
-  flex: none;
-}
-.pr-dual-meter[hidden] {
-  display: none;
-}
-.pr-dual-meter::before,
-.pr-dual-meter::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: var(--radius-pill);
-}
-.pr-dual-meter::before {
-  width: calc(var(--gen, 0) * 100%);
-  background: repeating-linear-gradient(-45deg, var(--info) 0 2px, var(--info-bg) 2px 4px);
-}
-.pr-dual-meter::after {
-  width: calc(var(--done, 0) * 100%);
-  background: var(--accent);
-}
-.pr-dual-meter[data-ready="true"]::after {
-  background: var(--ok);
-}
-
-/* Projected payout preview right on the progress row. */
-.ticket-payout {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  margin-left: auto;
-  white-space: nowrap;
-  color: var(--fg-muted);
-}
-.ticket-payout[hidden] {
-  display: none;
-}
-.payout-compact {
-  display: none;
-}
-.payout-rate {
-  color: var(--ok);
-  font-weight: var(--fw-medium);
-}
-.payout-fri {
-  margin-left: var(--space-1);
-  padding: 0 0.3125rem;
-  border-radius: var(--radius-xs);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  color: var(--sense);
-  background: var(--sense-bg);
-  box-shadow: inset 0 0 0 1px var(--sense-border);
-}
-.payout-fri[hidden] {
-  display: none;
-}
-
 .model-chip {
   display: inline-flex;
   align-items: center;
@@ -262,26 +122,6 @@
   color: var(--flow);
 }
 
-/* Narrow phone (<= 26rem): compact payout & tighter pips/mug so PR title stays legible at 360px. */
-@container app (max-width: 26rem) {
-  .payout-full {
-    display: none;
-  }
-  .payout-compact {
-    display: inline;
-  }
-  .pr-pip {
-    width: 0.5rem;
-  }
-  .flow-mug {
-    padding: 0 var(--space-1);
-    gap: var(--space-1);
-  }
-  .ticket-row {
-    gap: var(--space-1-5);
-  }
-}
-
 .hunks {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -289,33 +129,6 @@
   scrollbar-width: thin;
 }
 
-/* Accepted: one quiet, scannable summary row. ✓ + file + diffstat + hash. */
-.hunk-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--hunk-row-h);
-  padding: 0 var(--page-gutter);
-  border-bottom: 1px solid var(--border-subtle);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-  white-space: nowrap;
-}
-.hunk-row > .icon {
-  width: 0.8125rem;
-  height: 0.8125rem;
-  color: var(--fg-subtle);
-}
-.hunk-row .file {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hunk-row .hash {
-  margin-left: auto;
-  color: var(--fg-subtle);
-}
 .diffstat {
   display: inline-flex;
   gap: 0.35em;
@@ -330,39 +143,6 @@
 .diffstat .d {
   color: var(--danger);
 }
-/* Commit row: lands after every 5th accept */
-.commit-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--hunk-row-h);
-  padding: 0 var(--page-gutter);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-  white-space: nowrap;
-  background: var(--bg-surface);
-}
-.commit-row .icon {
-  width: 0.875rem;
-  height: 0.875rem;
-  color: var(--accent);
-}
-.commit-row .hash {
-  font-family: var(--font-mono);
-  color: var(--fg);
-}
-.commit-row .msgtxt {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: var(--font-mono);
-}
-.commit-row .num {
-  margin-left: auto;
-  color: var(--fg-subtle);
-}
-
 /* The hunk under judgement: sits in the buffer, a whisper of lift, hairlines above and below. */
 .hunk {
   position: relative;
@@ -412,16 +192,15 @@
 }
 
 .code-scroll {
-  overflow-x: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, black calc(100% - 1.5rem), transparent);
-  mask-image: linear-gradient(90deg, black calc(100% - 1.5rem), transparent);
 }
 .code-scroll::-webkit-scrollbar {
   display: none;
 }
 .code {
-  min-width: max-content;
+  min-width: 0;
+  width: 100%;
   font-family: var(--font-mono);
   font-size: var(--fs-code);
   line-height: var(--hunk-line-h);
@@ -430,13 +209,18 @@
 }
 .ln {
   display: grid;
-  grid-template-columns: var(--editor-gutter-w) 1.25rem auto;
+  grid-template-columns: var(--editor-gutter-w) 1.25rem minmax(0, 1fr);
   align-items: center;
   min-height: var(--hunk-line-h);
   width: 100%;
-  padding-right: var(--space-6);
+  padding-right: var(--page-gutter);
   white-space: pre;
   text-align: left;
+}
+.ln .src {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ln .no {
   display: inline-flex;

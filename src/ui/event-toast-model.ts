@@ -13,9 +13,9 @@ export type ToastKind =
 
 /** Sprite icon per toast kind. */
 export const TOAST_ICONS: Readonly<Record<ToastKind, string>> = {
-  milestone: "star",
+  milestone: "flag",
   perf_review: "brief",
-  achievement: "check",
+  achievement: "trophy",
   offline: "mug",
   challenge_ok: "check",
   challenge_fail: "alert",

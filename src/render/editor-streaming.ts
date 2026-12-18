@@ -1,7 +1,7 @@
 /**
- * Streaming hunk row: 1-line Claude-style prompt echo at top, model-flavored spinner verb +
- * mid-stream tool micro-beat inside `.hunk-head .status`, and lines appearing as `streamProgress`
- * grows with the caret on the last visible line.
+ * Streaming hunk row: one compact diff header (file · +N −M · model-flavored spinner verb +
+ * mid-stream tool micro-beat), and lines appearing as `streamProgress` grows with the caret on the
+ * last visible line.
  */
 import type { EditorHunk } from "../core/domain-types";
 import { el, writeClass, writeText } from "./dom";
@@ -71,7 +71,6 @@ export function buildStreamingRow(row: StreamingRow): RowView {
   item.dataset["state"] = "streaming";
   const article = el("article");
   article.setAttribute("aria-label", `Hunk streaming: ${path}`);
-  const promptEcho = el("p", "hunk-prompt", row.flavor.userPrompt);
   const head = el("div", "hunk-head");
   const stat = buildDiffStat({ added: 0, removed: 0 });
   const status = buildStatus(row.flavor.streamVerb);
@@ -79,7 +78,7 @@ export function buildStreamingRow(row: StreamingRow): RowView {
   const scroll = el("div", "code-scroll");
   const code = el("ol", "code");
   scroll.append(code);
-  article.append(promptEcho, head, scroll);
+  article.append(head, scroll);
   item.append(article);
   const parts: StreamingParts = {
     code,

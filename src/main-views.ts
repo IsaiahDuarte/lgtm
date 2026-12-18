@@ -1,15 +1,16 @@
 /**
  * View assembly and layout-tree mounting for the composition root (`src/main.ts`).
- * Builds the full-width top header, 3-pane desktop workbench (`.ops-rail` + `.app` + `.side`),
- * career/help/tutorial overlays, and ordered frame-update list.
+ * Builds the full-width single-row header, the 2-pane desktop shell (`.app` + `.side`),
+ * career/help overlays, first-run hints, and the ordered frame-update list.
  */
 import { createCareerSubsystem } from "./main-career";
 import type { Clock } from "./platform/clock";
 import type { StorageLike } from "./platform/storage";
 import { createClickerDock } from "./render/clicker-dock";
-import { createDesktopOpsView } from "./render/desktop-ops";
+import { createEndingCredits } from "./ui/ending-credits";
 import { createEditorView } from "./render/editor-view";
 import { createFxCanvas } from "./render/fx-canvas";
+import { buildSourceSpan } from "./render/pipeline-code-lines";
 import { createPipelineView } from "./render/pipeline-view";
 import type { RenderContext } from "./render/view";
 import type { DebugParams } from "./shell/debug-params";
@@ -19,13 +20,12 @@ import { createAppNav } from "./ui/app-nav";
 import { el } from "./ui/dom";
 import { createHeaderView } from "./ui/header-view";
 import { createHelpModal } from "./ui/help-modal";
-import { createIncidentModal } from "./ui/incident-modal";
 import { createNoticeSlot } from "./ui/notice-slot";
 import { createQuickBuy } from "./ui/quick-buy";
 import { createSquawkPanel } from "./ui/squawk-panel";
-import { createTutorialCoach } from "./ui/tutorial-coach";
+import { createFirstRunHints } from "./ui/first-run-hints";
 import { createUpgradesPanel } from "./ui/upgrades-panel";
-import { createV1Overlay } from "./ui/v1-overlay";
+import { createTakeoverHost } from "./ui/takeover-host";
 import type { UiContext, UiView } from "./ui/view";
 
 export interface AppRoots {
@@ -45,52 +45,61 @@ export interface AppViewsDeps {
   readonly onOpenSettings: () => void;
 }
 
-function createSidePanels(renderCtx: RenderContext, uiCtx: UiContext, roots: AppRoots) {
+function createSidePanels(uiCtx: UiContext, roots: AppRoots) {
   const squawk = createSquawkPanel(uiCtx);
   const upgrades = createUpgradesPanel(uiCtx);
   const quickBuy = createQuickBuy(uiCtx.dispatch);
-  const desktopOps = createDesktopOpsView(renderCtx);
   const nav = createAppNav({
     layout: roots.layoutEl,
     workspace: roots.appEl,
     upgrades: upgrades.element,
     squawk: squawk.element,
     quickBuy: quickBuy.element,
-    desktopOps: desktopOps.element,
     onSquawkShown: (channelId) => {
       if (channelId !== undefined) squawk.selectChannel(channelId);
+      // No filters or "Mark all read": opening Squawk is reading it (the badge never counts chatter).
+      uiCtx.dispatch({ type: "SquawkMarkAllRead" });
     },
   });
-  return { squawk, upgrades, quickBuy, desktopOps, nav };
+  return { squawk, upgrades, quickBuy, nav };
+}
+
+/** Editor-region event takeovers render code lines with the editor's own TS highlighter. */
+function renderTakeoverCode(text: string): HTMLElement {
+  return buildSourceSpan(text);
 }
 
 function createPlayfieldViews(renderCtx: RenderContext, uiCtx: UiContext, appEl: HTMLElement) {
-  const dock = createClickerDock(renderCtx);
-  const pipeline = createPipelineView(renderCtx);
+  const takeover = createTakeoverHost(uiCtx, { app: appEl, renderCode: renderTakeoverCode });
+  const dock = createClickerDock(renderCtx, {
+    takeover: () => takeover.dock(),
+    offer: () => takeover.offer(),
+  });
+  const pipeline = createPipelineView(renderCtx, {
+    rateTarget: () => document.querySelector(".hdr .bal-rate"),
+  });
   const editor = createEditorView(renderCtx, {
     ticketTrailing: pipeline.queuePill,
-    belowTicket: pipeline.element,
-    scanningHunkId: dock.scanningHunkId,
+    conveyor: pipeline.element,
+    takeover: takeover.element,
   });
   const fxCanvas = createFxCanvas(renderCtx, {
     shakeTarget: () => appEl,
     sparkAnchor: () => dock.anchor,
   });
-  return {
-    dock,
-    pipeline,
-    editor,
-    fxCanvas,
-    incidentModal: createIncidentModal(uiCtx),
-    v1Overlay: createV1Overlay(uiCtx),
-  };
+  return { takeover, dock, pipeline, editor, fxCanvas, endingCredits: createEndingCredits(uiCtx) };
 }
 
-function createChromeViews(deps: AppViewsDeps, side: ReturnType<typeof createSidePanels>) {
+function createChromeViews(
+  deps: AppViewsDeps,
+  side: ReturnType<typeof createSidePanels>,
+  playfield: ReturnType<typeof createPlayfieldViews>,
+) {
   const notices = createNoticeSlot(deps.uiCtx, {
     onOpenChannel: (channelId) => {
       side.nav.openSquawk(channelId);
     },
+    isTakeoverActive: () => playfield.takeover.dock() !== null,
   });
   const career = createCareerSubsystem({
     uiCtx: deps.uiCtx,
@@ -105,20 +114,16 @@ function createChromeViews(deps: AppViewsDeps, side: ReturnType<typeof createSid
       notices.pushToast(toast);
     },
   });
-  const tutorialCoach = createTutorialCoach(deps.uiCtx);
-  const helpModal = createHelpModal({
-    onReplayTutorial: () => {
-      tutorialCoach.replay();
-    },
-  });
-  return { career, notices, tutorialCoach, helpModal };
+  const helpModal = createHelpModal({});
+  const hints = createFirstRunHints(deps.uiCtx, deps.roots.layoutEl);
+  return { career, notices, helpModal, hints };
 }
 
 /** Instantiates all playfield, side-rail, header, career, help, and tutorial views. */
 export function createAppViews(deps: AppViewsDeps) {
-  const side = createSidePanels(deps.renderCtx, deps.uiCtx, deps.roots);
+  const side = createSidePanels(deps.uiCtx, deps.roots);
   const playfield = createPlayfieldViews(deps.renderCtx, deps.uiCtx, deps.roots.appEl);
-  const chrome = createChromeViews(deps, side);
+  const chrome = createChromeViews(deps, side, playfield);
   const header = createHeaderView({
     onOpenSettings: deps.onOpenSettings,
     onOpenTrophies: (opener) => {
@@ -138,11 +143,12 @@ export function createAppViews(deps: AppViewsDeps) {
 
 export type AppViews = ReturnType<typeof createAppViews>;
 
-/** Ordered frame views: career updates before header unread dot; tutorial measures last. */
+/** Ordered frame views: career updates before the header unread dot; hints read final state last. */
 export function collectFrameViews(views: AppViews, settingsModal: UiView): readonly UiView[] {
   return [
     views.career,
     views.header,
+    views.takeover,
     views.notices,
     views.pipeline,
     views.editor,
@@ -150,17 +156,15 @@ export function collectFrameViews(views: AppViews, settingsModal: UiView): reado
     views.squawk,
     views.upgrades,
     views.quickBuy,
-    views.desktopOps,
     views.nav,
     views.fxCanvas,
-    views.incidentModal,
-    views.v1Overlay,
+    views.endingCredits,
     settingsModal,
-    views.tutorialCoach,
+    views.hints,
   ];
 }
 
-/** Mounts skip link, full-width `.layout > .hdr`, center `.app`, optional left `.ops-rail`, right `.side`, and phone bar. */
+/** Mounts skip link, full-width `.layout > .hdr`, game `.app`, right `.side`, and phone bar. */
 export function buildAppTree(roots: AppRoots, views: AppViews): void {
   const skipLink = el("a", "skip-link", "Skip to playfield");
   skipLink.href = "#main-playfield";
@@ -176,6 +180,7 @@ export function buildAppTree(roots: AppRoots, views: AppViews): void {
   roots.appEl.append(
     el("h1", "sr-only", "LGTM"),
     views.notices.element,
+    views.hints.element,
     views.editor.element,
     thumb,
     flowScrim,
@@ -183,6 +188,5 @@ export function buildAppTree(roots: AppRoots, views: AppViews): void {
     views.fxCanvas.element,
   );
   roots.layoutEl.append(skipLink, views.header.element, roots.appEl);
-  if (views.nav.opsRail !== null) roots.layoutEl.append(views.nav.opsRail);
   roots.layoutEl.append(views.nav.element, views.nav.bottomNav);
 }

@@ -1,18 +1,22 @@
 /*
- * LGTM design tokens (v2: graphite + hairlines + one accent).
+ * LGTM design tokens (v3 "Tactile Terminal": quiet chrome, tactile controls, loud payoffs).
  *
  * The single source of truth for colour, type, space, shape, depth, layering and motion.
- * Components read only the *semantic* tokens (--bg-*, --fg-*, --border*, --accent*, --syn-*, --sq-*, ...),
- * so a theme is just a different set of semantic values.
+ * Components read only the *semantic* tokens (--bg-*, --fg-*, --border*, --approve*, --gold*, --accent*,
+ * --band-*, --syn-*, --sq-*, ...), so a theme is just a different set of semantic values.
  *
- * Direction: a precise editor-and-issue-tracker feel. Near-neutral graphite surfaces split by 1px translucent
- * hairlines, achromatic chrome, and one calm indigo accent used sparingly (focus, active, the primary action).
- * Status colours are desaturated and always paired with an icon, sign or label.
+ * Direction: keep the dark editor and real code, but every pressable looks pressable. Graphite panes split by
+ * hairlines stay quiet; controls get a 2px --edge, a solid 4px --press-drop and press down on :active.
+ * Colour discipline: --approve (LGTM mint-lime) is the one primary/money path, --gold is Next Buy and the
+ * Golden Prompt, --accent (indigo) is focus, links, selection and review only, --band-* colour event takeovers.
+ * Status colours stay desaturated and are always paired with an icon, sign or label.
+ * Type: bundled IBM Plex Sans/Mono Latin-1 subsets (src/ui/styles/fonts.css), then local fallbacks.
  *
  * Documented in docs/design-system.md. Exercised by design/*.html.
  *
  * Theme hooks (set by the shell on <html>; every hook also works on any subtree):
  *   data-theme="dark" | "light"      dark is the default (no attribute = dark)
+ *   data-contrast="more"              in-game high-contrast hook; mirrors prefers-contrast: more
  *   data-reduced-motion="true"        in-game toggle; mirrors prefers-reduced-motion
  *   data-text-scale="large"           in-game large-text toggle (on top of the browser's own rem scaling)
  *   data-mode="flow" | "incident"     screen-wide moods (Flow State, chaos)
@@ -20,15 +24,16 @@
 
 /* ───────────────────────── 1. Theme-independent scales ───────────────────────── */
 :root {
-  /* Type stacks: locally installed fonts only (offline, zero network). Inter / SF are used when present. */
+  /* Type stacks: bundled IBM Plex first (same-origin woff2, offline after first load), then local fallbacks. */
   --font-mono:
-    "JetBrains Mono", "Zed Mono", ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo,
-    Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+    "IBM Plex Mono", "JetBrains Mono", "Zed Mono", ui-monospace, "SF Mono", "Cascadia Code",
+    "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
   --font-sans:
-    "Inter", "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
-    "Helvetica Neue", "DejaVu Sans", Arial, sans-serif;
+    "IBM Plex Sans", "Inter", "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto,
+    "Noto Sans", "Helvetica Neue", "DejaVu Sans", Arial, sans-serif;
   --font-emoji:
     "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif;
+  --font-display: var(--font-mono); /* every number, price, timer and tactile button label */
   --font-num-variant: tabular-nums slashed-zero; /* every counter, rate, timer and price */
 
   /* Type scale bases (rem, so the browser's text-size setting scales everything). Components use --fs-*. */
@@ -79,6 +84,11 @@
   /* Hairlines: every pane split is exactly this wide */
   --hairline: 1px;
 
+  /* Tactile material: pressables get a 2px edge and a solid bottom drop they press into on :active */
+  --edge-w: 2px;
+  --press-drop: 4px; /* default pressable (dock, Next Buy, dialog choices) */
+  --press-drop-sm: 2px; /* compact pressables (chips, row prices, icon buttons) */
+
   /* Touch & hit areas */
   --touch-min: 44px; /* WCAG 2.5.5 / platform minimum; every tappable thing */
   --touch-comfy: 48px; /* primary icon buttons */
@@ -91,6 +101,7 @@
   /* Layout landmarks (mobile defaults; see the wide overrides in section 7) */
   --page-gutter: var(--space-3);
   --header-row1-h: 3rem; /* holds 44px buttons; also the pane-header height on desktop */
+  --header-h: 3.25rem; /* the single-row app header */
   --header-row2-h: 1.75rem;
   --tabbar-h: 3.5rem;
   --tabstrip-h: 2.75rem; /* editor file/ticket tab strip (holds the 44px Flow mug) */
@@ -157,7 +168,50 @@
   --fg-subtle: #8d929d; /* ≥ 4.5:1 on every surface including accent tints */
   --fg-on-accent: #ffffff;
 
-  /* The one accent: calm indigo. Text/icon tone + a fill tone for the primary action. */
+  /* Tactile material (v3). --edge outlines every pressable and colours its bottom drop. */
+  --edge: #030304;
+  --tactile-face: #23262f; /* neutral pressable face: 1.3:1 lift off --bg-app, label 12.9:1 */
+  --tactile-face-hover: #2a2e38;
+  --tactile-face-pressed: #1d2027;
+  --tactile-fg: #ededef;
+  --tactile-highlight: rgb(255 255 255 / 0.07); /* 1px top bevel inside the face */
+
+  /* Approve: the ONE primary/money path (LGTM, Prompt, Commit, Ship) + "+$" payoffs. Mint-lime "LGTM green". */
+  --approve: #8be17a; /* fill; 12.1:1 vs --bg-app */
+  --approve-hover: #a0e98f;
+  --approve-ink: #0a1f0c; /* text on the fill: 10.8:1 (hover 12.0:1) */
+  --approve-edge: #3f8f35; /* the key's side: bottom drop under the fill (4.8:1 vs --bg-app) */
+  --approve-fg: #8be17a; /* approve-coloured text on surfaces: ≥ 10.9:1 on bg-app/surface/raised */
+  --approve-bg: rgb(139 225 122 / 0.14); /* tint; --approve-fg on it 8.7:1 */
+
+  /* Gold: Next Buy and the Golden Prompt only (an opportunity you can take right now). */
+  --gold: #f2c14e; /* fill; 11.5:1 vs --bg-app */
+  --gold-hover: #f7cf6c;
+  --gold-ink: #1f1503; /* text on the fill: 10.7:1 (hover 12.1:1) */
+  --gold-edge: #a8771c; /* bottom drop (4.9:1 vs --bg-app) */
+  --gold-fg: #f2c14e; /* gold text on surfaces: ≥ 10.4:1 */
+  --gold-bg: rgb(242 193 78 / 0.14); /* tint; --gold-fg on it 8.4:1 */
+
+  /* Event takeover bands: fill + ink (text on the band) + fg (band-coloured text) + wash (region tint).
+   * Every fill ≥ 6.9:1 vs --bg-app; ink on fill ≥ 7.0:1; fg on surface ≥ 7.4:1, on its wash ≥ 6.5:1. */
+  --band-incident: #ff6b6b;
+  --band-incident-ink: #1f0606;
+  --band-incident-fg: #ff7b7b;
+  --band-incident-bg: rgb(255 107 107 / 0.14);
+  --band-boss: #ff9b45;
+  --band-boss-ink: #1f0e02;
+  --band-boss-fg: #ff9b45;
+  --band-boss-bg: rgb(255 155 69 / 0.14);
+  --band-conflict: #4cc9d6;
+  --band-conflict-ink: #031a1d;
+  --band-conflict-fg: #4cc9d6;
+  --band-conflict-bg: rgb(76 201 214 / 0.14);
+  --band-finale: #b79cff;
+  --band-finale-ink: #150a33;
+  --band-finale-fg: #b79cff;
+  --band-finale-bg: rgb(183 156 255 / 0.14);
+
+  /* Indigo: focus rings, links, selection and the Review verb ONLY. Never the primary/money action. */
   --accent: #8790f5;
   --accent-fill: #5e6ad2;
   --accent-fill-hover: #5762cb;
@@ -297,6 +351,47 @@
   --fg-subtle: #62666f;
   --fg-on-accent: #ffffff;
 
+  /* Light tactile: a dark ink edge on paper (≥ 12:1 on every light surface) is the pressable boundary. */
+  --edge: #2a2e37;
+  --tactile-face: #ffffff;
+  --tactile-face-hover: #f4f5f7;
+  --tactile-face-pressed: #eceef2;
+  --tactile-fg: #0f1115; /* 18.9:1 */
+  --tactile-highlight: rgb(255 255 255 / 0.6);
+
+  /* Fills keep their identity on paper; the 2px --edge carries the ≥ 3:1 boundary, inks carry the text. */
+  --approve: #7cd66b;
+  --approve-hover: #8fdf80;
+  --approve-ink: #0a1f0c; /* 9.6:1 (hover 10.7:1) */
+  --approve-edge: #2f7a26; /* 5.3:1 vs white */
+  --approve-fg: #1c7a2a; /* 5.4:1 white, 5.1:1 surface, 4.8:1 sunken, 4.9:1 on --approve-bg */
+  --approve-bg: rgb(124 214 107 / 0.18);
+
+  --gold: #f5c443;
+  --gold-hover: #f8d064;
+  --gold-ink: #1f1503; /* 11.0:1 (hover 12.2:1) */
+  --gold-edge: #9a6a10; /* 4.7:1 vs white */
+  --gold-fg: #875a00; /* 6.0:1 white, 5.7:1 surface, 5.4:1 on --gold-bg */
+  --gold-bg: rgb(245 196 67 / 0.22);
+
+  /* ink on fill ≥ 7.6:1; fg on white ≥ 6.1:1, on its wash ≥ 5.5:1 */
+  --band-incident: #ff7a7a;
+  --band-incident-ink: #1f0606;
+  --band-incident-fg: #b42318;
+  --band-incident-bg: rgb(255 107 107 / 0.12);
+  --band-boss: #ffa255;
+  --band-boss-ink: #1f0e02;
+  --band-boss-fg: #a34700;
+  --band-boss-bg: rgb(255 155 69 / 0.14);
+  --band-conflict: #5fd0dc;
+  --band-conflict-ink: #031a1d;
+  --band-conflict-fg: #0a6b77;
+  --band-conflict-bg: rgb(76 201 214 / 0.14);
+  --band-finale: #c2acff;
+  --band-finale-ink: #150a33;
+  --band-finale-fg: #6a40d6;
+  --band-finale-bg: rgb(183 156 255 / 0.16);
+
   --accent: #4f5ac0;
   --accent-fill: #5e6ad2;
   --accent-fill-hover: #4f5ac0;
@@ -388,8 +483,20 @@
  * raw values only. */
 :root,
 [data-theme],
-[data-text-scale] {
+[data-text-scale],
+[data-contrast] {
   --focus-ring-offset: var(--bg-app);
+
+  /* Tactile composites: resting = face sits on its drop; pressed (:active) = translateY(drop), no shadow. */
+  --press-shadow: inset 0 1px 0 var(--tactile-highlight), 0 var(--press-drop) 0 var(--edge);
+  --press-shadow-sm: inset 0 1px 0 var(--tactile-highlight), 0 var(--press-drop-sm) 0 var(--edge);
+  --press-shadow-approve:
+    0 var(--press-drop) 0 var(--approve-edge),
+    0 calc(var(--press-drop) + var(--edge-w)) 0 0 var(--edge);
+  --press-shadow-gold:
+    0 var(--press-drop) 0 var(--gold-edge),
+    0 calc(var(--press-drop) + var(--edge-w)) 0 0 var(--edge);
+  --press-shadow-pressed: 0 0 0 var(--edge);
 
   --diff-add-sign: var(--ok);
   --diff-del-sign: var(--danger);
@@ -420,6 +527,46 @@
   --fs-code: calc(var(--fs-code-base) * var(--text-scale));
   --fs-code-active: calc(var(--fs-code-active-base) * var(--text-scale));
   --hunk-line-h-review: var(--touch-min); /* reviewing: each line row is a button */
+}
+
+/* ───────────────────────── 4b. High contrast (OS setting + data-contrast hook) ─────────────────────────
+ * Solid hairlines, no "subtle" text tier, pure-black (dark) / near-black (light) edges. Forced-colours mode
+ * (Windows High Contrast) is handled separately in styles/forced-colors.css. */
+@media (prefers-contrast: more) {
+  :root:not([data-theme="light"]) {
+    --border-subtle: rgb(255 255 255 / 0.3);
+    --border: rgb(255 255 255 / 0.45);
+    --border-strong: rgb(255 255 255 / 0.6);
+    --fg-muted: #c9cbd1;
+    --fg-subtle: #b4b7bf;
+    --edge: #000000;
+    --tactile-face: #2a2e38;
+  }
+  [data-theme="light"] {
+    --border-subtle: rgb(16 22 35 / 0.3);
+    --border: rgb(16 22 35 / 0.45);
+    --border-strong: rgb(16 22 35 / 0.6);
+    --fg-muted: #33373f;
+    --fg-subtle: #41454d;
+    --edge: #000000;
+  }
+}
+[data-contrast="more"]:not([data-theme="light"]) {
+  --border-subtle: rgb(255 255 255 / 0.3);
+  --border: rgb(255 255 255 / 0.45);
+  --border-strong: rgb(255 255 255 / 0.6);
+  --fg-muted: #c9cbd1;
+  --fg-subtle: #b4b7bf;
+  --edge: #000000;
+  --tactile-face: #2a2e38;
+}
+[data-contrast="more"][data-theme="light"] {
+  --border-subtle: rgb(16 22 35 / 0.3);
+  --border: rgb(16 22 35 / 0.45);
+  --border-strong: rgb(16 22 35 / 0.6);
+  --fg-muted: #33373f;
+  --fg-subtle: #41454d;
+  --edge: #000000;
 }
 
 /* ───────────────────────── 5. Reduced motion (OS setting + in-game toggle) ───────────────────────── */
@@ -455,8 +602,8 @@
   --header-row2-h: 2rem;
 }
 
-/* ───────────────────────── 7. Wide screens (≥ 1024px: desktop, landscape tablets) ───────────────────────── */
-@media (min-width: 64rem) {
+/* ───────────────────────── 7. Wide screens (≥ 960px: desktop, landscape tablets) ───────────────────────── */
+@media (min-width: 60rem) {
   :root {
     --page-gutter: var(--space-4);
     --fs-code-base: 0.875rem;

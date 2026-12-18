@@ -20,7 +20,7 @@ import {
   validateArray,
 } from "./guard-utils";
 import type { SaveParseError } from "./guard-utils";
-import { validateEditorHunk, validateHunkBug } from "./validate-entities";
+import { validateActivePrBlock, validateEditorHunk, validateHunkBug } from "./validate-entities";
 import {
   validateActiveChallenge,
   validateActiveEvent,
@@ -33,7 +33,10 @@ import {
   validateRolledBackTicket,
 } from "./validate-pipeline";
 
-type PendingPrSlice = Pick<EditorState, "pendingPrBugs" | "pendingPrCommitHashes">;
+type PendingPrSlice = Pick<
+  EditorState,
+  "pendingPrBugs" | "pendingPrCommitHashes" | "pendingPrBlocks"
+>;
 
 function validatePendingPrSlice(
   raw: Record<string, unknown>,
@@ -51,9 +54,15 @@ function validatePendingPrSlice(
     "editor.pendingPrCommitHashes",
   );
   if (!pendingPrCommitHashes.ok) return pendingPrCommitHashes;
+  const pendingPrBlocks =
+    raw["pendingPrBlocks"] === undefined
+      ? ok(defaults.pendingPrBlocks)
+      : validateArray(raw["pendingPrBlocks"], "editor.pendingPrBlocks", validateActivePrBlock);
+  if (!pendingPrBlocks.ok) return pendingPrBlocks;
   return ok({
     pendingPrBugs: pendingPrBugs.value,
     pendingPrCommitHashes: pendingPrCommitHashes.value,
+    pendingPrBlocks: pendingPrBlocks.value,
   });
 }
 
@@ -218,6 +227,24 @@ export function validateStory(
   return ok({ firedBeatIds: firedBeatIds.value, layoffsOccurred: layoffsOccurred.value });
 }
 
+type TutorialIntroSlice = Pick<TutorialState, "introCompleted" | "dismissedStepIds">;
+
+function validateTutorialIntro(
+  raw: Record<string, unknown>,
+  defaults: TutorialState,
+): Result<TutorialIntroSlice, SaveParseError> {
+  const intro = readBool(raw, "introCompleted", defaults.introCompleted, "tutorial.introCompleted");
+  if (!intro.ok) return intro;
+  const steps = readStrArray(
+    raw,
+    "dismissedStepIds",
+    defaults.dismissedStepIds,
+    "tutorial.dismissedStepIds",
+  );
+  if (!steps.ok) return steps;
+  return ok({ introCompleted: intro.value, dismissedStepIds: steps.value });
+}
+
 /** Validates TutorialState. */
 export function validateTutorial(
   raw: Record<string, unknown> | undefined,
@@ -245,10 +272,13 @@ export function validateTutorial(
     "tutorial.firstIncidentScripted",
   );
   if (!firstIncidentScripted.ok) return firstIncidentScripted;
+  const intro = validateTutorialIntro(raw, defaults);
+  if (!intro.ok) return intro;
   return ok({
     dismissedTips: dismissedTips.value,
     ghostSwipeShown: ghostSwipeShown.value,
     firstIncidentScripted: firstIncidentScripted.value,
+    ...intro.value,
   });
 }
 

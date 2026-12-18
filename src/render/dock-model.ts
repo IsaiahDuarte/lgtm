@@ -1,7 +1,8 @@
 /**
- * Pure model of the single-spot Clicker Dock: ONE primary action (Prompt Code / LGTM / Commit &
- * Open PR #N / Merge PR #N / …) that Space always presses, the 1-step `AI Review` secondary beside
- * LGTM, and an optional calm offer (promotion, boss). DOM-free so it runs in Vitest (node).
+ * Pure model of the single-spot Clicker Dock: ONE primary action (Prompt / LGTM / Commit & Open
+ * PR #N / Merge PR #N / …) that Space always presses, the single `Review` verb beside LGTM (R starts
+ * a player review; the dock then offers `Looks clean`), a token fuel gauge inside the Prompt button,
+ * and an optional calm offer (promotion, boss). DOM-free so it runs in Vitest (node).
  */
 import type { Command } from "../core/commands";
 import { getActBoss } from "../core/content/act23/bosses-endings";
@@ -10,14 +11,16 @@ import { CORE_TUNING } from "../core/content/events";
 import type { EditorHunk, PullRequest } from "../core/domain-types";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
-import type { DockSecondary, ScanSnapshot } from "./dock-review";
-import { buildReviewSecondary, lgtmSub } from "./dock-review";
+import type { DockFuel } from "./dock-fuel";
+import { buildFuel, fuelSpoken } from "./dock-fuel";
+import type { DockSecondary } from "./dock-review";
+import { buildReviewSecondary } from "./dock-review";
 import { findActiveHunk, findTicket, shouldOfferCommit } from "./hunk-meta";
 import {
   availableBossId,
   canPromoteToAct2,
-  changeOf,
   changeProgress,
+  compactDollars,
   formatPrReadySub,
   isTicketFullyPrompted,
 } from "./objective-model";
@@ -51,17 +54,18 @@ export type DockFocus =
 export interface DockPrimary {
   readonly focus: DockFocus;
   readonly label: string;
+  /** Short payoff chip inside the button (`+$2`, `+XP`), or null. */
+  readonly reward: string | null;
+  /** One calm line under the label (empty for verdicts: no stat soup). */
   readonly sub: string;
-  /** Optional inline token badge beside the label (e.g. `-2 ◆`, `Free`). */
-  readonly badge: string | null;
   /** Spoken name; always starts with the visible label so "LGTM" etc. stay findable by name. */
   readonly ariaLabel: string;
   readonly intent: DockIntent;
-  /** 0..1 fill behind the label (streaming progress, token refill); null = no fill. */
+  /** 0..1 fill behind the label (streaming progress); null = no fill. */
   readonly progress: number | null;
+  /** Token gauge for prompt-ish states; null elsewhere. */
+  readonly fuel: DockFuel | null;
 }
-
-export type { DockSecondary, ScanSnapshot } from "./dock-review";
 
 export interface DockOffer {
   readonly label: string;
@@ -72,6 +76,8 @@ export interface DockModel {
   readonly primary: DockPrimary;
   readonly secondary: DockSecondary | null;
   readonly offer: DockOffer | null;
+  /** Short instruction while reviewing (`Tap the buggy line`), else null. */
+  readonly hint: string | null;
 }
 
 const WAIT: DockIntent = { kind: "wait" };
@@ -80,16 +86,24 @@ function run(commands: readonly Command[], thenOpenPr = false): DockIntent {
   return { kind: "commands", commands, thenOpenPr };
 }
 
+interface PrimaryExtras {
+  readonly progress?: number | null;
+  readonly reward?: string | null;
+  readonly fuel?: DockFuel | null;
+}
+
 function primary(
   focus: DockFocus,
   label: string,
   sub: string,
   intent: DockIntent,
-  progress: number | null = null,
-  badge: string | null = null,
+  extras: PrimaryExtras = {},
 ): DockPrimary {
-  const ariaLabel = sub ? `${label}. ${sub}` : label;
-  return { focus, label, sub, badge, ariaLabel, intent, progress };
+  const reward = extras.reward ?? null;
+  const fuel = extras.fuel ?? null;
+  const parts = [reward === null ? label : `${label} ${reward}`, sub, fuel ? fuelSpoken(fuel) : ""];
+  const ariaLabel = parts.filter((part) => part !== "").join(". ");
+  return { focus, label, reward, sub, ariaLabel, intent, progress: extras.progress ?? null, fuel };
 }
 
 /** Mirrors core's in-flight PR cap (1 + Merge Queue slots); a full pipeline rejects Open PR. */
@@ -107,7 +121,7 @@ function activePrTag(state: GameState): string | null {
   return ticket ? `PR #${String(ticket.number)}` : null;
 }
 
-function tokenBadge(count: number): string {
+function tokenCostText(count: number): string {
   return count <= 0 ? "Free" : `-${String(count)} ◆`;
 }
 
@@ -133,12 +147,12 @@ function commitPrimary(state: GameState): DockPrimary {
 
 function hunkPrimary(state: GameState, hunk: EditorHunk): DockPrimary {
   if (hunk.status === "reviewing") {
-    const { nextAccept, required } = changeProgress(state);
-    const sub = `Tap a buggy line, or approve ${changeOf(nextAccept, required)} (+XP)`;
     const cmd: Command = { type: "ReviewMarkClean", hunkId: hunk.id };
-    return primary("reviewing", "Looks Clean", sub, run([cmd]));
+    return primary("reviewing", "Looks clean", "", run([cmd]), { reward: "+XP" });
   }
-  return primary("lgtm", "LGTM", lgtmSub(state), run([{ type: "AcceptHunk", hunkId: hunk.id }]));
+  const bounty = `+${compactDollars(getDerivedStats(state).lgtmBountyDollars)}`;
+  const cmd: Command = { type: "AcceptHunk", hunkId: hunk.id };
+  return primary("lgtm", "LGTM", "", run([cmd]), { reward: bounty });
 }
 
 const MANUAL_COPY: Readonly<Record<PullRequest["stage"], { verb: string; sub: string }>> = {
@@ -155,10 +169,10 @@ function pipelinePrimary(state: GameState): DockPrimary | null {
   if (bounced && state.currencies.tokens >= fixCost) {
     const n = prNumberOf(bounced);
     const flaky = bounced.bounce?.isFlaky === true;
-    const badge = tokenBadge(fixCost);
-    const sub = flaky ? `CI flaked · ${badge}` : `Patch caught bug · ${badge}`;
+    const cost = tokenCostText(fixCost);
+    const sub = flaky ? `CI flaked · ${cost}` : `Patch caught bug · ${cost}`;
     const cmd: Command = { type: "FixBouncedPr", prId: bounced.id };
-    return primary("fix-pr", `${flaky ? "Retry" : "Fix"} PR #${n}`, sub, run([cmd]), null, badge);
+    return primary("fix-pr", `${flaky ? "Retry" : "Fix"} PR #${n}`, sub, run([cmd]));
   }
   const id = pickActionPrId(prs);
   const pr = id === null ? undefined : prs.find((candidate) => candidate.id === id);
@@ -170,31 +184,29 @@ function pipelinePrimary(state: GameState): DockPrimary | null {
   return bounced ? limitedPrimary(state, fixCost) : null;
 }
 
-function promptSub(state: GameState, cost: number): string {
-  const { generated, required, remainingPrompts } = changeProgress(state);
-  const tag = activePrTag(state);
-  const counts = `${String(generated)}/${String(required)} (${String(remainingPrompts)} left)`;
-  const costText = tokenBadge(cost);
-  return tag ? `${tag} · ${counts} · ${costText}` : `${counts} · ${costText}`;
+/** `1 change left` style hint for the Prompt button (the PR card shows the full progress). */
+function promptSub(state: GameState): string {
+  const { remainingPrompts } = changeProgress(state);
+  return remainingPrompts === 1 ? "1 change left" : `${String(remainingPrompts)} changes left`;
 }
 
-function streamingPrimary(state: GameState, canPrompt: boolean, cost: number): DockPrimary {
+function streamingPrimary(state: GameState, canPrompt: boolean): DockPrimary {
   const streaming = state.editor.hunks.find((hunk) => hunk.status === "streaming");
   const progress = streaming ? Math.min(1, Math.max(0, streaming.streamProgress)) : 0;
+  const fuel = buildFuel(state);
   if (canPrompt) {
-    const sub = `Queue next · ${promptSub(state, cost)}`;
     return primary(
       "streaming",
       "Writing code…",
-      sub,
+      "Tap to queue the next",
       { kind: "prompt" },
-      progress,
-      tokenBadge(cost),
+      {
+        progress,
+        fuel,
+      },
     );
   }
-  const tag = activePrTag(state);
-  const sub = tag ? `AI is typing ${tag}` : "The AI is typing your change";
-  return primary("streaming", "Writing code…", sub, WAIT, progress);
+  return primary("streaming", "Writing code…", "", WAIT, { progress, fuel });
 }
 
 function idlePrimary(state: GameState): DockPrimary {
@@ -219,8 +231,7 @@ function limitedPrimary(state: GameState, cost: number): DockPrimary {
     tokenRefillPerSec > 0
       ? `Next prompt in ${formatShortDuration(missing / tokenRefillPerSec)}`
       : "Out of tokens";
-  const progress = cost > 0 ? Math.min(1, Math.max(0, tokens / cost)) : 0;
-  return primary("limited", "Refilling tokens…", sub, WAIT, progress);
+  return primary("limited", "Refilling tokens…", sub, WAIT, { fuel: buildFuel(state) });
 }
 
 function writePrimary(state: GameState): DockPrimary {
@@ -228,12 +239,12 @@ function writePrimary(state: GameState): DockPrimary {
   const isFull = isTicketFullyPrompted(state);
   const canAfford = state.currencies.tokens >= cost;
   if (state.editor.hunks.some((hunk) => hunk.status === "streaming")) {
-    return streamingPrimary(state, canAfford && !isFull, cost);
+    return streamingPrimary(state, canAfford && !isFull);
   }
   if (isFull) return idlePrimary(state);
   if (!canAfford) return limitedPrimary(state, cost);
-  const sub = promptSub(state, cost);
-  return primary("prompt", "Prompt Code", sub, { kind: "prompt" }, null, tokenBadge(cost));
+  const fuel = buildFuel(state);
+  return primary("prompt", "Prompt", promptSub(state), { kind: "prompt" }, { fuel });
 }
 
 function openPrPrimary(state: GameState): DockPrimary {
@@ -277,12 +288,11 @@ function buildOffer(state: GameState, focus: DockFocus): DockOffer | null {
     : null;
 }
 
-/** Full dock snapshot for the current state (plus the dock's running AI Review scan, if any). */
-export function buildDockModel(state: GameState, scan: ScanSnapshot | null = null): DockModel {
+/** Full dock snapshot for the current state. */
+export function buildDockModel(state: GameState): DockModel {
   const main = buildDockPrimary(state);
-  const secondary =
-    main.focus === "lgtm" || main.focus === "reviewing"
-      ? buildReviewSecondary(state, findActiveHunk(state.editor.hunks), scan)
-      : null;
-  return { primary: main, secondary, offer: buildOffer(state, main.focus) };
+  const active = findActiveHunk(state.editor.hunks);
+  const secondary = main.focus === "lgtm" ? buildReviewSecondary(active) : null;
+  const hint = main.focus === "reviewing" ? "Tap the buggy line" : null;
+  return { primary: main, secondary, offer: buildOffer(state, main.focus), hint };
 }

@@ -22,7 +22,9 @@ export { reviewQueuedHunk } from "./review-queue";
 export function startReviewHunk(state: GameState, hunkId: string): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   if (hunk === undefined) return reject(state, "StartReviewHunk", "not_found");
-  if (hunk.status !== "pending") return reject(state, "StartReviewHunk", "invalid_stage");
+  if (hunk.status !== "pending" || hunk.reviewedByPlayer) {
+    return reject(state, "StartReviewHunk", "invalid_stage");
+  }
   return {
     state: replaceHunk(state, { ...hunk, status: "reviewing" }),
     events: [{ type: "ReviewStarted", hunkId }],
@@ -33,7 +35,7 @@ export function startReviewHunk(state: GameState, hunkId: string): StepResult {
 export function reviewTapLine(state: GameState, hunkId: string, lineIndex: number): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   if (hunk === undefined) return reject(state, "ReviewTapLine", "not_found");
-  if (hunk.status !== "pending" && hunk.status !== "reviewing") {
+  if ((hunk.status !== "pending" && hunk.status !== "reviewing") || hunk.reviewedByPlayer) {
     return reject(state, "ReviewTapLine", "invalid_stage");
   }
   if (!Number.isInteger(lineIndex) || lineIndex < 0 || lineIndex >= hunk.lines.length) {
@@ -72,7 +74,9 @@ export function reviewTapLine(state: GameState, hunkId: string, lineIndex: numbe
 export function reviewMarkClean(state: GameState, hunkId: string): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   if (hunk === undefined) return reject(state, "ReviewMarkClean", "not_found");
-  if (hunk.status !== "reviewing") return reject(state, "ReviewMarkClean", "invalid_stage");
+  if (hunk.status !== "reviewing" || hunk.reviewedByPlayer) {
+    return reject(state, "ReviewMarkClean", "invalid_stage");
+  }
   const updatedHunk: EditorHunk = { ...hunk, status: "accepted", reviewedByPlayer: true };
   if (hunk.bug === null) {
     const xpEarned = effectiveReviewXp(state, "clean");
@@ -145,7 +149,7 @@ function resolveBuggySkim(
 export function skimHunk(state: GameState, hunkId: string): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   if (hunk === undefined) return reject(state, "SkimHunk", "not_found");
-  if (hunk.status !== "pending" && hunk.status !== "reviewing") {
+  if ((hunk.status !== "pending" && hunk.status !== "reviewing") || hunk.reviewedByPlayer) {
     return reject(state, "SkimHunk", "invalid_stage");
   }
   const cost = effectiveAiReviewTokenCost(state);

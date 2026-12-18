@@ -3,12 +3,13 @@ import type { IncidentState } from "../core/domain-types";
 import { createInitialState } from "../core/state";
 import { lessons, seconds, xp } from "../core/units";
 import {
-  LOG_ROW_GLYPH,
+  LOG_KIND_LABEL,
   LOG_ROW_STATE_LABEL,
-  RESOLUTION_CHOICES,
   activeIncident,
   findIncidentResolved,
+  logKind,
   logRowState,
+  logSummary,
   matchProgressRatio,
   matchProgressText,
   mttrClock,
@@ -40,14 +41,32 @@ describe("incident model", () => {
     expect(activeIncident(withIncident)?.id).toBe("inc-1");
   });
 
-  it("derives tapped row states with a glyph and a label for each", () => {
+  it("derives tapped row states with a spoken label for each", () => {
     const line = { index: 0, text: "x", isRootCause: true, tapped: false };
     expect(logRowState(line)).toBe("idle");
     expect(logRowState({ ...line, tapped: true })).toBe("matched");
     expect(logRowState({ ...line, tapped: true, isRootCause: false })).toBe("wrong");
-    expect(LOG_ROW_GLYPH.matched).toBe("✓");
-    expect(LOG_ROW_GLYPH.wrong).toBe("✗");
     expect(LOG_ROW_STATE_LABEL.wrong).not.toBe("");
+  });
+
+  it("badges each row by structured kind, falling back to the text's level prefix", () => {
+    const base = { index: 0, isRootCause: false, tapped: false };
+    expect(logKind({ ...base, text: "whatever", kind: "stack" })).toBe("stack");
+    expect(logKind({ ...base, text: "ERROR [X] boom" })).toBe("error");
+    expect(logKind({ ...base, text: "WARN  slow query" })).toBe("warn");
+    expect(logKind({ ...base, text: "DEBUG [DB] pool idle=14" })).toBe("info");
+    expect(logKind({ ...base, text: "  at submitClaim (claims.ts:42)" })).toBe("stack");
+    expect(LOG_KIND_LABEL.error).toBe("ERROR");
+  });
+
+  it("keeps rows to one concise summary line", () => {
+    const base = { index: 0, isRootCause: false, tapped: false };
+    expect(logSummary({ ...base, text: "INFO  [HTTP] GET /healthz 200" })).toBe(
+      "[HTTP] GET /healthz 200",
+    );
+    expect(
+      logSummary({ ...base, text: "ERR upstream=very/long/url", summary: "Upstream timeout" }),
+    ).toBe("Upstream timeout");
   });
 
   it("splits a log line around the first error code", () => {
@@ -76,11 +95,6 @@ describe("incident model", () => {
     expect(mttrClock(42.7)).toBe("0:42");
     expect(mttrClock(-3)).toBe("0:00");
     expect(mttrClock(61)).toBe("1:01");
-  });
-
-  it("offers rollback and hotfix with distinct icons", () => {
-    expect(RESOLUTION_CHOICES.map((choice) => choice.resolution)).toEqual(["rollback", "hotfix"]);
-    expect(new Set(RESOLUTION_CHOICES.map((choice) => choice.iconId)).size).toBe(2);
   });
 
   it("builds a resolution summary and finds the last resolved event", () => {

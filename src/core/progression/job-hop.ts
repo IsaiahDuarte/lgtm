@@ -64,6 +64,7 @@ function buildFreshRunFields(state: GameState, targetAct: ActNumber) {
       commitsSinceLastPr: 0,
       pendingPrBugs: [],
       pendingPrCommitHashes: [],
+      pendingPrBlocks: [],
     },
     reviewQueue: [],
     pipeline: { pullRequests: [], gitHistory: [] },
@@ -181,6 +182,9 @@ export function jobHop(state: GameState, perkId: PerkId): StepResult {
       tools: {},
       toggles: { yoloMode: false, fridayDeploys: false },
     },
+    tutorial: state.tutorial.introCompleted
+      ? state.tutorial
+      : { ...state.tutorial, introCompleted: true },
     stats: { ...state.stats, ticketsShipped: 0, act2ClearSec },
   };
   const synced = syncDerivedEconomy(applyJobHopPerk(reset, trimmedPerk));

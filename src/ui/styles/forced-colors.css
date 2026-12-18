@@ -12,7 +12,11 @@
   .chip,
   .badge,
   .react,
-  .pr-strip,
+  .pr-card-badge,
+  .pr-block,
+  .cv-stub,
+  .cv-node,
+  .pp-frame,
   .cur-tab,
   .specimen,
   .device,
@@ -21,60 +25,54 @@
   dialog.modal,
   dialog.review-queue,
   .settings-toggle,
-  .incident-choice,
-  .incident-status,
   .incident-log,
-  .log-row,
-  .ops-pr,
-  .ops-mug,
+  .log-check,
+  .log-kind,
+  .audit-lines,
+  .mc-hint,
+  .mc-side,
+  .offer-letter,
+  .offer-perk,
+  .fin-stat,
+  .dock-takeover-status,
   .flow-mug,
-  .pr-badge,
-  .pr-pip,
-  .pr-dual-meter,
-  .payout-fri,
-  .sq-filter,
   .sq-decision,
   .msg-origin,
-  .v1-choice,
   .slot-row,
-  .starter-card,
   .think,
-  .lane,
-  .hdr-pill,
+  .swarm-lane,
   .role-pill,
   .qb-glyph {
     border: 1px solid ButtonText;
   }
   .btn-primary,
-  .btn-golden,
   .badge-accent,
   [data-afford="yes"] .upg-pill,
   .quick-buy[data-afford="true"] .qb-cue,
   .dock-primary,
   .settings-toggle[aria-checked="true"],
-  .seg-btn[aria-pressed="true"],
-  .v1-modal[data-kind="boss"] .v1-choice {
+  .seg-btn[aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
   }
   .cur-tab[aria-selected="true"],
-  .sq-filter[aria-pressed="true"],
   .tab[aria-current="page"],
-  .side-tab[aria-pressed="true"] {
+  .side-tab[aria-selected="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
   .meter::after,
   .segs i.on,
-  .ops-pips i.on,
-  .pr-pip[data-pip="done"],
-  .pr-pip[data-pip="gen"],
-  .pr-dual-meter::before,
-  .pr-dual-meter::after,
-  .pr-steps i.done,
-  .pr-steps i.now,
-  [data-afford="no"] .upg-pill::after,
+  .pr-block[data-state="reviewed_clean"],
+  .pr-block[data-state="bug_caught"],
+  .cv-fill,
+  .cv-station[data-state="done"] .cv-node,
+  .takeover-timer-bar::after,
+  .tk-hp-bar::after,
+  .sl-bar,
+  .log-item[data-state="matched"] .log-check,
+  [data-afford="no"] .upg-pill::before,
   .notice.is-challenge::after,
   .qb-fill,
   .dock-fill,
@@ -83,9 +81,6 @@
   .msg-unread-dot {
     forced-color-adjust: none;
     background: Highlight;
-  }
-  .ops-pips i {
-    border: 1px solid ButtonText;
   }
   .ln.add .sg,
   .ln.del .sg,
@@ -99,5 +94,49 @@
     box-shadow: none;
     outline: 3px solid Mark;
     outline-offset: -3px;
+  }
+  /* Scrubbed secrets and redacted badges stay legible by strike-through + text, not colour. */
+  .audit-line[data-scrubbed="true"] .audit-badge,
+  .cv-stub[data-state="bounced"] {
+    border: 1px solid Mark;
+  }
+
+  /* Tactile material (v3): system colours draw the edge; the drop and bevel are decoration only, so they
+   * are dropped. The press still translates, and the primary tones become Highlight like .btn-primary. */
+  .tactile-btn {
+    border: var(--edge-w) solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+  }
+  .tactile-approve,
+  .tactile-gold {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .tactile-btn:disabled,
+  .tactile-btn[aria-disabled="true"] {
+    forced-color-adjust: none;
+    border-color: GrayText;
+    background: Canvas;
+    color: GrayText;
+    box-shadow: none;
+  }
+  .tactile-btn:active,
+  .tactile-btn[data-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .band-incident,
+  .band-boss,
+  .band-conflict,
+  .band-finale,
+  .band-offer {
+    forced-color-adjust: none;
+    border: 3px solid Mark;
+    background: Canvas;
+    color: CanvasText;
   }
 }

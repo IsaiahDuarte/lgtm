@@ -3,6 +3,7 @@ import { EVENTS_TUNING } from "../content/events";
 import type {
   BugSeverity,
   BugType,
+  IncidentLogKind,
   IncidentLogLine,
   IncidentResolution,
   IncidentState,
@@ -44,6 +45,27 @@ function shuffleDeterministically<T>(
   return { shuffled: result, rngState: currentRng };
 }
 
+const MAX_INCIDENT_SUMMARY_CHARS = 60;
+
+/** Classifies a raw log line into a mobile-legible severity/stack kind and <=60 char summary. */
+export function classifyIncidentLogLine(text: string): {
+  readonly kind: IncidentLogKind;
+  readonly summary: string;
+} {
+  const trimmed = text.trim();
+  let kind: IncidentLogKind = "info";
+  if (/^(ERROR|FATAL|ALERT)\b/i.test(trimmed)) kind = "error";
+  else if (/^WARN\b/i.test(trimmed)) kind = "warn";
+  else if (/^(STACK|at\s)/i.test(trimmed)) kind = "stack";
+
+  const stripped = trimmed.replace(/^(ERROR|FATAL|ALERT|WARN|INFO|DEBUG|STACK)\s+/i, "");
+  const summary =
+    stripped.length <= MAX_INCIDENT_SUMMARY_CHARS
+      ? stripped
+      : `${stripped.slice(0, MAX_INCIDENT_SUMMARY_CHARS - 1).trimEnd()}…`;
+  return { kind, summary };
+}
+
 /** Builds deterministically shuffled triage logs mixing root-cause lines with decoys. */
 export function buildTriageLogLines(
   rngState: RngState,
@@ -66,12 +88,17 @@ export function buildTriageLogLines(
   }
 
   const mixed = shuffleDeterministically(rngState, raw);
-  const lines: readonly IncidentLogLine[] = mixed.shuffled.map((entry, index) => ({
-    index,
-    text: entry.text,
-    isRootCause: entry.isRootCause,
-    tapped: false,
-  }));
+  const lines: readonly IncidentLogLine[] = mixed.shuffled.map((entry, index) => {
+    const meta = classifyIncidentLogLine(entry.text);
+    return {
+      index,
+      text: entry.text,
+      kind: meta.kind,
+      summary: meta.summary,
+      isRootCause: entry.isRootCause,
+      tapped: false,
+    };
+  });
   return { lines, rngState: mixed.rngState };
 }
 

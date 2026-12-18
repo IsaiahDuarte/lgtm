@@ -51,7 +51,7 @@ describe("squawk-model", () => {
     };
 
     expect(unreadTotal(squawk)).toBe(2);
-    const all = buildUnifiedMessages(squawk, "all");
+    const all = buildUnifiedMessages(squawk);
     expect(all.map((item) => item.message.id)).toEqual(["msg-1", "msg-2", "msg-3", "msg-4"]);
     expect(all.map((item) => item.originLabel)).toEqual([
       "#general",
@@ -60,9 +60,6 @@ describe("squawk-model", () => {
       "#deploys",
     ]);
     expect(all.map((item) => item.isUnread)).toEqual([false, false, true, true]);
-
-    const unreadOnly = buildUnifiedMessages(squawk, "unread");
-    expect(unreadOnly.map((item) => item.message.id)).toEqual(["msg-3", "msg-4"]);
   });
 
   it("formats origin pills and tones for channels and DMs", () => {

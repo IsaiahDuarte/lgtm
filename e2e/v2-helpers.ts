@@ -11,17 +11,38 @@ export interface Watch {
   readonly errors: string[];
 }
 
+function defaultPrefsJson(theme: "dark" | "light", largeText: boolean): string {
+  return JSON.stringify({
+    theme,
+    textScale: largeText ? "large" : "normal",
+    reducedMotion: true,
+    uncensoredChat: false,
+    keyboardVolume: 0,
+    sfxVolume: 0,
+    haptics: false,
+    activeSlot: 1,
+  });
+}
+
 export async function bootV2(
   page: Page,
-  options: { readonly state?: GameState; readonly width: number; readonly height: number },
+  options: {
+    readonly state?: GameState;
+    readonly width: number;
+    readonly height: number;
+    readonly theme?: "dark" | "light";
+    readonly largeText?: boolean;
+  },
 ): Promise<Watch> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
   });
+  const rawSave = options.state ? serializeSave(options.state, Date.now()) : null;
+  const prefsJson = defaultPrefsJson(options.theme ?? "dark", options.largeText === true);
   await page.addInitScript(
-    ([raw]) => {
+    ([raw, prefs]) => {
       document.addEventListener("securitypolicyviolation", (ev) => {
         console.error(`CSP ${ev.violatedDirective}: ${ev.blockedURI || "inline"}`);
       });
@@ -29,21 +50,9 @@ export async function bootV2(
         window.sessionStorage.setItem("__v2Seeded", "1");
         window.localStorage.setItem("lgtm:save:slot-1", raw);
       }
-      window.localStorage.setItem(
-        "lgtm:prefs:v1",
-        JSON.stringify({
-          theme: "dark",
-          textScale: "normal",
-          reducedMotion: true,
-          uncensoredChat: false,
-          keyboardVolume: 0,
-          sfxVolume: 0,
-          haptics: false,
-          activeSlot: 1,
-        }),
-      );
+      window.localStorage.setItem("lgtm:prefs:v1", prefs);
     },
-    [options.state ? serializeSave(options.state, Date.now()) : null] as const,
+    [rawSave, prefsJson] as const,
   );
   await page.setViewportSize({ width: options.width, height: options.height });
   await page.goto("./");
@@ -51,9 +60,28 @@ export async function bootV2(
   return { errors };
 }
 
-function makeChannel(lineId: string, sender: CharacterId, unreadCount: number): SquawkChannelState {
-  const message = { id: `m-${lineId}`, sender, lineId, createdAtSec: seconds(12), reactions: {} };
-  return { unreadCount, mentionCount: 0, messages: [message] };
+/** Opens the header ⚙ menu and selects an item by its visible label. */
+export async function openHeaderMenuItem(
+  page: Page,
+  label: "Settings" | "Career & Trophies" | "How to play",
+): Promise<void> {
+  const gear = page.locator("button.hdr-gear");
+  await expect(gear).toBeVisible();
+  await gear.click();
+  const menu = page.locator(".hdr-menu");
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: label }).click();
+}
+
+function makeChannel(
+  lineId: string,
+  sender: CharacterId,
+  unreadCount: number,
+  reactions: Readonly<Record<string, number>> = {},
+  mentionCount = 0,
+): SquawkChannelState {
+  const message = { id: `m-${lineId}`, sender, lineId, createdAtSec: seconds(12), reactions };
+  return { unreadCount, mentionCount, messages: [message] };
 }
 
 export function withRichSquawk(base: GameState): GameState {
@@ -63,9 +91,9 @@ export function withRichSquawk(base: GameState): GameState {
       ...base.squawk,
       channels: {
         ...base.squawk.channels,
-        general: makeChannel("sq-act1-welcome-general", "dana", 0),
+        general: makeChannel("sq-act1-welcome-general", "dana", 0, { "🚀": 2, "🔥": 1 }),
         incidents: makeChannel("sq-act1-scripted-incident-dana", "dana", 3),
-        random: makeChannel("sq-act1-banter-survey", "dana", 1),
+        random: makeChannel("sq-act1-banter-survey", "dana", 1, { "👀": 1 }),
         "dm:priya": makeChannel("sq-act1-welcome-priya", "priya", 2),
       },
     },
@@ -113,16 +141,26 @@ export const ALL_DISMISSED_TIPS: readonly string[] = [
 export function withTipsDismissed(state: GameState): GameState {
   return {
     ...state,
-    tutorial: { ...state.tutorial, dismissedTips: ALL_DISMISSED_TIPS },
+    tutorial: {
+      ...state.tutorial,
+      introCompleted: true,
+      dismissedTips: ALL_DISMISSED_TIPS,
+    },
+  };
+}
+
+export function buildZeroTokenState(): GameState {
+  const base = withTipsDismissed(createInitialState(2026));
+  return {
+    ...base,
+    stats: { ...base.stats, ticketsShipped: 1, careerTicketsShipped: 1 },
+    currencies: { ...base.currencies, tokens: tokens(0) },
   };
 }
 
 export function buildZeroTokenPendingHunkState(): GameState {
-  let state = createInitialState(2026);
-  state = withTipsDismissed({
-    ...state,
-    stats: { ...state.stats, ticketsShipped: 1, careerTicketsShipped: 1 },
-  });
+  let state = buildZeroTokenState();
+  state = { ...state, currencies: { ...state.currencies, tokens: tokens(10) } };
   state = step(state, { type: "Prompt" }).state;
   for (let i = 0; i < 60 && state.editor.hunks.every((h) => h.status !== "pending"); i += 1) {
     state = step(state, { type: "Tick", dt: seconds(0.2) }).state;

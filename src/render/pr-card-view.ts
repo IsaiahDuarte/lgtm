@@ -1,0 +1,183 @@
+/**
+ * PR Card (`div.pr-card`, top of the editor): the active PR as a tactile card. `PR #N` badge + the
+ * full ticket title (wraps to 2 lines), a tray with one block per hunk that drops in as each change
+ * is accepted, `done/target` and `→ +N users · +$X/min`. Opening the PR (`PrStageEntered` ci) plays
+ * a one-shot stamp as the card hands off to the conveyor. Also hosts the model chip, the Flow mug and
+ * the `Review queue (N)` pill. Guarded writes only; an idle update performs zero DOM work.
+ */
+import type { DomainEvent } from "../core/events";
+import { getActivePrStageSnapshot } from "../core/selectors/stage-selectors";
+import type { GameState } from "../core/state";
+import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
+import { flowMugModel } from "./editor-flow";
+import { modelDisplayName } from "./hunk-meta";
+import { buildPrCard } from "./pr-card-model";
+import type { PrCardModel } from "./pr-card-model";
+import type { Dispatch } from "./view";
+
+/** How long the "PR #N → CI" stamp stays on the card. */
+const STAMP_MS = 900;
+
+export interface PrCardView {
+  readonly element: HTMLDivElement;
+  update(state: GameState, events: readonly DomainEvent[]): void;
+  destroy(): void;
+}
+
+interface CardParts {
+  readonly root: HTMLDivElement;
+  readonly badge: HTMLSpanElement;
+  readonly badgeText: HTMLSpanElement;
+  readonly title: HTMLSpanElement;
+  readonly body: HTMLDivElement;
+  readonly tray: HTMLSpanElement;
+  readonly count: HTMLSpanElement;
+  readonly users: HTMLSpanElement;
+  readonly rate: HTMLSpanElement;
+  readonly stamp: HTMLSpanElement;
+  readonly modelChip: HTMLSpanElement;
+  readonly modelName: HTMLSpanElement;
+  readonly mug: HTMLButtonElement;
+  readonly mugText: HTMLSpanElement;
+}
+
+function buildMug(): Pick<CardParts, "mug" | "mugText"> {
+  const mug = button("flow-mug");
+  const ring = el("span", "ring");
+  ring.setAttribute("aria-hidden", "true");
+  ring.append(icon("mug"));
+  const mugText = el("span", "mug-text");
+  mugText.setAttribute("aria-hidden", "true");
+  mug.append(ring, mugText);
+  return { mug, mugText };
+}
+
+function buildHead(parts: Omit<CardParts, "root" | "body">, trailing: HTMLElement | null) {
+  const head = el("div", "pr-card-head");
+  const extras = el("span", "pr-card-extras");
+  extras.append(parts.modelChip, parts.mug);
+  if (trailing) extras.append(trailing);
+  head.append(parts.badge, parts.title, extras);
+  return head;
+}
+
+function buildParts(trailing: HTMLElement | null): CardParts {
+  const badgeText = el("span", "num");
+  const badge = el("span", "pr-card-badge");
+  badge.append(icon("pr-card", "icon-sm"), badgeText);
+  const modelName = el("span");
+  const modelChip = el("span", "model-chip");
+  modelChip.append(icon("quill", "icon-sm"), modelName);
+  const tray = el("span", "pr-tray");
+  tray.setAttribute("aria-hidden", "true");
+  const payout = el("span", "pr-card-payout num");
+  payout.setAttribute("aria-hidden", "true");
+  const users = el("span", "pr-users");
+  const rate = el("span", "pr-rate");
+  payout.append(icon("arrow-right", "icon-xs"), users, el("span", "pr-sep", "·"), rate);
+  const stamp = el("span", "pr-card-stamp num");
+  stamp.setAttribute("aria-hidden", "true");
+  stamp.hidden = true;
+  const count = el("span", "pr-card-count num");
+  count.setAttribute("aria-hidden", "true");
+  const body = el("div", "pr-card-body");
+  body.append(tray, count, payout);
+  const inner = { badge, badgeText, title: el("span", "pr-card-title"), tray, count, users, rate };
+  const rest = { ...inner, stamp, modelChip, modelName, ...buildMug() };
+  const root = el("div", "pr-card");
+  root.setAttribute("role", "group");
+  root.append(buildHead(rest, trailing), body, stamp);
+  return { ...rest, root, body };
+}
+
+/** Rebuilds the tray only when the block count changes; afterwards only `data-state` flips. */
+function syncTray(tray: HTMLSpanElement, model: PrCardModel): void {
+  if (tray.childElementCount !== model.blocks.length) {
+    tray.replaceChildren(
+      ...model.blocks.map(() => {
+        const block = el("i", "pr-block");
+        block.append(
+          icon("check", "pr-block-ico pr-ico-ok"),
+          icon("wrench", "pr-block-ico pr-ico-fix"),
+        );
+        return block;
+      }),
+    );
+  }
+  writeStyle(tray, "--n", String(Math.max(1, model.blocks.length)));
+  writeAttr(tray, "data-dense", model.isDense ? "true" : null);
+  model.blocks.forEach((state, index) => {
+    const block = tray.children[index];
+    if (block) writeAttr(block, "data-state", state);
+  });
+}
+
+function renderCard(parts: CardParts, model: PrCardModel): void {
+  writeAttr(parts.root, "aria-label", model.ariaLabel);
+  writeAttr(parts.root, "data-ready", model.isReady ? "true" : null);
+  writeHidden(parts.badge, !model.hasTicket);
+  writeText(parts.badgeText, model.badge);
+  writeText(parts.title, model.title);
+  writeHidden(parts.body, !model.hasTicket);
+  syncTray(parts.tray, model);
+  writeText(parts.count, model.countText);
+  writeText(parts.users, model.usersText);
+  writeText(parts.rate, model.rateText);
+}
+
+function renderExtras(parts: CardParts, state: GameState): boolean {
+  writeHidden(parts.modelChip, state.model.unlockedModelIds.length < 2);
+  writeText(parts.modelName, modelDisplayName(state.model.activeModelId));
+  const mug = flowMugModel(state.flow);
+  writeHidden(parts.mug, state.flow.meter <= 0 && !mug.isActive);
+  writeStyle(parts.mug, "--fill", mug.fill);
+  writeClass(parts.mug, "is-ready", mug.isReady);
+  writeClass(parts.mug, "is-active", mug.isActive);
+  writeAttr(parts.mug, "aria-label", mug.label);
+  writeAttr(parts.mug, "aria-disabled", mug.isReady ? null : "true");
+  writeText(parts.mugText, mug.isReady ? "Flow ready" : mug.text);
+  return mug.isReady;
+}
+
+function openedTicketNumber(events: readonly DomainEvent[]): number | null {
+  let opened: number | null = null;
+  for (const event of events) {
+    if (event.type === "PrStageEntered" && event.stage === "ci") opened = event.ticketNumber;
+  }
+  return opened;
+}
+
+/** Creates the PR Card; the Flow mug dispatches `TriggerFlowState` when ready. */
+export function createPrCard(dispatch: Dispatch, trailing: HTMLElement | null = null): PrCardView {
+  const parts = buildParts(trailing);
+  let isMugReady = false;
+  let stampTimer: ReturnType<typeof setTimeout> | undefined;
+  parts.mug.addEventListener("click", () => {
+    if (isMugReady) dispatch({ type: "TriggerFlowState" });
+  });
+  const stamp = (ticketNumber: number): void => {
+    writeText(parts.stamp, `PR #${String(ticketNumber)} → CI`);
+    writeHidden(parts.stamp, false);
+    writeClass(parts.root, "is-stamping", false);
+    parts.root.getBoundingClientRect();
+    writeClass(parts.root, "is-stamping", true);
+    clearTimeout(stampTimer);
+    stampTimer = setTimeout(() => {
+      writeHidden(parts.stamp, true);
+      writeClass(parts.root, "is-stamping", false);
+    }, STAMP_MS);
+  };
+  return {
+    element: parts.root,
+    update(state, events) {
+      renderCard(parts, buildPrCard(getActivePrStageSnapshot(state)));
+      isMugReady = renderExtras(parts, state);
+      const opened = openedTicketNumber(events);
+      if (opened !== null) stamp(opened);
+    },
+    destroy() {
+      clearTimeout(stampTimer);
+      parts.root.remove();
+    },
+  };
+}

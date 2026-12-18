@@ -1,11 +1,11 @@
-/* ───────────── Upgrades list: group headings and roomy tap-to-buy cards (tabs: upgrades-tabs.css) ───────────── */
+/* ───────────── Upgrades list: group headings, Buy all and quiet tap-to-buy rows (head: upgrades-tabs.css) ───────────── */
 /* List: group headings with gaps between full-width cards. */
 .upg-list {
   display: grid;
   align-content: start;
-  gap: var(--space-2);
+  gap: 0;
   margin: 0;
-  padding: var(--space-2) var(--page-gutter) var(--space-6);
+  padding: var(--space-1) var(--page-gutter) var(--space-6);
   list-style: none;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -20,12 +20,6 @@
   font-weight: var(--fw-semibold);
   color: var(--fg-muted);
 }
-/* Fixed-height top action/status bar so losing the last affordable buy never jumps Saving up cards. */
-.upg-group-top {
-  min-height: 3rem;
-  height: 3rem;
-  padding-top: 0;
-}
 .upg-group .n {
   color: var(--fg-subtle);
   font-weight: var(--fw-regular);
@@ -36,79 +30,64 @@
   min-height: var(--touch-min);
   font-size: var(--fs-sm);
 }
-.upg-group .buy-all {
-  padding: 0 var(--space-3);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
-  background: var(--accent-bg);
-  box-shadow:
-    inset 0 0 0 1px var(--accent-border),
-    var(--elev-1);
+
+/* Full-width always-visible Buy max (+N) $X: gold when affordable, disabled tactile when not. */
+.buy-all {
+  justify-content: space-between;
+  margin: var(--space-2) var(--page-gutter) calc(var(--press-drop) + var(--edge-w));
 }
-.upg-group .buy-all:hover {
-  color: var(--fg-on-accent);
-  background: var(--accent-fill);
-  box-shadow:
-    inset 0 1px 0 var(--cmd-highlight),
-    inset 0 0 0 1px var(--accent-border);
+.buy-all:disabled {
+  justify-content: center;
 }
-.upg-group .buy-all:hover .num {
-  color: inherit;
-}
-.upg-group .buy-all:active {
-  transform: scale(calc(1 - 0.015 * var(--motion-scale)));
-}
-.upg-group .btn .num {
+.buy-all .num {
   font-family: var(--font-mono);
-  color: var(--fg-strong);
 }
+
+/* Quiet row: icon · name / effect · 3/15 + ETA · price pill. The whole row is the tap target. */
 .upg {
   display: grid;
 }
 .upg-card {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 4.25rem;
-  padding: var(--space-2-5) var(--space-2-5) var(--space-2-5) var(--space-3);
-  border-radius: var(--radius-md);
+  gap: var(--space-2-5);
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--border-subtle);
   text-align: left;
-  background: var(--bg-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--border),
-    var(--elev-1);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 .upg-card:hover {
-  box-shadow:
-    inset 0 0 0 1px var(--border-strong),
-    var(--elev-1);
+  background: var(--bg-hover);
 }
 .upg-card[aria-disabled="true"] {
   cursor: default;
 }
-[data-afford="yes"] .upg-card {
-  background: var(--accent-bg);
-  box-shadow:
-    inset 0 0 0 1px var(--accent-border),
-    var(--elev-1);
-}
-[data-afford="yes"] .upg-card:active {
-  transform: scale(calc(1 - 0.015 * var(--motion-scale)));
-}
-[data-afford="locked"] .upg-card,
-[data-maxed="true"] .upg-card {
-  background: var(--bg-surface);
+.upg-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  background: var(--bg-raised);
   box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+.upg-icon .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+[data-afford="yes"] .upg-icon {
+  color: var(--approve-fg);
 }
 .upg-text {
   display: grid;
-  gap: var(--space-1);
+  gap: 0.125rem;
   min-width: 0;
 }
 .upg-title {
@@ -123,19 +102,6 @@
   font-weight: var(--fw-semibold);
   line-height: var(--lh-snug);
   color: var(--fg-strong);
-}
-.upg-lv {
-  padding: 0 0.3rem;
-  border-radius: var(--radius-xs);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  color: var(--fg-muted);
-  box-shadow: inset 0 0 0 1px var(--border);
-  white-space: nowrap;
-}
-.upg-lv.is-max {
-  color: var(--ok);
-  box-shadow: inset 0 0 0 1px var(--ok-border);
 }
 .upg-tag {
   display: inline-flex;
@@ -156,85 +122,70 @@
 .upg-effect {
   font-size: var(--fs-sm);
   line-height: var(--lh-snug);
-  color: var(--ok);
+  color: var(--fg-muted);
 }
 .upg-effect.is-locked {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--fg-muted);
 }
 .upg-effect .icon {
   width: 0.875rem;
   height: 0.875rem;
   flex: none;
 }
-
-/* Right pill: Buy / Need / Locked / Owned over the price, with a saving-up bar and ETA. */
-.upg-pill {
-  position: relative;
+.upg-meta {
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 0.0625rem;
-  min-width: 5.5rem;
-  min-height: 3rem;
-  padding: var(--space-1) var(--space-2);
-  overflow: hidden;
-  border-radius: var(--radius-md);
-  line-height: 1.15;
-  color: var(--fg-muted);
-  background: var(--bg-surface);
-  box-shadow: inset 0 0 0 1px var(--border);
-  white-space: nowrap;
-}
-.upg-pill-lbl {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-.upg-pill-price {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
-  font-variant-numeric: var(--font-num-variant);
-}
-.upg-pill .icon {
-  width: 1rem;
-  height: 1rem;
-}
-.upg-eta {
+  justify-items: end;
   font-size: var(--fs-2xs);
   color: var(--fg-subtle);
+  white-space: nowrap;
 }
-[data-afford="no"] .upg-pill::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
-  width: calc(var(--p, 0) * 100%);
-  max-width: 100%;
-  background: var(--accent);
+.upg-lv.is-max {
+  color: var(--ok);
+}
+
+/* Price pill: a small tactile key (solid face when affordable), outline + saving fill otherwise. */
+.upg-pill {
+  min-width: 4.5rem;
+  margin-bottom: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.upg-pill .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.upg-pill-price {
+  position: relative;
+  font-family: var(--font-mono);
 }
 [data-afford="yes"] .upg-pill {
-  color: var(--fg-on-accent);
-  background: var(--accent-fill);
-  box-shadow:
-    inset 0 1px 0 var(--cmd-highlight),
-    inset 0 0 0 1px var(--accent-border);
+  color: var(--approve-fg);
 }
-[data-afford="yes"] .upg-pill-price {
-  color: inherit;
+[data-afford="no"] .upg-pill,
+[data-afford="locked"] .upg-pill,
+[data-maxed="true"] .upg-pill {
+  --tactile-drop: 0px;
+  border-color: var(--border);
+  color: var(--fg-muted);
+  background: transparent;
+  box-shadow: none;
 }
-[data-afford="yes"] .upg-card:hover .upg-pill {
-  background: var(--accent-fill-hover);
+[data-afford="no"] .upg-pill::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--p, 0) * 100%);
+  max-width: 100%;
+  background: var(--bg-selected);
+}
+[data-afford="yes"] .upg-card:active .upg-pill {
+  transform: translateY(var(--tactile-drop));
+  box-shadow: var(--press-shadow-pressed);
 }
 [data-maxed="true"] .upg-pill {
   color: var(--ok);
-  box-shadow: inset 0 0 0 1px var(--ok-border);
 }
 [data-afford="locked"] .upg-name,
 [data-maxed="true"] .upg-name {
@@ -248,7 +199,7 @@
 .upg-tabpanel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
 }
 .upg-panel [hidden] {

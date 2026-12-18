@@ -2,6 +2,7 @@ import type { Command, SettingPatch } from "./commands";
 import type {
   ActNumber,
   BugCatcher,
+  BugKind,
   BugSeverity,
   BugType,
   CareerLevel,
@@ -69,6 +70,14 @@ export type DomainEvent =
   | { readonly type: "ReviewCompletedClean"; readonly hunkId: string; readonly xpEarned: Xp }
   /** Emitted when a tapped code line yields no spottable bug (clean or needs higher review tier). */
   | { readonly type: "ReviewLineMiss"; readonly hunkId: string; readonly lineIndex: number }
+  /** Emitted when the passive Auto-Scan upgrade automatically scans a completed hunk. */
+  | {
+      readonly type: "ReviewAutoScanned";
+      readonly hunkId: string;
+      readonly caughtBug: boolean;
+      readonly bugKind: BugKind | null;
+      readonly xpGained: Xp;
+    }
   | {
       readonly type: "CommitLanded";
       readonly hash: string;
@@ -81,6 +90,18 @@ export type DomainEvent =
       readonly prId: string;
       readonly from: PipelineStage;
       readonly to: PipelineStage;
+    }
+  | {
+      readonly type: "PrStageEntered";
+      readonly prId: string;
+      readonly ticketNumber: number;
+      readonly stage: PipelineStage | "prod";
+    }
+  | {
+      readonly type: "ProductFeatureShipped";
+      readonly featureId: string;
+      readonly label: string;
+      readonly ticketNumber: number;
     }
   | {
       readonly type: "PrBounced";
@@ -188,12 +209,27 @@ export type DomainEvent =
   | { readonly type: "JobHopCompleted"; readonly hopNumber: number; readonly perkId: PerkId }
   | { readonly type: "SettingUpdated"; readonly key: SettingPatch["key"] }
   | { readonly type: "TipDismissed"; readonly tipId: string }
+  | { readonly type: "TutorialIntroCompleted" }
+  | { readonly type: "TutorialStepDismissed"; readonly stepId: string }
   | { readonly type: "AchievementUnlocked"; readonly achievementId: string }
   | {
       readonly type: "BossStarted";
       readonly bossId: string;
       readonly target: number;
       readonly durationSec: Seconds;
+    }
+  | {
+      readonly type: "BossSecretScrubbed";
+      readonly bossId: string;
+      readonly lineIndex: number;
+      readonly secretLabel: string;
+      readonly remainingSecrets: number;
+    }
+  | {
+      readonly type: "BossLineMiss";
+      readonly bossId: string;
+      readonly lineIndex: number;
+      readonly penaltySec: Seconds;
     }
   | {
       readonly type: "BossCompleted";

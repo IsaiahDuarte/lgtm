@@ -33,7 +33,6 @@ describe("resolveHunkFlavor: deterministic Claude-style prompt echo & agent beat
     const flavor = resolveHunkFlavor(makeCtx());
     expect(flavor.userPrompt.startsWith("> ")).toBe(true);
     expect(flavor.aiReply.startsWith("✦ ")).toBe(true);
-    expect(flavor.scanLabel.startsWith("✦ ")).toBe(true);
   });
 
   it("uses model-flavored spinner verbs and tool micro-beats across all 6 models", () => {

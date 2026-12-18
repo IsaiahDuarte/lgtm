@@ -1,4 +1,4 @@
-/* ───────────── Upgrades head: big currency tabs + the 1-line explainer under them ───────────── */
+/* ───────────── Upgrades head: currency tabs and 1-line explainer ───────────── */
 .upg-head {
   display: grid;
   background: var(--bg-surface);
@@ -18,6 +18,7 @@
   gap: 0.125rem;
   min-height: 3.5rem;
   padding: var(--space-1-5) var(--space-1);
+  border: var(--edge-w) solid transparent;
   border-radius: var(--radius-md);
   font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
@@ -42,10 +43,11 @@
   font-weight: var(--fw-bold);
   color: var(--cur, var(--fg-subtle));
 }
-.cur-tab .g .icon {
+.cur-tab .tab-icon {
+  flex: none;
   width: 1rem;
   height: 1rem;
-  vertical-align: -0.15em;
+  color: var(--cur, var(--fg-subtle));
 }
 .cur-tab .badge {
   height: 1.125rem;
@@ -74,8 +76,8 @@
 }
 .cur-tab[aria-selected="true"] {
   color: var(--fg-strong);
+  border-color: var(--cur, var(--accent-border));
   background: var(--bg-selected);
-  box-shadow: inset 0 0 0 1.5px var(--cur, var(--accent-border));
 }
 .cur-tab[aria-selected="true"] .amt {
   color: var(--fg);

@@ -50,7 +50,8 @@ describe("Acts 2-3 toasts", () => {
     expect(items[0]?.kind).toBe("achievement");
     expect(items[0]?.title).toBe("Achievement · Blue Button Energy");
     expect(items[0]?.body).toMatch(/first ticket/);
-    expect(TOAST_ICONS.achievement).toBe("check");
+    expect(TOAST_ICONS.achievement).toBe("trophy");
+    expect(TOAST_ICONS.milestone).not.toBe("star");
   });
 
   it("toasts timed challenge outcomes with unmistakable ok / warn tones", () => {

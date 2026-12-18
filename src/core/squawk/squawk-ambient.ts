@@ -1,4 +1,5 @@
 import { CORE_TUNING } from "../content/events";
+import { canSpawnNaturalChallenge } from "../events/challenges";
 import { drawFrom } from "../rng";
 import type { GameState } from "../state";
 import type { StepResult } from "../step-result";
@@ -17,11 +18,7 @@ function isCalmWindow(state: GameState): boolean {
 }
 
 function maybeTriggerCalmDmDecision(state: GameState): StepResult | null {
-  if (
-    state.squawk.pendingDmDecision !== null ||
-    state.events.activeChallenge !== null ||
-    state.stats.careerTicketsShipped < 1
-  ) {
+  if (!canSpawnNaturalChallenge(state)) {
     return null;
   }
   const cooldown = CORE_TUNING.squawk.dmDecisionCooldownSec;

@@ -77,7 +77,7 @@ describe("announcementForEvent", () => {
       source: "review",
       xpEarned: xp(12),
     } as const;
-    expect(textFor(caught)).toBe("Eagle Eye! Fixed off-by-one, +12 XP");
+    expect(textFor(caught)).toBe("Bug caught: off-by-one, +12 XP");
     expect(textFor({ ...caught, source: "skim" })).toBe("Review fixed off-by-one, +12 XP");
     expect(textFor({ type: "ReviewCompletedClean", hunkId: "h-1", xpEarned: xp(4) })).toBe(
       "Code clean, +4 XP",

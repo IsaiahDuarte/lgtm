@@ -1,12 +1,11 @@
 /**
  * On-demand `?` Help / "How to Play" modal (`dialog.modal.help-modal`).
- * 4 scannable sections (Core Loop, Currencies, LGTM vs AI Review vs Eagle Eye & Incidents,
- * Controls & Shortcuts) plus a "Replay guided tips" button and optional `?` keyboard shortcut.
+ * 4 scannable sections (Core Loop, Currencies, LGTM vs Review, Auto-Scan & Incidents,
+ * Controls & Shortcuts) and optional `?` keyboard shortcut.
  */
 import { button, el, icon, shouldIgnoreShortcut } from "./dom";
 
 export interface HelpModalOptions {
-  readonly onReplayTutorial?: (() => void) | undefined;
   readonly bindShortcut?: boolean | undefined;
 }
 
@@ -25,10 +24,13 @@ interface GuideItem {
 }
 
 const CORE_LOOP_ITEMS: readonly GuideItem[] = [
-  { glyph: "1", text: "Prompt Code (Space) — spend tokens so Quill streams a TypeScript diff." },
+  {
+    glyph: "1",
+    text: "Prompt (Space) — spend tokens (◆ gauge) so Quill streams a TypeScript diff.",
+  },
   {
     glyph: "2",
-    text: "Judge the hunk — click LGTM to ship fast (+$), AI Review (R) to scan (+XP), or tap a buggy line free.",
+    text: "Judge the hunk — LGTM ships fast (+$); Review (R) lets you tap the buggy line (+XP).",
   },
   { glyph: "3", text: "Commit & Open PR — land all ticket changes and merge to ship to users." },
   {
@@ -46,7 +48,7 @@ const CURRENCY_ITEMS: readonly GuideItem[] = [
   {
     glyph: "◆",
     glyphClass: "help-glyph-tokens",
-    text: "Tokens — spent to Prompt Code and run AI Review. Refill automatically over time.",
+    text: "Tokens — spent to Prompt. The gauge inside the Prompt button refills over time.",
   },
   {
     glyph: "XP",
@@ -72,11 +74,11 @@ const MECHANIC_ITEMS: readonly GuideItem[] = [
   },
   {
     glyph: "Review",
-    text: "AI Review (R) spends 1 token to scan the hunk automatically and catch bugs for +XP.",
+    text: "Review (R) — read the change and tap the buggy line, or press Looks clean (+XP). Free.",
   },
   {
-    glyph: "Eagle",
-    text: "Eagle Eye — tap a suspicious line directly in the diff for free to spot bugs and chain streaks.",
+    glyph: "Scan",
+    text: "Auto-Scan (Skills) reviews some hunks for you — they show Auto-scanned and only need LGTM.",
   },
   {
     glyph: "Flow",
@@ -90,7 +92,7 @@ const MECHANIC_ITEMS: readonly GuideItem[] = [
 
 const SHORTCUT_ITEMS: readonly { readonly key: string; readonly label: string }[] = [
   { key: "Space", label: "Primary dock action (hold to keep prompting)" },
-  { key: "R", label: "Run AI Review scan on active hunk" },
+  { key: "R", label: "Review the active hunk (then Looks clean)" },
   { key: "?", label: "Open this How to Play guide" },
   { key: "Esc", label: "Close modal or return from detail view" },
 ];
@@ -179,21 +181,16 @@ class HelpModalController implements HelpModalView {
 
   private buildBody(): HTMLDivElement {
     const body = el("div", "modal-body help-body");
-    const replayBtn = button("btn", "Replay guided tips");
-    replayBtn.addEventListener("click", () => {
-      this.close();
-      this.options.onReplayTutorial?.();
-    });
     const gotItBtn = button("btn btn-primary", "Back to coding");
     gotItBtn.addEventListener("click", () => {
       this.close();
     });
     const foot = el("div", "help-foot");
-    foot.append(replayBtn, gotItBtn);
+    foot.append(gotItBtn);
     body.append(
       buildGuideSection("Core loop", CORE_LOOP_ITEMS),
       buildGuideSection("Currencies", CURRENCY_ITEMS),
-      buildGuideSection("LGTM vs AI Review vs Eagle Eye & Incidents", MECHANIC_ITEMS),
+      buildGuideSection("LGTM vs Review, Auto-Scan & Incidents", MECHANIC_ITEMS),
       buildShortcutsSection(),
       foot,
     );

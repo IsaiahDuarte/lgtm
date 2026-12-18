@@ -87,7 +87,7 @@ function decidePendingHunkCommand(
     choice = !goldenActive && drawBotChance(bot, prob) ? "review" : "lgtm";
     bot.hunkChoice[hunk.id] = choice;
   }
-  if (choice === "review") {
+  if (choice === "review" && !hunk.reviewedByPlayer) {
     const readSec = computeReviewReadSec(
       state,
       Math.min(hunk.lines.length, effectiveLinesPerHunk(state)),
