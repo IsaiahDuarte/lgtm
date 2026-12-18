@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <title>LGTM</title>
-  <rect width="512" height="512" rx="112" fill="#111318"/>
-  <g>
-    <rect x="96" y="120" width="320" height="304" rx="72" fill="#4c8f40" stroke="#13161b" stroke-width="16"/>
-    <rect x="96" y="88" width="320" height="296" rx="72" fill="#8be17a" stroke="#13161b" stroke-width="16"/>
-    <path d="M176 116h160" fill="none" stroke="#c6f6bb" stroke-width="12" stroke-linecap="round"/>
-    <g fill="none" stroke="#13161b" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M142 186l58 50-58 50"/>
-      <path d="M224 292h48"/>
-      <path d="M296 238l32 32 56-74"/>
-    </g>
+  <rect width="512" height="512" rx="112" fill="#121317"/>
+  <g stroke="#030304" stroke-width="16" stroke-linejoin="round">
+    <rect x="104" y="140" width="304" height="272" rx="64" fill="#3f8f35"/>
+    <rect x="104" y="100" width="304" height="272" rx="64" fill="#8be17a"/>
+  </g>
+  <path d="M168 126H344" fill="none" stroke="#c6f6bb" stroke-width="10" stroke-linecap="round"/>
+  <g fill="none" stroke="#0a1f0c" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M192 206l44 44 84-84" stroke-width="40"/>
+    <path d="M174 292V340H203M246 302C244 295 238 292 230 292C219 292 214 300 214 316C214 332 219 340 230 340C240 340 246 334 246 324V318H233M257 292H289M273 292V340M300 340V292L319 318L338 292V340" stroke-width="14"/>
   </g>
 </svg>
