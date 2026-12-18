@@ -1,31 +1,36 @@
 /**
- * Single-row ~52px header (phone and desktop): big `$` + `$/min`, the career goal bar
- * (`Junior → Mid · 62%`, tap for Career), an optional server-capacity alert, and the ⚙ menu
- * (Settings · Career & Trophies · How to play). XP, Lessons and tokens live elsewhere
- * (upgrade tabs and the dock fuel gauge) so the header never shows more than 3 metrics.
+ * Single-row ~52px header (phone and desktop): brand mark · `$` + `$/min` · Career goal bar
+ * (`.hdr-goal`, opens inline Career view/tab) · server-capacity alert · `?` Guide · `⚙` Settings.
+ * Zero popovers: every utility is one honest 44px icon button.
  */
-import type { UpgradeCategory } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
 import { formatNumber, formatRatePerMin } from "./format";
-import { createHeaderMenu } from "./header-menu";
 import { CAREER_LABELS } from "./labels";
 import { careerProgress, userCapacityTone, versionLabel } from "./version-model";
 import type { UiView } from "./view";
 
-/** Callbacks the header raises; optional callbacks keep composition root wiring backwards-compatible. */
 export interface HeaderCallbacks {
-  readonly onOpenSettings: () => void;
-  readonly onOpenTrophies: (opener: HTMLElement) => void;
-  readonly onOpenHelp?: (opener: HTMLElement) => void;
-  readonly onOpenUpgradeCategory?: (category: UpgradeCategory) => void;
+  readonly onOpenSettings: (opener: HTMLElement) => void;
+  readonly onOpenCareer: (opener: HTMLElement) => void;
+  readonly onOpenHelp: (opener: HTMLElement) => void;
   readonly hasUnreadTrophies?: (state: GameState) => boolean;
 }
 
-const TROPHY_ITEM = 1;
+export interface HeaderView extends UiView {
+  setCareerExpanded(expanded: boolean): void;
+  setUtilityOpen(utility: "help" | "settings", open: boolean): void;
+}
+
 const PERCENT = 100;
+
+function buildBrand(): HTMLElement {
+  const brand = el("h1", "hdr-brand");
+  brand.append(icon("lgtm-mark", "hdr-mark brand-mark"), el("span", "hdr-word", "LGTM"));
+  return brand;
+}
 
 function buildBalance() {
   const bal = el("div", "bal");
@@ -43,16 +48,23 @@ function buildBalance() {
 
 function buildGoal(onOpen: (opener: HTMLElement) => void) {
   const goal = button("hdr-goal");
-  goal.setAttribute("aria-haspopup", "dialog");
+  goal.setAttribute("aria-controls", "pane-career");
+  goal.setAttribute("aria-expanded", "false");
   const label = el("span", "hdr-goal-lbl");
-  const meter = el("span", "meter meter-accent hdr-goal-meter");
   label.setAttribute("aria-hidden", "true");
+  const meter = el("span", "meter meter-accent hdr-goal-meter");
   meter.setAttribute("aria-hidden", "true");
-  goal.append(label, meter);
+  const stack = el("span", "hdr-goal-stack");
+  stack.append(label, meter);
+  const dot = el("span", "hdr-goal-dot badge badge-accent badge-dot");
+  dot.hidden = true;
+  dot.setAttribute("aria-hidden", "true");
+  const chev = icon("chev", "icon-xs hdr-goal-chev");
+  goal.append(stack, dot, chev);
   goal.addEventListener("click", () => {
     onOpen(goal);
   });
-  return { goal, label, meter };
+  return { goal, label, meter, dot };
 }
 
 function buildUsers() {
@@ -65,9 +77,31 @@ function buildUsers() {
   return { users, count };
 }
 
+function buildIconAction(
+  className: string,
+  iconId: string,
+  label: string,
+  shortcut: string,
+  onClick: (opener: HTMLElement) => void,
+): HTMLButtonElement {
+  const btn = button(`icon-btn ${className}`);
+  btn.setAttribute("aria-label", label);
+  btn.setAttribute("aria-keyshortcuts", shortcut);
+  btn.title = `${label} (${shortcut})`;
+  btn.append(icon(iconId));
+  btn.addEventListener("click", () => {
+    onClick(btn);
+  });
+  return btn;
+}
+
 type HeaderNodes = ReturnType<typeof buildBalance> &
   ReturnType<typeof buildGoal> &
-  ReturnType<typeof buildUsers>;
+  ReturnType<typeof buildUsers> & {
+    readonly header: HTMLElement;
+    readonly helpBtn: HTMLButtonElement;
+    readonly settingsBtn: HTMLButtonElement;
+  };
 
 function updateBalance(nodes: HeaderNodes, state: GameState): void {
   const amountText = formatNumber(state.currencies.dollars);
@@ -88,21 +122,30 @@ export function goalText(state: GameState): string {
   return `${CAREER_LABELS[state.clock.careerLevel]} ${progress.shortLabel} · ${String(pct)}%`;
 }
 
-function updateGoal(nodes: HeaderNodes, state: GameState): void {
+function updateGoal(nodes: HeaderNodes, state: GameState, unread: boolean): void {
   const progress = careerProgress(state);
   const label = versionLabel(state);
-  writeText(nodes.label, goalText(state));
+  const pct = Math.round(progress.ratio * PERCENT);
+  const text = goalText(state);
+  writeText(nodes.label, text);
   writeStyle(nodes.meter, "--p", progress.ratio.toFixed(3));
   writeClass(nodes.goal, "is-ready", progress.isReady);
+  writeHidden(nodes.dot, !unread);
   writeAttr(nodes.goal, "title", `${label.company} ${label.version} · ${progress.detail}`);
-  writeAttr(nodes.goal, "aria-label", `Career goal: ${progress.detail}. Open Career`);
+  const suffix = unread ? ", new badges" : "";
+  const spoken = progress.isReady
+    ? `Career: ${progress.shortLabel}${suffix}`
+    : `Career: ${progress.shortLabel}, ${String(pct)}%${suffix}`;
+  writeAttr(nodes.goal, "aria-label", spoken);
 }
 
 function updateUsers(nodes: HeaderNodes, state: GameState): void {
   const serverCap = getDerivedStats(state).serverCapacity;
   const tone = userCapacityTone(state.product.users, serverCap);
-  writeHidden(nodes.users, tone === "ok");
-  if (tone === "ok") return;
+  const alert = tone !== "ok";
+  writeAttr(nodes.header, "data-alert", alert ? "true" : null);
+  writeHidden(nodes.users, !alert);
+  if (!alert) return;
   const text = `${formatNumber(state.product.users)} / ${formatNumber(serverCap)}`;
   writeText(nodes.count, text);
   writeAttr(nodes.users, "data-warn", tone);
@@ -115,44 +158,62 @@ function restartPulse(node: HTMLElement, className: string): void {
   writeClass(node, className, true);
 }
 
-/** Creates the single-row header. */
-export function createHeaderView(callbacks: HeaderCallbacks): UiView {
-  const element = el("header", "hdr");
+function buildHeaderNodes(
+  callbacks: HeaderCallbacks,
+  onOpenCareer: (opener: HTMLElement) => void,
+): HeaderNodes {
+  const header = el("header", "hdr");
+  const helpBtn = buildIconAction("hdr-help", "help", "How to play", "?", callbacks.onOpenHelp);
+  const settingsBtn = buildIconAction(
+    "hdr-settings",
+    "settings",
+    "Settings",
+    ",",
+    callbacks.onOpenSettings,
+  );
+  const nodes: HeaderNodes = {
+    header,
+    ...buildBalance(),
+    ...buildGoal(onOpenCareer),
+    ...buildUsers(),
+    helpBtn,
+    settingsBtn,
+  };
+  const inner = el("div", "hdr-inner");
+  inner.append(buildBrand(), nodes.bal, nodes.goal, nodes.users, helpBtn, settingsBtn);
+  header.append(inner);
+  return nodes;
+}
+
+/** Creates the single-row header with goal-to-Career, `?` Guide, and `⚙` Settings. */
+export function createHeaderView(callbacks: HeaderCallbacks): HeaderView {
   let seenAchievements = -1;
   let localUnread = false;
-  const openTrophies = (opener: HTMLElement): void => {
+  const nodes = buildHeaderNodes(callbacks, (opener) => {
     localUnread = false;
-    menu.setDot(TROPHY_ITEM, false);
-    callbacks.onOpenTrophies(opener);
-  };
-  const menu = createHeaderMenu([
-    { label: "Settings", iconId: "settings", onSelect: callbacks.onOpenSettings },
-    { label: "Career & Trophies", iconId: "trophy", onSelect: openTrophies },
-    { label: "How to play", iconId: "help", onSelect: (o) => callbacks.onOpenHelp?.(o) },
-  ]);
-  const nodes: HeaderNodes = { ...buildBalance(), ...buildGoal(openTrophies), ...buildUsers() };
-  const inner = el("div", "hdr-inner");
-  inner.append(icon("lgtm-mark", "hdr-mark"), nodes.bal, nodes.goal, nodes.users, menu.root);
-  element.append(inner);
+    callbacks.onOpenCareer(opener);
+  });
   return {
-    element,
+    element: nodes.header,
+    setCareerExpanded: (expanded) => {
+      writeAttr(nodes.goal, "aria-expanded", String(expanded));
+    },
+    setUtilityOpen: (utility, open) => {
+      writeClass(utility === "help" ? nodes.helpBtn : nodes.settingsBtn, "is-open", open);
+    },
     update(state: GameState, events: readonly DomainEvent[]) {
       updateBalance(nodes, state);
-      updateGoal(nodes, state);
       updateUsers(nodes, state);
       if (events.some((event) => event.type === "HunkAccepted" && event.bountyDollars > 0)) {
         restartPulse(nodes.amountWrap, "is-bump");
       }
-      if (seenAchievements >= 0 && state.achievements.length > seenAchievements) {
-        localUnread = true;
-      }
+      if (seenAchievements >= 0 && state.achievements.length > seenAchievements) localUnread = true;
       seenAchievements = state.achievements.length;
       const unread = callbacks.hasUnreadTrophies ? callbacks.hasUnreadTrophies(state) : localUnread;
-      menu.setDot(TROPHY_ITEM, unread);
+      updateGoal(nodes, state, unread);
     },
-    destroy() {
-      menu.destroy();
-      element.remove();
+    destroy: () => {
+      nodes.header.remove();
     },
   };
 }

@@ -90,9 +90,11 @@ export function effectiveTokenCap(state: GameState): Tokens {
   return tokens(CORE_TUNING.tokens.initialCap + sumUpgradeEffect(state, "token_cap"));
 }
 
-/** Effective token refill rate per second including Pro/Enterprise Plan upgrades (spec-v1.md §4). */
+/** Effective token refill rate per second including Pro/Max/Enterprise Plan upgrades (spec-v1.md §4). */
 export function effectiveTokenRefillPerSec(state: GameState): Tokens {
-  const refillMult = 1 + sumUpgradeEffect(state, "token_refill_pct");
+  const maxPlanRefill =
+    (state.upgrades.tools["max_plan"] ?? 0) * ACT23_TUNING.tokens.maxPlanRefillPctPerLevel;
+  const refillMult = 1 + sumUpgradeEffect(state, "token_refill_pct") + maxPlanRefill;
   return tokens(CORE_TUNING.tokens.initialRefillPerSec * refillMult);
 }
 
@@ -192,10 +194,7 @@ export function effectiveDollarsPerSec(state: GameState): Dollars {
 export function eligibleLatentBugs(state: GameState): readonly LatentBug[] {
   return state.prod.latentBugs.filter((bug) => {
     const escape = BUG_TYPES[bug.bugType].escape;
-    if (escape.kind === "threshold_incident") {
-      return state.product.users >= escape.minUsers;
-    }
-    return true;
+    return escape.kind !== "threshold_incident" || state.product.users >= escape.minUsers;
   });
 }
 

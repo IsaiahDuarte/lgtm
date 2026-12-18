@@ -1,4 +1,4 @@
-/* ───────────────────────── Modals (Incident minigame + Settings) ───────────────────────── */
+/* ───────────────────────── Modals & Full-Screen Utility Sheets (< 40rem) ───────────────────────── */
 dialog.modal {
   width: min(calc(100vw - var(--space-6)), 34rem);
   max-height: min(88dvh, 46rem);
@@ -12,14 +12,29 @@ dialog.modal {
     var(--elev-4);
   overflow: hidden;
 }
+
 dialog.modal[open] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
+
+dialog.modal.is-sheet[open] {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+dialog.modal.is-sheet > .modal-body {
+  grid-row: 3;
+}
+
+dialog.modal.is-sheet > .modal-foot {
+  grid-row: 4;
+}
+
 dialog.modal::backdrop {
   background: var(--bg-scrim);
 }
+
 dialog.modal [hidden] {
   display: none;
 }
@@ -33,16 +48,19 @@ dialog.modal [hidden] {
   min-height: var(--header-row1-h);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: var(--hairline) solid var(--border-subtle);
 }
+
 .modal-head > .icon,
 .modal-head > .chip,
 .modal-head > .icon-btn {
   flex: none;
 }
+
 .modal-head > .icon {
   color: var(--fg-muted);
 }
+
 .modal-title {
   flex: 0 1 auto;
   min-width: 0;
@@ -54,170 +72,59 @@ dialog.modal [hidden] {
   letter-spacing: var(--tracking-tight);
   color: var(--fg-strong);
 }
+
+.modal-tabs.tl-tabs {
+  padding: var(--space-1-5) var(--space-3);
+}
+
 .modal-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   min-width: 0;
+  min-height: 0;
   overflow-x: hidden;
-  gap: var(--space-4);
   overflow-y: auto;
+  gap: var(--space-4);
   padding: var(--space-4);
   scrollbar-width: thin;
 }
 
-.settings-body {
-  gap: var(--space-5);
-}
-.settings-sec {
-  display: grid;
+.modal-foot {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) max(var(--space-3), env(safe-area-inset-bottom, 0px));
+  background: var(--bg-surface);
+  border-top: var(--hairline) solid var(--border-subtle);
 }
-.settings-sec-title {
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-semibold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--fg-muted);
-}
-.settings-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: var(--touch-min);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.settings-row:last-child {
-  border-bottom: 0;
-}
-.settings-txt {
-  display: grid;
-  gap: var(--space-0-5);
-  min-width: 0;
-}
-.settings-lbl {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-medium);
-  color: var(--fg-strong);
-}
-.settings-hint {
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-}
-/* Tactile switches: Off = raised key; On = pressed down with the approve-coloured word. */
-.settings-toggle {
-  min-width: 3.5rem;
-  min-height: var(--touch-min);
-  flex: none;
-  color: var(--fg-muted);
-}
-.settings-toggle[aria-checked="true"] {
-  color: var(--approve-fg);
-}
-.seg-group {
-  display: inline-flex;
-  gap: var(--space-1);
-  flex: none;
-}
-.seg-btn {
-  min-height: var(--touch-min);
-  color: var(--fg-muted);
-}
-.seg-btn[aria-pressed="true"] {
-  color: var(--fg-strong);
-  border-color: var(--accent);
-}
-.settings-slider {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  flex: 0 1 11rem;
-  min-width: 0;
-}
-.settings-range {
+
+.modal-foot > .tactile-btn {
   width: 100%;
-  min-height: var(--touch-min);
-  accent-color: var(--accent-fill);
-  cursor: pointer;
+  min-height: var(--touch-comfy);
 }
-.settings-val {
-  min-width: 2.5rem;
-  text-align: right;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
+
+@media (max-width: 39.99rem) {
+  dialog.modal.is-sheet[open] {
+    inline-size: 100vw;
+    max-inline-size: 100vw;
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+    border-radius: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    animation: sheet-up var(--dur-base) var(--ease-out);
+  }
 }
-.settings-select {
-  min-height: var(--touch-min);
-  max-width: 12.5rem;
-  padding: 0 var(--space-2-5);
-  border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
-  background: var(--bg-app);
-  cursor: pointer;
-}
-.settings-select:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.slot-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  gap: var(--space-2);
-}
-.slot-row {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2-5) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--bg-app);
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
-}
-.slot-row[data-active="true"] {
-  box-shadow: inset 0 0 0 1px var(--accent-border);
-}
-.slot-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.slot-title {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
-}
-.slot-time {
-  font-size: var(--fs-2xs);
-  color: var(--fg-subtle);
-}
-.slot-summary {
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-}
-.slot-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-}
-.slot-actions .btn {
-  min-height: var(--touch-min);
-}
-.slot-actions .btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.settings-log-btn {
-  justify-self: start;
-}
-.settings-status {
-  min-height: 1.25rem;
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(calc(2rem * var(--motion-scale)));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

@@ -1,34 +1,22 @@
 /**
- * Settings modal (`dialog.modal.settings-modal`): Theme, Uncensored, Reduced motion, Large text,
- * Easy mode, Keyboard & SFX volume sliders, Haptics, 3 Save Slots (switch/reset/export/import),
- * and Export Playtest Log. Emits clean typed `SettingsCallbacks` while Easy mode dispatches
- * `UpdateSetting` directly into `core.step()`.
+ * Settings modal (`dialog.modal.settings-modal.is-sheet`): 4 flat-chrome ARIA tabs via `tablist.ts`
+ * (`Display` · `Sound` · `Play` · `Saves`), session-remembered active tab, full-screen sheet with
+ * sticky Done footer below 40rem, and fixed desktop height so switching tabs never jumps.
  */
 import type { GameState } from "../core/state";
-import { button, el, icon, writeText } from "./dom";
-import {
-  buildSection,
-  buildSelect,
-  buildSlider,
-  buildSwitch,
-  buildThemeControl,
-} from "./settings-controls";
-import type {
-  SelectControl,
-  SelectOption,
-  SliderControl,
-  SwitchControl,
-  ThemeControl,
-} from "./settings-controls";
-import { createSaveSlotsView } from "./settings-slots";
-import type { SaveSlotsView } from "./settings-slots";
+import { button, el, icon, writeHidden, writeText } from "./dom";
+import type { SelectOption } from "./settings-controls";
+import { buildSettingsPanels, type SettingsControlBag } from "./settings-panels";
+import { createSaveSlotsView, type SaveSlotsView } from "./settings-slots";
 import type {
   SaveSlotIndex,
   SaveSlotSummary,
   SettingsCallbacks,
   SettingsModalView,
   SettingsSnapshot,
+  SettingsTabId,
 } from "./settings-types";
+import { buildTablist, type TablistView, type TabSpec } from "./tablist";
 import type { UiContext } from "./view";
 
 export type {
@@ -37,98 +25,45 @@ export type {
   SettingsCallbacks,
   SettingsModalView,
   SettingsSnapshot,
+  SettingsTabId,
 };
 
 let settingsSeq = 0;
-
-interface SettingsControls {
-  readonly theme: ThemeControl;
-  readonly uncensored: SwitchControl;
-  readonly reducedMotion: SwitchControl;
-  readonly largeText: SwitchControl;
-  readonly highContrast: SwitchControl;
-  readonly easyMode: SwitchControl;
-  readonly shortcuts: SwitchControl;
-  readonly keyboardVol: SliderControl;
-  readonly sfxVol: SliderControl;
-  readonly musicVol: SliderControl;
-  readonly musicTrack: SelectControl;
-  readonly haptics: SwitchControl;
-}
+let lastSettingsTab: SettingsTabId = "display";
 
 const DEFAULT_MUSIC_VOL = 0.45;
 const FALLBACK_TRACKS: readonly SelectOption[] = [{ id: "auto", label: "Auto (match act)" }];
+const SETTINGS_TABS: readonly [TabSpec<SettingsTabId>, ...TabSpec<SettingsTabId>[]] = [
+  { id: "display", label: "Display", panelId: "set-panel-display" },
+  { id: "sound", label: "Sound", panelId: "set-panel-sound" },
+  { id: "play", label: "Play", panelId: "set-panel-play" },
+  { id: "saves", label: "Saves", panelId: "set-panel-saves" },
+];
 
-type DisplaySwitches = Pick<SettingsControls, "reducedMotion" | "largeText" | "highContrast">;
+function buildModalChrome(titleId: string, onClose: () => void) {
+  const head = el("header", "modal-head");
+  const title = el("h2", "modal-title", "Settings");
+  title.id = titleId;
+  const closeBtn = button("icon-btn");
+  closeBtn.setAttribute("aria-label", "Close settings");
+  closeBtn.append(icon("x"));
+  closeBtn.addEventListener("click", onClose);
+  head.append(icon("settings"), title, el("span", "spacer"), closeBtn);
 
-function createDisplaySwitches(
-  callbacks: SettingsCallbacks,
-  onRefresh: () => void,
-): DisplaySwitches {
-  const sw = (label: string, hint: string, onChange: (v: boolean) => void): SwitchControl =>
-    buildSwitch(label, hint, (v) => {
-      onChange(v);
-      onRefresh();
-    });
-  return {
-    reducedMotion: sw("Reduced motion", "Disable animations, particles and shake", (v) => {
-      callbacks.onReducedMotionChange(v);
-    }),
-    largeText: sw("Large text", "Scale UI and editor type by 15%", (v) => {
-      callbacks.onLargeTextChange(v);
-    }),
-    highContrast: sw("High contrast", "Stronger text, borders and focus rings", (v) => {
-      callbacks.onHighContrastChange?.(v);
-    }),
-  };
+  const foot = el("footer", "modal-foot");
+  const doneBtn = button("tactile-btn", "Done");
+  doneBtn.addEventListener("click", onClose);
+  foot.append(doneBtn);
+  return { head, closeBtn, foot };
 }
 
-function createControls(
-  prefix: string,
-  callbacks: SettingsCallbacks,
-  onEasyMode: (value: boolean) => void,
-  onRefresh: () => void,
-): SettingsControls {
-  return {
-    theme: buildThemeControl((theme) => {
-      callbacks.onThemeChange(theme);
-      onRefresh();
-    }),
-    uncensored: buildSwitch("Uncensored chat", "Show unmasked profanity in Squawk", (v) => {
-      callbacks.onUncensoredChange(v);
-      onRefresh();
-    }),
-    ...createDisplaySwitches(callbacks, onRefresh),
-    easyMode: buildSwitch(
-      "Easy mode",
-      "Highlight likely root-cause lines in incidents",
-      onEasyMode,
-    ),
-    shortcuts: buildSwitch("Keyboard shortcuts", "Enable Space, R and ? hotkeys", (v) => {
-      callbacks.onKeyboardShortcutsChange?.(v);
-      onRefresh();
-    }),
-    keyboardVol: buildSlider(`${prefix}-kbd`, "Keyboard volume", callbacks.onKeyboardVolumeChange),
-    sfxVol: buildSlider(`${prefix}-sfx`, "SFX volume", callbacks.onSfxVolumeChange),
-    musicVol: buildSlider(`${prefix}-music`, "Music volume", (v) => {
-      callbacks.onMusicVolumeChange?.(v);
-    }),
-    musicTrack: buildSelect(`${prefix}-track`, "Soundtrack", "Ambient focus loop", (id) => {
-      callbacks.onMusicTrackChange?.(id);
-      onRefresh();
-    }),
-    haptics: buildSwitch("Haptics", "Subtle vibration on supported devices", (v) => {
-      callbacks.onHapticsChange(v);
-      onRefresh();
-    }),
-  };
-}
-
-class SettingsController {
-  readonly dialog = el("dialog", "modal settings-modal");
-  private readonly closeBtn = button("icon-btn");
+class SettingsController implements SettingsModalView {
+  readonly element = el("dialog", "modal settings-modal is-sheet");
+  private readonly closeBtn: HTMLButtonElement;
   private readonly status = el("p", "settings-status");
-  private readonly controls: SettingsControls;
+  private readonly tablist: TablistView<SettingsTabId>;
+  private readonly controls: SettingsControlBag;
+  private readonly panels: ReadonlyMap<SettingsTabId, HTMLDivElement>;
   private readonly slots: SaveSlotsView;
   private opener: HTMLElement | null = null;
   private lastEasyMode = false;
@@ -139,41 +74,93 @@ class SettingsController {
   ) {
     settingsSeq += 1;
     const prefix = `settings-${String(settingsSeq)}`;
-    this.dialog.setAttribute("aria-labelledby", `${prefix}-title`);
+    this.element.setAttribute("aria-labelledby", `${prefix}-title`);
     this.status.setAttribute("role", "status");
     this.status.setAttribute("aria-live", "polite");
-    this.controls = createControls(
+    const chrome = buildModalChrome(`${prefix}-title`, () => {
+      this.close();
+    });
+    this.closeBtn = chrome.closeBtn;
+    this.tablist = this.createTablist();
+    this.slots = this.createSlots();
+    const built = this.createPanels(prefix);
+    this.controls = built.controls;
+    this.panels = built.panels;
+    const body = el("div", "modal-body settings-body");
+    body.append(...this.panels.values());
+    this.element.append(chrome.head, this.tablist.element, body, chrome.foot);
+    this.selectTab(lastSettingsTab);
+    this.bindEvents();
+  }
+
+  private createTablist(): TablistView<SettingsTabId> {
+    return buildTablist<SettingsTabId>({
+      label: "Settings sections",
+      idPrefix: "set-tab",
+      className: "modal-tabs settings-tabs",
+      tabClass: "set-tab",
+      initialId: lastSettingsTab,
+      tabs: SETTINGS_TABS,
+      onSelect: (id) => {
+        this.selectTab(id);
+      },
+    });
+  }
+
+  private createSlots(): SaveSlotsView {
+    return createSaveSlotsView(
+      this.callbacks,
+      (msg) => {
+        writeText(this.status, msg);
+        this.refresh();
+      },
+      (slot) => {
+        this.close();
+        this.callbacks.onAnnounce?.(`Loaded slot ${String(slot + 1)}`);
+      },
+    );
+  }
+
+  private createPanels(prefix: string) {
+    return buildSettingsPanels({
       prefix,
-      callbacks,
-      (value) => {
+      callbacks: this.callbacks,
+      slots: this.slots,
+      status: this.status,
+      onEasyMode: (value) => {
         this.ctx.dispatch({ type: "UpdateSetting", patch: { key: "easyMode", value } });
         this.lastEasyMode = value;
         this.controls.easyMode.setChecked(value);
       },
-      () => {
+      onRefresh: () => {
         this.refresh();
       },
-    );
-    this.slots = createSaveSlotsView(callbacks, (message) => {
-      writeText(this.status, message);
-      this.refresh();
+      onOpenShortcuts: () => {
+        const returnFocus = this.opener;
+        this.opener = null;
+        this.close();
+        this.callbacks.onOpenShortcuts?.(returnFocus);
+      },
+      onExportLog: () => {
+        this.callbacks.onExportPlaytestLog();
+        writeText(this.status, "Playtest log exported.");
+      },
     });
-    this.mountBody(`${prefix}-title`);
-    this.bindDialogEvents();
   }
 
-  open(opener: HTMLElement | null = null): void {
-    if (this.dialog.open || !this.dialog.isConnected) return;
+  open(opener: HTMLElement | null = null, tab?: SettingsTabId): void {
+    if (this.element.open || !this.element.isConnected) return;
     this.opener = opener;
     writeText(this.status, "");
     this.slots.resetConfirmState();
+    this.selectTab(tab ?? lastSettingsTab);
     this.refresh();
-    this.dialog.showModal();
+    this.element.showModal();
     this.closeBtn.focus();
   }
 
   close(): void {
-    if (this.dialog.open) this.dialog.close();
+    if (this.element.open) this.element.close();
   }
 
   refresh(): void {
@@ -196,79 +183,27 @@ class SettingsController {
 
   update(state: GameState): void {
     this.lastEasyMode = state.settings.easyMode;
-    if (this.dialog.open) this.controls.easyMode.setChecked(state.settings.easyMode);
+    if (this.element.open) this.controls.easyMode.setChecked(state.settings.easyMode);
   }
 
   destroy(): void {
+    this.tablist.destroy();
     this.slots.destroy();
-    if (this.dialog.open) this.dialog.close();
-    this.dialog.remove();
+    if (this.element.open) this.element.close();
+    this.element.remove();
   }
 
-  private buildHelpSection(): HTMLElement {
-    const helpRow = el("div", "settings-help-row");
-    const howToPlayBtn = button("btn", "How to Play");
-    howToPlayBtn.addEventListener("click", () => {
-      const returnFocus = this.opener;
-      this.opener = null;
-      this.close();
-      this.callbacks.onOpenHelp?.(returnFocus);
-    });
-    helpRow.append(howToPlayBtn);
-    return buildSection("Help", helpRow);
+  private selectTab(id: SettingsTabId): void {
+    lastSettingsTab = id;
+    this.tablist.select(id, false);
+    for (const [panelId, node] of this.panels) writeHidden(node, panelId !== id);
   }
 
-  private mountBody(titleId: string): void {
-    const head = el("header", "modal-head");
-    const title = el("h2", "modal-title", "Settings");
-    title.id = titleId;
-    this.closeBtn.setAttribute("aria-label", "Close settings");
-    this.closeBtn.autofocus = true;
-    this.closeBtn.append(icon("x"));
-    head.append(icon("settings"), title, el("span", "spacer"), this.closeBtn);
-
-    const exportLogBtn = button("btn settings-log-btn", "Export playtest log");
-    exportLogBtn.addEventListener("click", () => {
-      this.callbacks.onExportPlaytestLog();
-      writeText(this.status, "Playtest log exported.");
+  private bindEvents(): void {
+    this.element.addEventListener("click", (event) => {
+      if (event.target === this.element) this.close();
     });
-
-    const c = this.controls;
-    const body = el("div", "modal-body settings-body");
-    body.append(
-      buildSection(
-        "Display & accessibility",
-        c.theme.row,
-        c.largeText.row,
-        c.highContrast.row,
-        c.reducedMotion.row,
-        c.uncensored.row,
-        c.easyMode.row,
-        c.shortcuts.row,
-      ),
-      buildSection(
-        "Audio & haptics",
-        c.musicVol.row,
-        c.musicTrack.row,
-        c.keyboardVol.row,
-        c.sfxVol.row,
-        c.haptics.row,
-      ),
-      this.buildHelpSection(),
-      buildSection("Save slots", this.slots.element),
-      buildSection("Diagnostics", exportLogBtn, this.status),
-    );
-    this.dialog.append(head, body);
-  }
-
-  private bindDialogEvents(): void {
-    this.closeBtn.addEventListener("click", () => {
-      this.close();
-    });
-    this.dialog.addEventListener("click", (event) => {
-      if (event.target === this.dialog) this.close();
-    });
-    this.dialog.addEventListener("close", () => {
+    this.element.addEventListener("close", () => {
       this.slots.resetConfirmState();
       if (this.opener?.isConnected) this.opener.focus();
       this.opener = null;
@@ -276,18 +211,10 @@ class SettingsController {
   }
 }
 
-/** Creates the Settings modal dialog (`dialog.modal.settings-modal`). */
+/** Creates the 4-tab Settings modal dialog (`dialog.modal.settings-modal.is-sheet`). */
 export function createSettingsModal(
   ctx: UiContext,
   callbacks: SettingsCallbacks,
 ): SettingsModalView {
-  const c = new SettingsController(ctx, callbacks);
-  return {
-    element: c.dialog,
-    open: c.open.bind(c),
-    close: c.close.bind(c),
-    refresh: c.refresh.bind(c),
-    update: c.update.bind(c),
-    destroy: c.destroy.bind(c),
-  };
+  return new SettingsController(ctx, callbacks);
 }

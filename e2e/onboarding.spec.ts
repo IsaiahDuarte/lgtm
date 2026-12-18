@@ -7,6 +7,8 @@ import type { Page } from "@playwright/test";
  * Onboarding screenshots: second 0, the first active hunk, and a mid-run frame (PR #2 in flight)
  * at phone and desktop sizes in both themes, driven ONLY through the single-spot Clicker Dock.
  */
+import { GAME_TITLE } from "./v2-helpers";
+
 const SCREENSHOT_DIR = resolve(import.meta.dirname, "screenshots");
 
 const VIEWPORTS = [
@@ -87,7 +89,7 @@ for (const viewport of VIEWPORTS) {
         });
 
       await page.goto("./");
-      await expect(page).toHaveTitle("LGTM — Prompt, skim, ship to prod");
+      await expect(page).toHaveTitle(GAME_TITLE);
       await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
       const dock = page.locator("button.dock-primary");
       const hint = page.locator(".first-hint");

@@ -1,0 +1,290 @@
+/* Guide / How to play modal (`guide.css`, replaces `help.css`): tabs, keycaps, tells, walkthrough. */
+.help-modal {
+  container: guide / inline-size;
+}
+@media (min-width: 40rem) {
+  dialog.modal.help-modal {
+    width: min(calc(100vw - var(--space-6)), 38rem);
+    height: min(88dvh, 42rem);
+    max-height: min(88dvh, 42rem);
+  }
+}
+.help-mark {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.guide-body {
+  padding: var(--space-4);
+}
+.guide-panel,
+.guide-walk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.guide-walk {
+  gap: var(--space-4);
+}
+.guide-sec-h,
+.guide-walk-kicker {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+/* Replay walkthrough card (only card on Basics) + quiet Act 1 in-game hint reset */
+.guide-basics-actions {
+  display: grid;
+  gap: var(--space-1-5);
+  justify-items: start;
+}
+.guide-reset-hints {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+}
+.guide-reset-hints[hidden] {
+  display: none;
+}
+.guide-reset-hints:hover {
+  color: var(--fg-strong);
+  background: var(--bg-hover);
+}
+.guide-reset-hints:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.guide-replay {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--touch-comfy);
+  padding: var(--space-2-5) var(--space-3);
+  font-family: var(--font-sans);
+  text-align: left;
+}
+.guide-replay-ico {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--fg-strong);
+  flex: none;
+}
+.guide-replay-txt,
+.guide-step-txt,
+.guide-walk-bonus-txt {
+  display: grid;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.guide-replay-title,
+.guide-step-title,
+.guide-key-lbl {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  line-height: var(--lh-snug);
+}
+.guide-replay-sub,
+.guide-step-body,
+.guide-walk-bonus-body {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+  color: var(--fg-muted);
+  line-height: var(--lh-body);
+}
+
+/* Hairline lists (no boxes-in-boxes, no decorative danger-red labels) */
+.guide-steps,
+.guide-icon-list,
+.guide-keys {
+  display: grid;
+  min-width: 0;
+}
+.guide-step,
+.guide-icon-row,
+.guide-key-row,
+.guide-bug-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2-5) 0;
+  border-bottom: var(--hairline) solid var(--border-subtle);
+}
+.guide-bug-row {
+  gap: var(--space-2-5);
+  padding: var(--space-2) 0;
+}
+.guide-key-row {
+  align-items: center;
+}
+.guide-step:last-child,
+.guide-icon-row:last-child,
+.guide-key-row:last-child {
+  border-bottom: 0;
+}
+
+/* Keycap & tell chips */
+.guide-key,
+.guide-tell {
+  font-family: var(--font-mono);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+  flex: none;
+}
+.guide-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+.guide-tell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-xs);
+}
+
+/* Bugs 2-column layout >= 30rem container */
+.guide-bugs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+}
+@container guide (min-width: 30rem) {
+  .guide-bugs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Economy tab icons & Keys note */
+.guide-row-ico {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.125rem;
+  color: var(--fg);
+  flex: none;
+}
+.guide-row-glyph {
+  min-width: 1.25rem;
+  font-family: var(--font-mono);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  text-align: center;
+  flex: none;
+}
+.guide-keys-note,
+.guide-walk-bonus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-app);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+.guide-keys-note {
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+}
+.guide-walk-bonus {
+  align-items: flex-start;
+}
+.guide-link {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-1);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Walkthrough replay carousel */
+.guide-walk-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-2-5);
+  min-block-size: 13rem;
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-app);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  text-align: center;
+}
+.guide-walk-art {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--fg-strong);
+}
+.guide-walk-art .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.guide-walk-title {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+}
+.guide-walk-caption {
+  font-size: var(--fs-sm);
+  color: var(--fg);
+  line-height: var(--lh-body);
+  max-width: 32ch;
+}
+.guide-walk-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.guide-walk-nav .btn {
+  min-height: var(--touch-min);
+}
+.guide-walk-dots {
+  display: inline-flex;
+  gap: var(--space-1-5);
+}
+.guide-walk-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+.guide-walk-dot.is-on {
+  background: var(--accent);
+}
+
+@media (forced-colors: active) {
+  .guide-key,
+  .guide-tell,
+  .guide-walk-card {
+    border: 1px solid CanvasText;
+  }
+  .guide-walk-dot.is-on {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { openHeaderMenuItem } from "./v2-helpers";
+import { GAME_TITLE, openHeaderMenuItem } from "./v2-helpers";
 
 function attachErrorCollectors(page: Page): readonly string[] {
   const errors: string[] = [];
@@ -49,14 +49,49 @@ async function driveFirstPullRequestToShip(page: Page): Promise<void> {
 
 test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, and reload persistence", async ({
   page,
+  request,
 }) => {
   test.setTimeout(60_000);
   const errors = attachErrorCollectors(page);
   await installCspWatcher(page);
 
   await page.goto("./");
-  await expect(page).toHaveTitle("LGTM — Prompt, skim, ship to prod");
+  await expect(page).toHaveTitle(GAME_TITLE);
   await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    "content",
+    /og-card\.png\?v=/,
+  );
+  const svgIconHref = await page
+    .locator('head link[rel="icon"][type="image/svg+xml"]')
+    .getAttribute("href");
+  expect(svgIconHref).toBeTruthy();
+  if (svgIconHref) {
+    const svgRes = await request.get(new URL(svgIconHref, page.url()).href);
+    expect(svgRes.status()).toBe(200);
+  }
+  const icoRes = await request.get(new URL("./favicon.ico", page.url()).href);
+  expect(icoRes.status()).toBe(200);
+  expect(icoRes.headers()["content-type"] ?? "").toMatch(/image\/(x-icon|vnd\.microsoft\.icon)/);
+  const manifestRes = await request.get(new URL("./manifest.webmanifest", page.url()).href);
+  expect(manifestRes.status()).toBe(200);
+  const manifestJson: unknown = await manifestRes.json();
+  const manifestIcons =
+    typeof manifestJson === "object" && manifestJson !== null && "icons" in manifestJson
+      ? Reflect.get(manifestJson, "icons")
+      : [];
+  expect(Array.isArray(manifestIcons) && manifestIcons.length).toBeGreaterThanOrEqual(4);
+  if (Array.isArray(manifestIcons)) {
+    for (const item of manifestIcons) {
+      const src: unknown =
+        typeof item === "object" && item !== null ? Reflect.get(item, "src") : "";
+      expect(typeof src).toBe("string");
+      if (typeof src === "string") {
+        const iconRes = await request.get(new URL(src, page.url()).href);
+        expect(iconRes.status(), `manifest icon ${src}`).toBe(200);
+      }
+    }
+  }
 
   const layout = page.locator(".layout");
   await expect(layout).toBeVisible();
@@ -101,13 +136,24 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
 
   // 2. Open the full-height Upgrades view from the phone bar and buy Context Boost
   const nav = page.locator("nav.tabs.app-bar");
-  await expect(nav.locator("button.quick-buy")).toBeVisible();
+  const barQuickBuy = nav.locator(".bar-lead button.quick-buy");
+  await expect(barQuickBuy).toBeVisible();
+  const qbBox = await barQuickBuy.boundingBox();
   await expect(nav.locator('[data-view="code"]')).toHaveCount(0);
   const upgradesTab = nav.locator('button.tab.bar-btn[data-view="upgrades"]');
   await upgradesTab.click();
   const upgradesPane = page.locator(".pane-upgrades");
   await expect(upgradesPane).toHaveAttribute("data-open", "true");
-  await expect(nav.locator("button.quick-buy")).toBeHidden();
+  await expect(barQuickBuy).not.toBeVisible();
+  const barBack = nav.locator(".bar-lead button.bar-back");
+  await expect(barBack).toBeVisible();
+  const backBox = await barBack.boundingBox();
+  if (qbBox && backBox) {
+    expect(Math.abs(backBox.x - qbBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(backBox.y - qbBox.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(backBox.width - qbBox.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(backBox.height - qbBox.height)).toBeLessThanOrEqual(1);
+  }
   await expect(upgradesPane.locator("button.buy-all")).toBeVisible();
 
   const contextBoostRow = upgradesPane.locator("li.upg", { hasText: "Context Boost" });
@@ -154,8 +200,10 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
 
   await settingsDialog.getByRole("button", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f7f8f9");
   await settingsDialog.getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#121317");
   await settingsDialog.getByRole("button", { name: "Close settings" }).click();
   await expect(settingsDialog).not.toBeVisible();
 

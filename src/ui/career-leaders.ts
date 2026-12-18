@@ -1,12 +1,11 @@
 /**
- * Opt-in Global Leaderboard tab (`career-leaders.ts`) modeled on Haul `room-leaders.js`.
- * Join/Rename/Leave card (with privacy link), 4 board pills, Top-3 podium, Top-50 list,
- * pinned self row, motivating chase line, and offline Retry state.
+ * Opt-in Global Leaderboard tab (`career-leaders.ts`):
+ * Coordinates Join/Rename/Leave state, caching, board tab switching, and sync subscriptions;
+ * delegates board/podium/list DOM to `career-leaders-podium.ts` and cards to `career-leaders-dom.ts`.
  */
 import type {
   BoardRanksView,
   BoardResponseView,
-  BoardSpec,
   BoardSyncPort,
   LeaderboardClientPort,
   LeaderboardId,
@@ -15,13 +14,12 @@ import {
   BOARDS,
   buildJoinCard,
   buildYouCard,
-  computeChase,
   leaderboardErrorText,
-  renderLeaderRow,
   SPEC_MAP,
   validateBoardHandle,
 } from "./career-leaders-dom";
-import { button, el, icon, writeAttr, writeClass, writeHidden, writeText } from "./dom";
+import { buildBoardDom, paintBoardRows, type LeaderBoardDom } from "./career-leaders-podium";
+import { writeAttr, writeClass, writeHidden, writeText } from "./dom";
 import { formatNumber } from "./format";
 
 export { leaderboardErrorText, validateBoardHandle } from "./career-leaders-dom";
@@ -43,43 +41,10 @@ interface CacheEntry {
 
 const [CACHE_MS, REFRESH_MS] = [30_000, 60_000] as const;
 
-function buildBoardDom(onPick: (id: LeaderboardId) => void, onRetry: () => void) {
-  const picker = el("div", "lb-picker");
-  picker.setAttribute("role", "group");
-  picker.setAttribute("aria-label", "Leaderboard category");
-  const pickBtns = new Map<LeaderboardId, HTMLButtonElement>();
-  for (const b of BOARDS) {
-    const btn = button("lb-pick");
-    btn.append(icon(b.iconId, "icon-sm"), el("span", "", b.label));
-    btn.addEventListener("click", () => {
-      onPick(b.id);
-    });
-    pickBtns.set(b.id, btn);
-    picker.append(btn);
-  }
-  const chase = el("p", "lb-chase");
-  const statusEl = el("span", "lb-status");
-  const retryBtn = button("btn btn-sm", "Retry");
-  retryBtn.addEventListener("click", onRetry);
-  const statusBox = el("div", "lb-status-box");
-  statusBox.setAttribute("role", "status");
-  statusBox.setAttribute("aria-live", "polite");
-  statusBox.append(statusEl, retryBtn);
-  const podium = el("ol", "lb-podium");
-  const list = el("ol", "lb-list");
-  const meGap = el("div", "lb-gap", "⋯");
-  const meList = el("ol", "lb-list");
-  const foot = el("p", "lb-foot");
-  for (const n of [chase, statusBox, retryBtn, meGap, meList]) n.hidden = true;
-  const sec = el("section", "career-sec lb-board");
-  sec.append(picker, chase, statusBox, podium, list, meGap, meList, foot);
-  return { sec, pickBtns, chase, statusEl, retryBtn, statusBox, podium, list, meGap, meList, foot };
-}
-
 class LeadersController implements CareerLeadersTab {
   private readonly joinDom: ReturnType<typeof buildJoinCard>;
   private readonly youDom: ReturnType<typeof buildYouCard>;
-  private readonly bDom: ReturnType<typeof buildBoardDom>;
+  private readonly bDom: LeaderBoardDom;
   private readonly cache = new Map<LeaderboardId, CacheEntry>();
   private readonly unsub: () => void;
   private current: LeaderboardId = "arr";
@@ -112,7 +77,7 @@ class LeadersController implements CareerLeadersTab {
       },
       () => void this.loadBoard(true),
     );
-    panel.append(this.joinDom.box, this.youDom.box, this.bDom.sec);
+    panel.append(this.bDom.boards.element, this.joinDom.box, this.youDom.box, this.bDom.sec);
     this.unsub = this.sync.onSync((res) => {
       if (res.ranks) this.paintRanks(res.ranks);
       if (this.visible) void this.loadBoard(true);
@@ -141,8 +106,10 @@ class LeadersController implements CareerLeadersTab {
     if (this.editing) this.setEditing(false);
   }
   destroy(): void {
+    this.bDom.boards.destroy();
     this.unsub();
   }
+
   private selectBoard(id: LeaderboardId): void {
     if (this.current === id) return;
     this.current = id;
@@ -183,67 +150,47 @@ class LeadersController implements CareerLeadersTab {
   private paintBoard(): void {
     const spec = SPEC_MAP.get(this.current) ?? BOARDS[0];
     if (!spec) return;
-    for (const [id, btn] of this.bDom.pickBtns) {
-      writeAttr(btn, "aria-pressed", String(id === this.current));
-    }
+    this.bDom.boards.select(this.current, false);
     for (const list of [this.bDom.podium, this.bDom.list, this.bDom.meList]) list.replaceChildren();
     for (const n of [this.bDom.meGap, this.bDom.meList, this.bDom.chase]) writeHidden(n, true);
     const e = this.cache.get(this.current);
+    writeHidden(this.bDom.skeleton, e !== undefined || this.pending !== this.current);
     if (!e) return;
     if (e.error !== undefined && e.data === undefined) {
       this.showStatus(leaderboardErrorText(e.error), true);
       writeText(this.bDom.foot, "");
       return;
     }
-    if (e.data) this.paintRows(spec, e.data, e.error);
-  }
-  private paintRows(spec: BoardSpec, data: BoardResponseView, stale?: string): void {
-    const meName = data.me?.name ?? this.client.getIdentity()?.name ?? null;
-    if (data.rows.length === 0) this.showStatus(`No entries yet. ${spec.empty}`, false);
-    else if (stale !== undefined) this.showStatus("Offline — showing cached board.", true);
+    if (!e.data) return;
+    if (e.data.rows.length === 0) this.showStatus(`No entries yet. ${spec.empty}`, false);
+    else if (e.error !== undefined) this.showStatus("Offline — showing cached board.", true);
     else this.showStatus("", false);
-    for (const r of data.rows) {
-      const pod = r.rank <= 3;
-      const box = pod ? this.bDom.podium : this.bDom.list;
-      box.append(renderLeaderRow(spec, r, meName !== null && r.name === meName, pod));
-    }
-    writeHidden(this.bDom.podium, this.bDom.podium.childElementCount === 0);
-    writeHidden(this.bDom.list, this.bDom.list.childElementCount === 0);
-    if (data.me?.rank != null && data.me.v != null && !data.rows.some((r) => r.name === meName)) {
-      writeHidden(this.bDom.meGap, false);
-      writeHidden(this.bDom.meList, false);
-      const { rank, name, v, v2, ending } = data.me;
-      const meRow = { rank, name, v, v2: v2 ?? null, ending: ending ?? null };
-      this.bDom.meList.append(renderLeaderRow(spec, meRow, true, false));
-    }
-    const chase = computeChase(spec, data.rows, data.me, this.client.getIdentity() !== null);
-    writeText(this.bDom.chase, chase);
-    writeHidden(this.bDom.chase, chase === "");
-    const unit = data.total === 1 ? "dev" : "devs";
-    writeText(this.bDom.foot, `${formatNumber(data.total)} ${unit} ranked.`);
+    const meName = e.data.me?.name ?? this.client.getIdentity()?.name ?? null;
+    paintBoardRows(this.bDom, spec, e.data, meName, this.client.getIdentity() !== null);
   }
   private async loadBoard(force: boolean): Promise<void> {
     const id = this.current;
     const prev = this.cache.get(id);
     if ((!force && prev?.data && Date.now() - prev.at < CACHE_MS) || this.pending === id) return;
     this.pending = id;
-    if (!prev?.data) this.showStatus("Loading leaderboard…", false);
+    if (!prev?.data) {
+      this.showStatus("", false);
+      writeHidden(this.bDom.skeleton, false);
+    }
     const res = await this.client.fetchBoard(id, 50);
     if (this.pending === id) this.pending = null;
     const at = Date.now();
     if (res.ok) this.cache.set(id, { data: res.value, at });
-    else if (prev?.data)
+    else if (prev?.data) {
       this.cache.set(id, { data: prev.data, error: res.error.code, at: prev.at });
-    else this.cache.set(id, { error: res.error.code, at });
+    } else this.cache.set(id, { error: res.error.code, at });
     if (id === this.current) this.paintBoard();
   }
   private async submitHandle(): Promise<void> {
     if (this.busy) return;
     const handle = validateBoardHandle(this.joinDom.input.value);
     if (handle === null) {
-      writeText(this.joinDom.errEl, leaderboardErrorText("bad_name"));
-      writeAttr(this.joinDom.input, "aria-invalid", "true");
-      this.joinDom.input.focus();
+      this.setHandleError(leaderboardErrorText("bad_name"));
       return;
     }
     this.busy = true;
@@ -257,9 +204,7 @@ class LeadersController implements CareerLeadersTab {
     this.busy = false;
     writeText(this.joinDom.goBtn, this.editing ? "Save" : "Join");
     if (!res.ok) {
-      writeText(this.joinDom.errEl, leaderboardErrorText(res.error.code));
-      writeAttr(this.joinDom.input, "aria-invalid", "true");
-      this.joinDom.input.focus();
+      this.setHandleError(leaderboardErrorText(res.error.code));
       return;
     }
     if (res.value.ranks) {
@@ -271,6 +216,11 @@ class LeadersController implements CareerLeadersTab {
     this.paintIdentity();
     this.announce?.(msg);
     void this.loadBoard(true);
+  }
+  private setHandleError(message: string): void {
+    writeText(this.joinDom.errEl, message);
+    writeAttr(this.joinDom.input, "aria-invalid", "true");
+    this.joinDom.input.focus();
   }
   private async leaveBoard(): Promise<void> {
     const res = await this.client.leave();

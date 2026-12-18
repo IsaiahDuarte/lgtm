@@ -43,7 +43,8 @@
   gap: var(--space-2);
   padding: var(--space-2-5);
   border-radius: var(--radius-sm);
-  border: var(--edge-w) solid var(--gold-edge);
+  border: var(--edge-w) solid var(--edge);
+  box-shadow: 0 var(--press-drop-sm) 0 var(--edge);
   background: linear-gradient(var(--gold-bg), var(--gold-bg)), var(--bg-raised);
 }
 .sq-decision-head {
@@ -87,14 +88,17 @@
   color: var(--fg-subtle);
 }
 
-/* "3 new messages · Mark all read": this session's unread group, newest first. */
+/* "3 new messages · Mark all read": sticky above the feed. */
 .sq-feed-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   grid-row: 2;
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1-5) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: var(--hairline) solid var(--border-subtle);
   background: var(--bg-surface);
 }
 .sq-new-count {
@@ -117,7 +121,29 @@
 }
 .sq-mark-read {
   flex: none;
+  min-height: var(--touch-min);
   font-size: var(--fs-xs);
+}
+.sq-jump {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  background: var(--bg-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    var(--elev-2);
+}
+.sq-jump:hover {
+  background: var(--bg-hover);
 }
 
 .bot-tag {

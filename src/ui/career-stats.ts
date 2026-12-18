@@ -1,11 +1,17 @@
 /**
- * Career Stats tab (`career-stats.ts`): 100% offline Personal Best tiles (with NEW dots),
- * Act 1/2/3 split times, and last-12 Run History table backed by `CareerRecords`.
+ * Career Stats tab (`career-stats.ts`): Hero PBs (Career ARR · Fastest V1 · Eagle Eye Streak),
+ * scannable 6-tile PB grid, Act 1/2/3 split strip + legend, and responsive Run History (compact
+ * list on narrow containers, full table at >= 32rem container).
  */
 import type { GameState } from "../core/state";
-import type { CareerRecordsView, PersonalBestKey, RunHistoryRowModel } from "./career-stats-model";
+import type {
+  CareerRecordsView,
+  PbSpec,
+  PersonalBestKey,
+  RunHistoryRowModel,
+} from "./career-stats-model";
 import { buildCareerStatsModel, PB_SPECS } from "./career-stats-model";
-import { el, icon, writeClass, writeHidden, writeText } from "./dom";
+import { el, icon, writeClass, writeHidden, writeStyle, writeText } from "./dom";
 
 export { buildCareerStatsModel, EMPTY_CAREER_RECORDS, formatMttr } from "./career-stats-model";
 export type {
@@ -27,7 +33,11 @@ export interface CareerStatsTab {
   ): void;
 }
 
+const HERO_PB_ORDER: readonly PersonalBestKey[] = ["bestArr", "fastestV1Sec", "bestEagleEyeStreak"];
+const HERO_PB_SET: ReadonlySet<PersonalBestKey> = new Set(HERO_PB_ORDER);
+
 interface PbNode {
+  readonly key: PersonalBestKey;
   readonly li: HTMLLIElement;
   readonly val: HTMLSpanElement;
   readonly hint: HTMLSpanElement;
@@ -41,11 +51,10 @@ interface SplitNode {
   readonly val: HTMLSpanElement;
 }
 
-function makeHistoryRow(row: RunHistoryRowModel): HTMLTableRowElement {
+function makeHistoryTableRow(row: RunHistoryRowModel): HTMLTableRowElement {
   const tr = el("tr");
   const td = el("td");
-  const cls = row.endingId === "ending_review_true" ? "chip chip-ok" : "chip chip-sense";
-  td.append(el("span", cls, row.endingLabel));
+  td.append(el("span", "chip", row.endingLabel));
   tr.append(
     td,
     el("td", "num", row.clearTime),
@@ -58,51 +67,89 @@ function makeHistoryRow(row: RunHistoryRowModel): HTMLTableRowElement {
   return tr;
 }
 
+function makeHistoryListItem(row: RunHistoryRowModel, runNum: number): HTMLLIElement {
+  const li = el("li", "run-item");
+  const ico = row.endingId === "ending_review_true" ? "crown" : "flame";
+  const end = el("span", "run-end");
+  end.append(icon(ico, "icon-sm"), el("span", "run-end-txt", row.endingLabel));
+  li.append(
+    el("span", "run-num num", `#${String(runNum)}`),
+    end,
+    el("span", "run-arr num", row.arrText),
+    el("span", "run-time num", row.clearTime),
+  );
+  return li;
+}
+
 function makeSec(heading: string, ...children: HTMLElement[]): HTMLElement {
   const sec = el("section", "career-sec");
   sec.append(el("h3", "career-sec-h", heading), ...children);
   return sec;
 }
 
-function buildPbList(): { readonly list: HTMLUListElement; readonly nodes: readonly PbNode[] } {
-  const list = el("ul", "pb-grid");
-  const nodes = PB_SPECS.map((s) => {
-    const li = el("li", "pb-tile");
-    const val = el("span", "pb-val num", "—");
-    const hint = el("span", "pb-hint", s.emptyHint);
-    const dot = el("span", "career-new", "NEW");
-    dot.hidden = true;
-    const txt = el("span", "pb-txt");
-    txt.append(el("span", "pb-lbl", s.label), val, hint);
-    li.append(icon(s.iconId, "pb-ico"), txt, dot);
-    list.append(li);
-    return { li, val, hint, dot };
-  });
-  return { list, nodes };
+function buildOnePbTile(spec: PbSpec, hero: boolean): PbNode {
+  const li = el("li", hero ? "pb-tile pb-tile-hero" : "pb-tile");
+  const val = el("span", "pb-val num", "—");
+  const hint = el("span", "pb-hint", spec.emptyHint);
+  const dot = el("span", "badge badge-accent career-new", "NEW PB");
+  dot.hidden = true;
+  const txt = el("span", "pb-txt");
+  txt.append(el("span", "pb-lbl", spec.label), val, hint);
+  li.append(icon(spec.iconId, "pb-ico"), txt, dot);
+  return { key: spec.key, li, val, hint, dot };
 }
 
-function buildSplitList(): {
-  readonly list: HTMLOListElement;
-  readonly nodes: readonly SplitNode[];
+function buildPbSections(): {
+  readonly heroList: HTMLUListElement;
+  readonly gridList: HTMLUListElement;
+  readonly byKey: ReadonlyMap<PersonalBestKey, PbNode>;
 } {
+  const heroList = el("ul", "pb-hero");
+  const gridList = el("ul", "pb-grid");
+  const byKey = new Map<PersonalBestKey, PbNode>();
+  const specMap = new Map(PB_SPECS.map((s) => [s.key, s]));
+  for (const key of HERO_PB_ORDER) {
+    const spec = specMap.get(key);
+    if (!spec) continue;
+    const node = buildOnePbTile(spec, true);
+    heroList.append(node.li);
+    byKey.set(key, node);
+  }
+  for (const spec of PB_SPECS) {
+    if (HERO_PB_SET.has(spec.key)) continue;
+    const node = buildOnePbTile(spec, false);
+    gridList.append(node.li);
+    byKey.set(spec.key, node);
+  }
+  return { heroList, gridList, byKey };
+}
+
+function buildSplits() {
+  const strip = el("div", "split-strip");
+  strip.setAttribute("aria-hidden", "true");
+  strip.hidden = true;
+  const segs = ([1, 2, 3] as const).map((act) => {
+    const seg = el("span", "split-seg");
+    seg.dataset["act"] = String(act);
+    strip.append(seg);
+    return seg;
+  });
   const list = el("ol", "split-list");
-  const nodes = [1, 2, 3].map(() => {
+  const nodes: SplitNode[] = [1, 2, 3].map(() => {
     const li = el("li", "split-row");
     const lbl = el("span", "split-lbl");
-    const dot = el("span", "career-new", "NEW");
+    const dot = el("span", "badge badge-accent career-new", "NEW PB");
     dot.hidden = true;
     const val = el("span", "split-val num", "—");
     li.append(lbl, dot, val);
     list.append(li);
     return { li, lbl, dot, val };
   });
-  return { list, nodes };
+  return { strip, segs, list, nodes };
 }
 
-function buildHistoryWrap(): {
-  readonly wrap: HTMLDivElement;
-  readonly body: HTMLTableSectionElement;
-} {
+function buildHistoryNodes() {
+  const runList = el("ol", "run-list");
   const wrap = el("div", "run-table-wrap");
   wrap.tabIndex = 0;
   wrap.setAttribute("role", "region");
@@ -119,12 +166,36 @@ function buildHistoryWrap(): {
   const body = el("tbody");
   table.append(thead, body);
   wrap.append(table);
-  return { wrap, body };
+  return { runList, wrap, body };
+}
+
+function updateSplitStrip(
+  strip: HTMLDivElement,
+  segs: readonly HTMLSpanElement[],
+  records: CareerRecordsView,
+): void {
+  const p = records.personalBests;
+  const secs: readonly [number, number, number] = [
+    p.fastestAct1Sec ?? 0,
+    p.bestAct2Sec ?? 0,
+    p.bestAct3Sec ?? 0,
+  ];
+  const total = secs[0] + secs[1] + secs[2];
+  writeHidden(strip, total <= 0);
+  if (total <= 0) return;
+  segs.forEach((seg, i) => {
+    const sec = secs[i] ?? 0;
+    writeStyle(seg, "flex-grow", sec > 0 ? sec.toFixed(1) : "0");
+    writeHidden(seg, sec <= 0);
+  });
 }
 
 class StatsTabController implements CareerStatsTab {
-  private readonly pbNodes: readonly PbNode[];
+  private readonly pbByKey: ReadonlyMap<PersonalBestKey, PbNode>;
+  private readonly splitStrip: HTMLDivElement;
+  private readonly splitSegs: readonly HTMLSpanElement[];
   private readonly splitNodes: readonly SplitNode[];
+  private readonly runList: HTMLOListElement;
   private readonly histWrap: HTMLDivElement;
   private readonly histBody: HTMLTableSectionElement;
   private readonly histEmpty = el(
@@ -135,17 +206,20 @@ class StatsTabController implements CareerStatsTab {
   private lastHistSig = "";
 
   constructor(panel: HTMLElement) {
-    const pbs = buildPbList();
-    const splits = buildSplitList();
-    const hist = buildHistoryWrap();
-    this.pbNodes = pbs.nodes;
+    const pbs = buildPbSections();
+    const splits = buildSplits();
+    const hist = buildHistoryNodes();
+    this.pbByKey = pbs.byKey;
+    this.splitStrip = splits.strip;
+    this.splitSegs = splits.segs;
     this.splitNodes = splits.nodes;
+    this.runList = hist.runList;
     this.histWrap = hist.wrap;
     this.histBody = hist.body;
     panel.append(
-      makeSec("Personal bests", pbs.list),
-      makeSec("Act splits", splits.list),
-      makeSec("Run history (last 12)", this.histWrap, this.histEmpty),
+      makeSec("Personal bests", pbs.heroList, pbs.gridList),
+      makeSec("Act splits", splits.strip, splits.list),
+      makeSec("Recent runs", this.runList, this.histWrap, this.histEmpty),
     );
   }
 
@@ -155,15 +229,16 @@ class StatsTabController implements CareerStatsTab {
     freshKeys: ReadonlySet<PersonalBestKey>,
   ): void {
     const m = buildCareerStatsModel(records, state, freshKeys);
-    m.pbTiles.forEach((t, i) => {
-      const n = this.pbNodes[i];
-      if (!n) return;
+    for (const t of m.pbTiles) {
+      const n = this.pbByKey.get(t.key);
+      if (!n) continue;
       writeText(n.val, t.value);
       writeHidden(n.hint, t.hasValue);
       writeHidden(n.dot, !t.isNew);
       writeClass(n.li, "is-empty", !t.hasValue);
       writeClass(n.li, "is-new", t.isNew);
-    });
+    }
+    updateSplitStrip(this.splitStrip, this.splitSegs, records);
     m.actSplits.forEach((s, i) => {
       const n = this.splitNodes[i];
       if (!n) return;
@@ -172,12 +247,19 @@ class StatsTabController implements CareerStatsTab {
       writeHidden(n.dot, !s.isNew);
       writeClass(n.li, "is-empty", !s.hasValue);
     });
-    const sig = m.runHistory.map((r) => `${r.endingId}:${r.clearTime}:${r.arrText}`).join("|");
+    this.renderHistory(m.runHistory);
+  }
+
+  private renderHistory(rows: readonly RunHistoryRowModel[]): void {
+    const sig = rows.map((r) => `${r.endingId}:${r.clearTime}:${r.arrText}`).join("|");
     if (sig === this.lastHistSig) return;
     this.lastHistSig = sig;
-    this.histBody.replaceChildren(...m.runHistory.map(makeHistoryRow));
-    writeHidden(this.histWrap, m.runHistory.length === 0);
-    writeHidden(this.histEmpty, m.runHistory.length > 0);
+    const total = rows.length;
+    this.runList.replaceChildren(...rows.map((r, i) => makeHistoryListItem(r, total - i)));
+    this.histBody.replaceChildren(...rows.map(makeHistoryTableRow));
+    writeHidden(this.runList, total === 0);
+    writeHidden(this.histWrap, total === 0);
+    writeHidden(this.histEmpty, total > 0);
   }
 }
 

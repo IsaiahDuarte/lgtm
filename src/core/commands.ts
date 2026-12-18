@@ -54,6 +54,7 @@ export type Command =
   | { readonly type: "DismissTip"; readonly tipId: string }
   | { readonly type: "CompleteTutorialIntro" }
   | { readonly type: "DismissTutorialStep"; readonly stepId: string }
+  | { readonly type: "ResetTutorial" }
   | { readonly type: "UpdateSetting"; readonly patch: SettingPatch }
   | {
       readonly type: "ToggleFeature";

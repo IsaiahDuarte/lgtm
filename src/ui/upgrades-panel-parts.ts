@@ -1,6 +1,6 @@
-/** Small DOM builders for the Upgrades panel: group headers and the full-width gold Buy all key. */
+/** Small DOM builders for the Upgrades panel: sticky group headers, toggles, and Buy max key. */
 import type { UpgradeRowStatus } from "./upgrade-model";
-import { button, el } from "./dom";
+import { button, el, writeAttr, writeText } from "./dom";
 
 /** Group heading words by row status. */
 export const GROUP_LABELS: Readonly<Record<UpgradeRowStatus, string>> = {
@@ -17,7 +17,7 @@ export interface GroupHeader {
   readonly count: HTMLElement;
 }
 
-/** Builds a group heading. */
+/** Builds a sticky group heading. */
 export function buildGroupHeader(status: UpgradeRowStatus, extraClass = ""): GroupHeader {
   const element = el("li", extraClass ? `upg-group ${extraClass}` : "upg-group");
   const label = el("span", "upg-group-lbl", GROUP_LABELS[status]);
@@ -26,16 +26,30 @@ export function buildGroupHeader(status: UpgradeRowStatus, extraClass = ""): Gro
   return { element, label, count };
 }
 
-/** Buy all key nodes: `Buy all (+N)` text and the total. */
+/** Builds a Show/Hide toggle button for a collapsible group (Locked or Owned). */
+export function buildGroupToggle(className: string): HTMLButtonElement {
+  const btn = button(`btn btn-ghost ${className}`, "Show");
+  btn.setAttribute("aria-expanded", "false");
+  return btn;
+}
+
+/** Syncs a collapsible group toggle's visible text and ARIA state. */
+export function syncGroupToggle(btn: HTMLButtonElement, expanded: boolean, noun: string): void {
+  writeText(btn, expanded ? "Hide" : "Show");
+  writeAttr(btn, "aria-expanded", String(expanded));
+  writeAttr(btn, "aria-label", `${expanded ? "Hide" : "Show"} ${noun} upgrades`);
+}
+
+/** Buy all key nodes: `Buy max` text and the total. */
 export interface BuyAllNodes {
   readonly button: HTMLButtonElement;
   readonly text: HTMLElement;
   readonly total: HTMLElement;
 }
 
-/** Builds the always-visible full-width Buy max key (`.tactile-gold` when affordable, disabled otherwise). */
+/** Builds the Buy max key (`.tactile-gold` when affordable, disabled otherwise). */
 export function buildBuyAll(): BuyAllNodes {
-  const node = button("tactile-btn buy-all");
+  const node = button("tactile-btn tactile-sm buy-all");
   node.disabled = true;
   const text = el("span", "buy-all-lbl", "Buy max");
   const total = el("span", "num");

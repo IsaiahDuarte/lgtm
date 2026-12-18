@@ -1,13 +1,13 @@
 /**
  * View assembly and layout-tree mounting for the composition root (`src/main.ts`).
  * Builds the full-width single-row header, the 2-pane desktop shell (`.app` + `.side`),
- * career/help overlays, first-run hints, and the ordered frame-update list.
+ * career/help overlays, first-run hints, global nav shortcuts, and the ordered frame-update list.
  */
 import { createCareerSubsystem } from "./main-career";
+import { wireAppNavShortcuts } from "./main-nav";
 import type { Clock } from "./platform/clock";
 import type { StorageLike } from "./platform/storage";
 import { createClickerDock } from "./render/clicker-dock";
-import { createEndingCredits } from "./ui/ending-credits";
 import { createEditorView } from "./render/editor-view";
 import { createFxCanvas } from "./render/fx-canvas";
 import { buildSourceSpan } from "./render/pipeline-code-lines";
@@ -18,14 +18,15 @@ import type { GameShell } from "./shell/game-loop";
 import type { Announcer } from "./ui/announcer";
 import { createAppNav } from "./ui/app-nav";
 import { el } from "./ui/dom";
+import { createEndingCredits } from "./ui/ending-credits";
+import { createFirstRunHints } from "./ui/first-run-hints";
 import { createHeaderView } from "./ui/header-view";
 import { createHelpModal } from "./ui/help-modal";
 import { createNoticeSlot } from "./ui/notice-slot";
 import { createQuickBuy } from "./ui/quick-buy";
 import { createSquawkPanel } from "./ui/squawk-panel";
-import { createFirstRunHints } from "./ui/first-run-hints";
-import { createUpgradesPanel } from "./ui/upgrades-panel";
 import { createTakeoverHost } from "./ui/takeover-host";
+import { createUpgradesPanel } from "./ui/upgrades-panel";
 import type { UiContext, UiView } from "./ui/view";
 
 export interface AppRoots {
@@ -42,26 +43,45 @@ export interface AppViewsDeps {
   readonly renderCtx: RenderContext;
   readonly uiCtx: UiContext;
   readonly roots: AppRoots;
-  readonly onOpenSettings: () => void;
+  readonly onOpenSettings: (
+    opener?: HTMLElement | null,
+    tab?: "display" | "sound" | "play" | "saves",
+  ) => void;
 }
 
-function createSidePanels(uiCtx: UiContext, roots: AppRoots) {
+interface SidePanelHooks {
+  readonly careerEl: HTMLElement;
+  readonly onCareerShown: () => void;
+  readonly onCareerHidden: () => void;
+  readonly hasUnreadCareer: () => boolean;
+  readonly onCareerExpandedChange: (expanded: boolean) => void;
+  readonly announce: (text: string) => void;
+}
+
+function createSidePanels(uiCtx: UiContext, roots: AppRoots, hooks: SidePanelHooks) {
   const squawk = createSquawkPanel(uiCtx);
   const upgrades = createUpgradesPanel(uiCtx);
   const quickBuy = createQuickBuy(uiCtx.dispatch);
+  const railQuickBuy = createQuickBuy(uiCtx.dispatch);
   const nav = createAppNav({
     layout: roots.layoutEl,
     workspace: roots.appEl,
     upgrades: upgrades.element,
     squawk: squawk.element,
+    career: hooks.careerEl,
     quickBuy: quickBuy.element,
+    railQuickBuy: railQuickBuy.element,
+    onCareerShown: hooks.onCareerShown,
+    onCareerHidden: hooks.onCareerHidden,
+    hasUnreadCareer: hooks.hasUnreadCareer,
+    onCareerExpandedChange: hooks.onCareerExpandedChange,
+    announce: hooks.announce,
     onSquawkShown: (channelId) => {
       if (channelId !== undefined) squawk.selectChannel(channelId);
-      // No filters or "Mark all read": opening Squawk is reading it (the badge never counts chatter).
       uiCtx.dispatch({ type: "SquawkMarkAllRead" });
     },
   });
-  return { squawk, upgrades, quickBuy, nav };
+  return { squawk, upgrades, quickBuy, railQuickBuy, nav };
 }
 
 /** Editor-region event takeovers render code lines with the editor's own TS highlighter. */
@@ -92,13 +112,11 @@ function createPlayfieldViews(renderCtx: RenderContext, uiCtx: UiContext, appEl:
 
 function createChromeViews(
   deps: AppViewsDeps,
-  side: ReturnType<typeof createSidePanels>,
   playfield: ReturnType<typeof createPlayfieldViews>,
+  onOpenSquawk: (channelId: Parameters<ReturnType<typeof createAppNav>["openSquawk"]>[0]) => void,
 ) {
   const notices = createNoticeSlot(deps.uiCtx, {
-    onOpenChannel: (channelId) => {
-      side.nav.openSquawk(channelId);
-    },
+    onOpenChannel: onOpenSquawk,
     isTakeoverActive: () => playfield.takeover.dock() !== null,
   });
   const career = createCareerSubsystem({
@@ -114,31 +132,74 @@ function createChromeViews(
       notices.pushToast(toast);
     },
   });
-  const helpModal = createHelpModal({});
+  const helpModal = createHelpModal({
+    bindShortcut: false,
+    onOpenShortcutsSettings: (opener) => {
+      deps.onOpenSettings(opener, "play");
+    },
+    canResetHints: () => deps.shell.getState().clock.act === 1,
+    onResetHints: () => {
+      deps.uiCtx.dispatch({ type: "ResetTutorial" });
+    },
+    announce: (text) => {
+      deps.announcer.announce(text);
+    },
+  });
   const hints = createFirstRunHints(deps.uiCtx, deps.roots.layoutEl);
   return { career, notices, helpModal, hints };
 }
 
-/** Instantiates all playfield, side-rail, header, career, help, and tutorial views. */
-export function createAppViews(deps: AppViewsDeps) {
-  const side = createSidePanels(deps.uiCtx, deps.roots);
-  const playfield = createPlayfieldViews(deps.renderCtx, deps.uiCtx, deps.roots.appEl);
-  const chrome = createChromeViews(deps, side, playfield);
-  const header = createHeaderView({
-    onOpenSettings: deps.onOpenSettings,
-    onOpenTrophies: (opener) => {
-      chrome.career.open(opener, "badges");
+function buildAppHeader(deps: AppViewsDeps, chrome: ReturnType<typeof createChromeViews>) {
+  return createHeaderView({
+    onOpenSettings: (opener) => {
+      deps.onOpenSettings(opener);
+    },
+    onOpenCareer: (opener) => {
+      chrome.career.toggle(opener);
     },
     onOpenHelp: (opener) => {
       chrome.helpModal.open(opener);
     },
-    onOpenUpgradeCategory: (category) => {
-      side.upgrades.selectCategory(category);
-      side.nav.show("upgrades");
-    },
     hasUnreadTrophies: () => chrome.career.hasUnread(),
   });
-  return { ...side, ...playfield, ...chrome, header };
+}
+
+/** Instantiates all playfield, side-rail, header, career, help, shortcut, and tutorial views. */
+export function createAppViews(deps: AppViewsDeps) {
+  const playfield = createPlayfieldViews(deps.renderCtx, deps.uiCtx, deps.roots.appEl);
+  let setCareerExpanded: (expanded: boolean) => void = () => undefined;
+  const chrome = createChromeViews(deps, playfield, (channelId) => {
+    side.nav.openSquawk(channelId);
+  });
+  const side = createSidePanels(deps.uiCtx, deps.roots, {
+    careerEl: chrome.career.element,
+    onCareerShown: () => {
+      chrome.career.onShown();
+    },
+    onCareerHidden: () => {
+      chrome.career.onHidden();
+    },
+    hasUnreadCareer: () => chrome.career.hasUnread(),
+    onCareerExpandedChange: (expanded) => {
+      setCareerExpanded(expanded);
+    },
+    announce: (text) => {
+      deps.announcer.announce(text);
+    },
+  });
+  chrome.career.bindNav(side.nav);
+  const header = buildAppHeader(deps, chrome);
+  setCareerExpanded = (expanded) => {
+    header.setCareerExpanded(expanded);
+  };
+  const unbindShortcuts = wireAppNavShortcuts({
+    nav: side.nav,
+    appEl: deps.roots.appEl,
+    helpModal: chrome.helpModal,
+    openSettings: deps.onOpenSettings,
+    careerBack: () => chrome.career.backOut(side.nav.isDesktop()),
+  });
+  return { ...side, ...playfield, ...chrome, header, unbindShortcuts };
 }
 
 export type AppViews = ReturnType<typeof createAppViews>;
@@ -156,6 +217,7 @@ export function collectFrameViews(views: AppViews, settingsModal: UiView): reado
     views.squawk,
     views.upgrades,
     views.quickBuy,
+    views.railQuickBuy,
     views.nav,
     views.fxCanvas,
     views.endingCredits,
@@ -178,7 +240,6 @@ export function buildAppTree(roots: AppRoots, views: AppViews): void {
   thumb.setAttribute("aria-label", "Actions");
   thumb.append(views.dock.element);
   roots.appEl.append(
-    el("h1", "sr-only", "LGTM"),
     views.hints.element,
     views.editor.element,
     views.notices.element,

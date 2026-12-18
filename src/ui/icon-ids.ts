@@ -66,6 +66,7 @@ const CORE_ICON_IDS = [
   "layers",
   "dollar",
   "sq-logo",
+  "career",
 ] as const;
 
 /** v3 event takeovers and single-meaning opportunity glyphs. */

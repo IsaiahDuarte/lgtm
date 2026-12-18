@@ -1,245 +1,283 @@
 /**
- * App navigation across both responsive shapes:
- *  - Phone (< 60rem): bottom bar (Quick-Buy · Upgrades · Squawk) + full-height side view.
- *  - Desktop (≥ 60rem): 2 panes; the right pane is a tabbed `Upgrades | Squawk` column.
- * The Squawk badge only counts what needs the player (decisions + direct mentions); ambient
- * chatter shows a quiet dot.
+ * Unified v5 "Desks" app navigation across phone (<60rem) and desktop (>=60rem):
+ *  - Phone: bottom bar `[lead slot (Quick-Buy / Back key)][Upgrades][Squawk]` + full-height views
+ *    (`upgrades | squawk | career`), opener focus memory, scroll memory, and takeover auto-return.
+ *  - Desktop: 2-pane workbench with a 3-tab ARIA rail (`Upgrades · Squawk · Career`) and a
+ *    persistent `.rail-foot` Quick-Buy slot.
  */
 import type { SquawkChannelId } from "../core/squawk-types";
 import type { GameState } from "../core/state";
-import { button, el, icon, srOnly, writeAttr, writeClass, writeHidden, writeText } from "./dom";
-import { revealedCategories } from "./disclosure";
-import { formatBadge } from "./format";
-import { attentionCount, hasAmbientUnread } from "./squawk-attention";
-import { affordableCount } from "./upgrade-model";
+import { el, writeAttr, writeHidden, writeText } from "./dom";
+import { createBarLead, type BarLeadView } from "./nav-back";
+import {
+  autoReturnAnnouncement,
+  parseTakeoverKind,
+  shouldAutoReturn,
+  SIDE_TABS,
+  sideTabLabel,
+  type AppView,
+  type BackTakeoverKind,
+  type SideTab,
+} from "./nav-model";
+import { buildBarTabs, buildRailTabs, writeNavBadges, type BarTabMap } from "./nav-tabs";
+import { pendingDecisionCount } from "./squawk-model";
+import type { TablistView } from "./tablist";
 import type { UiView } from "./view";
 
-/** Phone view: the Code workspace or one full-height side view. */
-export type AppView = "code" | SideTab;
-/** Side panel tab (desktop column / phone full-height view). */
-export type SideTab = "upgrades" | "squawk";
+export type { AppView, SideTab } from "./nav-model";
 
 const DESKTOP_QUERY = "(min-width: 60rem)";
-const TITLES: Readonly<Record<SideTab, string>> = { upgrades: "Upgrades", squawk: "Squawk" };
 
-/** Panels the nav coordinates (owned and updated by the composition root). */
 export interface AppNavPanels {
   readonly layout: HTMLElement;
   readonly workspace: HTMLElement;
   readonly upgrades: HTMLElement;
   readonly squawk: HTMLElement;
-  /** The Next Upgrade quick-buy button, mounted first in the phone bar. */
+  readonly career: HTMLElement;
   readonly quickBuy: HTMLElement;
-  /** Called whenever Squawk becomes visible or is targeted by an alert. */
+  readonly railQuickBuy: HTMLElement;
   readonly onSquawkShown: (channelId?: SquawkChannelId) => void;
+  readonly onCareerShown?: () => void;
+  readonly onCareerHidden?: () => void;
+  readonly hasUnreadCareer?: () => boolean;
+  readonly onCareerExpandedChange?: (expanded: boolean) => void;
+  readonly announce?: (text: string) => void;
 }
 
-/** Nav view: `element` is the right side panel; mount `bottomNav` in `.layout`. */
 export interface AppNavView extends UiView {
   readonly bottomNav: HTMLElement;
-  show(view: AppView): void;
+  show(view: AppView, opener?: HTMLElement | null): void;
+  toggle(view: SideTab, opener?: HTMLElement | null): void;
+  selectSide(tab: SideTab, focus?: boolean): void;
   openSquawk(channelId: SquawkChannelId): void;
+  current(): AppView;
+  side(): SideTab;
+  isDesktop(): boolean;
 }
 
-interface NavTab {
-  readonly button: HTMLButtonElement;
-  readonly badge: HTMLSpanElement;
-  readonly sr: HTMLSpanElement;
-}
-
-function buildNavTab(className: string, label: string, iconId: string, accent: boolean): NavTab {
-  const node = button(className);
-  const glyph = el("span", "glyph");
-  glyph.setAttribute("aria-hidden", "true");
-  const badge = el("span", accent ? "badge badge-accent" : "badge");
-  badge.hidden = true;
-  glyph.append(icon(iconId), badge);
-  const sr = srOnly();
-  node.append(glyph, el("span", "tab-lbl", label), sr);
-  return { button: node, badge, sr };
-}
-
-function writeBadge(tab: NavTab, count: number, noun: string, dot = false): void {
-  const text = formatBadge(count);
-  writeText(tab.badge, text);
-  writeClass(tab.badge, "badge-dot", text === "" && dot);
-  writeHidden(tab.badge, text === "" && !dot);
-  let spoken = "";
-  if (text) spoken = `, ${text} ${noun}`;
-  else if (dot) spoken = ", new messages";
-  writeText(tab.sr, spoken);
-}
-
-function affordableTotal(state: GameState): number {
-  return revealedCategories(state).reduce((sum, cat) => sum + affordableCount(state, cat), 0);
-}
-
-function buildPane(className: string, title: string, body: HTMLElement): HTMLDivElement {
-  const pane = el("div", `panel ${className}`);
+function buildPane(tab: SideTab, body: HTMLElement): HTMLDivElement {
+  const pane = el("div", `panel pane-${tab}`);
+  pane.id = `pane-${tab}`;
   pane.setAttribute("role", "region");
-  pane.setAttribute("aria-label", title);
+  pane.setAttribute("aria-label", sideTabLabel(tab));
   pane.append(body);
   return pane;
 }
 
-class AppNavController {
-  readonly side = el("aside", "side");
+function findScroller(pane: HTMLElement): HTMLElement {
+  return pane.querySelector<HTMLElement>(".upg-list, .feed, .career-body") ?? pane;
+}
+
+class AppNavController implements AppNavView {
+  readonly element = el("aside", "side");
   readonly bottomNav = el("nav", "tabs app-bar");
-  private readonly navTabs: Readonly<Record<SideTab, NavTab>>;
-  private readonly sideTabs: Readonly<Record<SideTab, NavTab>>;
-  private readonly title = el("h2", "side-title");
+  private readonly barLead: BarLeadView;
+  private readonly barTabs: BarTabMap;
+  private readonly railTabs: TablistView<SideTab>;
+  private readonly title = el("h2", "side-title sr-only");
+  private readonly railFoot = el("div", "rail-foot");
   private readonly panes: Readonly<Record<SideTab, HTMLDivElement>>;
+  private readonly scrollMemory = new Map<SideTab, number>();
   private readonly desktopMedia = window.matchMedia(DESKTOP_QUERY);
   private view: AppView = "code";
   private sideTab: SideTab = "upgrades";
-  private readonly onMediaChange = (): void => {
-    this.sync();
-  };
+  private opener: HTMLElement | null = null;
+  private careerVisible = false;
+  private hasPendingDecision = false;
+  private lastTakeover: BackTakeoverKind | null = null;
 
   constructor(private readonly panels: AppNavPanels) {
-    this.navTabs = {
-      upgrades: buildNavTab("tab bar-btn tactile-btn", "Upgrades", "up", false),
-      squawk: buildNavTab("tab bar-btn tactile-btn", "Squawk", "squawk", true),
-    };
-    this.sideTabs = {
-      upgrades: buildNavTab("side-tab", "Upgrades", "up", false),
-      squawk: buildNavTab("side-tab", "Squawk", "squawk", true),
-    };
+    this.barLead = createBarLead(panels.quickBuy, () => {
+      this.show("code");
+    });
+    this.barTabs = buildBarTabs((tab) => {
+      const btn = tab === "squawk" ? this.barTabs.squawk.button : this.barTabs.upgrades.button;
+      this.toggle(tab, btn);
+    });
+    this.railTabs = buildRailTabs((tab) => {
+      this.selectSide(tab, false);
+    });
     this.panes = {
-      upgrades: buildPane("pane-upgrades", "Upgrades", panels.upgrades),
-      squawk: buildPane("pane-squawk", "Squawk", panels.squawk),
+      upgrades: buildPane("upgrades", panels.upgrades),
+      squawk: buildPane("squawk", panels.squawk),
+      career: buildPane("career", panels.career),
     };
     this.buildChrome();
     this.sync();
     this.desktopMedia.addEventListener("change", this.onMediaChange);
-    document.addEventListener("keydown", this.onKeyDown);
   }
 
-  show(view: AppView, channelId?: SquawkChannelId): void {
-    const previous = this.view;
-    if (!this.desktopMedia.matches) this.view = view;
-    if (view !== "code") this.sideTab = view;
+  isDesktop(): boolean {
+    return this.desktopMedia.matches;
+  }
+  current(): AppView {
+    return this.view;
+  }
+  side(): SideTab {
+    return this.sideTab;
+  }
+
+  openSquawk(channelId: SquawkChannelId): void {
+    this.show("squawk", undefined, channelId);
+  }
+
+  show(view: AppView, opener?: HTMLElement | null, channelId?: SquawkChannelId): void {
+    const prevView = this.view;
+    this.saveScroll(this.sideTab);
+    if (this.desktopMedia.matches) {
+      if (view !== "code") this.sideTab = view;
+    } else {
+      if (view !== "code" && opener !== undefined) this.opener = opener;
+      this.view = view;
+      if (view !== "code") this.sideTab = view;
+    }
     this.sync();
+    this.restoreScroll(this.sideTab);
     if (view === "squawk") this.panels.onSquawkShown(channelId);
-    if (view === "code" && previous !== "code" && !this.desktopMedia.matches) {
-      this.navTabs[previous].button.focus();
+    if (view === "code" && prevView !== "code" && !this.desktopMedia.matches) {
+      this.focusReturnTarget();
     }
   }
 
-  private toggle(view: SideTab): void {
-    this.show(this.view === view ? "code" : view);
+  toggle(view: SideTab, opener?: HTMLElement | null): void {
+    if (this.desktopMedia.matches) this.selectSide(view, false);
+    else this.show(this.view === view ? "code" : view, opener);
   }
 
-  selectSideTab(tab: SideTab): void {
+  selectSide(tab: SideTab, focus = false): void {
+    this.saveScroll(this.sideTab);
     this.sideTab = tab;
-    if (this.view !== "code") this.view = tab;
+    if (!this.desktopMedia.matches && this.view !== "code") this.view = tab;
     this.sync();
+    this.restoreScroll(tab);
+    if (focus) this.railTabs.select(tab, true);
     if (tab === "squawk") this.panels.onSquawkShown();
   }
 
   update(state: GameState): void {
-    const affordable = affordableTotal(state);
-    const attention = attentionCount(state.squawk);
-    const ambient = hasAmbientUnread(state.squawk);
-    writeBadge(this.navTabs.upgrades, affordable, "affordable");
-    writeAttr(this.navTabs.upgrades.button, "data-afford", affordable > 0 ? "true" : null);
-    writeBadge(this.sideTabs.upgrades, affordable, "affordable");
-    writeBadge(this.navTabs.squawk, attention, "need you", ambient);
-    writeBadge(this.sideTabs.squawk, attention, "need you", ambient);
+    const nextTakeover = parseTakeoverKind(this.panels.workspace.dataset["takeover"]);
+    if (shouldAutoReturn(this.lastTakeover, nextTakeover, this.desktopMedia.matches, this.view)) {
+      this.show("code");
+      this.panels.announce?.(autoReturnAnnouncement(nextTakeover ?? "incident"));
+    }
+    this.lastTakeover = nextTakeover;
+    this.barLead.update(nextTakeover);
+    const pending = pendingDecisionCount(state.squawk) > 0;
+    if (pending !== this.hasPendingDecision) {
+      this.hasPendingDecision = pending;
+      this.syncRailFoot();
+    }
+    writeNavBadges(this.barTabs, this.railTabs, state, this.panels.hasUnreadCareer?.() ?? false);
   }
 
   destroy(): void {
     this.panels.workspace.inert = false;
     this.desktopMedia.removeEventListener("change", this.onMediaChange);
-    document.removeEventListener("keydown", this.onKeyDown);
-    this.side.remove();
+    this.railTabs.destroy();
+    this.element.remove();
     this.bottomNav.remove();
   }
 
   private buildChrome(): void {
-    this.bottomNav.setAttribute("aria-label", "Upgrades and Squawk");
-    this.bottomNav.append(this.panels.quickBuy);
-    for (const view of ["upgrades", "squawk"] as const) {
-      const tab = this.navTabs[view];
-      tab.button.dataset["view"] = view;
-      tab.button.addEventListener("click", () => {
-        this.toggle(view);
-      });
-      this.bottomNav.append(tab.button);
-    }
-    const head = el("div", "side-head");
+    this.bottomNav.setAttribute("aria-label", "Desks");
+    this.bottomNav.append(
+      this.barLead.element,
+      this.barTabs.upgrades.button,
+      this.barTabs.squawk.button,
+    );
+    this.element.setAttribute("aria-label", "Side desks");
     this.title.tabIndex = -1;
-    const tabs = el("div", "side-tabs");
-    tabs.setAttribute("role", "tablist");
-    tabs.setAttribute("aria-label", "Side panel");
-    for (const tab of ["upgrades", "squawk"] as const) {
-      const node = this.sideTabs[tab];
-      node.button.dataset["side"] = tab;
-      node.button.setAttribute("role", "tab");
-      node.button.addEventListener("click", () => {
-        this.selectSideTab(tab);
-      });
-      tabs.append(node.button);
-    }
-    const close = button("icon-btn side-close");
-    close.setAttribute("aria-label", "Back to code");
-    close.append(icon("x"));
-    close.addEventListener("click", () => {
-      this.show("code");
-    });
-    head.append(tabs, this.title, close);
-    this.side.append(head, this.panes.upgrades, this.panes.squawk);
+    const head = el("div", "side-head");
+    head.append(this.railTabs.element, this.title);
+    this.railFoot.append(this.panels.railQuickBuy);
+    this.element.append(
+      head,
+      this.panes.upgrades,
+      this.panes.squawk,
+      this.panes.career,
+      this.railFoot,
+    );
   }
 
   private sync(): void {
+    const desktop = this.desktopMedia.matches;
     const { layout, workspace } = this.panels;
-    writeAttr(this.side, "aria-label", "Upgrades and Squawk");
     writeAttr(layout, "data-view", this.view);
     writeAttr(layout, "data-side", this.sideTab);
-    writeText(this.title, TITLES[this.sideTab]);
-    for (const view of ["upgrades", "squawk"] as const) {
-      writeAttr(this.navTabs[view].button, "aria-current", view === this.view ? "page" : null);
-      writeAttr(this.navTabs[view].button, "data-pressed", view === this.view ? "true" : null);
-    }
-    for (const tab of ["upgrades", "squawk"] as const) {
-      const isOn = tab === this.sideTab;
-      writeAttr(this.sideTabs[tab].button, "aria-selected", String(isOn));
-      writeAttr(this.panes[tab], "data-open", isOn ? "true" : null);
-    }
-    const squawkShown =
-      this.sideTab === "squawk" && (this.view === "squawk" || this.desktopMedia.matches);
-    writeAttr(this.panels.squawk, "data-shown", String(squawkShown));
-    const coversWorkspace = this.view !== "code" && !this.desktopMedia.matches;
-    const becameOpen = coversWorkspace && !workspace.inert;
-    if (workspace.inert !== coversWorkspace) workspace.inert = coversWorkspace;
+    writeText(this.title, sideTabLabel(this.sideTab));
+    this.railTabs.select(this.sideTab, false);
+    this.syncBarAndPanes(desktop);
+    this.syncRailFoot();
+    this.syncVisibilityHooks(desktop);
+    const covers = this.view !== "code" && !desktop;
+    const becameOpen = covers && !workspace.inert;
+    if (workspace.inert !== covers) workspace.inert = covers;
     if (becameOpen) this.title.focus();
   }
 
-  private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || this.view === "code" || this.desktopMedia.matches) return;
-    if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
-    event.preventDefault();
-    this.show("code");
+  private syncBarAndPanes(desktop: boolean): void {
+    for (const id of ["upgrades", "squawk"] as const) {
+      writeAttr(
+        this.barTabs[id].button,
+        "aria-current",
+        !desktop && this.view === id ? "page" : "false",
+      );
+    }
+    for (const spec of SIDE_TABS) {
+      const pane = this.panes[spec.id];
+      writeAttr(pane, "data-open", spec.id === this.sideTab ? "true" : null);
+      writeAttr(pane, "role", desktop ? "tabpanel" : "region");
+      writeAttr(pane, "aria-labelledby", desktop ? `side-tab-${spec.id}` : null);
+      writeAttr(pane, "aria-label", desktop ? null : spec.label);
+    }
+  }
+
+  private syncRailFoot(): void {
+    writeHidden(
+      this.railFoot,
+      this.sideTab === "upgrades" || (this.sideTab === "squawk" && this.hasPendingDecision),
+    );
+  }
+
+  private syncVisibilityHooks(desktop: boolean): void {
+    const squawkShown = this.sideTab === "squawk" && (this.view === "squawk" || desktop);
+    writeAttr(this.panels.squawk, "data-shown", String(squawkShown));
+    const nextCareer = this.sideTab === "career" && (this.view === "career" || desktop);
+    this.panels.onCareerExpandedChange?.(nextCareer);
+    if (nextCareer && !this.careerVisible) this.panels.onCareerShown?.();
+    else if (!nextCareer && this.careerVisible) this.panels.onCareerHidden?.();
+    this.careerVisible = nextCareer;
+  }
+
+  private saveScroll(tab: SideTab): void {
+    this.scrollMemory.set(tab, findScroller(this.panes[tab]).scrollTop);
+  }
+
+  private restoreScroll(tab: SideTab): void {
+    const saved = this.scrollMemory.get(tab);
+    if (saved === undefined) return;
+    requestAnimationFrame(() => {
+      findScroller(this.panes[tab]).scrollTop = saved;
+    });
+  }
+
+  private focusReturnTarget(): void {
+    const target = this.opener;
+    this.opener = null;
+    if (target?.isConnected) {
+      target.focus();
+      return;
+    }
+    this.panels.workspace.querySelector<HTMLButtonElement>("button.dock-primary")?.focus();
+  }
+
+  private readonly onMediaChange = (): void => {
+    this.view = "code";
+    this.sync();
   };
 }
 
-/** Creates the bottom nav and the right side panel. */
+/** Creates the bottom bar and responsive side rail. */
 export function createAppNav(panels: AppNavPanels): AppNavView {
-  const controller = new AppNavController(panels);
-  return {
-    element: controller.side,
-    bottomNav: controller.bottomNav,
-    show: (view) => {
-      controller.show(view);
-    },
-    openSquawk: (channelId) => {
-      controller.show("squawk", channelId);
-    },
-    update: (state) => {
-      controller.update(state);
-    },
-    destroy: () => {
-      controller.destroy();
-    },
-  };
+  return new AppNavController(panels);
 }

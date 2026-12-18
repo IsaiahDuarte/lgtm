@@ -99,6 +99,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
+  animation: pane-in var(--dur-fast) var(--ease-out);
+}
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-2) * var(--motion-scale)));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 .panel-body {
   display: grid;
@@ -143,6 +154,7 @@
   .layout:not([data-view="code"]) .side {
     grid-area: side;
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     max-width: none;
     margin: 0;
     box-shadow: none;

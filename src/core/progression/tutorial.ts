@@ -49,3 +49,20 @@ export function dismissTutorialStep(state: GameState, stepId: string): StepResul
     events: [{ type: "TutorialStepDismissed", stepId: trimmed }],
   };
 }
+
+/** Re-arms Act 1 in-game tutorial hints by clearing dismissed steps and intro completion. */
+export function resetTutorial(state: GameState): StepResult {
+  if (state.clock.act !== 1) {
+    return reject(state, "ResetTutorial", "invalid_state");
+  }
+  if (!state.tutorial.introCompleted && state.tutorial.dismissedStepIds.length === 0) {
+    return { state, events: [] };
+  }
+  return {
+    state: {
+      ...state,
+      tutorial: { ...state.tutorial, introCompleted: false, dismissedStepIds: [] },
+    },
+    events: [],
+  };
+}

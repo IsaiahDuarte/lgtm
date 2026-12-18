@@ -26,6 +26,9 @@ export function applyDocumentPrefs(
   else delete root.dataset["shortcuts"];
   if (prefs.highContrast === true) root.dataset["contrast"] = "more";
   else delete root.dataset["contrast"];
+  const meta = root.ownerDocument.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const surface = getComputedStyle(root).getPropertyValue("--bg-surface").trim();
+  if (meta && surface) meta.content = surface;
 }
 
 /** True when the OS asks for reduced motion (combine with the in-game toggle). */

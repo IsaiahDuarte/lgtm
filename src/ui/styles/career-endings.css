@@ -1,0 +1,75 @@
+/* Career Endings tab: responsive ending cards + neutral tactile Endless Mode action. */
+.ending-count {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+}
+
+.ending-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3);
+}
+
+.ending-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1-5);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.ending-card[data-unlocked="true"] {
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.ending-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ending-card-ico {
+  color: var(--fg-strong);
+  flex: none;
+}
+
+.ending-card[data-unlocked="false"] .ending-card-ico {
+  color: var(--fg-subtle);
+}
+
+.ending-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+}
+
+.ending-card-tag {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--fg);
+}
+
+.ending-card-sum {
+  font-size: var(--fs-xs);
+  line-height: var(--lh-body);
+  color: var(--fg-muted);
+}
+
+.ending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (forced-colors: active) {
+  .ending-card {
+    border: 1px solid CanvasText;
+  }
+}

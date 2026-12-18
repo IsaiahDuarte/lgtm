@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { ACT23_TUNING } from "./content/act23/tuning-act23";
 import { CORE_TUNING, EVENTS_TUNING } from "./content/events";
 import { ACT1_MODELS } from "./content/models";
 import type { UpgradeDef } from "./content/schemas";
@@ -238,26 +239,17 @@ describe("core formulas", () => {
     const minSec = CORE_TUNING.review.minSkimDurationSec;
     expect(effectiveSkimDurationSec(base)).toBe(baseSec);
 
-    const lvl1 = {
-      ...base,
-      upgrades: { ...base.upgrades, skills: { review_speed: 1 } },
-    };
+    const lvl1 = { ...base, upgrades: { ...base.upgrades, skills: { review_speed: 1 } } };
     expect(effectiveSkimDurationSec(lvl1)).toBeCloseTo(Math.max(minSec, baseSec / (1 + perLevel)));
 
-    const lvl2 = {
-      ...base,
-      upgrades: { ...base.upgrades, skills: { review_speed: 2 } },
-    };
+    const lvl2 = { ...base, upgrades: { ...base.upgrades, skills: { review_speed: 2 } } };
     expect(effectiveSkimDurationSec(lvl2)).toBeCloseTo(
       Math.max(minSec, baseSec / (1 + 2 * perLevel)),
     );
     expect(effectiveSkimDurationSec(lvl2)).toBeLessThan(effectiveSkimDurationSec(lvl1));
 
     const maxLevels = Math.ceil(baseSec / minSec / Math.max(perLevel, 0.01)) + 2;
-    const maxed = {
-      ...base,
-      upgrades: { ...base.upgrades, skills: { review_speed: maxLevels } },
-    };
+    const maxed = { ...base, upgrades: { ...base.upgrades, skills: { review_speed: maxLevels } } };
     expect(effectiveSkimDurationSec(maxed)).toBe(minSec);
   });
 
@@ -288,5 +280,14 @@ describe("core formulas", () => {
       }),
     ).toBe(1);
     expect(effectiveLinesPerReviewTap(boosted)).toBe(2);
+    const withMaxPlan = {
+      ...base,
+      upgrades: { ...base.upgrades, tools: { pro_plan: 10, max_plan: 4 } },
+    };
+    expect(effectiveTokenCap(withMaxPlan)).toBe(CORE_TUNING.tokens.initialCap + 4 * 25);
+    expect(effectiveTokenRefillPerSec(withMaxPlan)).toBeCloseTo(
+      CORE_TUNING.tokens.initialRefillPerSec *
+        (1 + 10 * 0.3 + 4 * ACT23_TUNING.tokens.maxPlanRefillPctPerLevel),
+    );
   });
 });

@@ -1,23 +1,63 @@
-/* ───────────── Header: one ~52px row on every width ($ · goal bar · capacity alert · ⚙) ───────────── */
+/* ───────────── Header: one ~52px row (mark · $ · goal-to-Career · alert · ? · ⚙) ───────────── */
 .hdr {
   container: hdr / inline-size;
   position: relative;
-  z-index: calc(var(--z-banner) + 1);
+  z-index: var(--z-header);
   background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: var(--hairline) solid var(--border-subtle);
 }
+
 .hdr-inner {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  height: 3.25rem;
+  gap: var(--space-2);
+  height: var(--header-h);
   padding: 0 var(--space-1) 0 var(--page-gutter);
 }
+
+/* Brand: "The LGTM Key" + wordmark. Word is visible >= 60rem; below that it stays as an sr-only h1. */
+.hdr-brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font: inherit;
+}
+
 .hdr-mark {
   flex: none;
-  width: 1.625rem;
-  height: 1.625rem;
+  width: 1.75rem;
+  height: 1.75rem;
 }
+
+.hdr-word {
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--fg-strong);
+}
+
+@media (min-width: 60rem) {
+  .hdr-brand {
+    padding-right: var(--space-3);
+    box-shadow: inset calc(-1 * var(--hairline)) 0 0 var(--border);
+  }
+}
+
+@media (max-width: 59.99rem) {
+  .hdr-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .bal {
   flex: none;
   display: flex;
@@ -25,6 +65,7 @@
   gap: var(--space-1-5);
   line-height: var(--lh-tight);
 }
+
 .bal-amount {
   display: inline-block;
   transform-origin: left center;
@@ -36,19 +77,23 @@
   font-variant-numeric: var(--font-num-variant);
   white-space: nowrap;
 }
+
 .bal-amount.is-bump {
   animation: bal-bump var(--dur-slow) var(--ease-out) 1;
 }
+
 @keyframes bal-bump {
   40% {
     transform: scale(calc(1 + 0.08 * var(--motion-scale)));
     color: var(--approve);
   }
 }
+
 .bal-amount .cur {
   color: var(--cur-usd);
   margin-right: 0.05em;
 }
+
 .bal-rate {
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
@@ -56,11 +101,12 @@
   font-variant-numeric: var(--font-num-variant);
   white-space: nowrap;
 }
+
 .bal-rate.is-zero {
   color: var(--fg-subtle);
 }
 
-/* Career goal: label over a full-width bar; the whole thing opens Career. */
+/* Career goal bar: full-width target that opens Career directly. */
 .hdr-goal {
   position: relative;
   flex: 1 1 auto;
@@ -68,20 +114,40 @@
   max-width: 22rem;
   margin-left: auto;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 0.3rem;
+  align-items: center;
+  gap: var(--space-1-5);
   min-height: var(--touch-min);
   padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--fg-muted);
+  color: var(--fg);
   text-align: right;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
+
 .hdr-goal:hover {
   background: var(--bg-hover);
 }
+
+.hdr-goal:active,
+.hdr-goal[aria-expanded="true"] {
+  background: var(--bg-selected);
+}
+
+.hdr-goal[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent-border);
+}
+
+.hdr-goal-stack {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
 .hdr-goal-lbl {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -89,17 +155,37 @@
   font-size: var(--fs-xs);
   font-weight: var(--fw-medium);
   font-variant-numeric: var(--font-num-variant);
+  color: var(--fg);
 }
+
 .hdr-goal .hdr-goal-meter {
   width: 100%;
   height: 0.3rem;
+  background: var(--bg-sunken);
 }
+
 .hdr-goal.is-ready .hdr-goal-lbl {
   color: var(--gold-fg);
   font-weight: var(--fw-semibold);
 }
+
 .hdr-goal.is-ready .hdr-goal-meter {
   --meter-fill: var(--gold);
+}
+
+.hdr-goal-dot {
+  flex: none;
+}
+
+.hdr-goal-chev {
+  flex: none;
+  color: var(--fg-muted);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.hdr-goal[aria-expanded="true"] .hdr-goal-chev {
+  transform: rotate(90deg);
+  color: var(--accent);
 }
 
 /* Server capacity alert: only rendered when users approach / exceed capacity. */
@@ -110,75 +196,36 @@
   font-variant-numeric: var(--font-num-variant);
   white-space: nowrap;
 }
+
 .hdr-users[data-warn="warn"] {
   color: var(--sense);
 }
+
 .hdr-users[data-warn="over"] {
   color: var(--danger);
 }
 
-/* ⚙ menu */
-.hdr-menu-wrap {
-  position: relative;
+/* Honest header utility icon buttons (? Guide, ⚙ Settings). */
+.hdr-help,
+.hdr-settings {
   flex: none;
 }
-.hdr-gear {
-  position: relative;
-}
-.hdr-dot {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 2px var(--bg-surface);
-}
-.hdr-dot.hdr-dot-inline {
-  position: static;
-  margin-left: auto;
-  box-shadow: none;
-}
-.hdr-menu {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  right: 0;
-  z-index: var(--z-sheet);
-  min-width: 13rem;
-  display: flex;
-  flex-direction: column;
-  padding: var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg-raised);
-}
-.hdr-menu-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--fg);
-  font-size: var(--fs-sm);
-  text-align: left;
-}
-.hdr-menu-item:hover,
-.hdr-menu-item:focus-visible {
-  background: var(--bg-hover);
+
+.hdr-help.is-open,
+.hdr-settings.is-open {
+  color: var(--fg-strong);
+  background: var(--bg-selected);
 }
 
-/* Narrow phones: tighten spacing and stack +$/min under balance so 360px stress never overflows. */
-@container hdr (max-width: 24.99rem) {
+/* Responsive header compaction via container queries (never clips at 360 / 390 LT). */
+@container hdr (max-width: 26rem) {
   .hdr-inner {
-    gap: var(--space-1-5);
+    gap: var(--space-1);
     padding-left: var(--space-2);
   }
   .hdr-mark {
-    width: 1.375rem;
-    height: 1.375rem;
+    width: 1.625rem;
+    height: 1.625rem;
   }
   .bal {
     flex-direction: column;
@@ -189,9 +236,25 @@
     font-size: var(--fs-md);
   }
   .bal-rate {
-    font-size: var(--fs-2xs);
+    font-size: var(--fs-xs);
   }
   .hdr-goal {
-    padding: 0 var(--space-1);
+    padding: 0 var(--space-1-5);
+  }
+}
+
+@container hdr (max-width: 23rem) {
+  .hdr-mark {
+    display: none;
+  }
+  .hdr[data-alert="true"] .hdr-goal-lbl {
+    display: none;
+  }
+}
+
+@container hdr (max-width: 21rem) {
+  .bal-rate,
+  .hdr-goal-lbl {
+    display: none;
   }
 }

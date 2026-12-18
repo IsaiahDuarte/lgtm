@@ -11,6 +11,7 @@ import { button, el, writeAttr, writeClass, writeHidden, writeText } from "./dom
 import { appendEmojiText } from "./reaction-icons";
 import { createAvatar, createSquawkFeed } from "./squawk-feed";
 import type { SquawkFeedView } from "./squawk-feed";
+import { createSquawkJump, type SquawkJumpView } from "./squawk-jump";
 import {
   buildUnifiedMessages,
   clampActiveChannel,
@@ -91,7 +92,7 @@ function buildFeedHead(onMarkRead: () => void): {
   const head = el("div", "sq-feed-head");
   const count = el("span", "sq-new-count");
   count.setAttribute("aria-live", "polite");
-  const markRead = button("tactile-btn tactile-sm sq-mark-read", "Mark all read");
+  const markRead = button("btn btn-sm btn-ghost sq-mark-read", "Mark all read");
   markRead.addEventListener("click", onMarkRead);
   head.append(count, markRead);
   head.hidden = true;
@@ -101,6 +102,7 @@ function buildFeedHead(onMarkRead: () => void): {
 class SquawkPanelController {
   readonly element = el("div", "sq sq-pane");
   private readonly feed: SquawkFeedView = createSquawkFeed();
+  private readonly jump: SquawkJumpView = createSquawkJump(this.feed.element);
   private readonly decisionSlot = el("div", "sq-decision-slot");
   private readonly empty = el("p", "sq-empty", EMPTY_COPY);
   private readonly typing = buildTypingBar();
@@ -117,7 +119,13 @@ class SquawkPanelController {
     this.decisionSlot.hidden = true;
     this.feed.element.tabIndex = -1;
     const body = el("div", "sq-pane-body");
-    body.append(this.decisionSlot, this.feedHead.head, this.feed.element, this.empty);
+    body.append(
+      this.decisionSlot,
+      this.feedHead.head,
+      this.feed.element,
+      this.jump.element,
+      this.empty,
+    );
     this.element.append(body, this.typing.bar);
   }
 
@@ -155,6 +163,7 @@ class SquawkPanelController {
   }
 
   destroy(): void {
+    this.jump.destroy();
     this.feed.clear();
     this.element.remove();
   }
@@ -181,7 +190,9 @@ class SquawkPanelController {
     this.updateDecisionSlot(state.squawk.pendingDmDecision, uncensored);
     const items = buildUnifiedMessages(state.squawk, this.keptUnread);
     this.feed.update(items, STREAM_KEY, uncensored);
-    const label = newCountLabel(newMessageCount(items));
+    const unreadCount = newMessageCount(items);
+    const label = newCountLabel(unreadCount);
+    this.jump.update(unreadCount);
     writeHidden(this.feedHead.head, label === "");
     writeText(this.feedHead.count, label);
     writeAttr(this.element, "data-new", label === "" ? null : "true");

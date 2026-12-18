@@ -38,12 +38,15 @@ describe("resolveHunkFlavor: deterministic Claude-style prompt echo & agent beat
 
   it("uses model-flavored spinner verbs and tool micro-beats across all 6 models", () => {
     const expectations: readonly { readonly modelId: string; readonly verbPattern: RegExp }[] = [
-      { modelId: "tab-complete", verbPattern: /^(Guessing|Completing|Tabbing)…$/ },
-      { modelId: "quill-chat", verbPattern: /^(Pondering|Spelunking|Agreeing|Marinating)…$/ },
-      { modelId: "quill-agent", verbPattern: /^(Spelunking|Percolating|Wandering)…$/ },
-      { modelId: "quill-2-turbo", verbPattern: /^(Speedrunning|Yoloing|Blasting)…$/ },
-      { modelId: "quill-3-reasoning", verbPattern: /^(Ultrathinking|Deliberating|Percolating)…$/ },
-      { modelId: "quill-swarm", verbPattern: /^(Clauding|Boondoggling|Swarming)…$/ },
+      { modelId: "tab-complete", verbPattern: /^(Guessing|Autocompleting|Hallucinating)…$/ },
+      { modelId: "quill-chat", verbPattern: /^(Thinking|Skimming|Drafting|Confabulating)…$/ },
+      { modelId: "quill-agent", verbPattern: /^(Scanning|Refactoring|Overengineering)…$/ },
+      { modelId: "quill-2-turbo", verbPattern: /^(Speedrunning|Shipping|Bypassing)…$/ },
+      {
+        modelId: "quill-3-reasoning",
+        verbPattern: /^(Ultrathinking|Overthinking|Second-guessing)…$/,
+      },
+      { modelId: "quill-swarm", verbPattern: /^(Forking|Swarming|Colliding)…$/ },
     ];
     for (const entry of expectations) {
       const flavor = resolveHunkFlavor(makeCtx({ modelId: entry.modelId }));
@@ -63,7 +66,7 @@ describe("resolveHunkFlavor: deterministic Claude-style prompt echo & agent beat
     expect(yolo.userPrompt).toMatch(/--dangerously-skip-permissions|yes to all prompts/);
 
     const act3 = resolveHunkFlavor(makeCtx({ act: 3, modelId: "quill-swarm" }));
-    expect(act3.userPrompt).toMatch(/as any|4 lanes|ultrathink|\/compact/);
+    expect(act3.userPrompt).toMatch(/as any|4 lanes|ultrathink|\/compact|Priya/);
   });
 
   it("throttles streamToolBeat to null under reducedMotion or high-speed burst mode", () => {
@@ -73,7 +76,7 @@ describe("resolveHunkFlavor: deterministic Claude-style prompt echo & agent beat
 
   it("uses apologetic post-catch replies after Eagle Eye / AI Review catches", () => {
     const caught = resolveHunkFlavor(makeCtx({ isPostCatch: true }));
-    expect(caught.aiReply).toMatch(/Great catch|confidence was misplaced/);
+    expect(caught.aiReply).toMatch(/Great catch|confidence was completely misplaced/);
   });
 });
 

@@ -13,7 +13,7 @@ import { createInitialState } from "../src/core/state";
 import type { GameState } from "../src/core/state";
 import { arr, users } from "../src/core/units";
 import { createDevActState } from "../src/shell/dev-act";
-import { assertZeroOverflow, bootV2, withTipsDismissed } from "./v2-helpers";
+import { assertZeroOverflow, bootV2, GAME_TITLE, withTipsDismissed } from "./v2-helpers";
 
 const SCREENSHOT_DIR = resolve(import.meta.dirname, "screenshots");
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -70,7 +70,7 @@ for (const theme of ["dark", "light"] as const) {
   }) => {
     const watch = await bootV2(page, { width: 390, height: 844, theme });
 
-    await expect(page).toHaveTitle("LGTM — Prompt, skim, ship to prod");
+    await expect(page).toHaveTitle(GAME_TITLE);
     await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
     const hdrBox = await page.locator("header.hdr").boundingBox();
     expect(hdrBox).not.toBeNull();
@@ -94,10 +94,22 @@ for (const theme of ["dark", "light"] as const) {
     expect(loadedFamilies.some((f) => f.includes("IBM Plex Mono"))).toBe(true);
 
     await assertZeroOverflow(page, 390, 844);
+    await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
+    await expect(page.locator('.layout[data-view="upgrades"]')).toBeVisible();
+    const hdrHitOnPhone = await page
+      .locator("button.hdr-help, button.hdr-settings")
+      .evaluateAll((nodes) =>
+        nodes.every((node) => {
+          const box = node.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return box.width >= 44 && box.height >= 44 && hit !== null && node.contains(hit);
+        }),
+      );
+    expect(hdrHitOnPhone).toBe(true);
     expect(watch.errors).toEqual([]);
   });
 
-  test(`5-second visual gate on 1280x800 (${theme}): header <=58px and .hdr-menu clickable above .side`, async ({
+  test(`5-second visual gate on 1280x800 (${theme}): header <=58px and ? / ⚙ >=44px hit-testable`, async ({
     page,
   }) => {
     const watch = await bootV2(page, {
@@ -113,23 +125,18 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.locator(".first-hint")).toBeHidden();
     await expect(page.locator(".ops-rail")).toHaveCount(0);
 
-    await page.locator("button.hdr-gear").click();
-    const menu = page.locator(".hdr-menu");
-    await expect(menu).toBeVisible();
-    const items = menu.locator(".hdr-menu-item");
-    await expect(items).toHaveCount(3);
-
-    // Every menu item must sit above .side in paint order (hit-tested via elementFromPoint)
-    const allHit = await items.evaluateAll((nodes) =>
+    const actions = page.locator("button.hdr-help, button.hdr-settings");
+    await expect(actions).toHaveCount(2);
+    const allHitAndSized = await actions.evaluateAll((nodes) =>
       nodes.every((node) => {
         const box = node.getBoundingClientRect();
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-        return hit !== null && node.contains(hit);
+        return box.width >= 44 && box.height >= 44 && hit !== null && node.contains(hit);
       }),
     );
-    expect(allHit).toBe(true);
+    expect(allHitAndSized).toBe(true);
 
-    await items.filter({ hasText: "How to play" }).click();
+    await page.locator("button.hdr-help").click();
     await expect(page.locator("dialog.help-modal")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog.help-modal")).toBeHidden();
@@ -248,14 +255,16 @@ for (const [width, height] of [
 
     // Career Endings tab shows replay guidance on the locked other ending
     await page.locator("button.hdr-goal").click();
-    const career = page.locator("dialog.career-modal");
+    const career = page.locator(".pane-career .career-panel");
     await expect(career).toBeVisible();
     await career.getByRole("tab", { name: /Endings/ }).click();
     await expect(career.locator('.ending-card[data-unlocked="false"] .ending-card-tag')).toHaveText(
       "Play again & choose the other path",
     );
-    await page.keyboard.press("Escape");
-    await expect(career).toBeHidden();
+    if (width < 960) {
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
+    }
     expect(watch.errors).toEqual([]);
   });
 }

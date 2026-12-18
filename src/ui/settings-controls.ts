@@ -1,6 +1,6 @@
 /**
  * Reusable accessible controls for the Settings modal: switches (`role="switch"`), range sliders
- * with tabular readouts, segmented Theme toggle, and section wrapper.
+ * with tabular readouts ("Off" at 0), segmented Theme toggle, and select pickers.
  */
 import { button, el, writeAttr, writeText } from "./dom";
 
@@ -39,11 +39,16 @@ export interface SelectControl {
   setValue(value: string): void;
 }
 
+function formatVolumeText(pct: number): string {
+  return pct <= 0 ? "Off" : `${String(pct)}%`;
+}
+
 /** Builds a labelled 44px `role="switch"` row with visible On/Off text (never colour alone). */
 export function buildSwitch(
   label: string,
   hint: string,
   onToggle: (next: boolean) => void,
+  extra?: HTMLElement,
 ): SwitchControl {
   switchSeq += 1;
   const hintId = `settings-hint-${String(switchSeq)}`;
@@ -52,7 +57,8 @@ export function buildSwitch(
   const hintEl = el("span", "settings-hint", hint);
   hintEl.id = hintId;
   txt.append(el("span", "settings-lbl", label), hintEl);
-  const toggle = button("settings-toggle tactile-btn tactile-sm", "Off");
+  if (extra) txt.append(extra);
+  const toggle = button("settings-toggle settings-ctl tactile-btn tactile-sm", "Off");
   toggle.setAttribute("role", "switch");
   toggle.setAttribute("aria-checked", "false");
   toggle.setAttribute("aria-label", label);
@@ -72,54 +78,60 @@ export function buildSwitch(
   };
 }
 
-/** Builds a labelled 0–100% range slider that emits unit volume (0..1). */
-export function buildSlider(
-  id: string,
-  label: string,
-  onChange: (volume: number) => void,
-): SliderControl {
-  const row = el("div", "settings-row settings-row-slider");
-  const lbl = el("label", "settings-lbl", label);
-  lbl.htmlFor = id;
-  const control = el("div", "settings-slider");
+function buildRangeInput(id: string): HTMLInputElement {
   const input = el("input", "settings-range");
   input.id = id;
   input.type = "range";
   input.min = "0";
   input.max = "100";
   input.step = "5";
-  const readout = el("span", "settings-val num", "0%");
-  input.setAttribute("aria-valuetext", "0%");
+  input.setAttribute("aria-valuetext", "Off");
+  return input;
+}
+
+/** Builds a labelled 0–100% range slider that emits unit volume (0..1) and reads "Off" at 0. */
+export function buildSlider(
+  id: string,
+  label: string,
+  onChange: (volume: number) => void,
+): SliderControl {
+  const row = el("div", "settings-row settings-row-slider");
+  const txt = el("div", "settings-txt");
+  const lbl = el("label", "settings-lbl", label);
+  lbl.htmlFor = id;
+  txt.append(lbl);
+  const control = el("div", "settings-slider settings-ctl");
+  const input = buildRangeInput(id);
+  const readout = el("span", "settings-val num", "Off");
   input.addEventListener("input", () => {
     const pct = Number(input.value);
-    const labelPct = `${String(pct)}%`;
+    const labelPct = formatVolumeText(pct);
     writeText(readout, labelPct);
     writeAttr(input, "aria-valuetext", labelPct);
     onChange(Math.min(1, Math.max(0, pct / VOLUME_SCALE)));
   });
   control.append(input, readout);
-  row.append(lbl, control);
+  row.append(txt, control);
   return {
     row,
     input,
     readout,
     setValue(unitVolume) {
       const pct = Math.round(Math.min(1, Math.max(0, unitVolume)) * VOLUME_SCALE);
-      const str = String(pct);
-      const labelPct = `${str}%`;
-      if (input.value !== str) input.value = str;
+      const labelPct = formatVolumeText(pct);
+      if (input.value !== String(pct)) input.value = String(pct);
       writeText(readout, labelPct);
       writeAttr(input, "aria-valuetext", labelPct);
     },
   };
 }
 
-/** Builds the two-button Dark / Light segmented theme selector. */
+/** Builds the Dark / Light segmented theme selector. */
 export function buildThemeControl(onTheme: (theme: "dark" | "light") => void): ThemeControl {
   const row = el("div", "settings-row");
   const txt = el("div", "settings-txt");
   txt.append(el("span", "settings-lbl", "Theme"), el("span", "settings-hint", "Graphite or paper"));
-  const group = el("div", "seg-group");
+  const group = el("div", "seg-group settings-ctl");
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", "Theme");
   const darkBtn = button("tactile-btn tactile-sm seg-btn", "Dark");
@@ -157,7 +169,7 @@ export function buildSelect(
   const lbl = el("label", "settings-lbl", label);
   lbl.htmlFor = id;
   txt.append(lbl, el("span", "settings-hint", hint));
-  const select = el("select", "settings-select");
+  const select = el("select", "settings-select settings-ctl");
   select.id = id;
   select.addEventListener("change", () => {
     onChange(select.value);
@@ -185,11 +197,4 @@ export function buildSelect(
       if (select.value !== value) select.value = value;
     },
   };
-}
-
-/** Wraps a titled settings section. */
-export function buildSection(heading: string, ...children: HTMLElement[]): HTMLElement {
-  const section = el("section", "settings-sec");
-  section.append(el("h3", "settings-sec-title", heading), ...children);
-  return section;
 }

@@ -177,7 +177,7 @@ test("Unified Squawk ticker pins DM decision, renders SVG reactions, and counts 
   expect(watch.errors).toEqual([]);
 });
 
-test("Career modal: same-row header close, 5 icon shelves, Esc detail back, Stats & Leaders", async ({
+test("Career panel: 5 icon shelves, Esc detail back, Stats & Leaders on phone and desktop", async ({
   page,
 }) => {
   await mockLeaderboardApi(page);
@@ -189,38 +189,38 @@ test("Career modal: same-row header close, 5 icon shelves, Esc detail back, Stat
   const watch = await bootV2(page, { state: seeded, width: 390, height: 844 });
 
   await page.locator("button.hdr-goal").click();
-  const modal = page.locator("dialog.career-modal");
-  await expect(modal).toBeVisible();
-  await assertModalHeadSingleRow(page, "dialog.career-modal");
-  await expect(modal.locator(".badge-shelf")).toHaveCount(5);
-  await expect(modal.locator(".badge-tile")).toHaveCount(V1_ACHIEVEMENTS.length);
-  await expect(modal.locator(".badge-tile .medallion").first()).toBeVisible();
-  await expect(modal.locator(".badge-tile .meter").first()).toBeVisible();
+  const panel = page.locator(".pane-career .career-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".badge-shelf")).toHaveCount(5);
+  await expect(panel.locator(".badge-tile")).toHaveCount(V1_ACHIEVEMENTS.length);
+  await expect(panel.locator(".badge-tile .medallion").first()).toBeVisible();
+  await expect(panel.locator(".badge-tile .meter").first()).toBeVisible();
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v2-career-badges-390x844.png") });
 
-  await modal.locator(".badge-tile").first().click();
-  await expect(modal.locator(".badge-detail")).toBeVisible();
+  await panel.locator(".badge-tile").first().click();
+  await expect(panel.locator(".badge-detail")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(modal).toBeVisible();
-  await expect(modal.locator(".badge-detail")).toBeHidden();
-  await expect(modal.locator(".badge-grid-body")).toBeVisible();
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".badge-detail")).toBeHidden();
+  await expect(panel.locator(".badge-grid-body")).toBeVisible();
 
-  await modal.getByRole("tab", { name: /Career Stats/ }).click();
-  await expect(modal.locator(".pb-tile")).toHaveCount(9);
-  await expect(modal.locator(".split-row")).toHaveCount(3);
+  await panel.getByRole("tab", { name: /^Stats/ }).click();
+  await expect(panel.locator(".pb-tile")).toHaveCount(9);
+  await expect(panel.locator(".split-row")).toHaveCount(3);
 
-  await modal.getByRole("tab", { name: /Leaders/ }).click();
-  await expect(modal.locator(".lb-join")).toBeVisible();
-  await expect(modal.locator('.lb-privacy[href="./privacy.html"]')).toBeVisible();
-  await expect(modal.locator(".lb-podium .lb-pod")).toHaveCount(3);
+  await panel.getByRole("tab", { name: /Leaders/ }).click();
+  await expect(panel.locator(".lb-join")).toBeVisible();
+  await expect(panel.locator('.lb-privacy[href="./privacy.html"]')).toBeVisible();
+  await expect(panel.locator(".lb-podium .lb-pod")).toHaveCount(3);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v2-career-leaders-390x844.png") });
 
   await page.setViewportSize({ width: 360, height: 800 });
-  await assertModalHeadSingleRow(page, "dialog.career-modal");
+  await assertZeroOverflow(page, 360, 800);
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  await modal.getByRole("tab", { name: /^Badges/ }).click();
-  await assertModalHeadSingleRow(page, "dialog.career-modal");
+  await page.locator('#side-tab-career[role="tab"]').click();
+  await panel.getByRole("tab", { name: /^Badges/ }).click();
+  await expect(panel.locator(".badge-shelf")).toHaveCount(5);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v2-career-badges-1280x800.png") });
   expect(watch.errors).toEqual([]);
 });
@@ -268,7 +268,7 @@ test("First-run hints auto-dismiss cleanly (no spotlight) and ? opens Help modal
   await expect(helpModal).toBeVisible();
   await assertModalHeadSingleRow(page, "dialog.help-modal");
   await expect(helpModal.locator(".modal-head svg.help-mark")).toBeVisible();
-  await expect(helpModal.locator(".help-sec")).toHaveCount(5);
+  await expect(helpModal.locator('.guide-tabs [role="tab"]')).toHaveCount(4);
   await expect(helpModal.getByRole("button", { name: "Back to coding" })).toBeVisible();
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v2-help-modal-390x844.png") });
 

@@ -1,0 +1,300 @@
+/* Career Leaders tab: flat-chrome board tablist, monochrome podium, self card, error & skeleton. */
+.lb-card {
+  display: grid;
+  gap: var(--space-2-5);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.lb-you,
+.lb-row-item.is-me {
+  background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1.5px var(--accent-border);
+}
+.lb-intro,
+.lb-confirm,
+.lb-chase,
+.lb-foot {
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+}
+.lb-intro {
+  line-height: var(--lh-body);
+}
+.lb-privacy {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.lb-form,
+.lb-skel,
+.lb-list {
+  display: grid;
+  gap: var(--space-1-5);
+}
+.lb-list {
+  gap: var(--space-1);
+}
+.lb-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--fg-strong);
+}
+.lb-form-row,
+.lb-you-head,
+.lb-you-btns,
+.lb-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.lb-form-row,
+.lb-you-head {
+  flex-wrap: wrap;
+}
+.lb-you-head {
+  justify-content: space-between;
+}
+.lb-you-btns {
+  gap: var(--space-1-5);
+}
+.lb-input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--fg-strong);
+  background: var(--bg-app);
+  box-shadow: inset 0 0 0 1px var(--border-input);
+}
+.lb-card .btn-sm,
+.lb-error .btn-sm {
+  min-height: var(--touch-min);
+}
+.lb-err {
+  font-size: var(--fs-xs);
+  color: var(--danger);
+}
+.lb-err:empty {
+  display: none;
+}
+.lb-you-txt {
+  display: grid;
+  gap: var(--space-0-5);
+}
+.lb-you-lbl,
+.lb-sub {
+  font-size: var(--fs-2xs);
+  color: var(--fg-muted);
+}
+.lb-you-name {
+  font-family: var(--font-mono);
+  font-size: var(--fs-md);
+  color: var(--fg-strong);
+}
+.lb-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1-5);
+}
+@container career (min-width: 28rem) {
+  .lb-chips {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.lb-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 2rem;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg);
+  background: var(--bg-app);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+.lb-chip.is-top {
+  color: var(--fg-strong);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.lb-confirm {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--hairline) solid var(--border-subtle);
+}
+.lb-boards.tl-tabs {
+  padding: 0;
+  background: transparent;
+  border-bottom: 0;
+}
+.lb-board.tl-tab {
+  font-size: var(--fs-xs);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+.lb-error,
+.lb-row-item {
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+.lb-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-3);
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+}
+.lb-error-msg,
+.lb-who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.lb-skel-row {
+  height: var(--touch-min);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+  animation: lb-pulse var(--dur-slow) var(--ease-in-out) infinite alternate;
+}
+@keyframes lb-pulse {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+
+/* Monochrome podium: height, numerals, and #1 crown — zero status colours. */
+.lb-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-2);
+  width: 100%;
+  max-inline-size: 24rem;
+  margin-inline: auto;
+  padding-top: var(--space-2);
+}
+.lb-pod {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: center;
+  min-width: 0;
+  color: var(--fg-strong);
+}
+.lb-pod-first {
+  order: 2;
+}
+.lb-pod-second {
+  order: 1;
+}
+.lb-pod-third {
+  order: 3;
+}
+.lb-pod-medal {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+}
+.lb-pod-name,
+.lb-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+.lb-pod-name {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+.lb-pod-val,
+.lb-val {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+}
+.lb-val {
+  display: grid;
+  justify-items: end;
+  color: var(--fg-strong);
+}
+.lb-pod-step {
+  width: 100%;
+  height: 2.5rem;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.lb-pod-first .lb-pod-step {
+  height: 4rem;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.lb-pod-second .lb-pod-step {
+  height: 3rem;
+}
+.lb-pod.is-empty {
+  color: var(--fg-subtle);
+  justify-content: flex-end;
+  padding-bottom: var(--space-2);
+  font-size: var(--fs-xs);
+}
+.lb-row-item {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2-5);
+  min-height: var(--touch-min);
+  padding: var(--space-1-5) var(--space-3);
+}
+.lb-rank {
+  text-align: right;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+}
+.lb-you-tag {
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-on-accent);
+  background: var(--accent-fill);
+}
+.lb-gap {
+  text-align: center;
+  color: var(--fg-subtle);
+  font-weight: var(--fw-bold);
+}
+
+@media (forced-colors: active) {
+  .lb-card,
+  .lb-row-item,
+  .lb-pod-step,
+  .lb-chip,
+  .lb-error {
+    border: 1px solid CanvasText;
+  }
+  .lb-input {
+    border: 1px solid FieldText;
+  }
+}

@@ -16,7 +16,7 @@ export const ACT23_UPGRADE_COPY = {
   },
   max_plan: {
     name: "Max Plan",
-    effectText: "+{{effect}} max prompt fuel",
+    effectText: "+{{effect}} fuel cap, +10% refill",
     flavorLine: "Finance asked what Parallax is. Marcus said 'synergy.'",
   },
   yolo_mode_unlock: {

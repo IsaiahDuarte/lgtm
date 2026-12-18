@@ -104,4 +104,27 @@ describe("tutorial onboarding persistence and veteran guard", () => {
     expect(promoted.state.clock.act).toBe(2);
     expect(promoted.state.tutorial.introCompleted).toBe(true);
   });
+
+  it("re-arms Act 1 hints via ResetTutorial and rejects in Act 2+", () => {
+    const base = createInitialState(103);
+    const dismissed = step(base, { type: "DismissTutorialStep", stepId: "first-prompt" }).state;
+    const completed = step(dismissed, { type: "CompleteTutorialIntro" }).state;
+
+    const reset = step(completed, { type: "ResetTutorial" });
+    expect(reset.state.tutorial.introCompleted).toBe(false);
+    expect(reset.state.tutorial.dismissedStepIds).toEqual([]);
+    expect(reset.events).toEqual([]);
+
+    const idempotent = step(reset.state, { type: "ResetTutorial" });
+    expect(idempotent.state).toBe(reset.state);
+    expect(idempotent.events).toEqual([]);
+
+    const act2: GameState = { ...completed, clock: { ...completed.clock, act: 2 } };
+    const rejected = step(act2, { type: "ResetTutorial" });
+    expect(rejected.events[0]).toEqual({
+      type: "CommandRejected",
+      commandType: "ResetTutorial",
+      reason: "invalid_state",
+    });
+  });
 });

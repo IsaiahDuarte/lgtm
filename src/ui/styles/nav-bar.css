@@ -1,0 +1,213 @@
+/* Phone bottom bar (`nav.tabs.app-bar`): [lead slot (Quick-Buy / Back key)] [Upgrades] [Squawk]. */
+.tabs {
+  container: bar / inline-size;
+  grid-area: nav;
+  position: relative;
+  z-index: var(--z-sheet);
+  margin-top: -1px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--page-gutter) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  background: var(--bg-surface);
+  border-top: var(--hairline) solid var(--border-subtle);
+}
+
+/* Lead slot: Quick-Buy and Back-to-Code occupy the exact same grid cell so muscle memory holds. */
+.bar-lead {
+  display: grid;
+  min-width: 0;
+}
+
+.bar-lead > .quick-buy,
+.bar-lead > .bar-back {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+
+.layout[data-view="code"] .bar-back {
+  display: none;
+}
+
+.layout:not([data-view="code"]) .bar-lead .quick-buy {
+  display: none;
+}
+
+/* Neutral tactile Back-to-Code key; matches Quick-Buy height and drop margin. */
+.bar-back {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 3.25rem;
+  margin-bottom: calc(var(--press-drop) + var(--edge-w));
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  font-family: var(--font-sans);
+  text-align: left;
+}
+
+[data-text-scale="large"] .bar-back {
+  min-height: 3.75rem;
+}
+
+.bar-back-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-sm);
+  color: inherit;
+}
+
+.bar-back-glyph .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.bar-back-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  line-height: var(--lh-snug);
+}
+
+.bar-back-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+}
+
+.bar-back-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  opacity: 0.85;
+}
+
+/* Takeover bands on the Back key when the player opens a panel mid-takeover. */
+.bar-back[data-band="incident"] {
+  background: var(--band-incident);
+  color: var(--band-incident-ink);
+}
+
+.bar-back[data-band="boss"] {
+  background: var(--band-boss);
+  color: var(--band-boss-ink);
+}
+
+.bar-back[data-band="conflict"] {
+  background: var(--band-conflict);
+  color: var(--band-conflict-ink);
+}
+
+.bar-back[data-band="finale"] {
+  background: var(--band-finale);
+  color: var(--band-finale-ink);
+}
+
+/* Flat chrome bar tabs (Upgrades, Squawk): never tactile keys so actions stand out. */
+.tab.bar-btn {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.125rem;
+  min-width: 4.25rem;
+  min-height: var(--touch-comfy);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.tab.bar-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.tab.bar-btn:active {
+  background: var(--bg-selected);
+}
+
+.tab.bar-btn[aria-current="page"] {
+  background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1.5px var(--accent-border);
+  color: var(--fg-strong);
+  font-weight: var(--fw-semibold);
+}
+
+.tab.bar-btn .glyph {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  justify-self: center;
+  gap: 0.125rem;
+  width: auto;
+  min-width: 2.25rem;
+  height: 1.5rem;
+  color: var(--fg);
+}
+
+.tab.bar-btn[aria-current="page"] .glyph {
+  color: var(--accent);
+}
+
+.tab.bar-btn .glyph .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.tab.bar-btn .glyph > .badge {
+  position: static;
+  outline: none;
+  font-family: var(--font-sans);
+}
+
+.tab.bar-btn .glyph > .badge.badge-dot {
+  position: absolute;
+  top: 0.0625rem;
+  left: calc(50% + 0.625rem);
+}
+
+.tab.bar-btn .lbl {
+  white-space: nowrap;
+}
+
+@media (max-width: 24rem) {
+  .tabs {
+    gap: var(--space-1-5);
+  }
+}
+
+@container bar (max-width: 24rem) {
+  .tab.bar-btn {
+    min-width: 4.25rem;
+    padding: var(--space-1);
+    font-size: var(--fs-2xs);
+  }
+}
+
+/* 700px tablet frame: constrain and centre the bar to match the 40rem column edges. */
+@media (min-width: 43.75rem) and (max-width: 59.99rem) {
+  .tabs {
+    inline-size: 100%;
+    max-inline-size: var(--main-col-max);
+    margin-inline: auto;
+    box-shadow:
+      1px 0 0 var(--border-subtle),
+      -1px 0 0 var(--border-subtle);
+  }
+}

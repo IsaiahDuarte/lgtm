@@ -60,7 +60,7 @@ function buildParts(dialog: HTMLDialogElement): CreditsParts {
   actions.append(endless, replay, close);
   const roll = el("p", "credits-roll");
   roll.append(
-    icon("lgtm-mark", "credits-mark"),
+    icon("lgtm-mark", "credits-mark brand-mark"),
     el("span", "", "LGTM · thanks for playing · ship responsibly"),
   );
   card.append(glyph, kicker, title, tagline, summary, stats, actions, roll);

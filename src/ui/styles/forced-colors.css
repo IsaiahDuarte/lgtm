@@ -38,15 +38,19 @@
   .flow-mug,
   .sq-decision,
   .msg-origin,
-  .slot-row,
+  .slot-card,
+  .lb-pod,
   .think,
   .swarm-lane,
   .role-pill,
   .qb-glyph {
     border: 1px solid ButtonText;
   }
+  .bar-back {
+    border: 2px solid ButtonText;
+  }
   .btn-primary,
-  .badge-accent,
+  .badge-accent:not(.badge-dot),
   [data-afford="yes"] .upg-pill,
   .quick-buy[data-afford="true"] .qb-cue,
   .dock-primary,
@@ -56,11 +60,22 @@
     background: Highlight;
     color: HighlightText;
   }
+  .badge-accent.badge-dot,
+  .hdr-goal-dot {
+    forced-color-adjust: none;
+    background: Highlight;
+    border: 1px solid CanvasText;
+  }
   .cur-tab[aria-selected="true"],
   .tab[aria-current="page"],
+  .tl-tab[aria-selected="true"],
   .side-tab[aria-selected="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+  .meter {
+    background: Canvas;
+    border: 1px solid CanvasText;
   }
   .meter::after,
   .segs i.on,
@@ -77,7 +92,6 @@
   .qb-fill,
   .dock-fill,
   .flow-mug .ring,
-  .hdr-dot,
   .msg-unread-dot {
     forced-color-adjust: none;
     background: Highlight;
@@ -138,5 +152,12 @@
     border: 3px solid Mark;
     background: Canvas;
     color: CanvasText;
+  }
+  .brand-mark {
+    forced-color-adjust: none;
+    --approve: Canvas;
+    --approve-edge: CanvasText;
+    --edge: CanvasText;
+    --approve-ink: CanvasText;
   }
 }

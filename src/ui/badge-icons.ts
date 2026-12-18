@@ -23,7 +23,7 @@ export const BADGE_SHELVES: readonly CategoryShelfMeta[] = [
   { category: "review", label: "Code Review", iconId: "eye" },
   { category: "chaos", label: "Production Chaos", iconId: "flame" },
   { category: "career", label: "Career & Scale", iconId: "trophy" },
-  { category: "story", label: "Story & Endings", iconId: "crown" },
+  { category: "story", label: "Story & Endings", iconId: "quill" },
 ];
 
 const CATEGORY_MAP: Readonly<Record<AchievementCategory, CategoryShelfMeta>> = {
@@ -31,7 +31,7 @@ const CATEGORY_MAP: Readonly<Record<AchievementCategory, CategoryShelfMeta>> = {
   review: { category: "review", label: "Code Review", iconId: "eye" },
   chaos: { category: "chaos", label: "Production Chaos", iconId: "flame" },
   career: { category: "career", label: "Career & Scale", iconId: "trophy" },
-  story: { category: "story", label: "Story & Endings", iconId: "crown" },
+  story: { category: "story", label: "Story & Endings", iconId: "quill" },
 };
 
 /** Per-badge sprite icon and concrete unlock tip for all 30 V1 achievements. */
@@ -177,12 +177,14 @@ export function getCategoryMeta(category: AchievementCategory): CategoryShelfMet
 
 export type MedallionState = "unlocked" | "locked" | "secret";
 
-/** Renders a 32px (`sm`) or 64px (`lg`) category-tinted SVG medallion frame. */
+export type MedallionSize = "xs" | "sm" | "md" | "lg";
+
+/** Renders a category-tinted SVG medallion frame (40px xs / 48px sm / 64px md / 72px lg). */
 export function createMedallion(
   iconId: string,
   category: AchievementCategory,
   state: MedallionState,
-  size: "sm" | "lg" = "sm",
+  size: MedallionSize = "sm",
 ): HTMLSpanElement {
   const frame = el("span", `medallion medallion-${size}`);
   frame.dataset["cat"] = category;

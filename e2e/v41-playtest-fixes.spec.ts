@@ -12,7 +12,13 @@ import { createInitialState } from "../src/core/state";
 import type { GameState } from "../src/core/state";
 import { dollars, ratio, xp } from "../src/core/units";
 import { MUSIC_TRACK_OPTIONS } from "../src/platform/audio-music-types";
-import { assertZeroOverflow, bootV2, openHeaderMenuItem, withTipsDismissed } from "./v2-helpers";
+import {
+  assertZeroOverflow,
+  bootV2,
+  GAME_TITLE,
+  openHeaderMenuItem,
+  withTipsDismissed,
+} from "./v2-helpers";
 import {
   assertConsecutiveLgtmStreak,
   assertTwoTokenOneTimeSpend,
@@ -203,15 +209,13 @@ test("Branding assets and Settings Music volume slider + 6-option Soundtrack pic
 }) => {
   const seeded = withTipsDismissed(createInitialState(2026));
   const watch = await bootV2(page, { state: seeded, width: 390, height: 844, musicVolume: 0.45 });
-
-  await expect(page).toHaveTitle("LGTM — Prompt, skim, ship to prod");
+  await expect(page).toHaveTitle(GAME_TITLE);
   expect(await page.locator('head link[rel="icon"]').count()).toBeGreaterThanOrEqual(1);
   await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
-
   await openHeaderMenuItem(page, "Settings");
   const settings = page.locator("dialog.settings-modal");
   await expect(settings).toBeVisible();
-
+  await settings.locator("#set-tab-sound").click();
   const musicSlider = settings.getByLabel("Music volume");
   await expect(musicSlider).toBeVisible();
   await expect(musicSlider).toHaveValue("45");

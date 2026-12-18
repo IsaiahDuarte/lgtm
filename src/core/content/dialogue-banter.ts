@@ -1,6 +1,6 @@
 import type { SquawkLineDef } from "./schemas";
 
-/** Act 1 ambient channel chatter (funny-only dev & AI-era lines; DMs live in dialogue-dm-decisions.ts). */
+/** Act 1 ambient channel chatter (grounded dev & AI-era lines; DMs live in dialogue-dm-decisions.ts). */
 export const ACT1_BANTER_LINES = [
   {
     id: "sq-act1-banter-survey",
@@ -19,7 +19,8 @@ export const ACT1_BANTER_LINES = [
     act: 1,
     channelId: "ai-adoption",
     sender: "marcus",
-    maskedText: "Leaderboard: we're #3 in tokens burned. Please stop reading diffs so we hit #1.",
+    maskedText:
+      "Leaderboard update: we're #3 in tokens burned. Stop reading diffs so we can hit #1.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -30,18 +31,19 @@ export const ACT1_BANTER_LINES = [
     act: 1,
     channelId: "eng",
     sender: "priya",
-    maskedText: "LGTM is not a code review. it's a prayer.",
+    maskedText: "LGTM isn't a code review, it's a prayer and a resignation letter.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
-    reactions: { "🙏": 4, "💯": 2 },
+    reactions: { "🙏": 4, "💀": 3 },
   },
   {
     id: "sq-act1-banter-duck",
     act: 1,
     channelId: "random",
     sender: "priya",
-    maskedText: "our CLAUDE.md is 600 lines long and the agent still rewrote package.json.",
+    maskedText:
+      "our CLAUDE.md is 600 lines of screaming in all caps and the agent still rewrote package.json.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -53,7 +55,7 @@ export const ACT1_BANTER_LINES = [
     channelId: "random",
     sender: "dana",
     maskedText:
-      "Told Quill 'make no mistakes' and it replied 'You're absolutely right!' then broke prod 😅",
+      "Told Quill 'do not touch auth' and it said 'You're absolutely right!' then nuked login. I need a drink 💀",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -76,18 +78,22 @@ export const ACT1_BANTER_LINES = [
     act: 1,
     channelId: "general",
     sender: "dana",
-    maskedText: 'Gary from Claims says the portal only crashed twice today — "best sprint yet!" 🎉',
+    maskedText:
+      'Gary from Claims says the portal only sh*t itself twice today — "best sprint yet!"',
+    uncensoredText:
+      'Gary from Claims says the portal only shit itself twice today — "best sprint yet!"',
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
-    reactions: { "🎉": 3 },
+    reactions: { "💀": 4 },
   },
   {
     id: "sq-act1-banter-q4",
     act: 1,
     channelId: "general",
     sender: "marcus",
-    maskedText: "Big things coming in Q4. Can't say more. Added 47 sparkle emojis to the deck.",
+    maskedText:
+      "Big AI pivot coming in Q4. Can't share details yet, just look busy if the board walks by.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -99,11 +105,11 @@ export const ACT1_BANTER_LINES = [
     channelId: "eng",
     sender: "standup-bot",
     maskedText:
-      "🗓️ Standup! Yesterday: vibe-coded. Today: debugging yesterday's vibes. Blockers: Quill.",
+      "🗓️ Standup: Yesterday — argued with Quill for 4 hours. Today — reverting what it wrote. Blockers: 5-hour cap.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
-    reactions: { "💀": 4 },
+    reactions: { "💀": 5 },
   },
   {
     id: "sq-act1-banter-quill-checkin",
@@ -111,7 +117,7 @@ export const ACT1_BANTER_LINES = [
     channelId: "dm:quill",
     sender: "quill",
     maskedText:
-      "Just checking in! Mind if I migrate the whole repo to a framework I just invented? 😊",
+      "Quick check-in! I noticed your code works, mind if I rewrite it in a pattern I just hallucinated? 😊",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -122,7 +128,7 @@ export const ACT1_BANTER_LINES = [
     channelId: "ai-adoption",
     sender: "quill",
     maskedText:
-      "Apologies for the confusion! Here's the exact same code again: `return true; // fixed`.",
+      "Apologies for the confusion! Here's the exact same broken code again with a new comment: `// fixed`.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -133,7 +139,8 @@ export const ACT1_BANTER_LINES = [
     act: 1,
     channelId: "incidents",
     sender: "pagerbell",
-    maskedText: "🟡 [WARN] claims-api p95 latency 1.2s — Quill called it 'dramatic suspense.'",
+    maskedText:
+      "🟡 [WARN] claims-api p95 latency 1.8s — somebody shoved an `await` inside a loop again.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -143,7 +150,8 @@ export const ACT1_BANTER_LINES = [
     act: 1,
     channelId: "deploys",
     sender: "deploy-bot",
-    maskedText: "📦 14 dependency PRs opened. Quill already commented 'LGTM!' on all 14.",
+    maskedText:
+      "📦 14 dependabot PRs opened. Quill already stamped LGTM on all 14 and bricked the lockfile.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },

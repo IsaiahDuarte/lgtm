@@ -9,6 +9,8 @@ import { step } from "../src/core/step";
 import { dollars, seconds, tokens, users, xp } from "../src/core/units";
 import { createDevActState } from "../src/shell/dev-act";
 
+export const GAME_TITLE = "LGTM — Prompt, review, ship to prod";
+
 export interface Watch {
   readonly errors: string[];
 }
@@ -69,17 +71,27 @@ export async function bootV2(
   return { errors };
 }
 
-/** Opens the header ⚙ menu and selects an item by its visible label. */
+/** Opens Settings, How to play, or Career directly via its single-tap v5 header control. */
 export async function openHeaderMenuItem(
   page: Page,
   label: "Settings" | "Career & Trophies" | "How to play",
 ): Promise<void> {
-  const gear = page.locator("button.hdr-gear");
-  await expect(gear).toBeVisible();
-  await gear.click();
-  const menu = page.locator(".hdr-menu");
-  await expect(menu).toBeVisible();
-  await menu.getByRole("menuitem", { name: label }).click();
+  if (label === "Settings") {
+    const btn = page.locator("button.hdr-settings");
+    await expect(btn).toBeVisible();
+    await btn.click();
+    return;
+  }
+  if (label === "How to play") {
+    const btn = page.locator("button.hdr-help");
+    await expect(btn).toBeVisible();
+    await btn.click();
+    return;
+  }
+  const goal = page.locator("button.hdr-goal");
+  await expect(goal).toBeVisible();
+  await goal.click();
+  await expect(page.locator(".pane-career .career-panel")).toBeVisible();
 }
 
 function makeChannel(

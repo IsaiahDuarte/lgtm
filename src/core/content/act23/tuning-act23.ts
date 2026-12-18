@@ -5,6 +5,9 @@ import { dollars, ratio, seconds, xp } from "../../units";
  * All Act 2-3 logic reads these named constants so zero magic numbers live in core logic.
  */
 export const ACT23_TUNING = {
+  tokens: {
+    maxPlanRefillPctPerLevel: 0.1,
+  },
   autoPrompt: {
     intervalSec: seconds(1.2),
   },

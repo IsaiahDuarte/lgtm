@@ -1,12 +1,14 @@
 /**
- * Copy for the `?` How to Play modal (help-modal.ts renders it). Five scannable sections — core
- * loop, spotting bugs, currencies & promotion, events & minigames, shortcuts — each a short list of
- * one-line items. Numbers mirror core tuning (LGTM streak up to 1.5×, Review 1 ◆ → +15 / +4 XP,
- * Flow 3× / half tokens, Golden Prompt 5×).
+ * Copy for the `?` How to play Guide (`help-modal.ts` + `guide-panels.ts`):
+ * 4 tabs (Basics · Bugs · Economy · Keys) backed by scannable items without raw status colours.
  */
+import type { SpriteIconId } from "./icon-ids";
+
+export type GuideTabId = "basics" | "bugs" | "economy" | "keys";
 
 export interface GuideItem {
   readonly glyph: string;
+  readonly iconId?: SpriteIconId;
   readonly glyphClass?: string;
   readonly text: string;
 }
@@ -21,135 +23,132 @@ export interface ShortcutItem {
   readonly label: string;
 }
 
-const CORE_LOOP: GuideSection = {
-  heading: "Core loop",
+export const CORE_LOOP: GuideSection = {
+  heading: "The loop",
   items: [
-    { glyph: "1", text: "Prompt (Space) — spend ◆ tokens and Quill streams a code change." },
+    { glyph: "1", text: "Prompt your AI — spend ◆ tokens and Quill streams a code change." },
     {
       glyph: "2",
-      text: "LGTM (Space) — free and instant: pays cash (+$), up to 1.5× on a streak, but skips bug checks.",
+      text: "LGTM or Review — LGTM pays cash (+$, up to 1.5× streak) but skips checks.",
     },
     {
       glyph: "R",
-      text: "Review (R) — costs 1 ◆ once per change; each tap checks the next line. Pays XP, not cash.",
+      text: "Line review — costs 1 ◆ once per change; each tap checks a line and pays XP.",
     },
-    { glyph: "3", text: "Open PR — once every change is in, ship the ticket to users." },
+    { glyph: "3", text: "Open the PR — once every change is in, ship the ticket to users." },
     {
       glyph: "4",
-      text: "Scale up — users pay $/min; spend it on Upgrades so the loop runs itself.",
+      text: "Merge to Prod — users pay $/min; spend it on Upgrades to scale up.",
     },
   ],
 };
 
-const SPOT_BUGS: GuideSection = {
+export const SPOT_BUGS: GuideSection = {
   heading: "How to spot bugs",
   items: [
-    {
-      glyph: "TODO",
-      glyphClass: "help-glyph-bug",
-      text: "Stubs — a TODO or empty body where the real logic should be.",
-    },
-    {
-      glyph: "KEY",
-      glyphClass: "help-glyph-bug",
-      text: "Hardcoded secrets — an API key or password pasted into the code.",
-    },
-    {
-      glyph: "TEST",
-      glyphClass: "help-glyph-bug",
-      text: "Deleted tests — the change removes tests to make CI go green.",
-    },
-    {
-      glyph: "±1",
-      glyphClass: "help-glyph-bug",
-      text: "Off-by-one — <= where < belongs, or a loop that runs one step too far.",
-    },
-    {
-      glyph: "?.",
-      glyphClass: "help-glyph-bug",
-      text: "Missing await or null check — a promise used as a value, or .x on something maybe-undefined.",
-    },
-    {
-      glyph: "IMP",
-      glyphClass: "help-glyph-bug",
-      text: "Hallucinated imports — a package or helper that doesn't exist.",
-    },
+    { glyph: "TODO", text: "Stubs — a TODO or empty body where real logic should be." },
+    { glyph: "KEY", text: "Hard-coded secret — an API key or password pasted into code." },
+    { glyph: "TEST", text: "Deleted test — removes tests to make CI go green." },
+    { glyph: "±1", text: "Off-by-one — <= where < belongs, or a loop running too far." },
+    { glyph: "?.", text: "Missing null check or await — .x on something maybe-undefined." },
+    { glyph: "IMP", text: "Hallucinated import — a package or helper that doesn't exist." },
     {
       glyph: "XP",
-      glyphClass: "help-glyph-xp",
-      text: "Review catches them for you: the cursor reaches the bug, it's fixed (+15 XP). Clean code +4 XP.",
+      text: "Review catches them for you: reaching a bug fixes it (+15 XP). Clean code +4 XP.",
     },
     {
       glyph: "Scan",
-      text: "Speed Reading checks more lines per tap; Auto-Scan Skills review changes for you later.",
+      text: "Speed Reading checks more lines per tap; Auto-Scan reviews changes later.",
     },
   ],
 };
 
-const CURRENCIES: GuideSection = {
+export const CURRENCIES: GuideSection = {
   heading: "Currencies & career",
   items: [
     {
       glyph: "$",
-      glyphClass: "help-glyph-usd",
-      text: "Budget — from LGTM (Review pays $0) and users' $/min. Buys Tools and faster AI models.",
+      iconId: "dollar",
+      text: "Cash — from LGTM (Review pays $0) and users' $/min. Buys Tools and AI models.",
     },
     {
       glyph: "◆",
-      glyphClass: "help-glyph-tokens",
-      text: "Tokens — spent to Prompt and to Review (1 ◆, free in a Golden Prompt). They refill over time.",
+      iconId: "token",
+      text: "Tokens — fuel Prompts and Review (1 ◆, free in a Golden Prompt). Refill over time.",
     },
     {
       glyph: "XP",
-      glyphClass: "help-glyph-xp",
-      text: "Experience — from Review (+15 XP per bug caught, +4 XP clean) and shipping. Buys Skills.",
+      iconId: "sparkle",
+      text: "Experience — from Review (+15 XP bug, +4 XP clean) and shipping. Buys Skills.",
     },
     {
       glyph: "L",
-      glyphClass: "help-glyph-lessons",
+      iconId: "book",
       text: "Lessons — from incident postmortems. Buy permanent Practices.",
     },
     {
       glyph: "Users",
-      glyphClass: "help-glyph-users",
-      text: "Users / Cap — users drive $/min. Add server capacity before overload cuts income.",
+      iconId: "users",
+      text: "Users / Cap — users drive $/min. Add servers before overload cuts income.",
     },
     {
       glyph: "Lvl",
+      iconId: "career",
       text: "Promotion — career XP fills Junior → Mid. Spending XP on Skills never lowers it.",
     },
   ],
 };
 
-const EVENTS: GuideSection = {
+export const EVENTS: GuideSection = {
   heading: "Events & minigames",
   items: [
     {
       glyph: "Flow",
-      text: "Coffee mug — fills as you work; tap it when full for 3× speed at half token cost.",
+      iconId: "mug",
+      text: "Flow State — fill the coffee mug and tap it for 3× speed at half token cost.",
     },
-    { glyph: "Gold", text: "Golden Prompt — claim the gold bar fast for a 5× speed burst." },
+    {
+      glyph: "Gold",
+      iconId: "golden-prompt",
+      text: "Golden Prompt — claim the gold bar fast for a 5× speed burst.",
+    },
     {
       glyph: "DM",
-      text: "Squawk DM challenges — accept a timed goal (CEO Demo, Clean Ship…) for bonus $ and XP.",
+      iconId: "squawk",
+      text: "Squawk DMs — accept a timed goal (CEO Demo, Clean Ship…) for bonus $ and XP.",
     },
     {
       glyph: "Sev",
-      text: "Incidents — work pauses; match the root-cause log lines fast and pick a fix for Lessons.",
+      iconId: "incident-siren",
+      text: "Incidents — work pauses; match root-cause logs fast and pick a fix for Lessons.",
     },
-    { glyph: "Boss", text: "Bosses — hit the target before the clock runs out to clear the act." },
+    {
+      glyph: "Boss",
+      iconId: "boss-shield",
+      text: "Bosses — hit the target before the clock runs out to clear the act.",
+    },
     {
       glyph: "Git",
-      text: "Merge conflicts — pick ours or theirs per block; the ticket hint tells you which.",
+      iconId: "merge-conflict",
+      text: "Merge conflicts — pick ours or theirs per block using the ticket hint.",
     },
   ],
 };
 
 export const HELP_SECTIONS: readonly GuideSection[] = [CORE_LOOP, SPOT_BUGS, CURRENCIES, EVENTS];
 
+export const GUIDE_TABS: readonly { readonly id: GuideTabId; readonly label: string }[] = [
+  { id: "basics", label: "Basics" },
+  { id: "bugs", label: "Bugs" },
+  { id: "economy", label: "Economy" },
+  { id: "keys", label: "Keys" },
+];
+
 export const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
-  { key: "Space", label: "Primary dock action (hold to keep prompting)" },
-  { key: "R", label: "Review the active change (each press checks the next line)" },
-  { key: "?", label: "Open this How to Play guide" },
-  { key: "Esc", label: "Close a modal or return from a detail view" },
+  { key: "Space", label: "Prompt / primary" },
+  { key: "R", label: "Review" },
+  { key: "1–4", label: "Code · Upgrades · Squawk · Career" },
+  { key: "?", label: "How to play" },
+  { key: ",", label: "Settings" },
+  { key: "Esc", label: "Back / close" },
 ];

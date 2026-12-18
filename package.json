@@ -15,15 +15,17 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
+    "brand": "tsx tools/brand/render-brand.ts",
     "sim": "tsx tools/balance-sim.ts",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.core.json --noEmit",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check:css": "tsx tools/check-css.ts",
     "check:content": "tsx tools/check-content.ts",
     "check:targets": "tsx tools/check-targets.ts",
     "check:budget": "tsx tools/check-bundle-budget.ts",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test:coverage && npm run check:content && npm run check:targets"
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run check:css && npm run test:coverage && npm run check:content && npm run check:targets && npm run build && npm run check:budget"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

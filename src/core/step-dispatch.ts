@@ -17,7 +17,7 @@ import { incidentChooseResolution, incidentTapLogLine } from "./events/incidents
 import { fixBouncedPr, manualAdvancePr, openPullRequest } from "./pipeline/pipeline";
 import { advanceToAct2 } from "./progression/acts";
 import { dismissTip, jobHop, updateSetting } from "./progression/job-hop";
-import { completeTutorialIntro, dismissTutorialStep } from "./progression/tutorial";
+import { completeTutorialIntro, dismissTutorialStep, resetTutorial } from "./progression/tutorial";
 import {
   reviewMarkClean,
   reviewQueuedHunk,
@@ -161,6 +161,8 @@ function dispatchMetaCommand(state: GameState, command: MetaCommand): StepResult
       return completeTutorialIntro(state);
     case "DismissTutorialStep":
       return dismissTutorialStep(state, command.stepId);
+    case "ResetTutorial":
+      return resetTutorial(state);
     case "UpdateSetting":
       return updateSetting(state, command.patch);
     case "ToggleFeature":

@@ -181,38 +181,6 @@ export function computeChase(
   return !joined && rows.length > 0 ? "Join above to see your rank." : "";
 }
 
-const PODIUM_PLACES = ["first", "second", "third"] as const;
-
-export function renderLeaderRow(
-  spec: BoardSpec,
-  r: BoardRowView,
-  me: boolean,
-  pod: boolean,
-): HTMLLIElement {
-  if (pod) {
-    const place = PODIUM_PLACES[r.rank - 1] ?? "third";
-    const li = el("li", `lb-pod lb-pod-${place}${me ? " is-me" : ""}`);
-    li.append(
-      el("span", "lb-pod-medal num", String(r.rank)),
-      el("span", "lb-pod-name", r.name),
-      el("span", "lb-pod-val num", spec.val(r.v)),
-    );
-    if (me) li.append(el("span", "lb-you-tag", "YOU"));
-    li.append(el("span", "lb-pod-step"));
-    return li;
-  }
-  const li = el("li", `lb-row-item${me ? " is-me" : ""}`);
-  const who = el("span", "lb-who");
-  who.append(el("span", "lb-name", r.name));
-  if (me) who.append(el("span", "lb-you-tag", "YOU"));
-  const val = el("span", "lb-val");
-  val.append(el("span", "num", spec.val(r.v)));
-  const sub = spec.sub(r);
-  if (sub) val.append(el("span", "lb-sub", sub));
-  li.append(el("span", "lb-rank num", `#${String(r.rank)}`), who, val);
-  return li;
-}
-
 function makeBtn(label: string, cls: string, onClick: () => void): HTMLButtonElement {
   const b = button(cls, label);
   b.addEventListener("click", onClick);
@@ -242,7 +210,7 @@ export function buildJoinCard(onSubmit: () => void, onCancel: () => void) {
   });
   input.setAttribute("autocomplete", "nickname");
   input.setAttribute("aria-describedby", "lb-handle-err");
-  const goBtn = button("btn btn-primary", "Join");
+  const goBtn = button("tactile-btn", "Join");
   goBtn.type = "submit";
   const cancelBtn = makeBtn("Cancel", "btn", onCancel);
   cancelBtn.hidden = true;

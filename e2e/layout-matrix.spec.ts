@@ -132,6 +132,34 @@ async function assertDockInThumbZone(page: Page, viewportHeight: number): Promis
   expect(Math.abs(review.y - primary.y)).toBeLessThanOrEqual(2);
 }
 
+async function assertHeaderChildrenNoOverlap(page: Page, expectMarkHidden: boolean): Promise<void> {
+  if (expectMarkHidden) {
+    await expect(page.locator("header.hdr svg.hdr-mark")).toBeHidden();
+  }
+  const overlaps = await page.evaluate(() => {
+    const selectors = [".bal", ".hdr-goal", ".hdr-help", ".hdr-settings"];
+    const boxes = selectors
+      .map((sel) => ({ sel, el: document.querySelector(sel) }))
+      .filter((item): item is { sel: string; el: Element } => item.el !== null)
+      .map((item) => ({ sel: item.sel, rect: item.el.getBoundingClientRect() }))
+      .filter((item) => item.rect.width > 0 && item.rect.height > 0);
+    const bad: string[] = [];
+    for (let i = 0; i < boxes.length; i += 1) {
+      const a = boxes[i];
+      if (!a) continue;
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const b = boxes[j];
+        if (!b) continue;
+        const xOverlap = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+        const yOverlap = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+        if (xOverlap > 0.5 && yOverlap > 0.5) bad.push(`${a.sel} overlaps ${b.sel}`);
+      }
+    }
+    return bad;
+  });
+  expect(overlaps).toEqual([]);
+}
+
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 for (const entry of MATRIX_CASES) {
@@ -184,6 +212,7 @@ for (const entry of MATRIX_CASES) {
     }
 
     await assertZeroHorizontalOverflow(page);
+    await assertHeaderChildrenNoOverlap(page, entry.width <= 360);
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, entry.file), fullPage: false });
 
     expect(await readCspViolations(page)).toEqual([]);

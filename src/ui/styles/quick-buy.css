@@ -21,8 +21,8 @@
 [data-text-scale="large"] .quick-buy {
   min-height: 3.75rem;
 }
-.layout[data-view="upgrades"] .quick-buy {
-  visibility: hidden;
+.rail-foot .quick-buy {
+  width: 100%;
 }
 /* Saving-up fill behind the disabled key, visible from 1%. */
 .qb-fill {

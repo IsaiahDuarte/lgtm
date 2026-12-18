@@ -393,3 +393,50 @@ Command: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 303
 | **Full V1** parity / incident ratio | `<= 15%` / `2.0x–4.5x`                    | `4.7%` → **`4.4%`** / `2.77x` → **`3.04x`**       | —                                                 | **PASS (29/29)** |
 
 **Decision:** Keep `v4-auto-scan` knobs. All **57 / 57** Act 1 + Full V1 targets (plus 29 / 29 holdout seeds and Act 1 golden snapshots `1733s / 1481s`) pass with tighter Full V1 parity (`4.4%`) and centered incident ratio (`3.04x`).
+
+---
+
+# V5 Act 2 Token-Starvation Fix & Model Progression Pass (`v5-act2-token-pacing`)
+
+## Diagnosis from Live Playtest (Seed 2026)
+
+In live play, upgrading from `Quill Chat` (`tokenCost: 4`, `0.50 s`, `2 ◆` with `Tight Prompts` Lv 4 → `0.59 s/hunk` at `Pro Plan` Lv 10) to `$14,000` **`Quill Agent`** (`tokenCost: 18`, `0.70 s`, `9 ◆` with `Tight Prompts` Lv 4 → **`2.65 s/hunk`** at `Pro Plan` Lv 10, hard-capped at `2.30 s/hunk` at `Pro Plan` Lv 12) caused a **4.5× throughput downgrade** and 2–5 minute empty-token-bar walls on `t2-06..t2-10`:
+
+1. `quill-agent` was both 4.5× more token-hungry (`18` vs `4`) and slower to stream (`0.70 s` vs `0.50 s`) than `quill-chat`.
+2. Act 2 had **zero** token-refill upgrades (`max_plan` only raised token cap; `enterprise_plan` was Act 3-locked).
+3. `quill-2-turbo` had `unlockAfterTickets: 50` (unreachable during Act 2's 20 story tickets `#21–#40` before layoff fillers, and higher than Act 3's `quill-3-reasoning` at `45`).
+
+### Knobs Changed (`v4-auto-scan` → `v5-act2-token-pacing`)
+
+- `src/core/content/act23/models-act23.ts`:
+  - `quill-agent`: `tokenCost: 18 → 9` (`4 ◆` with `Tight Prompts` Lv 4), `streamDurationSec: 0.70 → 0.45 s` (faster than `quill-chat`'s `0.50 s`).
+  - `quill-2-turbo`: `tokenCost: 17 → 8` (`< Agent`), `streamDurationSec: 0.35 → 0.225 s` (exact `2:1` ratio preserved), `bugChance: 0.16 → 0.15`, `unlockAfterTickets: 50 → 30` (mid-Act 2 after `t2-10-the-audit`).
+  - `quill-swarm`: `bugChance: 0.15 → 0.14`.
+- `src/core/content/act23/tuning-act23.ts`, `src/core/formulas.ts`, `src/core/content/act23/copy-act23.ts`:
+  - Added `ACT23_TUNING.tokens.maxPlanRefillPctPerLevel = 0.10` (`+10%` token refill/lv on `Max Plan`, wired into `effectiveTokenRefillPerSec()`, copy updated to `"+{{effect}} fuel cap, +10% refill"`).
+  - Player feel on the exact playtest profile (`Tight Prompts` Lv 4): `quill-agent` drops from **`2.65 s/hunk` → `1.18 s/hunk`** at `Pro Plan` Lv 10 (`Max Plan` Lv 0), **`1.00 s/hunk`** at `Pro Plan` Lv 12 + `Max Plan` Lv 1, **`0.94 s/hunk`** at `Max Plan` Lv 4, and **`0.84 s/hunk`** at `Max Plan` Lv 10.
+- `src/core/content/act23/upgrades-act23-tools.ts`:
+  - `max_plan`: `maxLevel: 28 → 34`, `costGrowth: 1.136 → 1.124`.
+  - `cloud_autoscale`: `maxLevel: 27 → 38`, `costGrowth: 1.146 → 1.12`.
+  - `enterprise_plan`: `maxLevel: 28 → 34`, `costGrowth: 1.142 → 1.128`, `effectPerLevel: 0.19 → 0.10` (stacks with `Max Plan`'s `+10%/lv` for `+20%/lv` combined in Act 3).
+  - `yolo_mode_unlock`: `baseCost: 36000 → 78000`; `friday_deploys_unlock`: `baseCost: 12000 → 32000`.
+- `src/core/content/act23/tickets-act2-late.ts`, `tickets-act3-early.ts`, `tickets-act3-late.ts`:
+  - Kept `t2-01..t2-10` untouched (`36..70` hunks); scaled `t2-11..t2-20` (`114..196` hunks) and `t3-05..t3-20` (`88..380` hunks, `$330k..$690k` late ARR) to match the faster, zero-dead-time Act 2–3 token cadence.
+
+### Before (`98f8100`) → After (`v5-act2-token-pacing`)
+
+Commands: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 303, 404, 505]`) and `MODE=campaign HOLDOUT=1 VARIANT=final-holdout npm run sim` (unseen holdout seeds `[606, 707, 808]`).
+
+| Suite / Metric                                | Target                                    | Before Careful → After Careful                    | Before YOLO → After YOLO                          | Status           |
+| --------------------------------------------- | ----------------------------------------- | ------------------------------------------------- | ------------------------------------------------- | ---------------- |
+| **Act 1** completion (20 tickets)             | `1500–1800 s`                             | `1601.3s` → **`1601.3s`** (untouched)             | `1691.6s` → **`1691.6s`** (untouched)             | **PASS (28/28)** |
+| **Full V1 Training** Act 1 / Act 2 / Act 3    | `1500–1860` / `2700–3300` / `3600–4500 s` | `1601 / 3030 / 4397s` → **`1601 / 3245 / 4325s`** | `1796 / 3275 / 4208s` → **`1796 / 2988 / 4459s`** | **PASS**         |
+| **Full V1 Training** Total time (2.5–3.0 h)   | `9000–10800 s`                            | `9028.6s` → **`9170.4s`**                         | `9278.7s` → **`9243.3s`**                         | **PASS**         |
+| **Full V1 Training** Act 2 / Act 3 dead time  | `< 10 %`                                  | `0.1% / 2.7%` → **`0.0% / 0.6%`**                 | `6.5% / 2.1%` → **`0.0% / 0.6%`**                 | **PASS**         |
+| **Full V1 Training** Act 2 / Act 3 dry spells | `<= 90 s`                                 | `73.6 / 87.8s` → **`67.9 / 84.0s`**               | `68.7 / 73.5s` → **`67.4 / 53.3s`**               | **PASS**         |
+| **Full V1 Training** parity / incident ratio  | `<= 15%` / `2.0x–4.5x`                    | `2.7%` → **`0.8%`** / `3.19x` → **`3.94x`**       | —                                                 | **PASS (29/29)** |
+| **Full V1 Holdout** Total time (2.5–3.0 h)    | `9000–10800 s`                            | `9028.8s` → **`9204.1s`**                         | `9216.2s` → **`9215.1s`**                         | **PASS**         |
+| **Full V1 Holdout** Act 2 / Act 3 dead time   | `< 10 %`                                  | `0.0% / 3.0%` → **`0.0% / 0.6%`**                 | `5.4% / 2.0%` → **`0.0% / 0.7%`**                 | **PASS**         |
+| **Full V1 Holdout** parity / incident ratio   | `<= 15%` / `2.0x–4.5x`                    | `2.1%` → **`0.1%`** / `4.00x` → **`3.64x`**       | —                                                 | **PASS (29/29)** |
+
+**Decision:** Keep `v5-act2-token-pacing` knobs. Act 2 dead time collapses from `6.5%` → **`0.0%`** across all training and holdout seeds, `Quill Agent` becomes a crisp upgrade (`0.45 s` stream, `1.18 → 0.94 s/hunk` with `Max Plan`), `Quill Turbo` unlocks mid-Act 2 (`30` tickets), and all **57 / 57** Act 1 + Full V1 training targets plus **29 / 29** holdout targets pass with `0.8%` / `0.1%` total parity.

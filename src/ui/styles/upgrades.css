@@ -11,13 +11,21 @@
   scrollbar-width: thin;
 }
 .upg-group {
+  position: sticky;
+  top: calc(-1 * var(--space-1));
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--touch-min);
-  padding-top: var(--space-1);
-  font-size: var(--fs-sm);
+  padding: var(--space-1) var(--page-gutter);
+  margin-inline: calc(-1 * var(--page-gutter));
+  background: var(--bg-surface);
+  border-bottom: var(--hairline) solid var(--border-subtle);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
   color: var(--fg-muted);
 }
 .upg-group .n {
@@ -28,16 +36,18 @@
 .upg-group .btn {
   margin-left: auto;
   min-height: var(--touch-min);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-/* Full-width always-visible Buy max (+N) $X: gold when affordable, disabled tactile when not. */
+/* Compact header Buy max key: gold when affordable, quiet disabled tactile otherwise. */
 .buy-all {
-  justify-content: space-between;
-  margin: var(--space-2) var(--page-gutter) calc(var(--press-drop) + var(--edge-w));
-}
-.buy-all:disabled {
-  justify-content: center;
+  flex: none;
+  gap: var(--space-1-5);
+  min-height: var(--touch-min);
+  margin-bottom: var(--press-drop-sm);
+  white-space: nowrap;
 }
 .buy-all .num {
   font-family: var(--font-mono);
@@ -102,6 +112,13 @@
   font-weight: var(--fw-semibold);
   line-height: var(--lh-snug);
   color: var(--fg-strong);
+}
+.upg-next {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-caps);
+  color: var(--gold-fg);
 }
 .upg-tag {
   display: inline-flex;
@@ -199,7 +216,7 @@
 .upg-tabpanel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
 }
 .upg-panel [hidden] {

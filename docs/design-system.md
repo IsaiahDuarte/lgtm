@@ -166,8 +166,8 @@ Bundled faces (SIL OFL 1.1, [`public/fonts/OFL.txt`](../public/fonts/OFL.txt)), 
 | `--touch-dock` | max(56px, 3.5rem) | Clicker Dock primary + secondary |
 | `--hunk-line-h` | 22px (26px large) | Streaming / active / reviewing hunk lines (stepped via the Review button, not tappable) |
 | `--hunk-row-h` | 28px (32px large) | A collapsed accepted hunk (one summary row) |
-| `--header-row1-h` / `--header-row2-h` | 48px / 28px (32px large) | Two-row header: balance + icons, then `Act 1 · Bluefin v0.1` · users · `Tokens 19/20` |
-| `--tabbar-h` | 56px | Phone bottom nav (`Code · Upgrades · Squawk`) |
+| `--header-h` | 52px (`3.25rem`) | Single-row header: brand mark · balance · Career goal bar · optional capacity alert · `?` Guide · `⚙` Settings |
+| `--tabbar-h` | 56px | Phone bottom bar (`[lead slot: Quick-Buy / Back key] [Upgrades] [Squawk]` — flat chrome tabs, one tactile lead key) |
 | `--editor-gutter-w` | 44px | Line numbers + Bug Sense marker |
 | `--page-gutter` | 12px (16px wide) | Side padding |
 
@@ -178,13 +178,13 @@ Bundled faces (SIL OFL 1.1, [`public/fonts/OFL.txt`](../public/fonts/OFL.txt)), 
 | `--z-editor` | 20 | Editor (ticket bar, PR strip, code) |
 | `--z-flow-scrim` | 25 | Flow State dimming… |
 | `--z-flow-lift` | 26 | …except the editor + Clicker Dock, lifted above it |
-| `--z-header` | 30 | Two-row header |
-| `--z-thumb` | 40 | Clicker Dock, bottom nav |
-| `--z-sheet` | 50 | Phone full-height side view, Review Queue drawer |
+| `--z-header` | 30 | Single-row header (no popover, no z-index override) |
+| `--z-thumb` | 40 | Clicker Dock |
+| `--z-sheet` | 50 | Phone bottom bar + full-height side view (`Upgrades` / `Squawk` / `Career`), Review Queue drawer |
 | `--z-banner` | 60 | Boot notices only (corrupt save, debug pill) |
 | `--z-fx` | 70 | Confetti / particles (`pointer-events: none`) |
 | `--z-incident-frame` | 75 | Static incident border (`pointer-events: none`) |
-| `--z-modal` | 80 | Minigames, dialogs |
+| `--z-modal` | 80 | Utility dialogs (`Settings`, `How to play`), Ending Credits (top-layer `<dialog>`) |
 | `--z-live` | 90 | aria-live announcer, tooltips |
 
 ### 3.6 Motion
@@ -266,30 +266,40 @@ Computed from `tokens.css` (sRGB relative luminance, translucent tokens composit
 
 | Viewport | Represents | Layout |
 | --- | --- | --- |
-| **360×800** | Small Android | One view at a time. Header row 2 keeps `Tokens 19/20` and drops the decorative meter bar first (`@container hdr`); labels and numbers never truncate. |
-| **390×844** (+ large text) | iPhone / reference phone | Workspace: header (2 rows) · Notification Slot (0–1 row) · ticket bar · PR strip (only while a PR is in flight) · code (fills) · Clicker Dock, above a 3-tab bottom nav **Code · Upgrades · Squawk**. Upgrades / Squawk open a full-height view in the same cell; Code, ✕ or Esc go back. |
-| **700×800** | Small tablet / foldable | Same as phone, centred at `--main-col-max` with a hairline frame. |
-| **1280×800** | Desktop / landscape tablet | ≥ 64rem: two columns `minmax(0, 1.35fr) minmax(22rem, 1fr)`: **Game │ side panel**, split by one hairline. The side panel has its own `Upgrades` (default) / `Squawk` tabs with badges; the bottom nav hides. |
+| **360×800** (+ large text) | Small Android | One view at a time. `@container hdr (max-width: 23rem)` hides `.hdr-mark` on both plain 360px (22.5rem) and 360 LT (Large Text scales via `--text-scale`, not root `rem`) so `$` and the Career goal bar stay legible while the `<h1 class="hdr-brand">` sr-only `LGTM` remains for assistive tech; bottom bar (`@container bar`) keeps `[lead slot][Upgrades][Squawk]` with zero truncation. |
+| **390×844** (+ large text) | iPhone / reference phone | Single-row header (`mark · $ · goal-to-Career · ? · ⚙`) · editor · Notification Slot (directly above `.thumb`) · Clicker Dock · bottom bar `[Quick-Buy / Back key][Upgrades][Squawk]`. Upgrades, Squawk and Career open full-height inline views (`data-view`); the lead slot swaps to the tactile Back-to-Code key. Settings and How to play open as full-screen sheets (`< 40rem`) with sticky footers. |
+| **700×800** | Small tablet / foldable | Same single column, centred at `--main-col-max` (`40rem`) with a hairline frame extending through header, workspace, side sheet and bottom bar. |
+| **960×800 / 1280×800** | Desktop / landscape tablet | ≥ `60rem`: two panes `minmax(0, 64fr) minmax(20rem, 36fr)`: **Code │ Side rail**, split by one hairline. The rail has a 3-tab roving ARIA tablist (`Upgrades · Squawk · Career`) and a persistent `.rail-foot` Quick-Buy (hidden on Upgrades and when Squawk shows a pending DM decision). Phone bottom bar hides. |
 
-Every viewport (and large text) must show 0 horizontal overflow on the document, `.layout`, `.app` and `.side` (`e2e/layout-matrix.spec.ts`), and on the incident modal, its body, the log and every row / choice (`e2e/v1-notices.spec.ts`).
+- **Non-goal (v5):** a ≥ `90rem` three-column desk layout (`Code · Upgrades · Squawk` side by side) is intentionally out of scope; the 2-pane `64fr / 36fr` workbench remains the wide layout.
 
-## 6. Notification Slot & layering
+Every viewport (and large text) must show 0 horizontal overflow on the document, `.layout`, `.app` and `.side` (`e2e/layout-matrix.spec.ts`, `e2e/v5-nav-rethink.spec.ts`), and on every menu tab and takeover (`e2e/v1-notices.spec.ts`).
+
+## 6. Header, Desks IA, Notification Slot & layering
 
 ```
-┌──────────────────────────┐
-│ header (2 rows)           │
-├──────────────────────────┤
-│ Notification Slot: 0 or 1 │ ← in flow, never floats over anything
-├──────────────────────────┤
-│ #3 Add a spinner  ☕ (N)  │ ticket bar: title · Flow mug · Review queue pill
-│ 2 of 5 changes → PR ▬▬▭   │
-│ PR #2: … · Running tests  │ PR strip (only while a PR is in flight)
-│ code                      │
-│ [   LGTM   ] [ Review ]   │ Clicker Dock
-├──────────────────────────┤
-│ Code · Upgrades · Squawk  │ phone only
-└──────────────────────────┘
+┌───────────────────────────────────────────┐
+│ ◧ LGTM │ $12.4K +$320/s │ goal › │ ? │ ⚙ │  single-row header (wordmark ≥ 60rem; sr-only h1 < 60rem)
+├───────────────────────────────────────────┤
+│                                           │
+│  editor / PR / takeover                   │  Code desk
+│                                           │
+├───────────────────────────────────────────┤
+│  Notification Slot: 0 or 1                │  ← in flow, directly above .thumb
+├───────────────────────────────────────────┤
+│  [ Review ] [        LGTM         ]       │  .thumb Clicker Dock
+├───────────────────────────────────────────┤
+│  [ Quick-Buy / Back ] [Upgr] [Squa]       │  phone bottom bar (flat chrome tabs)
+└───────────────────────────────────────────┘
 ```
+
+- **Header brand (`<h1 class="hdr-brand">`):** sole document `<h1>` ("LGTM"). On desktop (`≥ 60rem`) renders the 28px LGTM Key mark + `LGTM` wordmark in IBM Plex Mono Bold followed by an inset hairline before the `$` balance. Below `60rem` the wordmark is visually hidden (sr-only) and the mark compacts to 26px under `@container hdr (max-width: 26rem)` and hides under `max-width: 23rem` (plain 360px and 360 LT) so balance and Career goal never clip.
+
+- **Unified IA ("Desks, not menus"):**
+  - *Desks* (`Code`, `Upgrades`, `Squawk`) and *Archive* (`Career`: Badges · Stats · Endings · Leaders) are **inline views** (phone full-height sheet / desktop rail tablist), never modals. Global keys: `1` Code · `2` Upgrades · `3` Squawk · `4` Career (suppressed during takeovers).
+  - *Utilities* (`How to play` `?`, `Settings` `,`) are **one-tap header buttons** opening top-layer `<dialog>` modals (full-screen sheets with sticky footers below `40rem`). No gear popover.
+  - **Badge grammar:** neutral `.badge` = count of affordable upgrades; `.badge-accent` = count needing a decision (Squawk); `.badge-accent.badge-dot` = something new (`--accent` dot, never gold).
+  - **Colour audit:** Join, Enter Endless Mode, Load, Done, and Replay are neutral `.tactile-btn` keys (never indigo `btn-primary`). Selected tabs and board pickers use flat chrome (`--bg-selected` + `--accent-border` inset). Leaderboard podium uses monochrome height + numerals + #1 crown (never status colours). Guide bug tells use monochrome `--bg-sunken` chips (never danger red).
 
 - **One slot, one item** (`ui/notice-slot.ts`, model `ui/notice-model.ts`), picked by strict priority:
   1. DM decision (Decline / Accept),
@@ -410,10 +420,10 @@ Act 1 at second 0 looks exactly as above: no Acts 2-3 control exists until core 
 
   Decisions cannot be dismissed with Esc. The close button and achievement list are CSS-hidden for every
   kind except Trophies.
-- **Trophies:** a quiet star icon-button in the header appears only after the first achievement or an
-  ending. When an ending is reached it opens on its own, showing the ending, "Enter Endless Mode" /
-  "Replay The PR" (each only when available), "Ending N/2 unlocked" and all 30 achievements (secret ones
-  masked). Esc closes it and returns focus to the star.
+- **Career:** reached in 1 tap via the header `.hdr-goal` bar (phone and desktop) or the `Career` rail tab on desktop (or key `4`). Inline panel with 4 flat-chrome tabs (`Badges`, `Stats`, `Endings`, `Leaders`) and session last-tab memory; unseen badges surface as an `--accent` dot on `.hdr-goal-dot`, the rail tab, and the Badges sub-tab.
+- **Settings & How to play:** 4-tab top-layer `<dialog>` utilities (`Display / Sound / Play / Saves` and `Basics / Bugs / Economy / Keys` + UI-only 6-step walkthrough replay), opened directly from header `⚙` and `?`.
+- **Upgrades:** single-row currency tabs + `Buy max`, sticky group headers, `Locked` and `Owned` collapsed by default behind `Show`, and a gold `NEXT` tag on Quick-Buy's target.
+- **Squawk:** unified unread-first stream with pinned DM decision card, sticky `N new · Mark all read` header, and a quiet `.sq-jump` chip when scrolled away from new messages.
 - **Agent strip** (in the status strip): Swarm lane badges only with 2 or more lanes. The Quill 3 Reasoning
   "Thinking…" bubble only while core has bubble text; tapping it gives XP.
 - **Risk switches** (YOLO Mode, Friday Deploys): at the top of Tools, each appearing only once its unlock
@@ -444,6 +454,29 @@ Act 1 at second 0 looks exactly as above: no Acts 2-3 control exists until core 
 - **Emoji never render raw.** Linux desktops without a colour-emoji font (Omarchy, CI) draw `□` tofu. Reactions render their sprite glyph with an `aria-label` from `reactionAriaLabel`; message text goes through `splitEmojiText` and swaps each emoji segment for its glyph. Every emoji in `src/core/content` is mapped (`reaction-icons.test.ts`); unknown emoji fall back to the neutral `r-emote` glyph, never tofu and never a misleading picture.
 - `src/render/**` may not import `src/ui/**` (eslint zones). A render-layer view that needs these helpers either receives the icon id from a ui caller or the helper moves to a shared module in a later wave.
 - **Sprite inlining for prototypes:** `file://` pages cannot `<use>` an external sprite, so each prototype inlines a copy between `<!-- icons:begin -->` and `<!-- icons:end -->`. The sprite root uses `width="0" height="0" hidden` plus a `svg[hidden]` rule, so it stays CSP-safe.
+
+## Brand ("The LGTM Key")
+
+- **Concept:** The logo is the button you press a thousand times — the dock's extruded, ink-edged mint keycap seen head-on, stamped with one heavy `✓`. No terminal `>_` emoticon.
+- **Two tiers, one object:**
+  - **Mark (`≤ 64px`):** keycap + heavy `✓` only (`src/ui/icons.svg#i-lgtm-mark` on a 24px grid; `design/brand/favicon.svg` on a pixel-snapped 32px grid for 16px and 32px tabs).
+  - **Emblem (`≥ 96px`):** the same keycap with the `✓` shifted up and a constructed monoline `LGTM` sub-legend below it (`design/brand/{app,icon-maskable,emblem}.svg` on a 512px grid; maskable geometry stays inside the 80% safe-zone circle, max radius 199.3 ≤ 204.8).
+- **Wordmark & lockups:** live text `LGTM` in IBM Plex Mono 700 (`--font-display`, `letter-spacing: 0.01em`, `--fg-strong` — never green, so it never competes with `$`). Horizontal lockup: mark + `--space-2` + `--fs-lg` wordmark. Hero lockup (OG card): tilted emblem (`-6deg`) + `+$2` payoff + `LGTM` wordmark + tagline `Prompt, review, ship to prod.`
+- **Palette (mapped 1:1 to `tokens.css`, no new tokens):**
+
+| Role | Static assets (PNG/ICO/SVG) | In-game sprite (`#i-lgtm-mark`) | Dark | Light |
+| --- | --- | --- | --- | --- |
+| Ground (tile / full bleed) | `#121317` | n/a | `--bg-surface` `#121317` | n/a (icons use dark ground) |
+| Key face | `#8be17a` | `var(--approve)` | `#8be17a` | `#7cd66b` |
+| Key side (drop) | `#3f8f35` | `var(--approve-edge)` | `#3f8f35` | `#2f7a26` |
+| Key edge (outline) | `#030304` | `var(--edge)` | `#030304` | `#2a2e37` |
+| Legend (`✓`, `LGTM`) | `#0a1f0c` | `var(--approve-ink)` | `#0a1f0c` | `#0a1f0c` |
+| Bevel highlight (`≥ 96px`) | `#c6f6bb` | unused | static assets only | n/a |
+| Splash / page ground | `#0d0e11` | n/a | `--bg-app` | `#ffffff` |
+
+- **Forced colors:** `.brand-mark` (`header-view.ts`, `help-modal.ts`, `ending-credits.ts`) sets `forced-color-adjust: none` and maps face → `Canvas`, edge/side/check → `CanvasText` in `src/ui/styles/forced-colors.css`.
+- **Do / Don't:** Keep the mark non-interactive and still (no ambient brand animation). Never recolour the key, outline the wordmark, add `>_`, or cram `LGTM` into the 24px/32px marks.
+- **Asset pipeline:** Masters live in `design/brand/` (`app.svg`, `icon-maskable.svg`, `emblem.svg`, `favicon.svg`, `og-card.html`). **`npm run brand` (`tools/brand/render-brand.ts`) regenerates every PNG, `public/favicon.ico` (16+32), and copies `public/icons/{app,favicon}.svg` deterministically via pinned Playwright Chromium — never hand-edit PNGs.** `tools/brand-assets.test.ts` enforces dimensions, RGB/RGBA colour types, ICO entries, manifest icon resolution, and master SVG parity on every `npm run check`.
 
 ## 10. Accessibility checklist (applies to prototypes and the real shell)
 

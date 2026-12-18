@@ -25,7 +25,7 @@ import { announceEvents, createAnnouncer, type Announcer } from "./ui/announcer"
 import { prefersReducedMotion } from "./ui/document-prefs";
 import { el, writeAttr } from "./ui/dom";
 import { mountIconSprite } from "./ui/icon-sprite";
-import { createSettingsModal } from "./ui/settings-modal";
+import { createSettingsModal, type SettingsTabId } from "./ui/settings-modal";
 import type { UiContext, UiView } from "./ui/view";
 
 const IS_DEV_BUILD = APP_TARGET === "web" && !SHOULD_REGISTER_SW;
@@ -129,7 +129,6 @@ function mountRootChildren(
     noticeLayer,
     views.pipeline.sheet,
     views.endingCredits.element,
-    views.career.element,
     views.helpModal.element,
     settingsEl,
     announcerEl,
@@ -140,13 +139,17 @@ function buildSettings(
   runtime: ReturnType<typeof createRuntime>,
   uiCtx: UiContext,
   views: AppViews,
+  announcer: Announcer,
   rerender: () => void,
 ) {
   return createSettingsModal(
     uiCtx,
     buildSettingsCallbacks(runtime.shell, runtime.storage, runtime.audio, runtime.music, rerender, {
-      onOpenHelp: (opener) => {
-        views.helpModal.open(opener);
+      onOpenShortcuts: (opener) => {
+        views.helpModal.open(opener, "keys");
+      },
+      onAnnounce: (text) => {
+        announcer.announce(text);
       },
     }),
   );
@@ -157,7 +160,10 @@ function buildMountedViews(
   debugParams: DebugParams,
   announcer: Announcer,
   roots: AppRoots,
-  onOpenSettings: () => void,
+  onOpenSettings: (
+    opener?: HTMLElement | null,
+    tab?: "display" | "sound" | "play" | "saves",
+  ) => void,
 ) {
   const { renderCtx, uiCtx } = createContexts(runtime.shell);
   const views = createAppViews({
@@ -189,12 +195,12 @@ function mountApp(root: HTMLElement, debugParams: DebugParams): void {
   const announcer = createAnnouncer();
   const roots = buildRootContainers();
   const notices = createNoticeLayer(debugParams.debugOverlay);
-  const openSettings = (): void => {
-    const active = document.activeElement;
-    settingsModal.open(active instanceof HTMLElement ? active : null);
+  const openSettings = (opener?: HTMLElement | null, tab?: SettingsTabId): void => {
+    const active = opener ?? document.activeElement;
+    settingsModal.open(active instanceof HTMLElement ? active : null, tab);
   };
   const { uiCtx, views } = buildMountedViews(runtime, debugParams, announcer, roots, openSettings);
-  const settingsModal = buildSettings(runtime, uiCtx, views, () => {
+  const settingsModal = buildSettings(runtime, uiCtx, views, announcer, () => {
     renderFrame(shell.getState(), []);
   });
   const allViews = collectFrameViews(views, settingsModal);

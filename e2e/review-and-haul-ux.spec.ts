@@ -209,9 +209,10 @@ for (const [width, height] of [
     await expect(page.locator(".side")).toBeHidden();
     await expect(page.locator(".bal-amount")).not.toHaveText(balanceBefore ?? "");
 
-    // Open Upgrades: Quick-Buy hides while Upgrades sheet is open, Context Boost is 1/15
+    // Open Upgrades: Quick-Buy swaps for Back-to-Code while Upgrades sheet is open, Context Boost is 1/15
     await page.locator('nav.tabs.app-bar button.bar-btn[data-view="upgrades"]').click();
-    await expect(quickBuy).toBeHidden();
+    await expect(quickBuy).not.toBeVisible();
+    await expect(page.locator("nav.tabs.app-bar button.bar-back")).toBeVisible();
     await expect(
       page.locator(
         '.pane-upgrades li.upg button.upg-card[data-upgrade-id="context_boost"] .upg-lv',

@@ -1,13 +1,13 @@
 /**
- * Save Slots section for the Settings modal: 3 slots with Load/Active, Export, Import (file picker)
- * and a two-tap inline Reset confirmation (no window.confirm). Guarded DOM writes only.
+ * Save Slot cards for Settings › Saves: 3 `.slot-card` entries with active highlight, neutral
+ * tactile Load/Start key, quiet Export/Import/Reset buttons, and two-tap inline Reset confirmation
+ * ("Tap again to erase", text-only `--danger` warning, auto-disarms after 4s or on blur).
  */
 import { button, el, writeAttr, writeDisabled, writeHidden, writeText } from "./dom";
 
 /** Zero-based save slot index (3 slots from day one, engineering.md §7). */
 export type SaveSlotIndex = 0 | 1 | 2;
 
-/** Presentation snapshot for a single save slot. */
 export interface SaveSlotSummary {
   readonly slot: SaveSlotIndex;
   readonly isActive: boolean;
@@ -16,7 +16,6 @@ export interface SaveSlotSummary {
   readonly savedAtLabel: string;
 }
 
-/** Slot action callbacks wired by the composition root to platform/storage.ts. */
 export interface SaveSlotCallbacks {
   readonly onSelectSlot: (slot: SaveSlotIndex) => void;
   readonly onResetSlot: (slot: SaveSlotIndex) => void;
@@ -24,7 +23,6 @@ export interface SaveSlotCallbacks {
   readonly onImportSlot: (slot: SaveSlotIndex, rawJson: string) => boolean | string;
 }
 
-/** Save slots list view inside Settings. */
 export interface SaveSlotsView {
   readonly element: HTMLDivElement;
   update(slots: readonly SaveSlotSummary[]): void;
@@ -33,14 +31,17 @@ export interface SaveSlotsView {
 }
 
 const SLOT_INDICES: readonly SaveSlotIndex[] = [0, 1, 2];
+const ARM_TIMEOUT_MS = 4000;
 
-interface SlotRowNodes {
+interface SlotCardNodes {
   readonly slot: SaveSlotIndex;
   readonly item: HTMLLIElement;
-  readonly badge: HTMLSpanElement;
-  readonly summary: HTMLParagraphElement;
-  readonly savedAt: HTMLSpanElement;
+  readonly title: HTMLSpanElement;
+  readonly playing: HTMLSpanElement;
   readonly loadBtn: HTMLButtonElement;
+  readonly summary: HTMLParagraphElement;
+  readonly savedAt: HTMLParagraphElement;
+  readonly actRow: HTMLDivElement;
   readonly exportBtn: HTMLButtonElement;
   readonly importBtn: HTMLButtonElement;
   readonly resetBtn: HTMLButtonElement;
@@ -51,29 +52,19 @@ interface SlotRowActions {
   readonly onExport: (slot: SaveSlotIndex) => void;
   readonly onImport: (slot: SaveSlotIndex) => void;
   readonly onReset: (slot: SaveSlotIndex) => void;
+  readonly onBlurReset: (slot: SaveSlotIndex) => void;
 }
 
-function buildSlotRow(slot: SaveSlotIndex, actions: SlotRowActions): SlotRowNodes {
+function buildSlotButtons(slot: SaveSlotIndex, actions: SlotRowActions) {
   const num = String(slot + 1);
-  const item = el("li", "slot-row");
-  const head = el("div", "slot-head");
-  const title = el("span", "slot-title", `Slot ${num}`);
-  const badge = el("span", "chip chip-accent", "Active");
-  const savedAt = el("span", "slot-time");
-  head.append(title, badge, el("span", "spacer"), savedAt);
-
-  const summary = el("p", "slot-summary", "Empty slot");
-  const actRow = el("div", "slot-actions");
-  const loadBtn = button("btn btn-sm", "Load");
+  const loadBtn = button("tactile-btn slot-load", "Load");
   const exportBtn = button("btn btn-sm btn-ghost", "Export");
   const importBtn = button("btn btn-sm btn-ghost", "Import");
-  const resetBtn = button("btn btn-sm btn-danger", "Reset");
-
+  const resetBtn = button("btn btn-sm btn-ghost slot-reset", "Reset");
   loadBtn.setAttribute("aria-label", `Switch to save slot ${num}`);
   exportBtn.setAttribute("aria-label", `Export save slot ${num}`);
   importBtn.setAttribute("aria-label", `Import save into slot ${num}`);
   resetBtn.setAttribute("aria-label", `Reset save slot ${num}`);
-
   loadBtn.addEventListener("click", () => {
     actions.onSelect(slot);
   });
@@ -86,27 +77,53 @@ function buildSlotRow(slot: SaveSlotIndex, actions: SlotRowActions): SlotRowNode
   resetBtn.addEventListener("click", () => {
     actions.onReset(slot);
   });
-
-  actRow.append(loadBtn, exportBtn, importBtn, resetBtn);
-  item.append(head, summary, actRow);
-  return { slot, item, badge, summary, savedAt, loadBtn, exportBtn, importBtn, resetBtn };
+  resetBtn.addEventListener("blur", () => {
+    actions.onBlurReset(slot);
+  });
+  return { loadBtn, exportBtn, importBtn, resetBtn };
 }
 
-function renderSlotRow(row: SlotRowNodes, data: SaveSlotSummary, confirmingReset: boolean): void {
-  const num = String(row.slot + 1);
-  writeAttr(row.item, "data-active", data.isActive ? "true" : null);
-  writeHidden(row.badge, !data.isActive);
-  writeText(row.summary, data.summary);
-  writeText(row.savedAt, data.savedAtLabel);
-  writeText(row.loadBtn, data.isActive ? "Active" : "Load");
-  writeDisabled(row.loadBtn, data.isActive);
-  writeDisabled(row.exportBtn, data.isEmpty);
-  writeDisabled(row.resetBtn, data.isEmpty && !data.isActive);
-  writeText(row.resetBtn, confirmingReset ? "Confirm?" : "Reset");
+function buildSlotCard(slot: SaveSlotIndex, actions: SlotRowActions): SlotCardNodes {
+  const num = String(slot + 1);
+  const item = el("li", "slot-card");
+  const head = el("div", "slot-head");
+  const title = el("span", "slot-title", `Slot ${num}`);
+  const playing = el("span", "slot-playing");
+  const dot = el("span", "badge badge-accent badge-dot");
+  dot.setAttribute("aria-hidden", "true");
+  playing.append(dot, el("span", "", "Playing"));
+  const btns = buildSlotButtons(slot, actions);
+  head.append(title, playing, btns.loadBtn);
+  const summary = el("p", "slot-summary", "Empty slot");
+  const savedAt = el("p", "slot-time");
+  const actRow = el("div", "slot-actions");
+  actRow.append(btns.exportBtn, btns.importBtn, btns.resetBtn);
+  item.append(head, summary, savedAt, actRow);
+  return { slot, item, title, playing, summary, savedAt, actRow, ...btns };
+}
+
+function renderSlotCard(card: SlotCardNodes, data: SaveSlotSummary, armed: boolean): void {
+  const num = String(card.slot + 1);
+  writeAttr(card.item, "data-active", data.isActive ? "true" : null);
+  writeAttr(card.item, "data-empty", data.isEmpty ? "true" : null);
+  writeText(card.title, data.isEmpty ? `Slot ${num} · Empty` : `Slot ${num}`);
+  writeHidden(card.playing, !data.isActive);
+  writeHidden(card.loadBtn, data.isActive);
+  writeText(card.loadBtn, data.isEmpty ? "Start" : "Load");
+  writeHidden(card.summary, data.isEmpty);
+  writeText(card.summary, data.summary);
+  writeHidden(card.savedAt, data.isEmpty || data.savedAtLabel === "");
+  writeText(card.savedAt, data.savedAtLabel);
+  writeDisabled(card.exportBtn, data.isEmpty);
+  writeHidden(card.exportBtn, data.isEmpty);
+  writeDisabled(card.resetBtn, data.isEmpty && !data.isActive);
+  writeHidden(card.resetBtn, data.isEmpty && !data.isActive);
+  writeText(card.resetBtn, armed ? "Tap again to erase" : "Reset");
+  writeAttr(card.resetBtn, "data-armed", armed ? "true" : null);
   writeAttr(
-    row.resetBtn,
+    card.resetBtn,
     "aria-label",
-    confirmingReset ? `Confirm resetting save slot ${num}` : `Reset save slot ${num}`,
+    armed ? `Tap again to erase save slot ${num}` : `Reset save slot ${num}`,
   );
 }
 
@@ -130,43 +147,64 @@ function createImportInput(
 
 interface SlotsControllerState {
   confirmingSlot: SaveSlotIndex | null;
+  armTimer: number | undefined;
   importTarget: SaveSlotIndex;
   lastSlots: readonly SaveSlotSummary[];
   readonly fileInput: HTMLInputElement;
   readonly rerender: () => void;
+  readonly clearArm: () => void;
+}
+
+function armReset(
+  target: SaveSlotIndex,
+  state: SlotsControllerState,
+  onStatus: (message: string) => void,
+): void {
+  state.clearArm();
+  state.confirmingSlot = target;
+  state.armTimer = window.setTimeout(() => {
+    state.clearArm();
+    state.rerender();
+  }, ARM_TIMEOUT_MS);
+  state.rerender();
+  onStatus(`Tap again to erase Slot ${String(target + 1)}.`);
 }
 
 function buildSlotActions(
   callbacks: SaveSlotCallbacks,
   onStatus: (message: string) => void,
+  onLoaded: (slot: SaveSlotIndex) => void,
   state: SlotsControllerState,
 ): SlotRowActions {
   return {
     onSelect(target) {
-      state.confirmingSlot = null;
+      state.clearArm();
       callbacks.onSelectSlot(target);
-      onStatus(`Switched to Slot ${String(target + 1)}.`);
+      onLoaded(target);
     },
     onExport(target) {
-      state.confirmingSlot = null;
+      state.clearArm();
       callbacks.onExportSlot(target);
       onStatus(`Exported Slot ${String(target + 1)}.`);
     },
     onImport(target) {
-      state.confirmingSlot = null;
+      state.clearArm();
       state.importTarget = target;
       state.fileInput.click();
     },
     onReset(target) {
       if (state.confirmingSlot !== target) {
-        state.confirmingSlot = target;
-        state.rerender();
-        onStatus(`Tap "Confirm?" again to wipe Slot ${String(target + 1)}.`);
+        armReset(target, state, onStatus);
         return;
       }
-      state.confirmingSlot = null;
+      state.clearArm();
       callbacks.onResetSlot(target);
       onStatus(`Reset Slot ${String(target + 1)}.`);
+    },
+    onBlurReset(target) {
+      if (state.confirmingSlot !== target) return;
+      state.clearArm();
+      state.rerender();
     },
   };
 }
@@ -176,20 +214,21 @@ function importOutcomeMessage(slot: SaveSlotIndex, outcome: boolean | string): s
   return typeof outcome === "string" ? outcome : "Could not import save file.";
 }
 
-function renderAllSlotRows(rows: readonly SlotRowNodes[], state: SlotsControllerState): void {
+function renderAllCards(rows: readonly SlotCardNodes[], state: SlotsControllerState): void {
   for (const row of rows) {
     const data = state.lastSlots.find((s) => s.slot === row.slot);
-    if (data) renderSlotRow(row, data, state.confirmingSlot === row.slot);
+    if (data) renderSlotCard(row, data, state.confirmingSlot === row.slot);
   }
 }
 
 function createSlotsState(
   callbacks: SaveSlotCallbacks,
   onStatus: (message: string) => void,
-  getRows: () => readonly SlotRowNodes[],
+  getRows: () => readonly SlotCardNodes[],
 ): SlotsControllerState {
   const state: SlotsControllerState = {
     confirmingSlot: null,
+    armTimer: undefined,
     importTarget: 0,
     lastSlots: [],
     fileInput: createImportInput(
@@ -202,23 +241,29 @@ function createSlotsState(
       },
     ),
     rerender: () => {
-      renderAllSlotRows(getRows(), state);
+      renderAllCards(getRows(), state);
+    },
+    clearArm: () => {
+      if (state.armTimer !== undefined) window.clearTimeout(state.armTimer);
+      state.armTimer = undefined;
+      state.confirmingSlot = null;
     },
   };
   return state;
 }
 
-/** Creates the 3-slot save manager for the Settings modal. */
+/** Creates the 3-slot save card list for Settings › Saves. */
 export function createSaveSlotsView(
   callbacks: SaveSlotCallbacks,
   onStatus: (message: string) => void,
+  onLoaded: (slot: SaveSlotIndex) => void = () => undefined,
 ): SaveSlotsView {
   const element = el("div", "slot-wrap");
   const list = el("ul", "slot-list");
-  let rows: readonly SlotRowNodes[] = [];
+  let rows: readonly SlotCardNodes[] = [];
   const state = createSlotsState(callbacks, onStatus, () => rows);
-  const actions = buildSlotActions(callbacks, onStatus, state);
-  rows = SLOT_INDICES.map((slot) => buildSlotRow(slot, actions));
+  const actions = buildSlotActions(callbacks, onStatus, onLoaded, state);
+  rows = SLOT_INDICES.map((slot) => buildSlotCard(slot, actions));
   list.append(...rows.map((r) => r.item));
   element.append(list, state.fileInput);
   return {
@@ -228,10 +273,11 @@ export function createSaveSlotsView(
       state.rerender();
     },
     resetConfirmState() {
-      state.confirmingSlot = null;
+      state.clearArm();
       state.rerender();
     },
     destroy() {
+      state.clearArm();
       element.remove();
     },
   };

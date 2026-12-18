@@ -1,0 +1,60 @@
+/* Side panel header (desktop rail tablist + sr-only phone title) and persistent rail-foot Quick-Buy. */
+.side {
+  container: side / inline-size;
+}
+
+.side-head {
+  position: relative;
+  min-width: 0;
+}
+
+.side-head .side-tabs {
+  display: none;
+}
+
+.rail-foot {
+  display: none;
+}
+
+@media (min-width: 60rem) {
+  .side-head {
+    display: flex;
+    align-items: stretch;
+    background: var(--bg-surface);
+    border-bottom: var(--hairline) solid var(--border-subtle);
+  }
+
+  .side-head .side-tabs.tl-tabs {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: var(--space-1-5) var(--page-gutter);
+    border-bottom: 0;
+  }
+
+  .side-tab.tl-tab {
+    flex-direction: row;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .rail-foot {
+    display: block;
+    padding: var(--space-2) var(--page-gutter) var(--space-1);
+    background: var(--bg-surface);
+    border-top: var(--hairline) solid var(--border-subtle);
+  }
+}
+
+/* Compact desktop rail (e.g. 960px Large Text): hide tab icons so all 3 labels fit cleanly. */
+@container side (max-width: 26rem) {
+  .side-head .side-tabs.tl-tabs {
+    padding-inline: var(--space-2);
+  }
+  .side-tab.tl-tab {
+    padding-inline: var(--space-1-5);
+    font-size: var(--fs-xs);
+  }
+  .side-tab .tl-tab-ico {
+    display: none;
+  }
+}

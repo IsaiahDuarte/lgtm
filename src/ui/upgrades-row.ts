@@ -21,6 +21,7 @@ export interface UpgradeRowView {
   readonly element: HTMLLIElement;
   readonly card: HTMLButtonElement;
   readonly eta: HTMLElement;
+  readonly nextTag: HTMLSpanElement;
 }
 
 /** Key that forces a fresh card node when it changes (buy state, level or price). */
@@ -28,15 +29,21 @@ export function upgradeRowKey(row: UpgradeRow): string {
   return `${row.def.id}:${row.status}:${String(row.level)}:${String(row.cost)}`;
 }
 
-function buildTitle(row: UpgradeRow): HTMLSpanElement {
+function buildTitle(row: UpgradeRow): {
+  readonly title: HTMLSpanElement;
+  readonly nextTag: HTMLSpanElement;
+} {
   const title = el("span", "upg-title");
   title.append(el("span", "upg-name", row.name));
+  const nextTag = el("span", "upg-next", "NEXT");
+  nextTag.hidden = true;
+  title.append(nextTag);
   if (row.def.changesPlay && !row.maxed) {
     const tag = el("span", "upg-tag");
     tag.append(icon("new-mechanic"), "New mechanic");
     title.append(tag);
   }
-  return title;
+  return { title, nextTag };
 }
 
 function buildEffect(row: UpgradeRow): HTMLSpanElement | null {
@@ -83,20 +90,22 @@ export function createUpgradeRowView(row: UpgradeRow): UpgradeRowView {
   glyph.setAttribute("aria-hidden", "true");
   glyph.append(icon(upgradeIconId(row.def)));
   const text = el("span", "upg-text");
-  text.append(buildTitle(row));
+  const { title, nextTag } = buildTitle(row);
+  text.append(title);
   const effect = buildEffect(row);
   if (effect) text.append(effect);
   const eta = el("small", "upg-eta");
   card.append(glyph, text, buildMeta(row, eta), buildPill(row));
   element.append(card);
-  const view = { key: upgradeRowKey(row), element, card, eta };
-  updateUpgradeRowView(view, row);
+  const view = { key: upgradeRowKey(row), element, card, eta, nextTag };
+  updateUpgradeRowView(view, row, false);
   return view;
 }
 
-/** Guarded per-frame writes: saving-up fill, ETA caption and the accessible name. */
-export function updateUpgradeRowView(view: UpgradeRowView, row: UpgradeRow): void {
+/** Guarded per-frame writes: saving-up fill, ETA caption, NEXT marker, and accessible name. */
+export function updateUpgradeRowView(view: UpgradeRowView, row: UpgradeRow, isNext = false): void {
   writeAttr(view.card, "aria-label", upgradeCardLabel(row));
+  writeHidden(view.nextTag, !isNext);
   if (row.status !== "no") return;
   writeStyle(view.card, "--p", row.progress.toFixed(3));
   const eta = formatEtaShort(row.etaSec);

@@ -141,9 +141,10 @@ function buildSlotActions(shell: GameShell, storage: StorageAdapter) {
   };
 }
 
-/** Optional Help & Guided Onboarding actions exposed in Settings. */
+/** Optional Help & Announcer hooks exposed in Settings. */
 export interface SettingsHelpCallbacks {
-  readonly onOpenHelp?: ((opener: HTMLElement | null) => void) | undefined;
+  readonly onOpenShortcuts?: ((opener: HTMLElement | null) => void) | undefined;
+  readonly onAnnounce?: ((text: string) => void) | undefined;
 }
 
 /** Wires Settings modal callbacks to shell preferences, audio engine, slots, and playtest export. */
@@ -179,7 +180,8 @@ export function buildSettingsCallbacks(
     onExportPlaytestLog: () => {
       downloadJson("lgtm-playtest-log.json", shell.exportPlaytestLog());
     },
-    onOpenHelp: help.onOpenHelp,
+    onOpenShortcuts: help.onOpenShortcuts,
+    onAnnounce: help.onAnnounce,
   };
 }
 

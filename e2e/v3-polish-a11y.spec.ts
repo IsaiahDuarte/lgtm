@@ -254,7 +254,9 @@ test("WCAG 2.1 AA: skip link, DOM order, tablist/tabpanel, markup, shortcuts tog
 
   await openHeaderMenuItem(page, "Settings");
   const settings = page.locator("dialog.settings-modal");
+  await settings.locator("#set-tab-saves").click();
   await expect(settings.locator("ul.slot-list > input")).toHaveCount(0);
+  await settings.locator("#set-tab-play").click();
   const kbdSwitch = settings.getByRole("switch", { name: "Keyboard shortcuts" });
   await expect(kbdSwitch).toHaveAttribute("aria-checked", "true");
   await kbdSwitch.click();
@@ -265,7 +267,7 @@ test("WCAG 2.1 AA: skip link, DOM order, tablist/tabpanel, markup, shortcuts tog
 
   await page.locator("button.hdr-goal").click();
   await page
-    .locator("dialog.career-modal")
+    .locator(".pane-career .career-panel")
     .getByRole("tab", { name: /Leaders/ })
     .click();
   const contrast = await page.evaluate(() => {

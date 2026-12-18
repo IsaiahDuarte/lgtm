@@ -1,6 +1,6 @@
 /**
  * Cross-slot CareerRecords persistence, opt-in global Leaderboard client + background sync,
- * and CareerModal wiring for the composition root (`src/main.ts`).
+ * and inline CareerPanel wiring for the composition root (`src/main.ts`).
  */
 import type { DomainEvent } from "./core/events";
 import type { GameState } from "./core/state";
@@ -17,8 +17,9 @@ import { createBoardSync } from "./shell/board-sync";
 import type { BoardClimbNotice, BoardSync } from "./shell/board-sync";
 import type { DebugParams } from "./shell/debug-params";
 import type { GameShell } from "./shell/game-loop";
-import { createCareerModal } from "./ui/career-modal";
-import type { CareerModalView, CareerTabId } from "./ui/career-modal";
+import type { AppNavView } from "./ui/app-nav";
+import { createCareerPanel } from "./ui/career-panel";
+import type { CareerPanelView, CareerTabId } from "./ui/career-panel";
 import type { ToastItem } from "./ui/event-toast-model";
 import type { UiContext, UiView } from "./ui/view";
 
@@ -33,7 +34,7 @@ const RECORD_EVENT_TYPES: ReadonlySet<DomainEvent["type"]> = new Set([
   "JobHopCompleted",
 ]);
 
-/** Dependencies for wiring offline CareerRecords + global Leaderboard sync + CareerModal. */
+/** Dependencies for wiring offline CareerRecords + global Leaderboard sync + CareerPanel. */
 export interface CareerSubsystemDeps {
   readonly uiCtx: UiContext;
   readonly shell: GameShell;
@@ -44,11 +45,16 @@ export interface CareerSubsystemDeps {
   readonly pushToast: (toast: ToastItem) => void;
 }
 
-/** Composition-root handle for Career modal, offline records, and leaderboard sync. */
+/** Composition-root handle for the inline Career panel, offline records, and leaderboard sync. */
 export interface CareerSubsystem extends UiView {
-  readonly modal: CareerModalView;
+  readonly panel: CareerPanelView;
   readonly boardSync: BoardSync;
+  bindNav(nav: AppNavView): void;
+  toggle(opener?: HTMLElement | null): void;
   open(opener?: HTMLElement | null, tab?: CareerTabId): void;
+  onShown(): void;
+  onHidden(): void;
+  backOut(requireFocusWithin?: boolean): boolean;
   hasUnread(): boolean;
   start(): void;
 }
@@ -128,39 +134,71 @@ function handleCareerEvents(
   boardSync.onEvents(events);
 }
 
-/** Wires offline CareerRecords, opt-in LeaderboardClient + BoardSync, and CareerModal. */
-export function createCareerSubsystem(deps: CareerSubsystemDeps): CareerSubsystem {
-  const holder = createRecordsHolder(deps.backing, deps.clock);
-  const { client, boardSync } = createLeaderboardPair(deps);
-  const modal = createCareerModal(deps.uiCtx, {
-    getRecords: () => holder.get(),
-    onMarkPbsSeen: () => {
-      holder.markSeen();
-    },
-    leaderboard: { client, sync: boardSync },
-    announce: deps.announce,
-  });
+class CareerSubsystemController implements CareerSubsystem {
+  readonly element: HTMLElement;
+  readonly panel: CareerPanelView;
+  readonly boardSync: BoardSync;
+  private readonly holder: RecordsHolder;
+  private navRef: AppNavView | null = null;
 
-  return {
-    element: modal.element,
-    modal,
-    boardSync,
-    open(opener = null, tab = "badges") {
-      holder.fold(deps.shell.getState(), false);
-      modal.open(opener, tab);
-    },
-    hasUnread: () => modal.unseenCount() > 0,
-    start() {
-      holder.fold(deps.shell.getState(), false);
-      boardSync.start();
-    },
-    update(state, events) {
-      handleCareerEvents(holder, boardSync, state, events);
-      modal.update(state, events);
-    },
-    destroy() {
-      boardSync.stop();
-      modal.destroy();
-    },
-  };
+  constructor(private readonly deps: CareerSubsystemDeps) {
+    this.holder = createRecordsHolder(deps.backing, deps.clock);
+    const { client, boardSync } = createLeaderboardPair(deps);
+    this.boardSync = boardSync;
+    this.panel = createCareerPanel(deps.uiCtx, {
+      getRecords: () => this.holder.get(),
+      onMarkPbsSeen: () => {
+        this.holder.markSeen();
+      },
+      onReturnToCode: () => {
+        this.navRef?.show("code");
+      },
+      leaderboard: { client, sync: boardSync },
+      announce: deps.announce,
+    });
+    this.element = this.panel.element;
+  }
+
+  bindNav(nav: AppNavView): void {
+    this.navRef = nav;
+  }
+  toggle(opener: HTMLElement | null = null): void {
+    this.holder.fold(this.deps.shell.getState(), false);
+    this.navRef?.toggle("career", opener);
+  }
+  open(opener: HTMLElement | null = null, tab?: CareerTabId): void {
+    this.holder.fold(this.deps.shell.getState(), false);
+    if (tab !== undefined) this.panel.selectTab(tab);
+    this.navRef?.show("career", opener);
+  }
+  onShown(): void {
+    this.holder.fold(this.deps.shell.getState(), false);
+    this.panel.show();
+  }
+  onHidden(): void {
+    this.panel.hide();
+  }
+  backOut(requireFocusWithin = false): boolean {
+    return this.panel.backOut(requireFocusWithin);
+  }
+  hasUnread(): boolean {
+    return this.panel.unseenCount() > 0;
+  }
+  start(): void {
+    this.holder.fold(this.deps.shell.getState(), false);
+    this.boardSync.start();
+  }
+  update(state: GameState, events: readonly DomainEvent[]): void {
+    handleCareerEvents(this.holder, this.boardSync, state, events);
+    this.panel.update(state, events);
+  }
+  destroy(): void {
+    this.boardSync.stop();
+    this.panel.destroy();
+  }
+}
+
+/** Wires offline CareerRecords, opt-in LeaderboardClient + BoardSync, and inline CareerPanel. */
+export function createCareerSubsystem(deps: CareerSubsystemDeps): CareerSubsystem {
+  return new CareerSubsystemController(deps);
 }

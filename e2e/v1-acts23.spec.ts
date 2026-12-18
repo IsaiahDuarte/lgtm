@@ -57,11 +57,12 @@ async function finish(page: Page, watch: Watch, file: string): Promise<void> {
 
 test("Act 1 second 0 adds no Acts 2-3 noise", async ({ page }) => {
   const watch = await boot(page, createDevActState(2026, 1));
-  await expect(page.locator("button.hdr-gear")).toBeVisible();
-  await expect(page.locator("button.hdr-gear .hdr-dot")).toBeHidden();
+  await expect(page.locator("button.hdr-help")).toBeVisible();
+  await expect(page.locator("button.hdr-settings")).toBeVisible();
+  await expect(page.locator(".hdr-goal-dot")).toBeHidden();
   await expect(page.locator(".agents")).toBeHidden();
   await expect(page.locator("section.takeover")).toBeHidden();
-  await expect(page.locator("dialog.career-modal")).not.toHaveAttribute("open");
+  await expect(page.locator(".pane-career .career-panel")).toBeHidden();
   await expect(page.locator("dialog.ending-credits")).not.toHaveAttribute("open");
   await finish(page, watch, "v1-act1-second-zero-390x844.png");
 });
@@ -262,18 +263,18 @@ test("ending + Career modal: Endless Mode, replay copy on locked ending, 30 badg
   const opener = page.locator("button.hdr-goal");
   await expect(opener).toBeVisible();
   await opener.click();
-  const dialog = page.locator("dialog.career-modal");
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator(".badge-tile")).toHaveCount(V1_ACHIEVEMENTS.length);
-  await expect(dialog.locator(".badge-shelf")).toHaveCount(5);
-  await dialog.getByRole("tab", { name: /Endings/ }).click();
-  await expect(dialog.getByRole("button", { name: /^Enter Endless Mode/ })).toBeVisible();
-  await expect(dialog).toContainText("1 / 2 V1 endings unlocked");
-  await expect(dialog.locator('.ending-card[data-unlocked="false"] .ending-card-tag')).toHaveText(
+  const panel = page.locator(".pane-career .career-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".badge-tile")).toHaveCount(V1_ACHIEVEMENTS.length);
+  await expect(panel.locator(".badge-shelf")).toHaveCount(5);
+  await panel.getByRole("tab", { name: /Endings/ }).click();
+  await expect(panel.getByRole("button", { name: /Enter Endless Mode/ })).toBeVisible();
+  await expect(panel).toContainText("1 / 2 V1 endings");
+  await expect(panel.locator('.ending-card[data-unlocked="false"] .ending-card-tag')).toHaveText(
     "Play again & choose the other path",
   );
   await finish(page, watch, "v1-trophies-ending-390x844.png");
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
   await expect(opener).toBeFocused();
 });
