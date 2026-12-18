@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  SHAPE_RING,
+  SHAPE_CONFETTI,
   clearParticles,
   createParticlePool,
   createParticleSpawn,
@@ -9,9 +9,9 @@ import {
   stepParticles,
 } from "./particle-pool";
 import {
+  CLICK_SPARK_COUNT,
   CONFETTI_COUNT,
-  PULSE_SPARK_COUNT,
-  spawnCommitPulse,
+  spawnClickSparks,
   spawnConfettiBurst,
 } from "./fx-burst";
 
@@ -99,10 +99,12 @@ describe("bursts", () => {
     expect(spawnConfettiBurst(pool, createParticleSpawn(), 0, 0, sequence(), 1)).toBe(10);
   });
 
-  it("spawns one ring and a few sparks for a commit", () => {
+  it("spawns upward click sparks with no rings", () => {
     const pool = createParticlePool(32);
-    expect(spawnCommitPulse(pool, createParticleSpawn(), 5, 5, 2)).toBe(1 + PULSE_SPARK_COUNT);
-    expect(pool.shape[0]).toBe(SHAPE_RING);
-    expect(pool.weight[0]).toBe(0);
+    expect(spawnClickSparks(pool, createParticleSpawn(), 5, 5, 40, sequence(), [1, 5])).toBe(
+      CLICK_SPARK_COUNT,
+    );
+    expect(pool.shape[0]).toBe(SHAPE_CONFETTI);
+    expect(pool.vy[0]).toBeLessThan(0);
   });
 });

@@ -6,9 +6,8 @@
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { el } from "./dom";
-import { spawnCommitPulse, spawnConfettiBurst } from "./fx-burst";
+import { spawnClickSparks, spawnCommitSparks, spawnConfettiBurst } from "./fx-burst";
 import {
-  SHAPE_RING,
   clearParticles,
   createParticlePool,
   createParticleSpawn,
@@ -25,7 +24,9 @@ const MS_PER_SEC = 1000;
 const SHAKE_DURATION_MS = 400;
 const CONFETTI_ORIGIN_Y = 0.72;
 const COMMIT_ORIGIN_Y = 0.52;
-const RING_STROKE_PX = 2;
+const SPARK_THROTTLE_MS = 85;
+const ANCHOR_SPREAD_FRACTION = 0.65;
+const ANCHOR_TOP_INSET_PX = 2;
 const PHYSICS: ParticlePhysics = { gravity: 560, dragPerSec: 0.72 };
 const PALETTE_TOKENS = [
   "--accent",
@@ -42,8 +43,10 @@ export interface FxCanvasOptions {
   readonly sparkAnchor?: () => Element | null;
 }
 
-/** Palette index of `--ok` (the green "+$" spark). */
-const SPARK_COLOR = 1;
+/** Palette picks for paid LGTM sparks: crisp `--fg-strong` + `--ok` green + occasional `--sense`. */
+const CLICK_SPARK_COLORS: readonly number[] = [5, 1, 5, 1, 2];
+/** Palette picks for CommitLanded sparks: `--accent`, `--ok`, `--fg-strong`, `--sense`. */
+const COMMIT_SPARK_COLORS: readonly number[] = [0, 1, 5, 2];
 
 function readPalette(): readonly string[] {
   const styles = getComputedStyle(document.documentElement);
@@ -59,25 +62,17 @@ function drawParticle(
   index: number,
   color: string,
 ): void {
-  const alpha = Math.max(0, Math.min(1, lifeFraction(pool, index)));
+  const remaining = Math.max(0, Math.min(1, lifeFraction(pool, index)));
+  const alpha = Math.min(1, remaining * 1.35);
   const x = pool.x[index] ?? 0;
   const y = pool.y[index] ?? 0;
   const size = pool.size[index] ?? 0;
   context.save();
   context.globalAlpha = alpha;
-  if (pool.shape[index] === SHAPE_RING) {
-    const radius = size * (1.8 - alpha * 0.8);
-    context.strokeStyle = color;
-    context.lineWidth = RING_STROKE_PX;
-    context.beginPath();
-    context.arc(x, y, Math.max(1, radius), 0, Math.PI * 2);
-    context.stroke();
-  } else {
-    context.translate(x, y);
-    context.rotate(pool.rotation[index] ?? 0);
-    context.fillStyle = color;
-    context.fillRect(-size, -size * 0.45, size * 2, size * 0.9);
-  }
+  context.translate(x, y);
+  context.rotate(pool.rotation[index] ?? 0);
+  context.fillStyle = color;
+  context.fillRect(-size, -size * 0.45, size * 2, size * 0.9);
   context.restore();
 }
 
@@ -93,6 +88,7 @@ class FxCanvasController {
   private dpr = 1;
   private frameId: number | null = null;
   private lastTimestamp = 0;
+  private lastSparkAtMs = -Infinity;
   private shakeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -146,12 +142,13 @@ class FxCanvasController {
         this.palette.length,
       );
     } else {
-      spawnCommitPulse(
+      spawnCommitSparks(
         this.pool,
         this.spawn,
         this.cssWidth * 0.5,
         this.cssHeight * COMMIT_ORIGIN_Y,
-        0,
+        Math.random,
+        COMMIT_SPARK_COLORS,
       );
     }
     this.startLoop();
@@ -165,16 +162,25 @@ class FxCanvasController {
     return true;
   }
 
-  /** A small ring + sparks from the Clicker Dock's primary button on every paid click. */
+  /** Upward sparks from the top edge of the Clicker Dock's primary button on paid LGTM clicks. */
   private sparkAtAnchor(): void {
-    const rect = this.options.sparkAnchor?.()?.getBoundingClientRect();
-    if (!rect || rect.width <= 0 || !this.prepare()) return;
-    spawnCommitPulse(
+    const now = performance.now();
+    if (now - this.lastSparkAtMs < SPARK_THROTTLE_MS) return;
+    const anchorRect = this.options.sparkAnchor?.()?.getBoundingClientRect();
+    if (!anchorRect || anchorRect.width <= 0 || !this.prepare()) return;
+    const canvasRect = this.element.getBoundingClientRect();
+    const originX = anchorRect.left - canvasRect.left + anchorRect.width * 0.5;
+    const originY = anchorRect.top - canvasRect.top + ANCHOR_TOP_INSET_PX;
+    const spreadWidth = anchorRect.width * ANCHOR_SPREAD_FRACTION;
+    this.lastSparkAtMs = now;
+    spawnClickSparks(
       this.pool,
       this.spawn,
-      rect.left + rect.width / 2,
-      rect.top + rect.height / 2,
-      SPARK_COLOR,
+      originX,
+      originY,
+      spreadWidth,
+      Math.random,
+      CLICK_SPARK_COLORS,
     );
     this.startLoop();
   }
