@@ -1,8 +1,8 @@
 /**
- * Pure model of the single-spot Clicker Dock: ONE primary action (Prompt / LGTM / Review N/M /
- * Commit & Open PR #N / Merge PR #N / …) that Space always presses, the verb beside it (`Review`
- * for a pending hunk, an `LGTM` bailout mid-review: `dock-review.ts`), a token fuel gauge inside
- * the Prompt button, and the persistent challenge queue chip (`dock-offer.ts`). DOM-free (Vitest).
+ * Pure model of the single-spot Clicker Dock: ONE primary action (Prompt / LGTM / Commit & Open
+ * PR #N / Merge PR #N / …) that Space always presses on the left, the fixed Review key on the
+ * right (`Review` → `Review N/M` on R: `dock-review.ts`), a token fuel gauge inside the Prompt
+ * button, and the persistent challenge queue chip (`dock-offer.ts`). DOM-free (Vitest).
  */
 import type { Command } from "../core/commands";
 import { ALL_UPGRADES } from "../core/content/catalog";
@@ -173,7 +173,7 @@ export function buildDockPrimary(state: GameState): DockPrimary {
 export function buildDockModel(state: GameState): DockModel {
   const main = buildDockPrimary(state);
   const active = findActiveHunk(state.editor.hunks);
-  const verbs = main.focus === "lgtm" || main.focus === "reviewing";
-  const secondary = verbs && active ? buildHunkVerbs(state, active).secondary : null;
+  const secondary =
+    main.focus === "lgtm" && active ? buildHunkVerbs(state, active).secondary : null;
   return { primary: main, secondary, offer: buildDockOffer(state) };
 }

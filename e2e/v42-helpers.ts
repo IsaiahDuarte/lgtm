@@ -125,12 +125,12 @@ export function buildPendingHunkWithTokens(tokenAmount: number): GameState {
   };
 }
 
-/** Steps a reviewing hunk to completion via the dock primary key. */
+/** Steps a reviewing hunk to completion via the fixed right-side Review key. */
 export async function finishLineByLineReview(page: Page, maxSteps = 20): Promise<void> {
-  const primary = page.locator("button.dock-primary");
+  const secondary = page.locator("button.dock-secondary");
   for (let i = 0; i < maxSteps; i += 1) {
-    if ((await primary.getAttribute("data-focus")) !== "reviewing") break;
-    await primary.click();
+    if ((await secondary.getAttribute("data-focus")) !== "reviewing") break;
+    await secondary.click();
   }
 }
 
@@ -221,11 +221,12 @@ export async function assertTwoTokenOneTimeSpend(browser: Browser): Promise<void
   const secondary = page.locator("button.dock-secondary");
   await expect(secondary.locator(".dock-sub")).toHaveText("-1 ◆");
   await secondary.click();
-  await expect(primary.locator(".dock-lbl")).toHaveText(/^Review 1\/\d+$/);
+  await expect(primary.locator(".dock-lbl")).toHaveText("LGTM");
+  await expect(secondary.locator(".dock-lbl")).toHaveText(/^Review 1\/\d+$/);
   await expect(page.locator(".dock-pop.is-token")).toHaveCount(1);
   await expect(page.locator(".dock-pop.is-token")).toHaveText("-1 ◆");
-  await primary.click();
-  await expect(primary.locator(".dock-lbl")).toHaveText(/^Review 2\/\d+$/);
+  await secondary.click();
+  await expect(secondary.locator(".dock-lbl")).toHaveText(/^Review 2\/\d+$/);
   await expect(page.locator(".dock-pop.is-token")).toHaveCount(1);
   await finishLineByLineReview(page);
   await expect(primary.locator(".dock-fuel .fuel-txt")).toHaveText("◆ 1/10");

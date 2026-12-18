@@ -103,7 +103,8 @@ for (const [width, height] of [
     await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
     await sample(page);
     await page.locator("button.dock-secondary").click();
-    await expect(page.locator("button.dock-primary .dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
+    await expect(page.locator("button.dock-primary .dock-lbl")).toHaveText("LGTM");
+    await expect(page.locator("button.dock-secondary .dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
     await sample(page);
     await finishLineByLineReview(page);
     await expect(page.locator("button.dock-primary")).toHaveAccessibleName(/^Commit & Open PR/);
@@ -260,10 +261,12 @@ test("V4.2 persistent challenge/promotion offer queue stays visible without blin
   await expect(offer).toBeVisible();
   await expect(offerQueue).toHaveText("+1 queued");
 
-  // 2. Mid-review (Review N/M) with checked ✓ lines, scan cursor, and persistent +1 queued offer
-  await page.locator("button.dock-secondary").click();
-  await expect(primary.locator(".dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
-  await primary.click();
+  // 2. Mid-review: LGTM stays left, Review N/M stays right with checked ✓ lines & +1 queued offer
+  const secondary = page.locator("button.dock-secondary");
+  await secondary.click();
+  await expect(primary.locator(".dock-lbl")).toHaveText("LGTM");
+  await expect(secondary.locator(".dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
+  await secondary.click();
   await expect(offer).toBeVisible();
   await expect(offerQueue).toHaveText("+1 queued");
   await expect(page.locator('.hunk.is-active .ln[data-checked="true"]')).toHaveCount(2);
@@ -273,8 +276,8 @@ test("V4.2 persistent challenge/promotion offer queue stays visible without blin
     path: resolve(SCREENSHOT_DIR, "v42-review-and-offer-queue-390x844.png"),
   });
 
-  // 3. Bail out via LGTM secondary -> Commit & Open PR (staying in Act 1 with both offers queued)
-  await page.locator("button.dock-secondary").click();
+  // 3. Bail out via fixed left-side LGTM -> Commit & Open PR (staying in Act 1 with both offers queued)
+  await primary.click();
   await expect(primary).toHaveAccessibleName(/^Commit & Open PR/);
   await expect(offer).toBeVisible();
   await expect(offerQueue).toHaveText("+1 queued");

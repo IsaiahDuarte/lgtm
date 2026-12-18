@@ -17,6 +17,7 @@ describe("buildDockModel: review verbs", () => {
       key: "R",
       ariaLabel: "Review +XP, costs 1 token once. Checks the change line by line",
       command: { type: "ReviewStepLine", hunkId: "h-pending" },
+      progress: null,
     });
   });
 
@@ -38,18 +39,28 @@ describe("buildDockModel: review verbs", () => {
     expect(secondary?.command).toEqual({ type: "ReviewStepLine", hunkId: "h-pending" });
   });
 
-  it("keeps an LGTM +$ bailout beside Review N/M while stepping lines", () => {
+  it("keeps LGTM on the left and fills Review N/M in place on the right while stepping lines", () => {
     const model = buildDockModel(withHunks(base, [reviewingHunk(2, 5)]));
-    expect(model.primary.label).toBe("Review 2/5");
-    expect(model.primary.progress).toBeCloseTo(0.4);
-    expect(model.secondary).toMatchObject({
+    expect(model.primary).toMatchObject({
       focus: "lgtm",
       label: "LGTM",
       reward: "+$2",
       sub: "Ship the rest",
-      key: null,
-      command: { type: "AcceptHunk", hunkId: "h-reviewing" },
+      intent: {
+        kind: "commands",
+        commands: [{ type: "AcceptHunk", hunkId: "h-reviewing" }],
+        thenOpenPr: false,
+      },
     });
+    expect(model.secondary).toMatchObject({
+      focus: "reviewing",
+      label: "Review 2/5",
+      reward: "+XP",
+      sub: "Next line",
+      key: "R",
+      command: { type: "ReviewStepLine", hunkId: "h-reviewing" },
+    });
+    expect(model.secondary?.progress).toBeCloseTo(0.4);
   });
 
   it("shows only LGTM for an auto-scanned hunk", () => {

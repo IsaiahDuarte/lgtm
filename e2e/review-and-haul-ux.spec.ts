@@ -115,35 +115,46 @@ test("V4.2 line-by-line Review: no clickable code lines, R steps Review N/M, com
 
   const balanceBefore = await page.locator(".bal-amount").textContent();
 
-  // Press R to start line-by-line review: checks line 1 and highlights line 2
+  // Press R to start line-by-line review: LGTM stays left, Review N/M stays right (no button swap)
+  const beforePrimaryBox = await primary.boundingBox();
+  const beforeSecondaryBox = await secondary.boundingBox();
+  expect(beforePrimaryBox).not.toBeNull();
+  expect(beforeSecondaryBox).not.toBeNull();
+  expect(beforePrimaryBox?.x ?? 0).toBeLessThan(beforeSecondaryBox?.x ?? 0);
+
   await page.keyboard.press("r");
-  await expect(primary.locator(".dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
-  await expect(primary.locator(".dock-reward")).toHaveText("+XP");
-  await expect(page.locator(".dock-hint")).toHaveCount(0);
+  await expect(primary.locator(".dock-lbl")).toHaveText("LGTM");
+  await expect(primary.locator(".dock-sub")).toHaveText("Ship the rest");
   await expect(secondary).toBeVisible();
-  await expect(secondary.locator(".dock-lbl")).toHaveText("LGTM");
-  await expect(secondary.locator(".dock-sub")).toHaveText("Ship the rest");
+  await expect(secondary.locator(".dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
+  await expect(secondary.locator(".dock-reward")).toHaveText("+XP");
+  await expect(secondary).toHaveAttribute("data-progress", "true");
+  await expect(page.locator(".dock-hint")).toHaveCount(0);
   await expect(activeHunk.locator(".chip-reviewing")).toContainText("Reviewing");
   await expect(activeHunk.locator("button")).toHaveCount(0);
+
+  const afterPrimaryBox = await primary.boundingBox();
+  const afterSecondaryBox = await secondary.boundingBox();
+  expect(afterPrimaryBox?.x ?? 0).toBeLessThan(afterSecondaryBox?.x ?? 0);
 
   const checkedAfterFirst = await activeHunk.locator('.ln[data-checked="true"]').count();
   expect(checkedAfterFirst).toBeGreaterThanOrEqual(1);
   await expect(activeHunk.locator('.ln[data-scanning-line="true"]')).toHaveCount(1);
 
-  // Tap primary to step line 2 and confirm checked count advances
-  await primary.click();
-  if ((await primary.getAttribute("data-focus")) === "reviewing") {
+  // Tap Review (right side) again to step line 2 and confirm checked count advances
+  await secondary.click();
+  if ((await secondary.getAttribute("data-focus")) === "reviewing") {
     const checkedAfterSecond = await activeHunk.locator('.ln[data-checked="true"]').count();
     expect(checkedAfterSecond).toBeGreaterThan(checkedAfterFirst);
     await expect(activeHunk.locator('.ln[data-scanning-line="true"]')).toHaveCount(1);
   }
 
-  // Step remaining lines until review finishes clean or auto-catches a bug
+  // Step remaining lines on the right-side Review key until review finishes clean or catches a bug
   for (let stepIdx = 0; stepIdx < totalLines + 2; stepIdx += 1) {
-    if ((await primary.getAttribute("data-focus")) !== "reviewing") break;
-    await primary.click();
+    if ((await secondary.getAttribute("data-focus")) !== "reviewing") break;
+    await secondary.click();
   }
-  await expect(primary).not.toHaveAttribute("data-focus", "reviewing");
+  await expect(secondary).toBeHidden();
   await expect(page.locator(".editor-float")).toHaveText(
     /^(Code clean|Bug caught & fixed: .+) · \+\d+ XP$/,
   );

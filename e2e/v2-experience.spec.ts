@@ -107,18 +107,19 @@ test("PR Card blocks, Quill quote, V4.2 line-by-line Review, and 0-token fuel ga
   await expect(secondary.locator(".dock-sub")).toHaveText("-1 ◆");
 
   await secondary.click();
-  await expect(dock.locator(".dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
+  await expect(dock.locator(".dock-lbl")).toHaveText("LGTM");
+  await expect(secondary.locator(".dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
   await expect(page.locator(".dock-hint")).toHaveCount(0);
-  // Step one more line so the screenshot shows multiple green ✓ checked lines + indigo cursor
-  await dock.click();
+  // Step one more line on the fixed right-side Review key so screenshot shows 2 checked ✓ lines
+  await secondary.click();
   await expect(page.locator('.hunk.is-active .ln[data-checked="true"]')).toHaveCount(2);
   await expect(page.locator('.hunk.is-active .ln[data-scanning-line="true"]')).toHaveCount(1);
   await assertZeroOverflow(page, 390, 844);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v4-review-hunt-390x844.png") });
 
   for (let i = 0; i < 20; i += 1) {
-    if ((await dock.getAttribute("data-focus")) !== "reviewing") break;
-    await dock.click();
+    if ((await secondary.getAttribute("data-focus")) !== "reviewing") break;
+    await secondary.click();
   }
   await expect(page.locator(".editor-float")).toHaveText(
     /^(Code clean|Bug caught & fixed: .+) · \+\d+ XP$/,

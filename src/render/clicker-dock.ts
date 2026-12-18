@@ -1,11 +1,11 @@
 /**
- * The single-spot Clicker Dock (`div.dock`): one big tactile primary that Space always presses
- * (Prompt → LGTM → Review N/M → Commit & Open PR #N → Merge PR #N …) with the token fuel gauge
- * inside it, the verb beside it (`Review` on R for a pending hunk; mid-review Space, R and the big
- * key all step `ReviewStepLine` while `LGTM` sits beside it as a bailout), the persistent challenge
- * queue chip above the row, and floating `+$` / `+XP` / `-1 ◆` pops. Hold the primary to keep
- * prompting. While an event takeover owns the editor, the whole row becomes that event's action
- * buttons (`dock-takeover.ts`). Guarded writes only; an idle update does no DOM work.
+ * The single-spot Clicker Dock (`div.dock`): one big tactile primary on the left that Space always
+ * presses (Prompt → LGTM → Commit & Open PR #N → Merge PR #N …) with the token fuel gauge inside
+ * it, the fixed Review key on the right (`Review` → `Review N/M` on R, stepping `ReviewStepLine`
+ * without ever swapping sides), the persistent challenge queue chip above the row, and floating
+ * `+$` / `+XP` / `-1 ◆` pops. Hold the primary to keep prompting. While an event takeover owns the
+ * editor, the whole row becomes that event's action buttons (`dock-takeover.ts`). Guarded writes
+ * only; an idle update does no DOM work.
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
@@ -105,7 +105,7 @@ class ClickerDockController {
     this.ctx.dispatch(command);
   }
 
-  /** The verb beside the primary: `Review` (first line step) or the mid-review `LGTM` bailout. */
+  /** The fixed right-side Review verb (starts or steps `ReviewStepLine`). */
   private fireSecondary(): void {
     const command = this.model?.secondary?.command;
     if (command) this.dispatch(command);
@@ -169,10 +169,7 @@ class ClickerDockController {
       return;
     }
     if (event.key.toLowerCase() !== REVIEW_KEY.toLowerCase() || !this.model) return;
-    if (this.model.primary.focus === "reviewing") {
-      event.preventDefault();
-      this.fire();
-    } else if (this.model.secondary?.focus === "review") {
+    if (this.model.secondary?.focus === "review" || this.model.secondary?.focus === "reviewing") {
       event.preventDefault();
       this.fireSecondary();
     }

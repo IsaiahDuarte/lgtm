@@ -21,7 +21,6 @@ export type DockFocus =
   | "prompt"
   | "streaming"
   | "lgtm"
-  | "reviewing"
   | "commit"
   | "open-pr"
   | "advance-pr"
@@ -42,26 +41,28 @@ export interface DockPrimary {
   /** Spoken name; always starts with the visible label so "LGTM" etc. stay findable by name. */
   readonly ariaLabel: string;
   readonly intent: DockIntent;
-  /** 0..1 fill behind the label (streaming / line-by-line review progress); null = no fill. */
+  /** 0..1 fill behind the label (streaming progress); null = no fill. */
   readonly progress: number | null;
   /** Token gauge for prompt-ish states; null elsewhere. */
   readonly fuel: DockFuel | null;
 }
 
-/** The verb beside the primary: `Review` (R) for a pending hunk, `LGTM` bailout while reviewing. */
+/** The Review verb beside LGTM: stays on the right from pending through line-by-line review (R). */
 export interface DockSecondary {
-  readonly focus: "review" | "lgtm";
+  readonly focus: "review" | "reviewing";
   readonly hunkId: string;
   readonly label: string;
-  /** Payoff chip in the label row (`+XP`, `+$2`). */
+  /** Payoff chip in the label row (`+XP`). */
   readonly reward: string;
-  /** Cost / status line under the label (`-1 ◆`, `Free`, `Need 1 ◆`, `Ship the rest`). */
+  /** Cost / step line under the label (`-1 ◆`, `Free`, `Need 1 ◆`, `Next line`). */
   readonly sub: string;
-  /** Keyboard shortcut shown on the key, or null (the LGTM bailout is tap / Tab only). */
+  /** Keyboard shortcut shown on the key (`R`). */
   readonly key: string | null;
   readonly ariaLabel: string;
   /** Null while the verb can't run (not enough ◆): the key rests flat and never dispatches. */
   readonly command: Command | null;
+  /** 0..1 fill behind the Review key while stepping lines; null before starting. */
+  readonly progress: number | null;
 }
 
 /** The calm offer chip above the dock (promotion, unlocked bosses) and how many are queued. */

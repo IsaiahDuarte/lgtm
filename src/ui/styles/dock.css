@@ -166,37 +166,23 @@
   text-decoration: underline dotted;
 }
 
-/* Mid-review the primary is the Review verb (indigo owns Review): a neutral key whose indigo fill
-   sweeps across as lines get checked. Same edge + drop depth as the approve key, so nothing moves. */
-.tactile-btn.dock-primary[data-focus="reviewing"] {
-  --tactile-edge: var(--edge);
-  --tactile-rest:
-    inset 0 1px 0 var(--tactile-highlight), 0 var(--tactile-drop) 0 var(--edge),
-    0 calc(var(--tactile-drop) + var(--edge-w)) 0 0 var(--edge);
-  background: var(--tactile-face);
-  color: var(--tactile-fg);
-}
-.dock-primary[data-focus="reviewing"] .dock-fill {
-  background: var(--accent);
-}
-
-/* Secondary = plain .tactile-btn: `Review +XP · -1 ◆` (R) beside LGTM, or the `LGTM +$` bailout
-   beside `Review 2/5`. Its cost line sits under the label so the key stays narrow on phones. */
+/* Secondary = plain .tactile-btn: ALWAYS `Review +XP` (R) on the right beside `LGTM` on the left.
+   Mid-review an indigo fill sweeps across it in place (`Review 2/5`) so the two keys never swap. */
 .dock-secondary {
   flex: 0 1 auto;
   min-width: 0;
   padding: var(--space-1) var(--space-3);
 }
+.dock-secondary[data-progress] .dock-fill {
+  background: var(--accent);
+  opacity: 0.22;
+}
 .dock-secondary .dock-lbl {
   font-size: var(--fs-md);
 }
-.dock-secondary .dock-reward,
-.dock-primary[data-focus="reviewing"] .dock-reward {
+.dock-secondary .dock-reward {
   color: var(--cur-xp);
   opacity: 1;
-}
-.dock-secondary[data-focus="lgtm"] .dock-reward {
-  color: var(--approve-fg);
 }
 .dock-secondary .dock-sub {
   font-family: var(--font-mono);

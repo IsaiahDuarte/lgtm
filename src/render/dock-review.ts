@@ -1,9 +1,8 @@
 /**
- * V4.2 line-by-line review verbs for the hunk under judgement. A pending hunk offers `LGTM +$X`
- * (Space: instant cash, streak chip) beside `Review +XP · -1 ◆` (R). The first Review tap pays the
- * token once and every tap — Space, R or the big key — dispatches `ReviewStepLine`, so the cursor
- * walks the diff one step at a time while the key fills (`Review 2/5`); `LGTM +$X` stays beside it
- * as a bailout. Nobody hunts code lines with a finger. DOM-free so it runs in Vitest (node).
+ * V4.2 line-by-line review verbs for the hunk under judgement. Both keys keep fixed sides so
+ * mindless clicking never swaps buttons: `LGTM +$X` (Space) ALWAYS stays on the left, and
+ * `Review +XP` (R) ALWAYS stays on the right — paying `1 ◆` on the first tap and filling in place
+ * (`Review 2/5`) as each tap dispatches `ReviewStepLine`. DOM-free so it runs in Vitest (node).
  */
 import type { Command } from "../core/commands";
 import type { EditorHunk } from "../core/domain-types";
@@ -49,10 +48,15 @@ function stepCommand(hunk: EditorHunk): Command {
   return { type: "ReviewStepLine", hunkId: hunk.id };
 }
 
-function lgtmPrimary(hunk: EditorHunk, derived: DerivedStatsSnapshot): DockPrimary {
+function lgtmPrimary(
+  hunk: EditorHunk,
+  derived: DerivedStatsSnapshot,
+  isMidReview: boolean,
+): DockPrimary {
   const reward = `+${compactDollars(derived.lgtmBountyDollars)}`;
   const streak = streakChip(derived);
-  return dockPrimary("lgtm", "LGTM", "Instant cash", runCommands([lgtmCommand(hunk)]), {
+  const sub = isMidReview ? "Ship the rest" : "Instant cash";
+  return dockPrimary("lgtm", "LGTM", sub, runCommands([lgtmCommand(hunk)]), {
     reward,
     streak,
   });
@@ -80,49 +84,41 @@ function reviewSecondary(
     key: REVIEW_KEY,
     ariaLabel,
     command: canAfford ? stepCommand(hunk) : null,
+    progress: null,
   };
 }
 
 function stepSub(linesPerTap: number): string {
-  return linesPerTap > 1 ? `Tap: check next ${String(linesPerTap)} lines` : "Tap: check next line";
+  return linesPerTap > 1 ? `Next ${String(linesPerTap)} lines` : "Next line";
 }
 
-function reviewingPrimary(hunk: EditorHunk, derived: DerivedStatsSnapshot): DockPrimary {
+function reviewingSecondary(hunk: EditorHunk, derived: DerivedStatsSnapshot): DockSecondary {
   const { checked, total } = reviewProgress(hunk);
   const label = `Review ${String(checked)}/${String(total)}`;
+  const sub = stepSub(derived.linesPerReviewTap);
   const progress = total > 0 ? checked / total : 0;
-  return dockPrimary(
-    "reviewing",
-    label,
-    stepSub(derived.linesPerReviewTap),
-    runCommands([stepCommand(hunk)]),
-    {
-      reward: "+XP",
-      progress,
-    },
-  );
-}
-
-function bailoutSecondary(hunk: EditorHunk, derived: DerivedStatsSnapshot): DockSecondary {
-  const reward = `+${compactDollars(derived.lgtmBountyDollars)}`;
   return {
-    focus: "lgtm",
+    focus: "reviewing",
     hunkId: hunk.id,
-    label: "LGTM",
-    reward,
-    sub: "Ship the rest",
-    key: null,
-    ariaLabel: `LGTM ${reward}. Ship the rest now without checking`,
-    command: lgtmCommand(hunk),
+    label,
+    reward: "+XP",
+    sub,
+    key: REVIEW_KEY,
+    ariaLabel: `${label} +XP. ${sub}`,
+    command: stepCommand(hunk),
+    progress,
   };
 }
 
-/** The dock verbs for the hunk under judgement (pending, auto-scanned or mid-review). */
+/** The dock verbs for the hunk under judgement (LGTM always left, Review always right). */
 export function buildHunkVerbs(state: GameState, hunk: EditorHunk): HunkVerbs {
   const derived = getDerivedStats(state);
   if (hunk.status === "reviewing") {
-    return { primary: reviewingPrimary(hunk, derived), secondary: bailoutSecondary(hunk, derived) };
+    return {
+      primary: lgtmPrimary(hunk, derived, true),
+      secondary: reviewingSecondary(hunk, derived),
+    };
   }
   const secondary = hunk.reviewedByPlayer ? null : reviewSecondary(hunk, state, derived);
-  return { primary: lgtmPrimary(hunk, derived), secondary };
+  return { primary: lgtmPrimary(hunk, derived, false), secondary };
 }

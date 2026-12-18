@@ -67,6 +67,8 @@ type SecondaryNodes = Pick<
 
 function buildSecondary(): SecondaryNodes {
   const secondary = button("tactile-btn dock-secondary");
+  const fill = el("span", "dock-fill");
+  fill.setAttribute("aria-hidden", "true");
   const text = el("span", "dock-text");
   const labelRow = el("span", "dock-lbl-row");
   const secondaryLabel = el("span", "dock-lbl");
@@ -75,7 +77,7 @@ function buildSecondary(): SecondaryNodes {
   const secondarySub = el("span", "dock-sub num");
   text.append(labelRow, secondarySub);
   const secondaryKbd = hiddenKbd(REVIEW_KEY);
-  secondary.append(text, secondaryKbd);
+  secondary.append(fill, text, secondaryKbd);
   secondary.hidden = true;
   return { secondary, secondaryLabel, secondaryReward, secondarySub, secondaryKbd };
 }
@@ -149,16 +151,20 @@ function renderPrimary(nodes: DockNodes, primary: DockPrimary): void {
   nodes.fuel.update(primary.fuel);
   writeAttr(nodes.primary, "aria-label", primary.ariaLabel);
   writeAttr(nodes.primary, "aria-disabled", primary.intent.kind === "wait" ? "true" : null);
-  const isReviewing = primary.focus === "reviewing";
-  writeAttr(nodes.primary, "aria-keyshortcuts", isReviewing ? `Space ${REVIEW_KEY}` : "Space");
   writeStyle(nodes.primary, "--p", (primary.progress ?? 0).toFixed(3));
   writeAttr(nodes.primary, "data-progress", primary.progress === null ? null : "true");
 }
 
 function renderSecondary(nodes: DockNodes, secondary: DockSecondary | null): void {
   writeHidden(nodes.secondary, secondary === null);
+  writeAttr(nodes.secondary, "data-focus", secondary?.focus ?? null);
+  writeStyle(nodes.secondary, "--p", (secondary?.progress ?? 0).toFixed(3));
+  writeAttr(
+    nodes.secondary,
+    "data-progress",
+    secondary === null || secondary.progress === null ? null : "true",
+  );
   if (secondary === null) return;
-  writeAttr(nodes.secondary, "data-focus", secondary.focus);
   writeText(nodes.secondaryLabel, secondary.label);
   writeText(nodes.secondaryReward, secondary.reward);
   writeText(nodes.secondarySub, secondary.sub);

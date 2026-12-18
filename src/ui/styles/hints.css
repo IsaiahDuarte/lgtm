@@ -73,8 +73,7 @@
 }
 .layout[data-hint="primary"] .dock-primary,
 .layout[data-hint="verdict"] :is(.dock-primary, .dock-secondary),
-.layout[data-hint="review"]
-  :is(.dock-secondary[data-focus="review"], .dock-primary[data-focus="reviewing"]),
+.layout[data-hint="review"] .dock-secondary:is([data-focus="review"], [data-focus="reviewing"]),
 .layout[data-hint="upgrade"] :is(.quick-buy, .upg[data-afford="yes"] .upg-pill),
 .layout[data-hint="flow"] .flow-mug {
   animation: hint-pulse 1.6s ease-in-out infinite;
@@ -87,7 +86,7 @@
 [data-reduced-motion="true"] .layout[data-hint="verdict"] :is(.dock-primary, .dock-secondary),
 [data-reduced-motion="true"]
   .layout[data-hint="review"]
-  :is(.dock-secondary[data-focus="review"], .dock-primary[data-focus="reviewing"]),
+  .dock-secondary:is([data-focus="review"], [data-focus="reviewing"]),
 [data-reduced-motion="true"]
   .layout[data-hint="upgrade"]
   :is(.quick-buy, .upg[data-afford="yes"] .upg-pill),
@@ -102,8 +101,7 @@
   }
   .layout[data-hint="primary"] .dock-primary,
   .layout[data-hint="verdict"] :is(.dock-primary, .dock-secondary),
-  .layout[data-hint="review"]
-    :is(.dock-secondary[data-focus="review"], .dock-primary[data-focus="reviewing"]),
+  .layout[data-hint="review"] .dock-secondary:is([data-focus="review"], [data-focus="reviewing"]),
   .layout[data-hint="upgrade"] :is(.quick-buy, .upg[data-afford="yes"] .upg-pill),
   .layout[data-hint="flow"] .flow-mug {
     animation: none;

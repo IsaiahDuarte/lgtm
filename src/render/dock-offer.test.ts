@@ -41,7 +41,10 @@ describe("buildDockModel: persistent offer queue", () => {
       withHunks(reached, [reviewingHunk(1, 3)]),
       { ...reached, editor: { ...reached.editor, hunksAcceptedSinceLastCommit: hunkCount(1) } },
     ];
-    const focuses = states.map((state) => buildDockModel(state).primary.focus);
+    const focuses = states.map((state) => {
+      const model = buildDockModel(state);
+      return model.secondary?.focus === "reviewing" ? "reviewing" : model.primary.focus;
+    });
     expect(focuses).toEqual(["prompt", "streaming", "lgtm", "reviewing", "commit"]);
     for (const state of states) expect(buildDockModel(state).offer).toMatchObject(bossOffer);
   });

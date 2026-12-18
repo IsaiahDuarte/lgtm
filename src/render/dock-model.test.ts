@@ -62,7 +62,7 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     expect(primary.intent.kind).toBe(base.sprint.hunksRequiredForTicket > 1 ? "prompt" : "wait");
   });
 
-  it("turns into LGTM +$X (instant cash), then a filling Review N/M key while reviewing", () => {
+  it("turns into LGTM +$X (instant cash) and keeps LGTM on the left while reviewing", () => {
     const lgtm = buildDockPrimary(withHunks(base, [hunk("pending")]));
     expect(lgtm.label).toBe("LGTM");
     expect(lgtm.reward).toBe("+$2");
@@ -76,14 +76,14 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
       thenOpenPr: false,
     });
     const reviewing = buildDockPrimary(withHunks(base, [reviewingHunk(1, 5)]));
-    expect(reviewing.focus).toBe("reviewing");
-    expect(reviewing.label).toBe("Review 1/5");
-    expect(reviewing.reward).toBe("+XP");
-    expect(reviewing.progress).toBeCloseTo(0.2);
-    expect(reviewing.sub).toBe("Tap: check next line");
+    expect(reviewing.focus).toBe("lgtm");
+    expect(reviewing.label).toBe("LGTM");
+    expect(reviewing.reward).toBe("+$2");
+    expect(reviewing.progress).toBeNull();
+    expect(reviewing.sub).toBe("Ship the rest");
     expect(reviewing.intent).toEqual({
       kind: "commands",
-      commands: [{ type: "ReviewStepLine", hunkId: "h-reviewing" }],
+      commands: [{ type: "AcceptHunk", hunkId: "h-reviewing" }],
       thenOpenPr: false,
     });
   });
