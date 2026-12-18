@@ -1,31 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { getStoryTicketsForAct } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
-import type { EditorHunk, HunkStatus, PullRequest } from "../core/domain-types";
+import type { PullRequest } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
-import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
-import { dollars, hunkCount, ratio, seconds, tokens, xp } from "../core/units";
+import { dollars, hunkCount, seconds, tokens, xp } from "../core/units";
 import { popText } from "./clicker-dock";
 import { popSpecs } from "./dock-pops";
-import { buildDockModel, buildDockPrimary } from "./dock-model";
-
-function hunk(status: HunkStatus, progress = 1): EditorHunk {
-  const state = createInitialState(1);
-  return {
-    id: `h-${status}`,
-    laneIndex: 0,
-    ticketId: state.sprint.activeTicketId ?? "t",
-    templateId: "x",
-    filePath: "src/a.ts",
-    lines: [{ kind: "add", text: "x", lineNumber: 1 }],
-    status,
-    streamProgress: ratio(progress),
-    bug: null,
-    reviewedByPlayer: false,
-    createdAtSec: seconds(0),
-  };
-}
+import { buildDockPrimary } from "./dock-model";
+import { DOCK_BASE, hunk, reviewingHunk, withHunks } from "./dock-fixtures";
 
 function pr(patch: Partial<PullRequest>): PullRequest {
   return {
@@ -45,15 +27,11 @@ function pr(patch: Partial<PullRequest>): PullRequest {
   };
 }
 
-function withHunks(state: GameState, hunks: readonly EditorHunk[]): GameState {
-  return { ...state, editor: { ...state.editor, hunks } };
-}
-
 function withPrs(state: GameState, pullRequests: readonly PullRequest[]): GameState {
   return { ...state, pipeline: { ...state.pipeline, pullRequests } };
 }
 
-const base = createInitialState(1);
+const base = DOCK_BASE;
 
 describe("buildDockPrimary: one spot for every core-loop click", () => {
   it("prompts at second 0 with a fuel gauge inside the button (token cost printed once)", () => {
@@ -84,22 +62,41 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
     expect(primary.intent.kind).toBe(base.sprint.hunksRequiredForTicket > 1 ? "prompt" : "wait");
   });
 
-  it("turns into LGTM +$X (no stat soup), then Looks clean +XP while reviewing", () => {
+  it("turns into LGTM +$X (instant cash), then a filling Review N/M key while reviewing", () => {
     const lgtm = buildDockPrimary(withHunks(base, [hunk("pending")]));
     expect(lgtm.label).toBe("LGTM");
     expect(lgtm.reward).toBe("+$2");
-    expect(lgtm.sub).toBe("");
+    expect(lgtm.streak).toBeNull();
+    expect(lgtm.sub).toBe("Instant cash");
     expect(lgtm.fuel).toBeNull();
-    expect(lgtm.ariaLabel).toBe("LGTM +$2");
+    expect(lgtm.ariaLabel).toBe("LGTM +$2. Instant cash");
     expect(lgtm.intent).toEqual({
       kind: "commands",
       commands: [{ type: "AcceptHunk", hunkId: "h-pending" }],
       thenOpenPr: false,
     });
-    const clean = buildDockPrimary(withHunks(base, [hunk("reviewing")]));
-    expect(clean.label).toBe("Looks clean");
-    expect(clean.reward).toBe("+XP");
-    expect(clean.intent).toMatchObject({ commands: [{ type: "ReviewMarkClean" }] });
+    const reviewing = buildDockPrimary(withHunks(base, [reviewingHunk(1, 5)]));
+    expect(reviewing.focus).toBe("reviewing");
+    expect(reviewing.label).toBe("Review 1/5");
+    expect(reviewing.reward).toBe("+XP");
+    expect(reviewing.progress).toBeCloseTo(0.2);
+    expect(reviewing.sub).toBe("Tap: check next line");
+    expect(reviewing.intent).toEqual({
+      kind: "commands",
+      commands: [{ type: "ReviewStepLine", hunkId: "h-reviewing" }],
+      thenOpenPr: false,
+    });
+  });
+
+  it("shows the LGTM streak multiplier chip from a 2-hunk streak", () => {
+    const streaky: GameState = { ...base, stats: { ...base.stats, lgtmStreak: 2 } };
+    const lgtm = buildDockPrimary(withHunks(streaky, [hunk("pending")]));
+    expect(lgtm.streak).toBe("×1.2");
+    expect(lgtm.ariaLabel).toMatch(/^LGTM \+\$\d+ streak ×1\.2\. Instant cash$/);
+    const one = buildDockPrimary(
+      withHunks({ ...base, stats: { ...base.stats, lgtmStreak: 1 } }, [hunk("pending")]),
+    );
+    expect(one.streak).toBeNull();
   });
 
   it("chains Commit & Open PR #N with payout preview when the batch completes the ticket", () => {
@@ -193,49 +190,6 @@ describe("buildDockPrimary: one spot for every core-loop click", () => {
   });
 });
 
-describe("buildDockModel: secondary + offers", () => {
-  it("offers the single Review verb beside LGTM only for an unreviewed pending hunk", () => {
-    expect(buildDockModel(base).secondary).toBeNull();
-    const pending = buildDockModel(withHunks(base, [hunk("pending")]));
-    expect(pending.secondary).toEqual({
-      hunkId: "h-pending",
-      label: "Review",
-      reward: "+XP",
-      key: "R",
-      ariaLabel: "Review +XP. Read the change and tap the buggy line",
-      command: { type: "StartReviewHunk", hunkId: "h-pending" },
-    });
-    expect(pending.hint).toBeNull();
-    const reviewing = buildDockModel(withHunks(base, [hunk("reviewing")]));
-    expect(reviewing.secondary).toBeNull();
-    expect(reviewing.hint).toBe("Tap the buggy line");
-  });
-
-  it("shows only LGTM for an auto-scanned hunk", () => {
-    const scanned = { ...hunk("pending"), reviewedByPlayer: true };
-    const model = buildDockModel(withHunks(base, [scanned]));
-    expect(model.primary.label).toBe("LGTM");
-    expect(model.secondary).toBeNull();
-  });
-
-  it("offers promotion and calm-moment bosses above the dock", () => {
-    expect(buildDockModel(base).offer).toBeNull();
-    const story = getStoryTicketsForAct(1).map((ticket) => ticket.id);
-    const ready: GameState = {
-      ...base,
-      currencies: { ...base.currencies, xp: xp(CORE_TUNING.economy.act1PromotionXpRequired) },
-      sprint: { ...base.sprint, shippedTicketIds: story },
-    };
-    expect(buildDockModel(ready).offer?.command).toEqual({ type: "AdvanceToAct2" });
-    const reached = { ...base, sprint: { ...base.sprint, activeTicketId: "t-20-q4-demo-polish" } };
-    expect(buildDockModel(reached).offer?.command).toEqual({
-      type: "StartBoss",
-      bossId: "act1_quarter_end_demo",
-    });
-    expect(buildDockModel(withHunks(reached, [hunk("pending")])).offer).toBeNull();
-  });
-});
-
 describe("popText & popSpecs", () => {
   it("pays out +$ on accepted hunks, +XP on reviews, and -N ◆ token pops on spend events", () => {
     const accepted: DomainEvent = {
@@ -258,17 +212,34 @@ describe("popText & popSpecs", () => {
     };
     expect(popSpecs(streamed)).toEqual([{ text: "-2 ◆", tone: "token" }]);
 
-    const aiReviewed: DomainEvent = {
+    const firstStep: DomainEvent = {
+      type: "ReviewLineChecked",
+      hunkId: "h",
+      reviewedLines: 1,
+      totalLines: 5,
+      tokensSpent: tokens(1),
+    };
+    expect(popSpecs(firstStep)).toEqual([{ text: "-1 ◆", tone: "token" }]);
+    expect(popSpecs({ ...firstStep, reviewedLines: 2, tokensSpent: tokens(0) })).toEqual([]);
+
+    const reviewAccepted: DomainEvent = {
       type: "HunkAccepted",
       hunkId: "h",
       viaLgtm: false,
       hadBug: false,
-      bountyDollars: dollars(1),
+      bountyDollars: dollars(0),
       tokensSpent: tokens(1),
     };
-    expect(popSpecs(aiReviewed)).toEqual([
-      { text: "-1 ◆", tone: "token" },
-      { text: "+$1", tone: "cash" },
-    ]);
+    expect(popSpecs(reviewAccepted)).toEqual([{ text: "-1 ◆", tone: "token" }]);
+    expect(popSpecs({ ...reviewAccepted, tokensSpent: tokens(0) })).toEqual([]);
+    expect(popText(reviewAccepted)).toBeNull();
+    const caught: DomainEvent = {
+      type: "BugCaught",
+      hunkId: "h",
+      bugType: "off_by_one",
+      source: "review",
+      xpEarned: xp(15),
+    };
+    expect(popSpecs(caught)).toEqual([{ text: "+15 XP", tone: "xp" }]);
   });
 });

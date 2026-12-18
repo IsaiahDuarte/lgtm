@@ -21,6 +21,7 @@ import { completeTutorialIntro, dismissTutorialStep } from "./progression/tutori
 import {
   reviewMarkClean,
   reviewQueuedHunk,
+  reviewStepLine,
   reviewTapLine,
   skimHunk,
   startReviewHunk,
@@ -41,6 +42,7 @@ type CoreLoopAction = Extract<
   NonTickCommand,
   | { readonly type: "Prompt" }
   | { readonly type: "AcceptHunk" }
+  | { readonly type: "ReviewStepLine" }
   | { readonly type: "StartReviewHunk" }
   | { readonly type: "ReviewTapLine" }
   | { readonly type: "ReviewMarkClean" }
@@ -79,6 +81,8 @@ function dispatchCoreLoopAction(state: GameState, command: CoreLoopAction): Step
       return dispatchManualPrompt(state, command.laneIndex);
     case "AcceptHunk":
       return acceptHunk(state, command.hunkId);
+    case "ReviewStepLine":
+      return reviewStepLine(state, command.hunkId);
     case "StartReviewHunk":
       return startReviewHunk(state, command.hunkId);
     case "ReviewTapLine":
@@ -170,6 +174,7 @@ function isCoreLoopAction(command: NonTickCommand): command is CoreLoopAction {
   return (
     command.type === "Prompt" ||
     command.type === "AcceptHunk" ||
+    command.type === "ReviewStepLine" ||
     command.type === "StartReviewHunk" ||
     command.type === "ReviewTapLine" ||
     command.type === "ReviewMarkClean" ||

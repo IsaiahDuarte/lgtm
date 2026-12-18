@@ -19,13 +19,17 @@ describe("core read-only selectors", () => {
     expect(derived.tokenCap).toBe(CORE_TUNING.tokens.initialCap);
     expect(derived.tokenRefillPerSec).toBe(CORE_TUNING.tokens.initialRefillPerSec);
     expect(derived.aiReviewTokenCost).toBe(CORE_TUNING.review.aiReviewTokenCost);
+    expect(derived.reviewTokenCost).toBe(CORE_TUNING.review.aiReviewTokenCost);
     expect(derived.activeTicketPreview).not.toBeNull();
     expect(derived.activeTicketPreview?.usersGained).toBeGreaterThan(0);
     expect(derived.activeTicketPreview?.dollarsPerMin).toBeGreaterThan(0);
     expect(derived.activeTicketPreview?.isFridayDeploy).toBe(false);
     expect(derived.linesPerHunk).toBe(1);
+    expect(derived.linesPerReviewTap).toBe(1);
     expect(derived.skimDurationSec).toBe(CORE_TUNING.review.baseSkimDurationSec);
-    expect(derived.reviewBountyDollars).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+    expect(derived.reviewBountyDollars).toBe(0);
+    expect(derived.lgtmStreak).toBe(0);
+    expect(derived.lgtmStreakMultiplier).toBe(1);
     expect(derived.lgtmBountyDollars).toBe(
       Math.round(
         CORE_TUNING.economy.hunkAcceptMinDollars * CORE_TUNING.economy.lgtmBountyMultiplier,

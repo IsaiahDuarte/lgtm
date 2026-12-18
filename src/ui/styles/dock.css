@@ -1,6 +1,6 @@
-/* Clicker Dock: tactile primary (+ token fuel gauge), single Review verb, offer chip, hint, pops.
-   Every key is exactly --dock-key-h tall in every state, and the review hint floats above the dock
-   (out of flow), so the row never moves while the loop cycles Prompt → LGTM → Commit. */
+/* Clicker Dock: tactile primary (+ token fuel gauge / review progress), the verb beside it, the
+   persistent offer queue chip, pops. Every key is exactly --dock-key-h tall in every state, so the
+   row never moves while the loop cycles Prompt → LGTM → Review 2/5 → Commit. */
 .dock {
   position: relative;
   display: grid;
@@ -73,10 +73,21 @@
   font-size: var(--fs-md);
   opacity: 0.85;
 }
+/* LGTM streak multiplier chip (`×1.2`) beside the cash reward on the approve key. */
+.dock-streak {
+  flex: none;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-snug);
+}
 .dock-reward[hidden],
+.dock-streak[hidden],
 .dock-sub[hidden],
 .dock-fuel[hidden],
-.dock-hint[hidden] {
+.dock-offer-queue[hidden] {
   display: none;
 }
 .dock-sub {
@@ -155,7 +166,22 @@
   text-decoration: underline dotted;
 }
 
-/* Secondary = plain .tactile-btn: "Review +XP" (R) beside LGTM. */
+/* Mid-review the primary is the Review verb (indigo owns Review): a neutral key whose indigo fill
+   sweeps across as lines get checked. Same edge + drop depth as the approve key, so nothing moves. */
+.tactile-btn.dock-primary[data-focus="reviewing"] {
+  --tactile-edge: var(--edge);
+  --tactile-rest:
+    inset 0 1px 0 var(--tactile-highlight), 0 var(--tactile-drop) 0 var(--edge),
+    0 calc(var(--tactile-drop) + var(--edge-w)) 0 0 var(--edge);
+  background: var(--tactile-face);
+  color: var(--tactile-fg);
+}
+.dock-primary[data-focus="reviewing"] .dock-fill {
+  background: var(--accent);
+}
+
+/* Secondary = plain .tactile-btn: `Review +XP · -1 ◆` (R) beside LGTM, or the `LGTM +$` bailout
+   beside `Review 2/5`. Its cost line sits under the label so the key stays narrow on phones. */
 .dock-secondary {
   flex: 0 1 auto;
   min-width: 0;
@@ -164,42 +190,45 @@
 .dock-secondary .dock-lbl {
   font-size: var(--fs-md);
 }
-.dock-secondary .dock-reward {
+.dock-secondary .dock-reward,
+.dock-primary[data-focus="reviewing"] .dock-reward {
   color: var(--cur-xp);
   opacity: 1;
 }
-
-/* One-line review hint ("Tap the buggy line"): an overlay pill floating just above the dock, so
-   entering / leaving the review hunt never inserts a row and never shifts the keys. Taps pass
-   through to the code lines below it. A first-run hint owns that spot while it is up. */
-.dock-hint {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + var(--space-2));
-  max-width: calc(100% - 2 * var(--page-gutter));
-  margin: 0;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-pill);
-  background: var(--bg-raised);
-  box-shadow: var(--elev-2);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  color: var(--fg-strong);
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transform: translateX(-50%);
-  pointer-events: none;
+.dock-secondary[data-focus="lgtm"] .dock-reward {
+  color: var(--approve-fg);
 }
-.layout[data-hint] .dock-hint {
-  visibility: hidden;
+.dock-secondary .dock-sub {
+  font-family: var(--font-mono);
+  color: var(--fg-muted);
+  opacity: 1;
+}
+.dock-secondary[aria-disabled="true"] .dock-reward {
+  color: inherit;
 }
 
-/* Calm optional offer (promotion, boss): one quiet row above the dock, never pressed by Space. */
+/* The persistent offer queue (promotion, unlocked bosses, a minimized Sprout offer): one calm row
+   above the keys that never blinks with the dock focus and is never pressed by Space. A second
+   ready offer only adds a `+1 queued` badge; an offer core can't start yet rests flat. */
 .dock-offer {
   width: 100%;
+  min-width: 0;
+}
+.dock-offer-lbl {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dock-offer-queue {
+  flex: none;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
 }
 
 /* "+$1" / "+12 XP" / "-2 ◆" pops: float up out of the button and fade. Reduced motion: fade in place. */

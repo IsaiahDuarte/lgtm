@@ -6,18 +6,20 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { V1_ACHIEVEMENTS } from "../src/core/content/act23/achievements";
+import { ACT1_MILESTONES } from "../src/core/content/milestones";
 import { createInitialState } from "../src/core/state";
 import type { GameState } from "../src/core/state";
-import { dollars, seconds, tokens, users, xp } from "../src/core/units";
+import { dollars, tokens } from "../src/core/units";
 import { createDevActState } from "../src/shell/dev-act";
 import {
   assertModalHeadSingleRow,
   assertZeroOverflow,
   bootV2,
+  buildDesktopWorkbenchState,
+  buildSquawkDecisionState,
   buildZeroTokenState,
   mockLeaderboardApi,
   openHeaderMenuItem,
-  withRichSquawk,
   withTipsDismissed,
 } from "./v2-helpers";
 
@@ -32,38 +34,11 @@ test("1280x800 2-Pane Desktop Shell fits 100dvh with clickable ⚙ menu above .s
     hasTouch: false,
   });
   const page = await context.newPage();
-  const act2 = createDevActState(2026, 2);
-  const inFlightTicketId = act2.sprint.shippedTicketIds.at(-1) ?? act2.sprint.activeTicketId;
-  const seeded = withTipsDismissed(
-    withRichSquawk({
-      ...act2,
-      currencies: { ...act2.currencies, dollars: dollars(180), xp: xp(45) },
-      product: { ...act2.product, users: users(320), dollarsPerSec: dollars(2.5) },
-      pipeline: {
-        ...act2.pipeline,
-        pullRequests:
-          inFlightTicketId !== null
-            ? [
-                {
-                  id: "pr-20",
-                  ticketId: inFlightTicketId,
-                  commitHashes: ["a1b2c3d"],
-                  stage: "ci",
-                  status: "active",
-                  stageRemainingSec: seconds(8),
-                  stageDurationSec: seconds(12),
-                  ciChecksPassed: 2,
-                  ciChecksTotal: 4,
-                  reviewer: "priya",
-                  bugs: [],
-                  bounce: null,
-                },
-              ]
-            : [],
-      },
-    }),
-  );
-  const watch = await bootV2(page, { state: seeded, width: 1280, height: 800 });
+  const watch = await bootV2(page, {
+    state: buildDesktopWorkbenchState(),
+    width: 1280,
+    height: 800,
+  });
   await expect(page.locator(".toast")).toHaveCount(0);
   await expect(page.locator(".ops-rail")).toHaveCount(0);
 
@@ -95,7 +70,7 @@ test("1280x800 2-Pane Desktop Shell fits 100dvh with clickable ⚙ menu above .s
   await context.close();
 });
 
-test("PR Card blocks, Quill quote, F3-A Review hunt mode, and 0-token fuel gauge", async ({
+test("PR Card blocks, Quill quote, V4.2 line-by-line Review, and 0-token fuel gauge", async ({
   page,
   browser,
 }) => {
@@ -103,7 +78,13 @@ test("PR Card blocks, Quill quote, F3-A Review hunt mode, and 0-token fuel gauge
   const seeded = withTipsDismissed({
     ...base,
     currencies: { ...base.currencies, dollars: dollars(15), tokens: tokens(10) },
-    stats: { ...base.stats, ticketsShipped: 1, careerTicketsShipped: 1 },
+    stats: {
+      ...base.stats,
+      ticketsShipped: 1,
+      careerTicketsShipped: 1,
+      achievedMilestones: ACT1_MILESTONES.map((m) => m.id),
+    },
+    achievements: ["button_is_blue"],
   });
   const watch = await bootV2(page, { state: seeded, width: 390, height: 844 });
 
@@ -118,20 +99,29 @@ test("PR Card blocks, Quill quote, F3-A Review hunt mode, and 0-token fuel gauge
   await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".hunk.is-active .hunk-quote")).toBeVisible();
   await expect(page.locator(".hunk.is-active .hunk-prompt")).toHaveCount(0);
+  await expect(page.locator(".hunk.is-active button")).toHaveCount(0);
   await expect(dock.locator(".dock-reward")).toHaveText("+$2");
   const secondary = page.locator("button.dock-secondary");
   await expect(secondary.locator(".dock-lbl")).toHaveText("Review");
   await expect(secondary.locator(".dock-reward")).toHaveText("+XP");
+  await expect(secondary.locator(".dock-sub")).toHaveText("-1 ◆");
 
   await secondary.click();
-  await expect(dock.locator(".dock-lbl")).toHaveText("Looks clean");
-  await expect(page.locator(".dock-hint")).toHaveText("Tap the buggy line");
+  await expect(dock.locator(".dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
+  await expect(page.locator(".dock-hint")).toHaveCount(0);
+  // Step one more line so the screenshot shows multiple green ✓ checked lines + indigo cursor
+  await dock.click();
+  await expect(page.locator('.hunk.is-active .ln[data-checked="true"]')).toHaveCount(2);
+  await expect(page.locator('.hunk.is-active .ln[data-scanning-line="true"]')).toHaveCount(1);
   await assertZeroOverflow(page, 390, 844);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v4-review-hunt-390x844.png") });
 
-  await dock.click();
+  for (let i = 0; i < 20; i += 1) {
+    if ((await dock.getAttribute("data-focus")) !== "reviewing") break;
+    await dock.click();
+  }
   await expect(page.locator(".editor-float")).toHaveText(
-    /^(Code clean · \+\d+ XP|Missed a bug — it may bounce in CI)$/,
+    /^(Code clean|Bug caught & fixed: .+) · \+\d+ XP$/,
   );
 
   // Verify 0-token fuel gauge refill state in a fresh context
@@ -153,27 +143,7 @@ test("PR Card blocks, Quill quote, F3-A Review hunt mode, and 0-token fuel gauge
 test("Unified Squawk ticker pins DM decision, renders SVG reactions, and counts decisions only", async ({
   page,
 }) => {
-  const base = createDevActState(2026, 1);
-  const rich = withRichSquawk({
-    ...base,
-    stats: { ...base.stats, ticketsShipped: 1, careerTicketsShipped: 1 },
-  });
-  const seeded: GameState = withTipsDismissed({
-    ...rich,
-    squawk: {
-      ...rich.squawk,
-      pendingDmDecision: {
-        id: "dm-sq-1",
-        kind: "eod_demo",
-        sender: "dana",
-        lineId: "sq-act1-welcome-general",
-        acceptLabel: "Ship it",
-        declineLabel: "Pass",
-        createdAtSec: seconds(15),
-      },
-    },
-  });
-  const watch = await bootV2(page, { state: seeded, width: 390, height: 844 });
+  const watch = await bootV2(page, { state: buildSquawkDecisionState(), width: 390, height: 844 });
 
   // Badge counts ONLY the 1 pending decision (NOT the 6 ambient unread messages)
   const sqBtn = page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="squawk"]');
@@ -272,7 +242,7 @@ test("First-run hints auto-dismiss cleanly (no spotlight) and ? opens Help modal
   await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
   await expect(hint).toHaveAttribute("data-step", "first-verdict");
   await expect(hint.locator(".first-hint-txt")).toHaveText(
-    "LGTM ships fast (+$) · Review hunts bugs (+XP)",
+    "LGTM pays cash ($) · Review spends 1◆ for XP",
   );
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v4-first-run-hint-390x844.png") });
 
@@ -283,6 +253,18 @@ test("First-run hints auto-dismiss cleanly (no spotlight) and ? opens Help modal
   );
   await hint.locator('button.first-hint-x[aria-label="Dismiss tip"]').click();
   await expect(hint).toBeHidden();
+
+  // Open PR #1 and prompt ticket #2 to verify the contextual first-review hint copy
+  await page.locator("button.dock-primary").click();
+  await expect(page.locator("button.dock-primary")).toHaveAccessibleName(/^Prompt/);
+  await page.locator("button.dock-primary").click();
+  await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
+  await expect(hint).toHaveAttribute("data-step", "first-review");
+  await expect(hint.locator(".first-hint-txt")).toHaveText(
+    "Tap Review to check each line — bugs fix automatically",
+  );
+  await page.locator("button.dock-secondary").click();
+  await expect(hint).not.toHaveAttribute("data-step", "first-review");
 
   await page.keyboard.press("?");
   const helpModal = page.locator("dialog.help-modal");

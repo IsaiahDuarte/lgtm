@@ -61,6 +61,13 @@ export type DomainEvent =
     }
   | { readonly type: "ReviewStarted"; readonly hunkId: string }
   | {
+      readonly type: "ReviewLineChecked";
+      readonly hunkId: string;
+      readonly reviewedLines: number;
+      readonly totalLines: number;
+      readonly tokensSpent?: Tokens;
+    }
+  | {
       readonly type: "BugCaught";
       readonly hunkId: string;
       readonly bugType: BugType;

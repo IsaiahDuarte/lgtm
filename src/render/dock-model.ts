@@ -1,110 +1,24 @@
 /**
- * Pure model of the single-spot Clicker Dock: ONE primary action (Prompt / LGTM / Commit & Open
- * PR #N / Merge PR #N / …) that Space always presses, the single `Review` verb beside LGTM (R starts
- * a player review; the dock then offers `Looks clean`), a token fuel gauge inside the Prompt button,
- * and an optional calm offer (promotion, boss). DOM-free so it runs in Vitest (node).
+ * Pure model of the single-spot Clicker Dock: ONE primary action (Prompt / LGTM / Review N/M /
+ * Commit & Open PR #N / Merge PR #N / …) that Space always presses, the verb beside it (`Review`
+ * for a pending hunk, an `LGTM` bailout mid-review: `dock-review.ts`), a token fuel gauge inside
+ * the Prompt button, and the persistent challenge queue chip (`dock-offer.ts`). DOM-free (Vitest).
  */
 import type { Command } from "../core/commands";
-import { getActBoss } from "../core/content/act23/bosses-endings";
 import { ALL_UPGRADES } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
-import type { EditorHunk, PullRequest } from "../core/domain-types";
+import type { PullRequest } from "../core/domain-types";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
-import type { DockFuel } from "./dock-fuel";
-import { buildFuel, fuelSpoken } from "./dock-fuel";
-import type { DockSecondary } from "./dock-review";
-import { buildReviewSecondary } from "./dock-review";
+import { buildFuel } from "./dock-fuel";
+import { buildDockOffer } from "./dock-offer";
+import { buildHunkVerbs } from "./dock-review";
+import type { DockModel, DockPrimary } from "./dock-types";
+import { WAIT, dockPrimary as primary, runCommands as run, tokenCostText } from "./dock-types";
 import { findActiveHunk, findTicket, shouldOfferCommit } from "./hunk-meta";
-import {
-  availableBossId,
-  canPromoteToAct2,
-  changeProgress,
-  compactDollars,
-  formatPrReadySub,
-  isTicketFullyPrompted,
-} from "./objective-model";
+import { changeProgress, formatPrReadySub, isTicketFullyPrompted } from "./objective-model";
 import { formatShortDuration, pickActionPrId, prNumberOf } from "./pipeline-model";
 import { canOpenPullRequest } from "./pipeline-status-model";
-
-/** What pressing the primary does: prompt (hold repeats), run commands in order, or nothing yet. */
-export type DockIntent =
-  | { readonly kind: "prompt" }
-  | {
-      readonly kind: "commands";
-      readonly commands: readonly Command[];
-      /** After the commands land, also open the PR if the ticket is now fully committed. */
-      readonly thenOpenPr: boolean;
-    }
-  | { readonly kind: "wait" };
-
-export type DockFocus =
-  | "prompt"
-  | "streaming"
-  | "lgtm"
-  | "reviewing"
-  | "commit"
-  | "open-pr"
-  | "advance-pr"
-  | "fix-pr"
-  | "limited"
-  | "shipping"
-  | "done";
-
-export interface DockPrimary {
-  readonly focus: DockFocus;
-  readonly label: string;
-  /** Short payoff chip inside the button (`+$2`, `+XP`), or null. */
-  readonly reward: string | null;
-  /** One calm line under the label (empty for verdicts: no stat soup). */
-  readonly sub: string;
-  /** Spoken name; always starts with the visible label so "LGTM" etc. stay findable by name. */
-  readonly ariaLabel: string;
-  readonly intent: DockIntent;
-  /** 0..1 fill behind the label (streaming progress); null = no fill. */
-  readonly progress: number | null;
-  /** Token gauge for prompt-ish states; null elsewhere. */
-  readonly fuel: DockFuel | null;
-}
-
-export interface DockOffer {
-  readonly label: string;
-  readonly command: Command;
-}
-
-export interface DockModel {
-  readonly primary: DockPrimary;
-  readonly secondary: DockSecondary | null;
-  readonly offer: DockOffer | null;
-  /** Short instruction while reviewing (`Tap the buggy line`), else null. */
-  readonly hint: string | null;
-}
-
-const WAIT: DockIntent = { kind: "wait" };
-
-function run(commands: readonly Command[], thenOpenPr = false): DockIntent {
-  return { kind: "commands", commands, thenOpenPr };
-}
-
-interface PrimaryExtras {
-  readonly progress?: number | null;
-  readonly reward?: string | null;
-  readonly fuel?: DockFuel | null;
-}
-
-function primary(
-  focus: DockFocus,
-  label: string,
-  sub: string,
-  intent: DockIntent,
-  extras: PrimaryExtras = {},
-): DockPrimary {
-  const reward = extras.reward ?? null;
-  const fuel = extras.fuel ?? null;
-  const parts = [reward === null ? label : `${label} ${reward}`, sub, fuel ? fuelSpoken(fuel) : ""];
-  const ariaLabel = parts.filter((part) => part !== "").join(". ");
-  return { focus, label, reward, sub, ariaLabel, intent, progress: extras.progress ?? null, fuel };
-}
 
 /** Mirrors core's in-flight PR cap (1 + Merge Queue slots); a full pipeline rejects Open PR. */
 export function hasPrRoom(state: GameState): boolean {
@@ -119,10 +33,6 @@ export function hasPrRoom(state: GameState): boolean {
 function activePrTag(state: GameState): string | null {
   const ticket = findTicket(state.sprint.activeTicketId);
   return ticket ? `PR #${String(ticket.number)}` : null;
-}
-
-function tokenCostText(count: number): string {
-  return count <= 0 ? "Free" : `-${String(count)} ◆`;
 }
 
 function readyPrSub(state: GameState): string {
@@ -143,16 +53,6 @@ function commitPrimary(state: GameState): DockPrimary {
   const label = `Commit (${String(done)}/${String(hunksRequiredForTicket)})`;
   const sub = tag ? `Save progress toward ${tag}` : "Save progress toward PR";
   return primary("commit", label, sub, run([{ type: "CommitHunks" }]));
-}
-
-function hunkPrimary(state: GameState, hunk: EditorHunk): DockPrimary {
-  if (hunk.status === "reviewing") {
-    const cmd: Command = { type: "ReviewMarkClean", hunkId: hunk.id };
-    return primary("reviewing", "Looks clean", "", run([cmd]), { reward: "+XP" });
-  }
-  const bounty = `+${compactDollars(getDerivedStats(state).lgtmBountyDollars)}`;
-  const cmd: Command = { type: "AcceptHunk", hunkId: hunk.id };
-  return primary("lgtm", "LGTM", "", run([cmd]), { reward: bounty });
 }
 
 const MANUAL_COPY: Readonly<Record<PullRequest["stage"], { verb: string; sub: string }>> = {
@@ -265,34 +165,15 @@ export function buildDockPrimary(state: GameState): DockPrimary {
   if (canOpenPullRequest(state)) return openPrPrimary(state);
   if (shouldOfferCommit(state)) return commitPrimary(state);
   const active = findActiveHunk(state.editor.hunks);
-  if (active) return hunkPrimary(state, active);
+  if (active) return buildHunkVerbs(state, active).primary;
   return pipelinePrimary(state) ?? writePrimary(state);
-}
-
-const CALM_FOCUSES: ReadonlySet<DockFocus> = new Set([
-  "prompt",
-  "streaming",
-  "limited",
-  "shipping",
-  "done",
-]);
-
-function buildOffer(state: GameState, focus: DockFocus): DockOffer | null {
-  if (canPromoteToAct2(state)) {
-    return { label: "Get promoted to Act 2", command: { type: "AdvanceToAct2" } };
-  }
-  const bossId = CALM_FOCUSES.has(focus) ? availableBossId(state) : null;
-  const boss = bossId === null ? undefined : getActBoss(bossId);
-  return bossId !== null && boss
-    ? { label: `Start ${boss.name}`, command: { type: "StartBoss", bossId } }
-    : null;
 }
 
 /** Full dock snapshot for the current state. */
 export function buildDockModel(state: GameState): DockModel {
   const main = buildDockPrimary(state);
   const active = findActiveHunk(state.editor.hunks);
-  const secondary = main.focus === "lgtm" ? buildReviewSecondary(active) : null;
-  const hint = main.focus === "reviewing" ? "Tap the buggy line" : null;
-  return { primary: main, secondary, offer: buildOffer(state, main.focus), hint };
+  const verbs = main.focus === "lgtm" || main.focus === "reviewing";
+  const secondary = verbs && active ? buildHunkVerbs(state, active).secondary : null;
+  return { primary: main, secondary, offer: buildDockOffer(state) };
 }

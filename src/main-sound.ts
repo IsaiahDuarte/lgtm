@@ -29,6 +29,7 @@ export const CUE_MIN_GAP_MS: Readonly<Partial<Record<SoundKey, number>>> = {
   CommitLanded: 90,
   BugCaught: 80,
   ReviewCompletedClean: 80,
+  ReviewLineChecked: 35,
   ReviewLineMiss: 90,
   TicketShipped: 120,
   PrBounced: 120,
@@ -88,6 +89,7 @@ export function createSoundDispatcher(
 
     lastPlayedAt.set(key, timestamp);
     variationSeed += 1;
-    audio.play(cue.channel, cue.patch, variationSeed);
+    const seed = event.type === "ReviewLineChecked" ? event.reviewedLines : variationSeed;
+    audio.play(cue.channel, cue.patch, seed);
   };
 }

@@ -1,6 +1,9 @@
-/** DOM builders for syntax-highlighted diff lines (static `li.ln` and 44px review `button.ln`). */
+/**
+ * DOM builders for syntax-highlighted diff lines (`li.ln`). Lines are never buttons: the active
+ * hunk's rows carry a hidden gutter ✓ and line-by-line review state attributes instead.
+ */
 import type { CodeLine } from "../core/domain-types";
-import { el, icon, srOnly } from "./dom";
+import { el, icon, srOnly, writeAttr } from "./dom";
 import { lineClass, lineSign } from "./hunk-meta";
 import type { TsTokenKind } from "./ts-tokenizer";
 import { tokenizeTsLine } from "./ts-tokenizer";
@@ -65,24 +68,24 @@ export function buildCodeLine(line: CodeLine, decoration: LineDecoration = PLAIN
   return item;
 }
 
-/** A tappable review line: `li > button.ln[data-line]` (44px), tapping reports the line index. */
-export function buildReviewLine(
-  line: CodeLine,
-  lineIndex: number,
-  isSensed: boolean,
-  onTap: () => void,
-): HTMLLIElement {
-  const item = el("li");
-  const control = el("button");
-  control.type = "button";
-  const hint = isSensed ? ", Bug Sense: suspicious line" : "";
-  control.setAttribute(
-    "aria-label",
-    `Line ${String(line.lineNumber)}${hint}: ${line.text.trim() || "blank"}`,
-  );
-  fillLine(control, line, { isSensed, isTyping: false });
-  control.dataset["line"] = String(lineIndex);
-  control.addEventListener("click", onTap);
-  item.append(control);
+/** Where a line stands in a line-by-line review. */
+export type ReviewLineState = "checked" | "scanning" | "unchecked";
+
+function buildCheckMark(): HTMLSpanElement {
+  const mark = el("span", "ck");
+  mark.append(icon("check"), srOnly("Checked. "));
+  return mark;
+}
+
+/** An active-hunk line: `li.ln` with a gutter ✓ that shows once `data-checked="true"`. */
+export function buildReviewLine(line: CodeLine, isSensed: boolean): HTMLLIElement {
+  const item = buildCodeLine(line, { isSensed, isTyping: false });
+  item.querySelector(".no")?.prepend(buildCheckMark());
   return item;
+}
+
+/** Guarded write of a line's review state (`data-checked` / `data-scanning-line`). */
+export function writeReviewLineState(node: Element, state: ReviewLineState): void {
+  writeAttr(node, "data-checked", state === "checked" ? "true" : null);
+  writeAttr(node, "data-scanning-line", state === "scanning" ? "true" : null);
 }

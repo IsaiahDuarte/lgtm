@@ -28,6 +28,7 @@ import {
   playMergeConflict,
   playMergeResolved,
   playReviewClean,
+  playReviewLineChecked,
   playReviewMiss,
   playSquawkBloop,
 } from "./audio-patches-events";
@@ -59,6 +60,7 @@ export {
   playMergeConflict,
   playMergeResolved,
   playReviewClean,
+  playReviewLineChecked,
   playReviewMiss,
   playSquawkBloop,
 } from "./audio-patches-events";
@@ -85,6 +87,7 @@ const SOUND_CUES = {
   CommitLanded: { channel: "sfx", patch: playCommitStamp },
   BugCaught: { channel: "sfx", patch: playEagleEyeChime },
   ReviewCompletedClean: { channel: "sfx", patch: playReviewClean },
+  ReviewLineChecked: { channel: "sfx", patch: playReviewLineChecked },
   ReviewLineMiss: { channel: "sfx", patch: playReviewMiss },
   TicketShipped: { channel: "sfx", patch: playDeployWhoosh },
   PrBounced: { channel: "sfx", patch: playPrBounce },

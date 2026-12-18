@@ -213,13 +213,16 @@ function updatedSustainedThroughput(state: GameState): number {
   return prev * (1 - alpha) + steadyRate * alpha;
 }
 
+function canAcceptHunk(hunk: EditorHunk): boolean {
+  if (hunk.status === "pending") return true;
+  return hunk.status === "reviewing" && !hunk.reviewedByPlayer;
+}
+
 /** Accepts (LGTMs) a pending or reviewing hunk, queueing unreviewed hunks and auto-committing if owned. */
 export function acceptHunk(state: GameState, hunkId: string): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   if (hunk === undefined) return reject(state, "AcceptHunk", "not_found");
-  if (hunk.status !== "pending" && hunk.status !== "reviewing") {
-    return reject(state, "AcceptHunk", "invalid_stage");
-  }
+  if (!canAcceptHunk(hunk)) return reject(state, "AcceptHunk", "invalid_stage");
 
   const bountyDollars = hunkAcceptBountyDollars(state, true);
   const queued = enqueueUnreviewedHunk(state, hunk);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DomainEvent } from "../core/events";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
-import { dollars, lessons, seconds, users, xp, arr } from "../core/units";
+import { dollars, lessons, seconds, tokens, users, xp, arr } from "../core/units";
 import {
   announcementForEvent,
   bugLabel,
@@ -77,17 +77,26 @@ describe("announcementForEvent", () => {
       source: "review",
       xpEarned: xp(12),
     } as const;
-    expect(textFor(caught)).toBe("Bug caught: off-by-one, +12 XP");
+    expect(textFor(caught)).toBe("Bug caught and fixed: off-by-one, +12 XP");
     expect(textFor({ ...caught, source: "skim" })).toBe("Review fixed off-by-one, +12 XP");
     expect(textFor({ type: "ReviewCompletedClean", hunkId: "h-1", xpEarned: xp(4) })).toBe(
       "Code clean, +4 XP",
     );
   });
 
-  it("speaks a tapped clean line and a scan that missed, but not a plain LGTM", () => {
-    expect(textFor({ type: "ReviewLineMiss", hunkId: "gone", lineIndex: 2 })).toBe(
-      "Line 3 looks fine. Tap another line or press Review.",
-    );
+  it("speaks each line-by-line review step and a review that missed, but not a plain LGTM", () => {
+    const step = {
+      type: "ReviewLineChecked",
+      hunkId: "h-1",
+      reviewedLines: 2,
+      totalLines: 5,
+      tokensSpent: tokens(1),
+    } as const;
+    expect(textFor(step)).toBe("2 of 5 lines checked, 1 ◆ spent");
+    expect(
+      textFor({ type: "ReviewLineChecked", hunkId: "h-1", reviewedLines: 3, totalLines: 5 }),
+    ).toBe("3 of 5 lines checked");
+    expect(textFor({ type: "ReviewLineMiss", hunkId: "h-1", lineIndex: 2 })).toBeNull();
     const accepted = {
       type: "HunkAccepted",
       hunkId: "h-1",
@@ -95,7 +104,7 @@ describe("announcementForEvent", () => {
       hadBug: true,
       bountyDollars: dollars(1),
     } as const;
-    expect(textFor(accepted)).toBe("Scan missed a bug. It may bounce in CI.");
+    expect(textFor(accepted)).toBe("Review missed a bug. It may bounce in CI.");
     expect(textFor({ ...accepted, viaLgtm: true })).toBeNull();
   });
 

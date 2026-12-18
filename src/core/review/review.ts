@@ -17,6 +17,7 @@ import {
 } from "./review-finalize";
 
 export { reviewQueuedHunk } from "./review-queue";
+export { reviewStepLine } from "./review-step";
 
 /** Enters tap-to-review mode for a pending editor hunk. */
 export function startReviewHunk(state: GameState, hunkId: string): StepResult {

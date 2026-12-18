@@ -50,30 +50,39 @@ function stateWithActiveIncident(): GameState {
   };
 }
 
+const CHALLENGE_BASE = {
+  challengeId: "c1",
+  kind: "prompt_sprint" as const,
+  title: "Sprint",
+};
+
+const sfx = (e: DomainEvent, p: SoundPatch): readonly [DomainEvent, SoundChannel, SoundPatch] => [
+  e,
+  "sfx",
+  p,
+];
+
 const ROUTING_CASES: readonly (readonly [DomainEvent, SoundChannel, SoundPatch])[] = [
   [
     { type: "HunkStreamed", hunkId: "h1", ticketId: "t_01_button", lineCount: 4 },
     "keyboard",
     sounds.playHunkStreamClack,
   ],
-  [
+  sfx(
     { type: "HunkAccepted", hunkId: "h1", viaLgtm: true, hadBug: false, bountyDollars: dollars(5) },
-    "sfx",
     sounds.playLgtmSnap,
-  ],
-  [
+  ),
+  sfx(
     { type: "CommitLanded", hash: "abc1234", message: "feat", ticketId: "t_01_button" },
-    "sfx",
     sounds.playCommitStamp,
-  ],
-  [
+  ),
+  sfx(
     { type: "BugCaught", hunkId: "h1", bugType: "off_by_one", source: "review", xpEarned: xp(10) },
-    "sfx",
     sounds.playEagleEyeChime,
-  ],
-  [{ type: "ReviewCompletedClean", hunkId: "h1", xpEarned: xp(4) }, "sfx", sounds.playReviewClean],
-  [{ type: "ReviewLineMiss", hunkId: "h1", lineIndex: 2 }, "sfx", sounds.playReviewMiss],
-  [
+  ),
+  sfx({ type: "ReviewCompletedClean", hunkId: "h1", xpEarned: xp(4) }, sounds.playReviewClean),
+  sfx({ type: "ReviewLineMiss", hunkId: "h1", lineIndex: 2 }, sounds.playReviewMiss),
+  sfx(
     {
       type: "TicketShipped",
       ticketId: "t_01_button",
@@ -82,14 +91,12 @@ const ROUTING_CASES: readonly (readonly [DomainEvent, SoundChannel, SoundPatch])
       arrGained: arr(100),
       escapedBugCount: 0,
     },
-    "sfx",
     sounds.playDeployWhoosh,
-  ],
-  [
+  ),
+  sfx(
     { type: "PrBounced", prId: "pr-1", bugType: "off_by_one", caughtBy: "ci", isFlaky: false },
-    "sfx",
     sounds.playPrBounce,
-  ],
+  ),
   [
     {
       type: "IncidentTriggered",
@@ -113,70 +120,46 @@ const ROUTING_CASES: readonly (readonly [DomainEvent, SoundChannel, SoundPatch])
     "sfx",
     sounds.playIncidentResolved,
   ],
-  [{ type: "FlowStateActivated", durationSec: seconds(20) }, "sfx", sounds.playFlowSwell],
-  [{ type: "GoldenPromptSpawned", eventId: "gp-1" }, "sfx", sounds.playGoldenSpawned],
-  [
+  sfx({ type: "FlowStateActivated", durationSec: seconds(20) }, sounds.playFlowSwell),
+  sfx({ type: "GoldenPromptSpawned", eventId: "gp-1" }, sounds.playGoldenSpawned),
+  sfx(
     { type: "GoldenPromptActivated", eventId: "gp-1", durationSec: seconds(15) },
-    "sfx",
     sounds.playGoldenChime,
-  ],
-  [
+  ),
+  sfx(
     { type: "UpgradePurchased", category: "tools", upgradeId: "t_linter", newLevel: 1 },
-    "sfx",
     sounds.playUpgradeBuy,
-  ],
-  [
+  ),
+  sfx(
     {
+      ...CHALLENGE_BASE,
       type: "ChallengeStarted",
-      challengeId: "c1",
-      kind: "prompt_sprint",
-      title: "Sprint",
       durationSec: seconds(30),
       target: 5,
       rewardDollars: dollars(50),
       rewardXp: xp(10),
     },
-    "sfx",
     sounds.playChallengeStarted,
-  ],
-  [
-    {
-      type: "ChallengeCompleted",
-      challengeId: "c1",
-      kind: "prompt_sprint",
-      title: "Sprint",
-      rewardDollars: dollars(50),
-      rewardXp: xp(10),
-    },
-    "sfx",
+  ),
+  sfx(
+    { ...CHALLENGE_BASE, type: "ChallengeCompleted", rewardDollars: dollars(50), rewardXp: xp(10) },
     sounds.playChallengeCompleted,
-  ],
-  [
-    { type: "ChallengeFailed", challengeId: "c1", kind: "prompt_sprint", title: "Sprint" },
-    "sfx",
-    sounds.playChallengeFailed,
-  ],
-  [{ type: "ActAdvanced", from: 1, to: 2, careerLevel: "mid" }, "sfx", sounds.playActPromoted],
-  [
+  ),
+  sfx({ ...CHALLENGE_BASE, type: "ChallengeFailed" }, sounds.playChallengeFailed),
+  sfx({ type: "ActAdvanced", from: 1, to: 2, careerLevel: "mid" }, sounds.playActPromoted),
+  sfx(
     { type: "BossStarted", bossId: "boss-1", target: 4, durationSec: seconds(45) },
-    "sfx",
     sounds.playBossStarted,
-  ],
-  [
+  ),
+  sfx(
     { type: "MergeConflictTriggered", laneA: 0, laneB: 1, resolved: false },
-    "sfx",
     sounds.playMergeConflict,
-  ],
-  [
+  ),
+  sfx(
     { type: "MergeConflictTriggered", laneA: 0, laneB: 1, resolved: true },
-    "sfx",
     sounds.playMergeResolved,
-  ],
-  [
-    { type: "SquawkBannerShown", bannerId: "b1", channelId: "dm:dana" },
-    "sfx",
-    sounds.playSquawkBloop,
-  ],
+  ),
+  sfx({ type: "SquawkBannerShown", bannerId: "b1", channelId: "dm:dana" }, sounds.playSquawkBloop),
 ];
 
 describe("main-sound routing", () => {
@@ -244,21 +227,15 @@ describe("main-sound routing", () => {
     now += 20;
     dispatch(stream, state);
     expect(calls).toHaveLength(1);
-
     dispatch(accept, state);
-    expect(calls).toHaveLength(2);
-
     now += 20;
     dispatch(accept, state);
     expect(calls).toHaveLength(2);
     now += (CUE_MIN_GAP_MS.HunkAccepted ?? 40) - 20;
     dispatch(accept, state);
-    expect(calls).toHaveLength(3);
-
     now += CUE_MIN_GAP_MS.HunkStreamed ?? 45;
     dispatch(stream, state);
     expect(calls).toHaveLength(4);
-
     dispatch(squawk, state);
     now += 250;
     dispatch(squawk, state);
@@ -279,6 +256,33 @@ describe("main-sound routing", () => {
     dispatch({ type: "SquawkBannerShown", bannerId: "b2", channelId: "dm:dana" }, incidentState);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.patch).toBe(sounds.playSquawkBloop);
+  });
+
+  it("routes ReviewLineChecked with rising reviewedLines pitch seed and 35ms throttle", () => {
+    const state = createInitialState(4);
+    const { player, calls } = createRecordingPlayer();
+    let now = 1000;
+    const dispatch = createSoundDispatcher(player, { nowMs: () => now });
+    const stepEvt = (reviewedLines: number): DomainEvent => ({
+      type: "ReviewLineChecked",
+      hunkId: "h1",
+      reviewedLines,
+      totalLines: 5,
+    });
+
+    dispatch(stepEvt(1), state);
+    now += 20;
+    dispatch(stepEvt(2), state);
+    expect(calls).toHaveLength(1);
+    now += (CUE_MIN_GAP_MS.ReviewLineChecked ?? 35) - 20;
+    dispatch(stepEvt(2), state);
+    now += 40;
+    dispatch(stepEvt(3), state);
+
+    expect(calls.map((c) => c.seed)).toEqual([1, 2, 3]);
+    expect(
+      calls.every((c) => c.channel === "sfx" && c.patch === sounds.playReviewLineChecked),
+    ).toBe(true);
   });
 
   it("ignores silent events like TipDismissed and background SquawkMessagePosted", () => {

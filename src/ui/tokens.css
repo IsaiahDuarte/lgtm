@@ -527,7 +527,6 @@
   --fs-2xl: calc(var(--fs-2xl-base) * var(--text-scale));
   --fs-code: calc(var(--fs-code-base) * var(--text-scale));
   --fs-code-active: calc(var(--fs-code-active-base) * var(--text-scale));
-  --hunk-line-h-review: var(--touch-min); /* reviewing: each line row is a button */
 }
 
 /* ───────────────────────── 4b. High contrast (OS setting + data-contrast hook) ─────────────────────────

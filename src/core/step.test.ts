@@ -32,7 +32,7 @@ function buildRandomCommand(state: GameState, tag: number): Command {
   const queued = state.reviewQueue[0];
   const upgrade = ACT1_UPGRADES[tag % ACT1_UPGRADES.length];
 
-  switch (tag % 18) {
+  switch (tag % 19) {
     case 0:
       return { type: "Tick", dt: seconds(0.5 + (tag % 5)) };
     case 1:
@@ -71,6 +71,8 @@ function buildRandomCommand(state: GameState, tag: number): Command {
       return { type: "TapGoldenPrompt" };
     case 16:
       return { type: "IncidentTapLogLine", lineIndex: tag % 12 };
+    case 17:
+      return { type: "ReviewStepLine", hunkId: hunk?.id ?? "hunk-missing" };
     default:
       return {
         type: "IncidentChooseResolution",

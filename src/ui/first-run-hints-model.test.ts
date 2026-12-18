@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createInitialState } from "../core/state";
 import type { EditorHunk } from "../core/domain-types";
 import type { GameState } from "../core/state";
-import { dollars, ratio, seconds, xp } from "../core/units";
+import { dollars, ratio, seconds, tokens, xp } from "../core/units";
 import {
   CONTEXT_HINT_MS,
   FIRST_RUN_HINTS,
@@ -88,12 +88,32 @@ describe("first-run hints", () => {
     };
     const hint = selectFirstRunHint(reviewing);
     expect(hint?.id).toBe("first-review");
+    expect(hint?.caption).toBe("Tap Review to check each line — bugs fix automatically");
+    expect(hint?.target).toBe("review");
     expect(hint?.autoDismissMs).toBe(CONTEXT_HINT_MS);
     const seen = {
       ...reviewing,
       tutorial: { ...reviewing.tutorial, dismissedStepIds: ["first-review"] },
     };
     expect(selectFirstRunHint(seen)).toBeNull();
+  });
+
+  it("teaches line-by-line Review on the next unreviewed change once the intro is done", () => {
+    const pending = withPending();
+    expect(selectFirstRunHint(pending)?.caption).toBe(
+      "LGTM pays cash ($) · Review spends 1◆ for XP",
+    );
+    const after: GameState = {
+      ...pending,
+      tutorial: { ...pending.tutorial, introCompleted: true },
+    };
+    expect(selectFirstRunHint(after)?.id).toBe("first-review");
+    const broke: GameState = { ...after, currencies: { ...after.currencies, tokens: tokens(0) } };
+    expect(selectFirstRunHint(broke)?.id).not.toBe("first-review");
+    const step = hintCommandsForEvents(after, [
+      { type: "ReviewLineChecked", hunkId: "h1", reviewedLines: 1, totalLines: 3 },
+    ]);
+    expect(step).toContainEqual({ type: "DismissTutorialStep", stepId: "first-review" });
   });
 
   it("nudges the full coffee mug and an affordable upgrade in Act 1", () => {

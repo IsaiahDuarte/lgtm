@@ -7,7 +7,9 @@ import { CORE_TUNING } from "../core/content/events";
 import { hunkCount, ratio, seconds, xp } from "../core/units";
 import {
   availableBossId,
+  availableBossIds,
   canPromoteToAct2,
+  canStartBossNow,
   changeOf,
   changeProgress,
   changesText,
@@ -118,5 +120,72 @@ describe("Acts 2-3 offers", () => {
     };
     expect(availableBossId(reached)).toBe("act1_quarter_end_demo");
     expect(availableBossId({ ...reached, bossRetryCooldownSec: seconds(5) })).toBeNull();
+  });
+
+  it("keeps the boss queue up through a Golden Prompt or warning, but not under a takeover", () => {
+    const reached: GameState = {
+      ...base,
+      sprint: { ...base.sprint, activeTicketId: "t-20-q4-demo-polish" },
+    };
+    expect(availableBossIds(reached)).toEqual(["act1_quarter_end_demo"]);
+    expect(canStartBossNow(reached)).toBe(true);
+    const golden: GameState = {
+      ...reached,
+      events: {
+        ...reached.events,
+        activeEvent: {
+          kind: "golden_prompt",
+          id: "g",
+          phase: "active",
+          remainingSec: seconds(5),
+          durationSec: seconds(10),
+          speedMultiplier: 5,
+        },
+      },
+    };
+    expect(availableBossIds(golden)).toEqual(["act1_quarter_end_demo"]);
+    expect(canStartBossNow(golden)).toBe(false);
+    const warned: GameState = {
+      ...reached,
+      events: {
+        ...reached.events,
+        pendingWarning: { kind: "incident", message: "PagerDuty", remainingSec: seconds(3) },
+      },
+    };
+    expect(availableBossId(warned)).toBe("act1_quarter_end_demo");
+    expect(canStartBossNow(warned)).toBe(false);
+    const blocked: GameState = {
+      ...reached,
+      events: {
+        ...reached.events,
+        activeEvent: {
+          kind: "incident",
+          id: "i",
+          bugId: "b",
+          ticketId: "t-01",
+          bugType: "off_by_one",
+          severity: "minor",
+          errorCode: "E1",
+          startedAtSec: seconds(0),
+          elapsedSec: seconds(0),
+          logLines: [],
+          matchedCount: 0,
+          requiredMatches: 1,
+          phase: "triage",
+        },
+      },
+    };
+    expect(availableBossIds(blocked)).toEqual([]);
+
+    const withMinimizedOffer: GameState = {
+      ...reached,
+      jobHopOffer: {
+        fromAct: 2,
+        toAct: 3,
+        offeredAtSec: seconds(50),
+        perkChoices: ["ten_x_engineer", "well_rested", "senior_eyes"],
+      },
+    };
+    expect(availableBossIds(withMinimizedOffer)).toEqual(["act1_quarter_end_demo"]);
   });
 });

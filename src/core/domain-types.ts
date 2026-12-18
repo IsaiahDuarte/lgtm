@@ -131,6 +131,8 @@ export interface EditorHunk {
   readonly reviewPenaltySec?: Seconds;
   readonly diffStatOverride?: HunkDiffStat;
   readonly autoScannedBugFixed?: boolean;
+  readonly reviewedLines?: number;
+  readonly reviewPaid?: boolean;
 }
 
 /** Previously LGTM'd hunk queued for optional review during rate-limit downtime. */

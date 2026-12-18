@@ -14,31 +14,9 @@ import type { GameState } from "./state";
 import { dollars, lessons, ratio, seconds, tokens, users, xp } from "./units";
 import type { Dollars, Lessons, Ratio, Seconds, Tokens, Users, Xp } from "./units";
 
-const PERCENT_SCALE = 100;
 const MIN_STREAM_DURATION_SEC = 0.05;
 
-const PERCENT_EFFECT_KINDS: ReadonlySet<V1UpgradeEffectKind> = new Set<V1UpgradeEffectKind>([
-  "token_refill_pct",
-  "token_cost_reduction",
-  "stream_speed_pct",
-  "bug_rate_reduction",
-  "review_speed_pct",
-  "skim_accuracy",
-  "auto_scan_chance",
-  "eagle_eye_xp_mult",
-  "ci_coverage",
-  "postmortem_lessons_mult",
-  "flow_fill_pct",
-  "cloud_autoscale_pct",
-  "incident_mttr_pct",
-  "arr_per_user_pct",
-  "growth_per_feature_pct",
-  "churn_resistance_pct",
-  "review_bot_catch_pct",
-  "practice_staging_env",
-  "practice_feature_flags",
-  "practice_canary_deploys",
-]);
+export { formatUpgradeEffect } from "./formulas-format";
 
 /** Category of review XP payout evaluated by effectiveReviewXp(). */
 export type ReviewXpKind = "eagle_eye" | "clean" | "skim" | "queue";
@@ -254,17 +232,28 @@ export function goldenPromptBonusDollars(state: GameState): Dollars {
   return dollars(Math.max(EVENTS_TUNING.goldenPrompt.minBonusDollars, Math.round(scaled)));
 }
 
-/** Immediate clicker cash bounty awarded on accepting a hunk (2x + streak momentum on LGTM vs 1x on Review). */
-export function hunkAcceptBountyDollars(state: GameState, viaLgtm = false): Dollars {
+/** Effective lines inspected per ReviewStepLine tap (base 1, scaled by Speed Reading). */
+export function effectiveLinesPerReviewTap(state: GameState): number {
+  return Math.max(1, Math.round(1 + sumUpgradeEffect(state, "review_speed_pct")));
+}
+
+/** Effective LGTM streak cash multiplier (1.0x base up to 1 + lgtmStreakBonusMax). */
+export function effectiveLgtmStreakMultiplier(state: GameState): number {
   const eco = CORE_TUNING.economy;
-  const baseScaled = effectiveDollarsPerSec(state) * eco.hunkAcceptIncomeSeconds;
-  const base = Math.max(eco.hunkAcceptMinDollars, Math.round(baseScaled));
-  if (!viaLgtm) return dollars(base);
   const streakBonus = Math.min(
     eco.lgtmStreakBonusMax,
     state.stats.lgtmStreak * eco.lgtmStreakBonusPerStep,
   );
-  const total = Math.round(base * eco.lgtmBountyMultiplier * (1 + streakBonus));
+  return 1 + streakBonus;
+}
+
+/** Immediate clicker cash bounty awarded on accepting a hunk (chunky cash + streak on LGTM; $0 on Review). */
+export function hunkAcceptBountyDollars(state: GameState, viaLgtm = false): Dollars {
+  if (!viaLgtm) return dollars(0);
+  const eco = CORE_TUNING.economy;
+  const baseScaled = effectiveDollarsPerSec(state) * eco.hunkAcceptIncomeSeconds;
+  const base = Math.max(eco.hunkAcceptMinDollars, Math.round(baseScaled));
+  const total = Math.round(base * eco.lgtmBountyMultiplier * effectiveLgtmStreakMultiplier(state));
   return dollars(Math.max(eco.hunkAcceptMinDollars, total));
 }
 
@@ -288,12 +277,4 @@ export function effectiveIncidentLessons(state: GameState, tier: MttrTierDef): L
 /** Returns true if the player owns the Practice upgrade matching a PracticeCatcherId. */
 export function ownsPracticeCatcher(state: GameState, catcherId: PracticeCatcherId): boolean {
   return (state.upgrades.practices[catcherId] ?? 0) > 0;
-}
-
-/** Formats an upgrade's numeric `effectPerLevel` for `{{effect}}` copy placeholders. */
-export function formatUpgradeEffect(def: V1UpgradeDef): string {
-  if (PERCENT_EFFECT_KINDS.has(def.effectKind)) {
-    return String(Math.round(def.effectPerLevel * PERCENT_SCALE));
-  }
-  return String(def.effectPerLevel);
 }

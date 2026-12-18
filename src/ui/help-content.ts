@@ -1,7 +1,8 @@
 /**
  * Copy for the `?` How to Play modal (help-modal.ts renders it). Five scannable sections — core
  * loop, spotting bugs, currencies & promotion, events & minigames, shortcuts — each a short list of
- * one-line items. Numbers mirror core tuning (Flow 3× / half tokens, Golden Prompt 5×).
+ * one-line items. Numbers mirror core tuning (LGTM streak up to 1.5×, Review 1 ◆ → +15 / +4 XP,
+ * Flow 3× / half tokens, Golden Prompt 5×).
  */
 
 export interface GuideItem {
@@ -26,7 +27,11 @@ const CORE_LOOP: GuideSection = {
     { glyph: "1", text: "Prompt (Space) — spend ◆ tokens and Quill streams a code change." },
     {
       glyph: "2",
-      text: "Judge it — LGTM ships fast (+$); Review (R) lets you tap the buggy line (+XP).",
+      text: "LGTM (Space) — free and instant: pays cash (+$), up to 1.5× on a streak, but skips bug checks.",
+    },
+    {
+      glyph: "R",
+      text: "Review (R) — costs 1 ◆ once per change; each tap checks the next line. Pays XP, not cash.",
     },
     { glyph: "3", text: "Open PR — once every change is in, ship the ticket to users." },
     {
@@ -70,8 +75,13 @@ const SPOT_BUGS: GuideSection = {
       text: "Hallucinated imports — a package or helper that doesn't exist.",
     },
     {
+      glyph: "XP",
+      glyphClass: "help-glyph-xp",
+      text: "Review catches them for you: the cursor reaches the bug, it's fixed (+15 XP). Clean code +4 XP.",
+    },
+    {
       glyph: "Scan",
-      text: "Not sure? Reviewing is free: tap Looks clean if it's fine. Auto-Scan Skills help later.",
+      text: "Speed Reading checks more lines per tap; Auto-Scan Skills review changes for you later.",
     },
   ],
 };
@@ -82,17 +92,17 @@ const CURRENCIES: GuideSection = {
     {
       glyph: "$",
       glyphClass: "help-glyph-usd",
-      text: "Budget — from LGTM and users' $/min. Buys Tools and faster AI models.",
+      text: "Budget — from LGTM (Review pays $0) and users' $/min. Buys Tools and faster AI models.",
     },
     {
       glyph: "◆",
       glyphClass: "help-glyph-tokens",
-      text: "Tokens — spent to Prompt. The gauge in the Prompt button refills over time.",
+      text: "Tokens — spent to Prompt and to Review (1 ◆, free in a Golden Prompt). They refill over time.",
     },
     {
       glyph: "XP",
       glyphClass: "help-glyph-xp",
-      text: "Experience — from catching bugs, clean reviews and shipping. Buys Skills.",
+      text: "Experience — from Review (+15 XP per bug caught, +4 XP clean) and shipping. Buys Skills.",
     },
     {
       glyph: "L",
@@ -139,7 +149,7 @@ export const HELP_SECTIONS: readonly GuideSection[] = [CORE_LOOP, SPOT_BUGS, CUR
 
 export const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
   { key: "Space", label: "Primary dock action (hold to keep prompting)" },
-  { key: "R", label: "Review the active change (then Looks clean)" },
+  { key: "R", label: "Review the active change (each press checks the next line)" },
   { key: "?", label: "Open this How to Play guide" },
   { key: "Esc", label: "Close a modal or return from a detail view" },
 ];

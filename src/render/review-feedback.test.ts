@@ -3,8 +3,8 @@ import type { EditorHunk, PullRequest } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
-import { arr, dollars, ratio, seconds, users, xp } from "../core/units";
-import { REVIEW_NOTE_MS, SHIP_NOTE_MS, statusNoteForEvents } from "./review-feedback";
+import { arr, dollars, ratio, seconds, tokens, users, xp } from "../core/units";
+import { REVIEW_NOTE_MS, SHIP_NOTE_MS, STEP_NOTE_MS, statusNoteForEvents } from "./review-feedback";
 
 const base = createInitialState(1);
 
@@ -61,7 +61,7 @@ describe("statusNoteForEvents: every review outcome is spelled out", () => {
       xpEarned: xp(15),
     };
     expect(note([tap])).toEqual({
-      text: "Bug caught: Off-by-one · +15 XP",
+      text: "Bug caught & fixed: Off-by-one · +15 XP",
       tone: "ok",
       durationMs: REVIEW_NOTE_MS,
     });
@@ -91,15 +91,22 @@ describe("statusNoteForEvents: every review outcome is spelled out", () => {
     expect(note([{ ...accepted, hadBug: false }])).toBeNull();
   });
 
-  it("answers a tapped clean line with its real line number, never silence", () => {
-    expect(note([{ type: "ReviewLineMiss", hunkId: "h1", lineIndex: 1 }])).toEqual({
-      text: "Line 13 looks fine — tap another line",
+  it("counts line-by-line review steps briefly, and lets an outcome win the frame", () => {
+    const step: DomainEvent = {
+      type: "ReviewLineChecked",
+      hunkId: "h1",
+      reviewedLines: 2,
+      totalLines: 5,
+      tokensSpent: tokens(1),
+    };
+    expect(note([step])).toEqual({
+      text: "Checked 2/5 lines",
       tone: "info",
-      durationMs: REVIEW_NOTE_MS,
+      durationMs: STEP_NOTE_MS,
     });
-    expect(note([{ type: "ReviewLineMiss", hunkId: "gone", lineIndex: 4 }])?.text).toMatch(
-      /^Line 5 looks fine/,
-    );
+    expect(note([{ ...step, reviewedLines: 1, totalLines: 1 }])?.text).toBe("Checked 1/1 line");
+    const clean: DomainEvent = { type: "ReviewCompletedClean", hunkId: "h1", xpEarned: xp(4) };
+    expect(note([step, clean])?.text).toBe("Code clean · +4 XP");
   });
 
   it("confirms passive auto-scans", () => {

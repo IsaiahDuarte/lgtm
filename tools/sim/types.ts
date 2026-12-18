@@ -56,8 +56,8 @@ export const DEFAULT_HUMAN_COSTS: HumanCostConfig = {
 /** Careful player: reviews ~70% of hunks, prioritizes reviewing/testing/practices, rolls back. */
 export const CAREFUL_BOT_CONFIG: PersonalityConfig = {
   personality: "careful",
-  reviewChance: 0.78,
-  flowReviewChance: 0.65,
+  reviewChance: 0.74,
+  flowReviewChance: 0.55,
   reviewBugAccuracy: 0.92,
   bugSenseAccuracy: 0.97,
   queueMode: "rate_limit",

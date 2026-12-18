@@ -25,26 +25,29 @@ export function popText(event: DomainEvent): string | null {
   return null;
 }
 
-/** All floating pops (cash, XP, and `-N ◆` token spend) triggered by one domain event. */
+function tokenPop(tokensSpent: number | undefined): readonly DockPopSpec[] {
+  const spent = Math.round(tokensSpent ?? 0);
+  return spent > 0 ? [{ text: `-${String(spent)} ◆`, tone: "token" }] : [];
+}
+
+/**
+ * All floating pops one domain event triggers: `-N ◆` for a token spend (a prompt, the one-time
+ * Review charge), `+$X` only for a paying accept (a $0 Review accept never pops `+$0`), and
+ * `+XP` for a caught bug or a clean review.
+ */
 export function popSpecs(event: DomainEvent): readonly DockPopSpec[] {
-  const specs: DockPopSpec[] = [];
-  if (event.type === "HunkStreamed" && (event.tokensSpent ?? 0) > 0) {
-    specs.push({ text: `-${String(Math.round(event.tokensSpent ?? 0))} ◆`, tone: "token" });
-    return specs;
+  if (event.type === "HunkStreamed" || event.type === "ReviewLineChecked") {
+    return tokenPop(event.tokensSpent);
   }
   if (event.type === "HunkAccepted") {
-    if ((event.tokensSpent ?? 0) > 0) {
-      specs.push({ text: `-${String(Math.round(event.tokensSpent ?? 0))} ◆`, tone: "token" });
-    }
-    if (event.bountyDollars > 0) {
-      specs.push({ text: `+${compactDollars(event.bountyDollars)}`, tone: "cash" });
-    }
-    return specs;
+    const cash: readonly DockPopSpec[] =
+      event.bountyDollars > 0
+        ? [{ text: `+${compactDollars(event.bountyDollars)}`, tone: "cash" }]
+        : [];
+    return [...tokenPop(event.tokensSpent), ...cash];
   }
-  if ((event.type === "BugCaught" || event.type === "ReviewCompletedClean") && event.xpEarned > 0) {
-    specs.push({ text: `+${String(Math.round(event.xpEarned))} XP`, tone: "xp" });
-  }
-  return specs;
+  const text = popText(event);
+  return text === null ? [] : [{ text, tone: "xp" }];
 }
 
 /** The pop layer (`div.dock-pops`): spawns lane-staggered pops and removes them when they fade. */

@@ -12,7 +12,9 @@ import {
   effectiveCiCoverage,
   effectiveDollarsPerSec,
   effectiveFlowDurationSec,
+  effectiveLgtmStreakMultiplier,
   effectiveLinesPerHunk,
+  effectiveLinesPerReviewTap,
   effectivePromptTokenCost,
   effectiveServerCapacity,
   effectiveSkimAccuracy,
@@ -54,13 +56,17 @@ export interface DerivedStatsSnapshot {
   readonly tokenRefillPerSec: Tokens;
   readonly promptTokenCost: Tokens;
   readonly aiReviewTokenCost: Tokens;
+  readonly reviewTokenCost: Tokens;
   readonly linesPerHunk: number;
+  readonly linesPerReviewTap: number;
   readonly streamDurationSec: Seconds;
   readonly bugChance: Ratio;
   readonly skimAccuracy: Ratio;
   readonly autoScanChance: Ratio;
   readonly skimDurationSec: Seconds;
   readonly lgtmBountyDollars: Dollars;
+  readonly lgtmStreak: number;
+  readonly lgtmStreakMultiplier: number;
   readonly reviewBountyDollars: Dollars;
   readonly ciCoverage: Ratio;
   readonly serverCapacity: Users;
@@ -101,18 +107,23 @@ function selectActiveTicketPreview(state: GameState): ActiveTicketPreview | null
 /** Computes a complete read-only snapshot of derived simulation stats for UI and sim tools. */
 export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
   const serverCapacity = effectiveServerCapacity(state);
+  const reviewTokenCost = effectiveAiReviewTokenCost(state);
   return {
     tokenCap: effectiveTokenCap(state),
     tokenRefillPerSec: effectiveTokenRefillPerSec(state),
     promptTokenCost: effectivePromptTokenCost(state),
-    aiReviewTokenCost: effectiveAiReviewTokenCost(state),
+    aiReviewTokenCost: reviewTokenCost,
+    reviewTokenCost,
     linesPerHunk: effectiveLinesPerHunk(state),
+    linesPerReviewTap: effectiveLinesPerReviewTap(state),
     streamDurationSec: effectiveStreamDurationSec(state),
     bugChance: effectiveBugChance(state),
     skimAccuracy: effectiveSkimAccuracy(state),
     autoScanChance: effectiveAutoScanChance(state),
     skimDurationSec: effectiveSkimDurationSec(state),
     lgtmBountyDollars: hunkAcceptBountyDollars(state, true),
+    lgtmStreak: state.stats.lgtmStreak,
+    lgtmStreakMultiplier: effectiveLgtmStreakMultiplier(state),
     reviewBountyDollars: hunkAcceptBountyDollars(state, false),
     ciCoverage: effectiveCiCoverage(state),
     serverCapacity,
@@ -202,6 +213,8 @@ export function getAvailableBossIds(state: GameState): readonly string[] {
 export function isTutorialIntroCompleted(state: GameState): boolean {
   return selectTutorialIntroCompleted(state);
 }
+
+export { effectiveLinesPerReviewTap };
 
 /** Returns monotonic career XP for promotion gating (never drops when spending XP on upgrades). */
 export function effectiveCareerXp(state: GameState): Xp {

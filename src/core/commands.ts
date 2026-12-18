@@ -22,6 +22,7 @@ export type Command =
   | { readonly type: "Tick"; readonly dt: Seconds }
   | { readonly type: "Prompt"; readonly laneIndex?: number }
   | { readonly type: "AcceptHunk"; readonly hunkId: string }
+  | { readonly type: "ReviewStepLine"; readonly hunkId: string }
   | { readonly type: "StartReviewHunk"; readonly hunkId: string }
   | { readonly type: "ReviewTapLine"; readonly hunkId: string; readonly lineIndex: number }
   | { readonly type: "ReviewMarkClean"; readonly hunkId: string }

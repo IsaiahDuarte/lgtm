@@ -1,13 +1,17 @@
 /**
  * First-run hints (pure): six one-line contextual nudges for Act 1. Two intro steps teach the core
  * loop (first Prompt, first LGTM vs Review) and four appear the first time a new mechanic is in play
- * (reviewing a change, a PR ready to open, an affordable upgrade, a full coffee mug). Each is a
+ * (the line-by-line Review, a PR ready to open, an affordable upgrade, a full coffee mug). Each is a
  * ≤ 11-word caption plus a pulse on one control; each resolves itself when the player acts, can be
  * dismissed with ×, and is persisted via `DismissTutorialStep`. Act 2+ veterans never see them.
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
-import { canTriggerFlow, isTutorialIntroCompleted } from "../core/selectors/selectors";
+import {
+  canTriggerFlow,
+  getDerivedStats,
+  isTutorialIntroCompleted,
+} from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 import { buildQuickBuy } from "./quick-buy-model";
 import { pickTakeover } from "./takeover-model";
@@ -21,7 +25,7 @@ export type FirstRunHintId =
   | "first-upgrade"
   | "first-flow";
 /** Which control pulses while the hint is up (`data-hint` on the layout). */
-export type FirstRunHintTarget = "primary" | "verdict" | "upgrade" | "flow";
+export type FirstRunHintTarget = "primary" | "verdict" | "review" | "upgrade" | "flow";
 
 /** View model for the single visible hint. */
 export interface FirstRunHint {
@@ -43,14 +47,14 @@ const PROMPT_HINT: FirstRunHint = {
 };
 const VERDICT_HINT: FirstRunHint = {
   id: "first-verdict",
-  caption: "LGTM ships fast (+$) · Review hunts bugs (+XP)",
+  caption: "LGTM pays cash ($) · Review spends 1◆ for XP",
   target: "verdict",
   autoDismissMs: null,
 };
 const REVIEW_HINT: FirstRunHint = {
   id: "first-review",
-  caption: "Tap a suspicious line to catch bugs, or tap Looks clean",
-  target: "primary",
+  caption: "Tap Review to check each line — bugs fix automatically",
+  target: "review",
   autoDismissMs: CONTEXT_HINT_MS,
 };
 const PR_READY_HINT: FirstRunHint = {
@@ -99,8 +103,11 @@ function introHint(state: GameState): FirstRunHint | null {
   return PROMPT_HINT;
 }
 
-function isReviewing(state: GameState): boolean {
-  return state.editor.hunks.some((hunk) => hunk.status === "reviewing");
+/** A change is mid-review, or (after the intro) one is waiting that Review can afford to check. */
+function canTeachReview(state: GameState): boolean {
+  if (state.editor.hunks.some((hunk) => hunk.status === "reviewing")) return true;
+  const canAfford = state.currencies.tokens >= getDerivedStats(state).reviewTokenCost;
+  return isTutorialIntroCompleted(state) && hasUnreviewedPending(state) && canAfford;
 }
 
 /** The very first ticket has every change approved and the pipeline is empty: Open PR is next. */
@@ -117,7 +124,7 @@ function isFirstPrReady(state: GameState): boolean {
 function contextHint(state: GameState): FirstRunHint | null {
   if (pickTakeover(state, true) !== null) return null;
   const candidates: readonly (readonly [FirstRunHint, () => boolean])[] = [
-    [REVIEW_HINT, () => isReviewing(state)],
+    [REVIEW_HINT, () => canTeachReview(state)],
     [PR_READY_HINT, () => isFirstPrReady(state)],
     [FLOW_HINT, () => canTriggerFlow(state)],
     [UPGRADE_HINT, () => buildQuickBuy(state).affordable],
@@ -144,7 +151,7 @@ const VERDICT_EVENTS: ReadonlySet<DomainEvent["type"]> = new Set([
 const RESOLVING_EVENTS: Readonly<Record<FirstRunHintId, ReadonlySet<DomainEvent["type"]>>> = {
   "first-prompt": new Set(["HunkStreamed"]),
   "first-verdict": VERDICT_EVENTS,
-  "first-review": new Set(["BugCaught", "ReviewCompletedClean"]),
+  "first-review": new Set(["ReviewLineChecked", "BugCaught", "ReviewCompletedClean"]),
   "first-pr-ready": new Set(["PrOpened"]),
   "first-upgrade": new Set(["UpgradePurchased"]),
   "first-flow": new Set(["FlowStateActivated"]),

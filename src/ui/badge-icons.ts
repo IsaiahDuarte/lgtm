@@ -46,11 +46,11 @@ export const BADGE_META: Readonly<Record<V1AchievementId, BadgeVisualMeta>> = {
   },
   read_the_diff: {
     iconId: "eye",
-    tip: "Press R to Review, then tap the buggy line in the diff.",
+    tip: "Press R to Review: each tap checks the next line and fixes bugs.",
   },
   eagle_eye_streak: {
     iconId: "sparkle",
-    tip: "Catch 10 bugs in a row during review without a false line tap.",
+    tip: "Catch 10 bugs in a row by reviewing, without missing one.",
   },
   zero_bug_sprint: {
     iconId: "shield",

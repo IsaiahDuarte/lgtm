@@ -1,4 +1,4 @@
-/* Editor code lines: syntax colours, 44px review lines, compact head (quill quote, Auto-scanned). */
+/* Editor code lines: syntax colours, line-by-line review state, compact head (quill quote, chips). */
 
 /* Quill's one-line quote, shown once per PR beside the diffstat. */
 .hunk-quote {
@@ -57,27 +57,41 @@
   color: var(--syn-property);
 }
 
-/* The active hunk (pending or reviewing): every line is a 44px button, tap the buggy one. */
-.hunk.is-active button.ln {
-  width: 100%;
-  min-height: var(--hunk-line-h-review);
-  align-content: center;
-  text-align: left;
-  cursor: pointer;
+/* Line-by-line review (V4.2): rows are plain code, never buttons. Each Review tap checks the next
+   line: checked rows get a calm ok tint + a gutter ✓, and the review cursor is an indigo bar with
+   a soft active-row wash on the next unchecked line. Never colour alone: ✓ glyph + SR text. */
+.ln .ck {
+  display: none;
+  color: var(--ok);
 }
-.hunk.is-active button.ln:hover {
-  background: var(--bg-hover);
+.ln .ck .icon {
+  width: 0.75rem;
+  height: 0.75rem;
 }
-.hunk.is-active button.ln:focus-visible {
-  outline-offset: -2px;
+.hunk.is-active .ln[data-checked="true"] {
+  background-image: linear-gradient(var(--ok-bg), var(--ok-bg));
 }
-.hunk.is-active li + li button.ln {
-  box-shadow: inset 0 1px 0 var(--border-subtle);
+.hunk.is-active .ln[data-checked="true"] .ck {
+  display: inline-flex;
 }
-/* A tapped line with no spottable bug: a calm, brief info wash (the status strip says why). */
-.hunk.is-active button.ln.is-miss {
-  background: var(--info-bg);
-  box-shadow: inset 0 0 0 1px var(--info-border);
+.hunk.is-active .ln[data-checked="true"] .no {
+  color: var(--ok);
+}
+.hunk.is-active .ln[data-scanning-line="true"] {
+  background-image: linear-gradient(var(--accent-bg), var(--accent-bg));
+  box-shadow: inset 3px 0 0 var(--accent);
+  animation: scan-cursor var(--dur-base) var(--ease-out);
+}
+.hunk.is-active .ln.sense[data-scanning-line="true"] {
+  background-image: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--sense-heat);
+}
+.hunk.is-active .ln[data-scanning-line="true"] .no {
+  color: var(--accent);
+}
+@keyframes scan-cursor {
+  from {
+    box-shadow: inset 0 0 0 var(--accent);
+  }
 }
 
 /* The active diff card: generous type and line height so the TypeScript reads like a real review. */

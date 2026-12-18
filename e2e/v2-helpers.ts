@@ -1,11 +1,13 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import type { PullRequest } from "../src/core/domain-types";
 import { serializeSave } from "../src/core/save/save-codec";
 import type { CharacterId, SquawkChannelState } from "../src/core/squawk-types";
 import { createInitialState } from "../src/core/state";
 import type { GameState } from "../src/core/state";
 import { step } from "../src/core/step";
-import { seconds, tokens } from "../src/core/units";
+import { dollars, seconds, tokens, users, xp } from "../src/core/units";
+import { createDevActState } from "../src/shell/dev-act";
 
 export interface Watch {
   readonly errors: string[];
@@ -183,6 +185,61 @@ export function buildZeroTokenPendingHunkState(): GameState {
     state = step(state, { type: "Tick", dt: seconds(0.2) }).state;
   }
   return { ...state, currencies: { ...state.currencies, tokens: tokens(0) } };
+}
+
+export function buildDesktopWorkbenchState(): GameState {
+  const act2 = createDevActState(2026, 2);
+  const ticketId = act2.sprint.shippedTicketIds.at(-1) ?? act2.sprint.activeTicketId;
+  const pullRequests: readonly PullRequest[] =
+    ticketId !== null
+      ? [
+          {
+            id: "pr-20",
+            ticketId,
+            commitHashes: ["a1b2c3d"],
+            stage: "ci",
+            status: "active",
+            stageRemainingSec: seconds(8),
+            stageDurationSec: seconds(12),
+            ciChecksPassed: 2,
+            ciChecksTotal: 4,
+            reviewer: "priya",
+            bugs: [],
+            bounce: null,
+          },
+        ]
+      : [];
+  return withTipsDismissed(
+    withRichSquawk({
+      ...act2,
+      currencies: { ...act2.currencies, dollars: dollars(180), xp: xp(45) },
+      product: { ...act2.product, users: users(320), dollarsPerSec: dollars(2.5) },
+      pipeline: { ...act2.pipeline, pullRequests },
+    }),
+  );
+}
+
+export function buildSquawkDecisionState(): GameState {
+  const base = createDevActState(2026, 1);
+  const rich = withRichSquawk({
+    ...base,
+    stats: { ...base.stats, ticketsShipped: 1, careerTicketsShipped: 1 },
+  });
+  return withTipsDismissed({
+    ...rich,
+    squawk: {
+      ...rich.squawk,
+      pendingDmDecision: {
+        id: "dm-sq-1",
+        kind: "eod_demo",
+        sender: "dana",
+        lineId: "sq-act1-welcome-general",
+        acceptLabel: "Ship it",
+        declineLabel: "Pass",
+        createdAtSec: seconds(15),
+      },
+    },
+  });
 }
 
 export async function mockLeaderboardApi(page: Page): Promise<void> {

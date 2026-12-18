@@ -164,9 +164,8 @@ Bundled faces (SIL OFL 1.1, [`public/fonts/OFL.txt`](../public/fonts/OFL.txt)), 
 | `--touch-comfy` | 48px | Primary icon buttons |
 | `--touch-hero` | 52px | Hero buttons in dialogs (`.v1-choice`) |
 | `--touch-dock` | max(56px, 3.5rem) | Clicker Dock primary + secondary |
-| `--hunk-line-h` | 22px (26px large) | Streaming / active hunk lines (not tappable) |
+| `--hunk-line-h` | 22px (26px large) | Streaming / active / reviewing hunk lines (stepped via the Review button, not tappable) |
 | `--hunk-row-h` | 28px (32px large) | A collapsed accepted hunk (one summary row) |
-| `--hunk-line-h-review` | = `--touch-min` | Reviewing: each line is a button |
 | `--header-row1-h` / `--header-row2-h` | 48px / 28px (32px large) | Two-row header: balance + icons, then `Act 1 · Bluefin v0.1` · users · `Tokens 19/20` |
 | `--tabbar-h` | 56px | Phone bottom nav (`Code · Upgrades · Squawk`) |
 | `--editor-gutter-w` | 44px | Line numbers + Bug Sense marker |

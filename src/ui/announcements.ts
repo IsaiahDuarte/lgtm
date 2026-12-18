@@ -157,17 +157,19 @@ const ANNOUNCEMENTS: AnnouncementTable = {
   BugCaught: (event) => {
     const xpText = `+${formatNumber(event.xpEarned)} XP`;
     if (event.source === "review")
-      return polite(`Bug caught: ${bugLabel(event.bugType)}, ${xpText}`);
+      return polite(`Bug caught and fixed: ${bugLabel(event.bugType)}, ${xpText}`);
     return polite(`Review fixed ${bugLabel(event.bugType)}, ${xpText}`);
   },
   ReviewCompletedClean: (event) => polite(`Code clean, +${formatNumber(event.xpEarned)} XP`),
-  ReviewLineMiss: (event, state) => {
-    const hunk = state.editor.hunks.find((item) => item.id === event.hunkId);
-    const lineNo = hunk?.lines[event.lineIndex]?.lineNumber ?? event.lineIndex + 1;
-    return polite(`Line ${String(lineNo)} looks fine. Tap another line or press Review.`);
+  ReviewLineChecked: (event) => {
+    const spentCount = Math.round(event.tokensSpent ?? 0);
+    const spent = spentCount > 0 ? `, ${formatNumber(spentCount)} ◆ spent` : "";
+    const noun = event.totalLines === 1 ? "line" : "lines";
+    const progress = `${formatNumber(event.reviewedLines)} of ${formatNumber(event.totalLines)}`;
+    return polite(`${progress} ${noun} checked${spent}`);
   },
   HunkAccepted: (event) =>
-    !event.viaLgtm && event.hadBug ? polite("Scan missed a bug. It may bounce in CI.") : null,
+    !event.viaLgtm && event.hadBug ? polite("Review missed a bug. It may bounce in CI.") : null,
   MilestoneAchieved: (event) => {
     const title = milestoneCopy(event.milestoneId)?.title ?? "Milestone";
     return polite(`Milestone: ${title}. +${formatDollars(event.rewardDollars)}`);

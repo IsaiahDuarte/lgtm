@@ -1,7 +1,7 @@
 /**
- * Pure DomainEvent → feedback float: one short transient note that says what just happened (bug
- * caught, review clean, auto-scanned, a tapped line that looked fine, a missed bug, a bounced PR, a
- * ship). DOM-free so it runs in Vitest (node).
+ * Pure DomainEvent → feedback float: one short transient note that says what just happened (a
+ * review step `Checked 2/5 lines`, bug caught & fixed, review clean, auto-scanned, a missed bug, a
+ * bounced PR, a ship). DOM-free so it runs in Vitest (node).
  */
 import type { BugType } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
@@ -22,6 +22,8 @@ export interface StatusNote {
 
 /** How long a review outcome stays in the strip. */
 export const REVIEW_NOTE_MS = 2800;
+/** A line-by-line review step note is brief: the next tap replaces it anyway. */
+export const STEP_NOTE_MS = 1200;
 /** How long a ship celebration stays in the strip. */
 export const SHIP_NOTE_MS = 5000;
 
@@ -45,14 +47,14 @@ function xpText(xpEarned: number): string {
 
 function caughtNote(source: "review" | "skim", bugType: BugType, xpEarned: number): StatusNote {
   const label = bugTypeLabel(bugType);
-  const lead = source === "review" ? `Bug caught: ${label}` : `Scan fixed ${label}`;
+  const lead = source === "review" ? `Bug caught & fixed: ${label}` : `Scan fixed ${label}`;
   return review(`${lead} · ${xpText(xpEarned)}`, "ok");
 }
 
-function lineMissNote(state: GameState, hunkId: string, lineIndex: number): StatusNote {
-  const hunk = state.editor.hunks.find((item) => item.id === hunkId);
-  const lineNo = hunk?.lines[lineIndex]?.lineNumber ?? lineIndex + 1;
-  return review(`Line ${String(lineNo)} looks fine — tap another line`, "info");
+function stepNote(event: EventMap["ReviewLineChecked"]): StatusNote {
+  const noun = event.totalLines === 1 ? "line" : "lines";
+  const progress = `${String(event.reviewedLines)}/${String(event.totalLines)}`;
+  return { text: `Checked ${progress} ${noun}`, tone: "info", durationMs: STEP_NOTE_MS };
 }
 
 function bouncedNote(state: GameState, event: EventMap["PrBounced"]): StatusNote {
@@ -102,10 +104,7 @@ const RANKS: RankTable = {
       "ok",
     ),
   }),
-  ReviewLineMiss: (event, state) => ({
-    rank: 4,
-    note: lineMissNote(state, event.hunkId, event.lineIndex),
-  }),
+  ReviewLineChecked: (event) => ({ rank: 1, note: stepNote(event) }),
   PrBounced: (event, state) => ({ rank: 3, note: bouncedNote(state, event) }),
   TicketShipped: (event, state) => ({ rank: 2, note: shippedNote(state, event) }),
 };

@@ -76,6 +76,8 @@ describe("entity, pipeline, and event field-level validation", () => {
         createdAtSec: "x",
         reviewPenaltySec: "x",
         diffStatOverride: "x",
+        reviewedLines: "x",
+        reviewPaid: "x",
       },
       (r) => validateEditorHunk(r, "hunk"),
     );

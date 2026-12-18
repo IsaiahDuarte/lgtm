@@ -56,11 +56,11 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
 
     const caught = step(wrong.state, { type: "ReviewTapLine", hunkId: "hunk-test", lineIndex: 1 });
     expect(caught.events.some((e) => e.type === "BugCaught" && e.source === "review")).toBe(true);
-    const min = CORE_TUNING.economy.hunkAcceptMinDollars;
-    expect(caught.events.some((e) => e.type === "HunkAccepted" && e.bountyDollars === min)).toBe(
+    expect(caught.events.some((e) => e.type === "HunkAccepted" && e.bountyDollars === 0)).toBe(
       true,
     );
-    expect(caught.state.currencies.dollars).toBe(min + 12);
+    // Review itself awards $0 cash (+XP only); the $12 comes from the first_bug_caught milestone
+    expect(caught.state.currencies.dollars).toBe(12);
     expect(caught.state.editor.hunks[0]?.status).toBe("fixed");
     expect(caught.state.editor.hunks[0]?.bug).toBeNull();
     expect(caught.state.editor.hunks[0]?.lines[1]?.text).toBe("  return record?.status ?? null;");
@@ -80,7 +80,7 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
     const cleanRes = step(rev(false), { type: "ReviewMarkClean", hunkId: "hunk-test" });
     expect(cleanRes.events.some((e) => e.type === "ReviewCompletedClean")).toBe(true);
     expect(cleanRes.state.currencies.xp).toBeGreaterThan(0);
-    expect(cleanRes.state.currencies.dollars).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+    expect(cleanRes.state.currencies.dollars).toBe(0);
 
     const missedRes = step(rev(true), { type: "ReviewMarkClean", hunkId: "hunk-test" });
     expect(missedRes.events.some((e) => e.type === "ReviewCompletedClean")).toBe(false);
@@ -93,7 +93,7 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
     const cleanState = { ...base, editor: { ...base.editor, hunks: [makePendingHunk(false)] } };
     const cleanSkim = step(cleanState, { type: "SkimHunk", hunkId: "hunk-test" });
     expect(cleanSkim.events.some((e) => e.type === "ReviewCompletedClean")).toBe(true);
-    expect(cleanSkim.state.currencies.dollars).toBe(CORE_TUNING.economy.hunkAcceptMinDollars);
+    expect(cleanSkim.state.currencies.dollars).toBe(0);
 
     let sawCatch = false;
     let sawMiss = false;

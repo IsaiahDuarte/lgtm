@@ -160,7 +160,7 @@ export const PB_SPECS: readonly PbSpec[] = [
       (n) => `${formatNumber(n)} PRs`,
     ),
   ),
-  pb("bestEagleEyeStreak", "Eagle Eye Streak", "eye", "Tap buggy lines", (p, s) =>
+  pb("bestEagleEyeStreak", "Eagle Eye Streak", "eye", "Catch bugs in review", (p, s) =>
     pos(Math.max(p.bestEagleEyeStreak, s.stats.maxEagleEyeStreak), (n) => `${formatNumber(n)}x`),
   ),
   pb("longestLgtmStreak", "LGTM Streak", "check", "Chain LGTM clicks", (p, s) =>

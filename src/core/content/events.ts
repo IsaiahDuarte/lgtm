@@ -56,10 +56,10 @@ export const CORE_TUNING = {
     act1CompletionTickets: 20,
     act1PromotionXpRequired: xp(820),
     hunkAcceptMinDollars: dollars(1),
-    hunkAcceptIncomeSeconds: 0.05,
+    hunkAcceptIncomeSeconds: 0.09,
     lgtmBountyMultiplier: 2,
-    lgtmStreakBonusPerStep: 0.05,
-    lgtmStreakBonusMax: 0.25,
+    lgtmStreakBonusPerStep: 0.1,
+    lgtmStreakBonusMax: 0.5,
   },
   squawk: {
     firstCalmBannerSec: seconds(12),

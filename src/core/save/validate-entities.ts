@@ -9,15 +9,12 @@ import type {
   CodeLineKind,
   EditorHunk,
   HunkBug,
-  HunkDiffStat,
   HunkStatus,
   QueuedReviewItem,
 } from "../domain-types";
 import { ratio, seconds } from "../units";
-import type { Seconds } from "../units";
 import {
   corrupt,
-  isFiniteNumber,
   isPlainObject,
   pickLiteral,
   readBool,
@@ -30,6 +27,7 @@ import {
   validateArray,
 } from "./guard-utils";
 import type { SaveParseError } from "./guard-utils";
+import { validateHunkExtras } from "./validate-editor";
 
 /** Canonical list of BugType literals for runtime save validation. */
 export const BUG_TYPE_VALUES = [
@@ -121,62 +119,6 @@ function validateNullableBug(raw: unknown, path: string): Result<HunkBug | null,
   return validateHunkBug(raw, path);
 }
 
-function validateDiffStat(raw: unknown, path: string): Result<HunkDiffStat, SaveParseError> {
-  if (!isPlainObject(raw)) return corrupt(`${path} must be an object`);
-  const added = readClampedInt(raw, "added", 0, `${path}.added`, 0);
-  if (!added.ok) return added;
-  const removed = readClampedInt(raw, "removed", 0, `${path}.removed`, 0);
-  if (!removed.ok) return removed;
-  return ok({ added: added.value, removed: removed.value });
-}
-
-interface HunkOptionalExtras {
-  readonly stallRemainingSec?: Seconds;
-  readonly reviewPenaltySec?: Seconds;
-  readonly diffStatOverride?: HunkDiffStat;
-  readonly autoScannedBugFixed?: boolean;
-}
-
-function readOptionalSeconds(
-  raw: Record<string, unknown>,
-  key: string,
-  path: string,
-): Result<Seconds | undefined, SaveParseError> {
-  const value = raw[key];
-  if (value === undefined) return ok(undefined);
-  if (!isFiniteNumber(value)) return corrupt(`${path}.${key} must be a finite number`);
-  return ok(seconds(Math.max(0, value)));
-}
-
-function validateHunkExtras(
-  raw: Record<string, unknown>,
-  path: string,
-): Result<HunkOptionalExtras, SaveParseError> {
-  const stall = readOptionalSeconds(raw, "stallRemainingSec", path);
-  if (!stall.ok) return stall;
-  const penalty = readOptionalSeconds(raw, "reviewPenaltySec", path);
-  if (!penalty.ok) return penalty;
-  let diffStatOverride: HunkDiffStat | undefined;
-  if (raw["diffStatOverride"] !== undefined) {
-    const parsed = validateDiffStat(raw["diffStatOverride"], `${path}.diffStatOverride`);
-    if (!parsed.ok) return parsed;
-    diffStatOverride = parsed.value;
-  }
-  const autoScannedBugFixed = readBool(
-    raw,
-    "autoScannedBugFixed",
-    false,
-    `${path}.autoScannedBugFixed`,
-  );
-  if (!autoScannedBugFixed.ok) return autoScannedBugFixed;
-  return ok({
-    ...(stall.value !== undefined ? { stallRemainingSec: stall.value } : {}),
-    ...(penalty.value !== undefined ? { reviewPenaltySec: penalty.value } : {}),
-    ...(diffStatOverride !== undefined ? { diffStatOverride } : {}),
-    ...(autoScannedBugFixed.value ? { autoScannedBugFixed: true } : {}),
-  });
-}
-
 type HunkIdentity = Pick<EditorHunk, "id" | "laneIndex" | "ticketId" | "templateId" | "filePath">;
 
 function validateHunkIdentity(
@@ -219,7 +161,7 @@ export function validateEditorHunk(raw: unknown, path: string): Result<EditorHun
   if (!reviewedByPlayer.ok) return reviewedByPlayer;
   const createdAtSec = readNonNeg(raw, "createdAtSec", 0, `${path}.createdAtSec`);
   if (!createdAtSec.ok) return createdAtSec;
-  const extras = validateHunkExtras(raw, path);
+  const extras = validateHunkExtras(raw, lines.value.length, path);
   if (!extras.ok) return extras;
   return ok({
     ...identity.value,

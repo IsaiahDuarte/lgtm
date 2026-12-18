@@ -1,7 +1,7 @@
 /**
- * E2E verification for the V4 F3-A single Review verb (LGTM + Review → hunt mode → line miss /
- * Looks clean), Rico's Haul-style bottom Quick-Buy bar (hidden when phone Upgrades sheet opens),
- * and the always-visible full-width Buy max Upgrades panel on phone and desktop.
+ * E2E verification for V4.2 line-by-line Review (LGTM cash vs Review +XP -1 ◆, zero clickable
+ * code buttons, Review N/M progress key), Rico's Haul-style bottom Quick-Buy bar (hidden when
+ * phone Upgrades sheet opens), and the always-visible full-width Buy max Upgrades panel.
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -80,7 +80,7 @@ async function expectNoHorizontalOverflow(page: Page, width: number): Promise<vo
   expect(scrollWidth).toBeLessThanOrEqual(width);
 }
 
-test("F3-A single Review verb: hunt mode, direct line miss flash, and Looks clean", async ({
+test("V4.2 line-by-line Review: no clickable code lines, R steps Review N/M, completes for +XP ($0 cash)", async ({
   page,
 }) => {
   const base = createInitialState(2026);
@@ -90,47 +90,65 @@ test("F3-A single Review verb: hunt mode, direct line miss flash, and Looks clea
   });
   const errors = await bootWithState(page, seeded, 390, 844);
 
-  // Prompt a hunk and verify LGTM + Review (no AI Review, no stat soup)
+  // Prompt a hunk and verify LGTM +$X (Instant cash) + Review +XP (-1 ◆), zero line buttons
   const primary = page.locator("button.dock-primary");
   const secondary = page.locator("button.dock-secondary");
   await primary.click();
   await expect(primary.locator(".dock-lbl")).toHaveText("LGTM", { timeout: 10_000 });
-  await expect(primary.locator(".dock-reward")).toHaveText("+$2");
-  await expect(primary.locator(".dock-sub")).toBeHidden();
+  await expect(primary.locator(".dock-reward")).toHaveText(/^\+\$\d+/);
+  await expect(primary.locator(".dock-sub")).toHaveText("Instant cash");
   await expect(secondary).toBeVisible();
   await expect(secondary.locator(".dock-lbl")).toHaveText("Review");
   await expect(secondary.locator(".dock-reward")).toHaveText("+XP");
+  await expect(secondary.locator(".dock-sub")).toHaveText("-1 ◆");
   await expect(page.getByRole("button", { name: /^AI Review/ })).toHaveCount(0);
+
+  const activeHunk = page.locator(".hunk.is-active");
+  await expect(activeHunk.locator("button")).toHaveCount(0);
+  const totalLines = await activeHunk.locator(".ln").count();
+  expect(totalLines).toBeGreaterThanOrEqual(2);
 
   await expectNoHorizontalOverflow(page, 390);
   await page.screenshot({
     path: resolve(SCREENSHOT_DIR, "v1-review-and-quickbuy-390x844.png"),
   });
 
-  // Press Review: enters hunt mode (Looks clean + tappable lines + Reviewing chip)
-  await secondary.click();
-  await expect(primary.locator(".dock-lbl")).toHaveText("Looks clean");
+  const balanceBefore = await page.locator(".bal-amount").textContent();
+
+  // Press R to start line-by-line review: checks line 1 and highlights line 2
+  await page.keyboard.press("r");
+  await expect(primary.locator(".dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
   await expect(primary.locator(".dock-reward")).toHaveText("+XP");
-  await expect(page.locator(".dock-hint")).toHaveText("Tap the buggy line");
-  await expect(secondary).toBeHidden();
-  await expect(page.locator(".hunk.is-active .chip-info")).toContainText("Reviewing");
+  await expect(page.locator(".dock-hint")).toHaveCount(0);
+  await expect(secondary).toBeVisible();
+  await expect(secondary.locator(".dock-lbl")).toHaveText("LGTM");
+  await expect(secondary.locator(".dock-sub")).toHaveText("Ship the rest");
+  await expect(activeHunk.locator(".chip-reviewing")).toContainText("Reviewing");
+  await expect(activeHunk.locator("button")).toHaveCount(0);
 
-  // Tap a clean context line: flashes .is-miss and updates floating feedback note
-  const activeHunk = page.locator(".hunk.is-active");
-  const cleanLine = activeHunk.locator("button.ln.context").first();
-  await expect(cleanLine).toBeVisible();
-  const lineNumber = ((await cleanLine.locator(".no").textContent()) ?? "").trim();
-  await cleanLine.click();
-  await expect(cleanLine).toHaveClass(/\bis-miss\b/);
-  await expect(page.locator(".editor-float")).toHaveText(
-    `Line ${lineNumber} looks fine — tap another line`,
-  );
+  const checkedAfterFirst = await activeHunk.locator('.ln[data-checked="true"]').count();
+  expect(checkedAfterFirst).toBeGreaterThanOrEqual(1);
+  await expect(activeHunk.locator('.ln[data-scanning-line="true"]')).toHaveCount(1);
 
-  // Press Looks clean: resolves the review cleanly
+  // Tap primary to step line 2 and confirm checked count advances
   await primary.click();
+  if ((await primary.getAttribute("data-focus")) === "reviewing") {
+    const checkedAfterSecond = await activeHunk.locator('.ln[data-checked="true"]').count();
+    expect(checkedAfterSecond).toBeGreaterThan(checkedAfterFirst);
+    await expect(activeHunk.locator('.ln[data-scanning-line="true"]')).toHaveCount(1);
+  }
+
+  // Step remaining lines until review finishes clean or auto-catches a bug
+  for (let stepIdx = 0; stepIdx < totalLines + 2; stepIdx += 1) {
+    if ((await primary.getAttribute("data-focus")) !== "reviewing") break;
+    await primary.click();
+  }
+  await expect(primary).not.toHaveAttribute("data-focus", "reviewing");
   await expect(page.locator(".editor-float")).toHaveText(
-    /^(Code clean · \+\d+ XP|Missed a bug — it may bounce in CI)$/,
+    /^(Code clean|Bug caught & fixed: .+) · \+\d+ XP$/,
   );
+  // Review pays +XP and $0 cash (balance stays unchanged with 0 passive $/sec)
+  await expect(page.locator(".bal-amount")).toHaveText(balanceBefore ?? "$12");
   expect(errors).toEqual([]);
 });
 

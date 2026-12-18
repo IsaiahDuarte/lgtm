@@ -9,6 +9,28 @@ const INCIDENT_RESOLVED_CHORD = [349.23, 440, 523.25, 783.99] as const;
 const CHALLENGE_WIN_CHORD = [523.25, 659.25, 783.99, 1046.5] as const;
 const ACT_PROMOTION_FANFARE = [261.63, 392, 493.88, 587.33, 659.25, 783.99] as const;
 const GOLDEN_SPAWN_TWINKLE = [1318.5, 1975.5, 2637] as const;
+const REVIEW_STEP_BASE_HZ = 520;
+const REVIEW_STEP_MAX_INDEX = 12;
+const REVIEW_STEP_PITCH_RATIO = 1.045;
+
+/** Crisp rising-pitch mechanical check tick for stepping through reviewed code lines (`1 -> 2 -> 3...`). */
+export const playReviewLineChecked: SynthPatch = (ctx, destination, now, seed) => {
+  const out: SynthOutput = { ctx, destination };
+  const rawStep = Number.isFinite(seed) ? Math.trunc(seed) : 1;
+  const stepIndex = Math.max(0, Math.min(REVIEW_STEP_MAX_INDEX, rawStep - 1));
+  const lift = REVIEW_STEP_PITCH_RATIO ** stepIndex;
+  const freq = REVIEW_STEP_BASE_HZ * lift;
+  warmNote(out, freq, env(now, 0.002, 0.042, 0.068), {
+    type: "triangle",
+    lowpassHz: 3800,
+    overtoneMultiple: 2,
+    overtoneLevel: 0.14,
+  });
+  noise(out, "bandpass", 2600 * lift, env(now, 0.001, 0.011, 0.048), {
+    offset: variationUnit(seed, 3),
+    q: 2.3,
+  });
+};
 
 /** Crisp soft double-check tick for a clean review (lighter than LGTM, positive XP feel). */
 export const playReviewClean: SynthPatch = (ctx, destination, now, seed) => {

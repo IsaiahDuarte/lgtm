@@ -114,7 +114,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByRole("button", { name: /^Review \+XP/ })).toBeVisible();
       await expect(hint).toHaveAttribute("data-step", "first-verdict");
       await expect(hint.locator(".first-hint-txt")).toHaveText(
-        "LGTM ships fast (+$) · Review hunts bugs (+XP)",
+        "LGTM pays cash ($) · Review spends 1◆ for XP",
       );
       expect(await page.locator(".hunk.is-active .ln").count()).toBeGreaterThanOrEqual(5);
       await expect(page.locator(".swipe-progress, .ghost-hand, .hunk-actions, .tut")).toHaveCount(

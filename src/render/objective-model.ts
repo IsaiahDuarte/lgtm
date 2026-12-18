@@ -104,14 +104,31 @@ export function canPromoteToAct2(state: GameState): boolean {
   );
 }
 
-/** First startable Act boss while nothing else (boss, event, conflict, offer, cooldown) is running. */
-export function availableBossId(state: GameState): string | null {
-  const busy =
+/**
+ * True while a takeover that owns the screen (boss, merge conflict, incident) or the boss retry
+ * cooldown is live. A Golden Prompt, incident warning, or minimized job-hop offer does NOT hide
+ * the boss queue (when the job-hop sheet is open, the takeover host already hides `.dock-offer`).
+ */
+function isBossQueueBlocked(state: GameState): boolean {
+  return (
     state.boss !== null ||
-    state.events.activeEvent !== null ||
-    state.events.pendingWarning !== null ||
     state.mergeConflict !== null ||
-    state.jobHopOffer !== null ||
-    state.bossRetryCooldownSec > 0;
-  return busy ? null : (getAvailableBossIds(state)[0] ?? null);
+    state.events.activeEvent?.kind === "incident" ||
+    state.bossRetryCooldownSec > 0
+  );
+}
+
+/** Every unlocked Act boss the dock may queue right now (empty while a takeover owns the screen). */
+export function availableBossIds(state: GameState): readonly string[] {
+  return isBossQueueBlocked(state) ? [] : getAvailableBossIds(state);
+}
+
+/** First queued Act boss, or null (kept for callers that only need the head of the queue). */
+export function availableBossId(state: GameState): string | null {
+  return availableBossIds(state)[0] ?? null;
+}
+
+/** Core starts a boss only once no Golden Prompt / incident warning is live (one event at a time). */
+export function canStartBossNow(state: GameState): boolean {
+  return state.events.activeEvent === null && state.events.pendingWarning === null;
 }

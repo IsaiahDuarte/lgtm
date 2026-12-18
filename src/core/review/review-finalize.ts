@@ -4,13 +4,12 @@ import { checkMilestones } from "../economy/milestones";
 import { maybeAutoCommit } from "../editor/commit";
 import type { DomainEvent } from "../events";
 import { advanceChallengeOnReview } from "../events/challenges";
-import { hunkAcceptBountyDollars } from "../formulas";
 import { hasSeniorPerfReview } from "../formulas-v1";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { mergeResult } from "../step-result";
 import type { StepResult } from "../step-result";
-import { addDollars, addHunkCount, addXp, hunkCount } from "../units";
+import { addHunkCount, addXp, dollars, hunkCount } from "../units";
 import type { Tokens, Xp } from "../units";
 
 /** Options for finalizing a reviewed or skimmed editor hunk. */
@@ -80,7 +79,6 @@ function applyReviewedHunkState(
   state: GameState,
   updatedHunk: EditorHunk,
   xpEarned: Xp,
-  bountyDollars: ReturnType<typeof hunkAcceptBountyDollars>,
   caughtBug: boolean,
   resetEagleStreak: boolean,
 ): GameState {
@@ -89,7 +87,6 @@ function applyReviewedHunkState(
     ...replaced,
     currencies: {
       ...replaced.currencies,
-      dollars: addDollars(replaced.currencies.dollars, bountyDollars),
       xp: addXp(replaced.currencies.xp, xpEarned),
     },
     editor: {
@@ -124,19 +121,17 @@ function runReviewedFollowups(
   return mergeResult(ms.events, maybeAutoCommit(ms.state));
 }
 
-/** Finalizes a reviewed or skimmed hunk: pays review bounty + XP, advances challenges, milestones, and auto-commit. */
+/** Finalizes a reviewed or skimmed hunk: awards XP ($0 cash), advances challenges, milestones, and auto-commit. */
 export function finalizeReviewedHunk(
   state: GameState,
   updatedHunk: EditorHunk,
   opts: FinalizeReviewOptions,
 ): StepResult {
   const caughtBug = opts.caughtBugType !== null;
-  const bountyDollars = hunkAcceptBountyDollars(state, false);
   const next = applyReviewedHunkState(
     state,
     updatedHunk,
     opts.xpEarned,
-    bountyDollars,
     caughtBug,
     opts.resetEagleStreak === true,
   );
@@ -145,7 +140,7 @@ export function finalizeReviewedHunk(
     hunkId: updatedHunk.id,
     viaLgtm: false,
     hadBug: updatedHunk.bug !== null,
-    bountyDollars,
+    bountyDollars: dollars(0),
     ...(opts.tokensSpent !== undefined ? { tokensSpent: opts.tokensSpent } : {}),
   };
   return runReviewedFollowups(

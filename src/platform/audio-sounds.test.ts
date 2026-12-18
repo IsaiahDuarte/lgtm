@@ -19,6 +19,7 @@ const EVENT_KEYS = [
   "CommitLanded",
   "BugCaught",
   "ReviewCompletedClean",
+  "ReviewLineChecked",
   "ReviewLineMiss",
   "TicketShipped",
   "PrBounced",
@@ -57,6 +58,7 @@ const ALL_PATCHES: readonly (readonly [string, SynthPatch])[] = [
   ["UpgradeBuy", sounds.playUpgradeBuy],
   ["UiTap", sounds.playUiTap],
   ["ReviewClean", sounds.playReviewClean],
+  ["ReviewLineChecked", sounds.playReviewLineChecked],
   ["ReviewMiss", sounds.playReviewMiss],
   ["IncidentResolved", sounds.playIncidentResolved],
   ["ChallengeStarted", sounds.playChallengeStarted],
@@ -257,6 +259,20 @@ describe("procedural sound patches", () => {
     sounds.playKeyClack(runA.ctx, runA.destination, 3, 1);
     sounds.playDeployWhoosh(runA.ctx, runA.destination, 4, 2);
     expect(runA.bufferCreations).toBe(1);
+  });
+
+  it("rises smoothly in pitch across reviewedLines steps 1..5 for playReviewLineChecked", () => {
+    const freqs: number[] = [];
+    for (let step = 1; step <= 5; step += 1) {
+      const harness = createFakeSynthHarness();
+      sounds.playReviewLineChecked(harness.ctx, harness.destination, 1, step);
+      const firstOsc = harness.sources.find((source) => source.kind === "osc");
+      expect(firstOsc?.firstFrequency).not.toBeNull();
+      freqs.push(firstOsc?.firstFrequency ?? 0);
+    }
+    for (let i = 1; i < freqs.length; i += 1) {
+      expect(freqs[i]).toBeGreaterThan(freqs[i - 1] ?? 0);
+    }
   });
 });
 

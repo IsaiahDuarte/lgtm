@@ -44,30 +44,25 @@ export type { CampaignBotMemory } from "./bot-campaign-events";
 
 const QUEUE_REVIEW_MULTIPLIER = 0.85;
 const ACT23_SKIM_SHARE_OF_REVIEWS = 0.5;
+const REVIEW_STEP_TAP_SEC = 0.48;
+const OPENING_UPGRADE_CASH_TARGET = 8;
 
 function canSpotHunkBug(state: GameState, bugType: keyof typeof BUG_TYPES): boolean {
   if (state.clock.act === 1) return true;
   return !BUG_TYPES[bugType].requiresSeniorReview || hasSeniorPerfReview(state);
 }
 
-function decideReviewingHunk(
-  state: GameState,
-  hunk: EditorHunk,
-  bot: BotMemory,
-  config: PersonalityConfig,
-): Command | null {
-  const now = state.clock.elapsedSec;
-  if (now < (bot.reviewReadyAtSec[hunk.id] ?? now)) return null;
-  bot.busyUntilSec = now + config.humanCosts.tapDelaySec;
-  if (hunk.bug === null || !canSpotHunkBug(state, hunk.bug.bugType)) {
-    return { type: "ReviewMarkClean", hunkId: hunk.id };
-  }
-  const accuracy = hasUpgradeEffect(state, "bug_sense")
-    ? config.bugSenseAccuracy
-    : config.reviewBugAccuracy;
-  return drawBotChance(bot, accuracy)
-    ? { type: "ReviewTapLine", hunkId: hunk.id, lineIndex: hunk.bug.lineIndex }
-    : { type: "ReviewMarkClean", hunkId: hunk.id };
+function needsOpeningCash(state: GameState): boolean {
+  return (
+    state.clock.act === 1 &&
+    Object.keys(state.upgrades.tools).length === 0 &&
+    state.currencies.dollars < OPENING_UPGRADE_CASH_TARGET
+  );
+}
+
+function decideReviewingHunk(state: GameState, hunk: EditorHunk, bot: BotMemory): Command {
+  bot.busyUntilSec = state.clock.elapsedSec + REVIEW_STEP_TAP_SEC;
+  return { type: "ReviewStepLine", hunkId: hunk.id };
 }
 
 function decidePendingHunk(
@@ -85,24 +80,21 @@ function decidePendingHunk(
     choice = !goldenActive && drawBotChance(bot, prob) ? "review" : "lgtm";
     bot.hunkChoice[hunk.id] = choice;
   }
-  if (choice === "review" && !hunk.reviewedByPlayer) {
-    const aiReviewCost = effectiveAiReviewTokenCost(state);
-    if (
-      state.clock.act >= 2 &&
-      state.currencies.tokens >= aiReviewCost &&
-      drawBotChance(bot, ACT23_SKIM_SHARE_OF_REVIEWS)
-    ) {
+  const derived = getDerivedStats(state);
+  const reviewCost = effectiveAiReviewTokenCost(state);
+  const minTokensForReview = reviewCost + derived.promptTokenCost;
+  if (
+    choice === "review" &&
+    !hunk.reviewedByPlayer &&
+    !needsOpeningCash(state) &&
+    state.currencies.tokens >= minTokensForReview
+  ) {
+    if (state.clock.act >= 2 && drawBotChance(bot, ACT23_SKIM_SHARE_OF_REVIEWS)) {
       bot.busyUntilSec = now + effectiveSkimDurationSec(state);
       return { type: "SkimHunk", hunkId: hunk.id };
     }
-    const readSec = computeCampaignReviewReadSec(
-      state,
-      Math.min(hunk.lines.length, effectiveLinesPerHunk(state)),
-      config,
-    );
-    bot.reviewReadyAtSec[hunk.id] = now + readSec;
-    bot.busyUntilSec = now + readSec;
-    return { type: "StartReviewHunk", hunkId: hunk.id };
+    bot.busyUntilSec = now + REVIEW_STEP_TAP_SEC;
+    return { type: "ReviewStepLine", hunkId: hunk.id };
   }
   bot.busyUntilSec = now + config.humanCosts.tapDelaySec;
   return { type: "AcceptHunk", hunkId: hunk.id };
@@ -224,7 +216,7 @@ export function decideCampaignCommand(
   if (transition !== null) return transition;
 
   const reviewing = state.editor.hunks.find((hunk) => hunk.status === "reviewing");
-  if (reviewing !== undefined) return decideReviewingHunk(state, reviewing, mem.base, config);
+  if (reviewing !== undefined) return decideReviewingHunk(state, reviewing, mem.base);
 
   const upgradeCmd = pickBestUpgradeCommand(state, config, {
     skipSkills: shouldSaveXpForPromotion(state),
