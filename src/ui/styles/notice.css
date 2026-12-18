@@ -1,4 +1,4 @@
-/* ─────────── Notification Slot: one overlay band over the editor top (zero layout shift) ─────────── */
+/* ─────────── Notification Slot: dedicated band right above the Prompt/LGTM dock ─────────── */
 /* Lanes (data-lane): gold opportunity (Golden Prompt, timed challenge, DM decision) with a
    .tactile-gold CTA; red alarm (incident warning, urgent page); quiet float (celebration / peek). */
 .notice-slot {
@@ -7,7 +7,7 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   min-width: 0;
-  padding: var(--space-2) var(--page-gutter);
+  padding: var(--space-1-5) var(--page-gutter);
 }
 .notice-slot[hidden] {
   display: none;
@@ -24,7 +24,7 @@
   border-radius: var(--radius-md);
   color: var(--fg);
   background: var(--bg-raised);
-  box-shadow: var(--elev-3);
+  box-shadow: var(--elev-1);
   animation: notice-in var(--dur-base) var(--ease-out) 1;
 }
 .notice[data-lane="opportunity"] {
@@ -197,7 +197,7 @@
 }
 
 /* Calm Squawk peek: a lively tactile chat card (parrot mark, big avatar, two-line quip, Open cue)
-   that drains a hairline over its 5.5s turn. Overlaid on the editor top, so it never shifts code. */
+   that drains a hairline over its 5.5s turn, docked cleanly above the action buttons. */
 .notice.is-peek {
   position: relative;
   width: 100%;
@@ -207,7 +207,7 @@
   overflow: hidden;
   box-shadow:
     0 var(--press-drop-sm) 0 var(--edge),
-    var(--elev-3);
+    var(--elev-1);
   animation: peek-in var(--dur-slow) var(--ease-stamp) 1;
 }
 .peek-main {
@@ -273,8 +273,8 @@
 @keyframes peek-in {
   from {
     opacity: 0;
-    transform: translateY(calc(-8px * var(--motion-scale)))
-      scale(calc(1 - 0.04 * var(--motion-scale)));
+    transform: translateY(calc(6px * var(--motion-scale)))
+      scale(calc(1 - 0.03 * var(--motion-scale)));
   }
 }
 [data-reduced-motion="true"] .peek-life {
@@ -291,6 +291,6 @@
 @keyframes notice-in {
   from {
     opacity: 0;
-    transform: translateY(calc(-4px * var(--motion-scale)));
+    transform: translateY(calc(4px * var(--motion-scale)));
   }
 }

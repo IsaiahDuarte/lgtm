@@ -97,8 +97,7 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Bluefin v0\.1/);
   await expect(page.locator(".bal-rate")).not.toHaveText("$0/min");
   await expect(page.locator(".bal-amount")).not.toHaveText("$0");
-  await expect(page.locator('.product-preview[role="img"]')).toBeVisible();
-  expect(await page.locator(".product-preview .pp-tile").count()).toBeGreaterThanOrEqual(1);
+  await expect(page.locator(".product-preview")).toHaveCount(0);
 
   // 2. Open the full-height Upgrades view from the phone bar and buy Context Boost
   const nav = page.locator("nav.tabs.app-bar");

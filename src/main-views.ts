@@ -179,9 +179,9 @@ export function buildAppTree(roots: AppRoots, views: AppViews): void {
   thumb.append(views.dock.element);
   roots.appEl.append(
     el("h1", "sr-only", "LGTM"),
-    views.notices.element,
     views.hints.element,
     views.editor.element,
+    views.notices.element,
     thumb,
     flowScrim,
     incidentFrame,

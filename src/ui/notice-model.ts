@@ -1,9 +1,9 @@
 /**
- * Pure model of the single Notification Slot, an overlay band over the top of the editor (zero
- * layout shift): AT MOST ONE item at a time, picked by strict priority (DM decision → Active Timed
- * Challenge → Golden Prompt → incoming-event warning → urgent Squawk alert → one celebration toast
- * → calm rate-capped Squawk peek). Each item rides one lane: gold opportunity, red alarm, or a
- * small non-pushing float.
+ * Pure model of the single Notification Slot, docked directly above the Prompt/LGTM dock (zero
+ * button shift and never covers the PR card): AT MOST ONE item at a time, picked by strict priority
+ * (DM decision → Active Timed Challenge → Golden Prompt → incoming-event warning → urgent Squawk
+ * alert → one celebration toast → calm rate-capped Squawk peek). Each item rides one lane: gold
+ * opportunity, red alarm, or a compact float.
  */
 import { assertNever } from "../core/assert";
 import { EVENTS_TUNING } from "../core/content/events";

@@ -2,7 +2,8 @@
  * LGTM responsive layout (Tactile Terminal shell):
  *  - Phone (< 60rem): 1 column above the bottom bar (Quick-Buy · Upgrades · Squawk).
  *  - Desktop (≥ 60rem / 960px): 2 panes — game stage (~64%) │ tabbed Upgrades | Squawk (~36%).
- *  The single-row header spans the full width; the notice band overlays the top of the editor.
+ *  The single-row header spans the full width; the notice band sits in-flow right above the dock
+ *  so notifications never cover the PR card or shift the action buttons.
  */
 
 .layout {
@@ -26,16 +27,17 @@
   overflow-x: clip;
 }
 
-/* Game workspace: editor (fills; notice band + first-run hint overlay its top) · Clicker Dock. */
+/* Game workspace: editor (fills; first-run hint anchors at its bottom) · notice band · Clicker Dock. */
 .app {
   container: app / inline-size;
   position: relative;
   grid-area: main;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   grid-template-areas:
     "editor"
+    "notice"
     "thumb";
   width: 100%;
   max-width: var(--main-col-max);
@@ -44,15 +46,13 @@
   background: var(--bg-app);
   overflow: hidden;
 }
-/* The notice band floats over the top of the editor: zero layout shift when it appears. */
+/* Dedicated in-flow band directly above the Prompt/LGTM dock: never covers the PR card, and because
+   the dock is pinned to the bottom row, appearing/disappearing notices cause zero button jump. */
 .app > .notice-slot {
-  grid-area: editor;
-  align-self: start;
+  grid-area: notice;
   z-index: var(--z-banner);
-  pointer-events: none;
-}
-.app > .notice-slot > * {
-  pointer-events: auto;
+  background: var(--bg-app);
+  border-top: 1px solid var(--border-subtle);
 }
 /* Phone: a full-height Upgrades / Squawk view covers the workspace, so its notice band hides too. */
 @media (max-width: 59.99rem) {

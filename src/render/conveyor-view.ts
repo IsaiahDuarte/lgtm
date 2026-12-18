@@ -2,7 +2,7 @@
  * CI → Review → Merge → Deploy → Prod conveyor (`div.conveyor`, bottom of the editor): one focused PR
  * stub riding a 4-segment track (`+N` for the rest), a one-shot warning pulse + 1-tap Fix CTA when it
  * bounces, and on `PrStageEntered` prod a ship flash at the Prod station plus a `+N users` burst that
- * floats toward the header `$/min`. Hosts the Product Preview at its right end. Guarded writes only.
+ * floats toward the header `$/min`. Guarded writes only.
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
@@ -39,7 +39,7 @@ function buildStations(): HTMLLIElement[] {
 }
 
 /** Builds the conveyor DOM; `onCta` runs the stub's Fix / Retry / advance command. */
-export function buildConveyorParts(onCta: () => void, preview: HTMLElement): ConveyorParts {
+export function buildConveyorParts(onCta: () => void): ConveyorParts {
   const root = el("div", "conveyor");
   root.setAttribute("role", "group");
   const track = el("div", "cv-track");
@@ -57,7 +57,7 @@ export function buildConveyorParts(onCta: () => void, preview: HTMLElement): Con
   status.setAttribute("aria-hidden", "true");
   const cta = button("tactile-btn tactile-sm tactile-danger cv-cta");
   cta.addEventListener("click", onCta);
-  root.append(track, more, status, cta, preview);
+  root.append(track, more, status, cta);
   return { root, track, stations, fill, stub, stubLabel, more, status, cta };
 }
 
@@ -136,7 +136,6 @@ function shippedUsers(events: readonly DomainEvent[]): number | null {
 /** Creates the conveyor; `rateTarget` is the header `$/min` the user burst flies toward. */
 export function createConveyor(
   dispatch: (command: Command) => void,
-  preview: HTMLElement,
   rateTarget: () => Element | null,
 ): ConveyorView {
   let model: ConveyorModel | null = null;
@@ -144,7 +143,7 @@ export function createConveyor(
   const bursts = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
   const parts = buildConveyorParts(() => {
     if (model?.cta) dispatch(model.cta.command);
-  }, preview);
+  });
   const flash = (usersGained: number): void => {
     writeClass(parts.root, "is-shipping", true);
     clearTimeout(flashTimer);

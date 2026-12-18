@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { getStoryTicketsForAct } from "../core/content/catalog";
 import type { PullRequest } from "../core/domain-types";
-import type { ProductFeatureMilestone } from "../core/selectors/stage-selectors";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import { seconds, tokens } from "../core/units";
 import { PROD_STATION, buildConveyor } from "./conveyor-model";
-import { MAX_PREVIEW_TILES, buildProductPreview, featureGlyph } from "./product-preview-model";
 
 const ticket = getStoryTicketsForAct(1)[2];
 const ticketId = ticket?.id ?? "t-x";
@@ -67,39 +65,5 @@ describe("buildConveyor", () => {
     ).toBe("Retry");
     const broke = { ...base, currencies: { ...base.currencies, tokens: tokens(0) } };
     expect(buildConveyor(withPrs([pr({ status: "bounced", bounce })], broke), null).cta).toBeNull();
-  });
-});
-
-function feature(featureId: string, act: 1 | 2 | 3): ProductFeatureMilestone {
-  return { featureId, label: featureId, ticketNumber: 1, act };
-}
-
-describe("buildProductPreview", () => {
-  it("grows Bluefin's wireframe one glyph per shipped feature, newest last", () => {
-    const features = [feature("blue_button", 1), feature("dark_mode", 2), feature("plant_card", 3)];
-    const model = buildProductPreview(2, features);
-    expect(model.appName).toBe("Bluefin");
-    expect(model.tiles.map((tile) => tile.iconId)).toEqual(["hand", "moon"]);
-    expect(model.ariaLabel).toContain("latest dark_mode");
-    expect(buildProductPreview(3, features).tiles.map((tile) => tile.featureId)).toEqual([
-      "plant_card",
-    ]);
-  });
-
-  it("caps the tiles and rolls the rest into +N", () => {
-    const many = Array.from({ length: MAX_PREVIEW_TILES + 3 }, (_, i) =>
-      feature(`f${String(i)}`, 1),
-    );
-    const model = buildProductPreview(1, many);
-    expect(model.tiles).toHaveLength(MAX_PREVIEW_TILES);
-    expect(model.hiddenCount).toBe(3);
-    expect(buildProductPreview(1, []).total).toBe(0);
-  });
-
-  it("maps feature ids to one glyph by keyword", () => {
-    expect(featureGlyph("search_filters")).toBe("eye");
-    expect(featureGlyph("claims_chatbot")).toBe("comment");
-    expect(featureGlyph("sso_login")).toBe("lock");
-    expect(featureGlyph("mystery")).toBe("file");
   });
 });

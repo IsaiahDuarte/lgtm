@@ -158,16 +158,12 @@ async function readBox(page: Page, selector: string): Promise<Rect> {
   return box ?? { x: 0, y: 0, width: 0, height: 0 };
 }
 
-function expectInside(child: Rect, parent: Rect, label: string): void {
+function expectInside(c: Rect, p: Rect, label: string): void {
   const eps = 0.5;
-  expect(child.x, `${label} left inside`).toBeGreaterThanOrEqual(parent.x - eps);
-  expect(child.y, `${label} top inside`).toBeGreaterThanOrEqual(parent.y - eps);
-  expect(child.x + child.width, `${label} right inside`).toBeLessThanOrEqual(
-    parent.x + parent.width + eps,
-  );
-  expect(child.y + child.height, `${label} bottom inside`).toBeLessThanOrEqual(
-    parent.y + parent.height + eps,
-  );
+  expect(c.x, `${label} left`).toBeGreaterThanOrEqual(p.x - eps);
+  expect(c.y, `${label} top`).toBeGreaterThanOrEqual(p.y - eps);
+  expect(c.x + c.width, `${label} right`).toBeLessThanOrEqual(p.x + p.width + eps);
+  expect(c.y + c.height, `${label} bottom`).toBeLessThanOrEqual(p.y + p.height + eps);
 }
 
 function expectDisjoint(a: Rect, b: Rect, label: string): void {
@@ -187,24 +183,29 @@ async function assertGoldenGeometry(
   hasClaimBtn: boolean,
 ): Promise<void> {
   const viewport: Rect = { x: 0, y: 0, width, height };
-  const docScrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(docScrollWidth, "document scrollWidth").toBeLessThanOrEqual(width);
-
-  const slotBox = await readBox(page, "section.notice-slot");
-  const hdrBox = await readBox(page, "header.hdr");
-  const dockBox = await readBox(page, "section.thumb");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    width,
+  );
+  const [slotBox, hdrBox, prBox, dockBox] = await Promise.all([
+    readBox(page, "section.notice-slot"),
+    readBox(page, "header.hdr"),
+    readBox(page, ".pr-card"),
+    readBox(page, "section.thumb"),
+  ]);
+  expect(slotBox.y, "notice-slot below pr-card").toBeGreaterThanOrEqual(prBox.y + prBox.height - 1);
+  expect(slotBox.y + slotBox.height, "notice-slot above dock").toBeLessThanOrEqual(dockBox.y + 1);
   const parts = [
     ".notice.is-golden",
     ".notice.is-golden .notice-msg",
     ".notice.is-golden .notice-timer",
+    ...(hasClaimBtn ? [".notice.is-golden .notice-cta"] : []),
   ];
-  if (hasClaimBtn) parts.push(".notice.is-golden .notice-cta");
-
   for (const selector of parts) {
     const box = await readBox(page, selector);
     expectInside(box, viewport, `${selector} vs viewport`);
     expectInside(box, slotBox, `${selector} vs notice-slot`);
     expectDisjoint(box, hdrBox, `${selector} vs header`);
+    expectDisjoint(box, prBox, `${selector} vs pr-card`);
     expectDisjoint(box, dockBox, `${selector} vs dock`);
   }
 }

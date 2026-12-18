@@ -1,8 +1,7 @@
 /**
- * Pipeline view: the CI → Prod conveyor at the bottom of the editor (with the Product Preview at its
- * right end), plus the compact `Review queue (N)` / `Queue N` pill (mounted in the PR Card) and its
- * modal sheet. The conveyor shows while a PR is in flight, briefly after it ships, and whenever the
- * live product has shipped features (so the preview has a home); Act 1 second 0 shows nothing.
+ * Pipeline view: the CI → Prod conveyor at the bottom of the editor, plus the compact
+ * `Review queue (N)` / `Queue N` pill (mounted in the PR Card) and its modal sheet. The conveyor
+ * shows only while a PR is in flight or briefly after it ships; Act 1 second 0 shows nothing.
  */
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
@@ -11,8 +10,6 @@ import { createConveyor } from "./conveyor-view";
 import type { ConveyorView } from "./conveyor-view";
 import { isRateLimited } from "./pipeline-status-model";
 import type { ShippedPr } from "./pr-strip-model";
-import { createProductPreview } from "./product-preview-view";
-import type { ProductPreviewView } from "./product-preview-view";
 import { createReviewQueueSheet } from "./review-queue-sheet";
 import type { ReviewQueueSheet } from "./review-queue-sheet";
 import type { RenderContext, RenderView } from "./view";
@@ -47,18 +44,13 @@ function buildQueuePill(): { readonly pill: HTMLButtonElement; readonly count: H
 class PipelineController {
   readonly queue = buildQueuePill();
   readonly sheet: ReviewQueueSheet;
-  readonly preview: ProductPreviewView = createProductPreview();
   readonly conveyor: ConveyorView;
   private lastState: GameState | null = null;
   private shipped: ShippedPr | null = null;
   private shippedTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(ctx: RenderContext, options: PipelineViewOptions) {
-    this.conveyor = createConveyor(
-      ctx.dispatch,
-      this.preview.element,
-      options.rateTarget ?? (() => null),
-    );
+    this.conveyor = createConveyor(ctx.dispatch, options.rateTarget ?? (() => null));
     this.sheet = createReviewQueueSheet(ctx);
     this.queue.pill.addEventListener("click", () => {
       this.sheet.open(this.queue.pill);
@@ -76,7 +68,6 @@ class PipelineController {
     clearTimeout(this.shippedTimer);
     this.sheet.destroy();
     this.conveyor.destroy();
-    this.preview.destroy();
     this.queue.pill.remove();
   }
 
@@ -93,11 +84,9 @@ class PipelineController {
   }
 
   private render(state: GameState, events: readonly DomainEvent[]): void {
-    this.preview.update(state, events);
     this.conveyor.update(state, events, this.shipped);
-    const hasFeatures = !this.preview.element.hidden;
     const inFlight = state.pipeline.pullRequests.length > 0 || this.shipped !== null;
-    writeHidden(this.conveyor.element, !inFlight && !hasFeatures);
+    writeHidden(this.conveyor.element, !inFlight);
     this.renderQueuePill(state);
   }
 
@@ -116,7 +105,7 @@ class PipelineController {
   }
 }
 
-/** Creates the conveyor (+ Product Preview), the Review queue pill and the Review Queue sheet. */
+/** Creates the conveyor, the Review queue pill, and the Review Queue sheet. */
 export function createPipelineView(
   ctx: RenderContext,
   options: PipelineViewOptions = {},

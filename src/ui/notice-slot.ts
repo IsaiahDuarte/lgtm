@@ -1,5 +1,5 @@
 /**
- * The single Notification Slot (`section.notice-slot`), an overlay band over the editor top: AT MOST
+ * The single Notification Slot (`section.notice-slot`), docked directly above the Prompt/LGTM dock: AT MOST
  * ONE card, chosen by `pickNotice` (DM decision → Golden Prompt → warning → urgent Squawk → toast
  * → calm peek). Celebration toasts queue one at a time and their 4s timer only runs while they are
  * on screen; when a toast finishes and a calm Squawk peek is waiting, the peek gets its full 5.5s
@@ -224,7 +224,7 @@ class NoticeSlotController {
   }
 }
 
-/** Creates the single Notification Slot mounted between the header and the ticket bar. */
+/** Creates the single Notification Slot mounted directly above the Prompt/LGTM dock. */
 export function createNoticeSlot(
   ctx: UiContext,
   callbacks: NoticeSlotCallbacks = {},

@@ -147,7 +147,7 @@ for (const viewport of VIEWPORTS) {
       await shipFirstTicket(page);
       await playIntoMidRun(page);
       await expect(page.locator(".conveyor .cv-stub")).toBeVisible();
-      await expect(page.locator('.product-preview[role="img"]')).toBeVisible();
+      await expect(page.locator(".product-preview")).toHaveCount(0);
       await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Bluefin v0\.1/);
       const conveyorFits = await page.locator(".conveyor").evaluate((conveyor) => {
         const box = conveyor.getBoundingClientRect();
