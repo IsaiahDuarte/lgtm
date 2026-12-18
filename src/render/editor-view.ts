@@ -22,6 +22,8 @@ import { createKeyedList } from "./editor-list";
 import type { EditorRow } from "./editor-model";
 import { buildEditorRows } from "./editor-model";
 import { buildQueuedRow } from "./editor-rows";
+import type { PromptStageView } from "./editor-prompt-stage";
+import { createPromptStage } from "./editor-prompt-stage";
 import type { FeedbackFloatView } from "./editor-status";
 import { createFeedbackFloat } from "./editor-status";
 import { buildStreamingRow } from "./editor-streaming";
@@ -47,6 +49,7 @@ export interface EditorSlots {
 class EditorController {
   readonly element = el("section", "editor");
   private readonly host = el("ol", "hunks");
+  private readonly promptStage: PromptStageView;
   private readonly prCard: PrCardView;
   private readonly float: FeedbackFloatView;
   private readonly agents: AgentStripView;
@@ -66,12 +69,13 @@ class EditorController {
     this.host.setAttribute("aria-label", "Hunks");
     this.prCard = createPrCard(ctx.dispatch, slots.ticketTrailing ?? null);
     this.agents = createAgentStrip(ctx.dispatch);
+    this.promptStage = createPromptStage();
     this.float = createFeedbackFloat();
     const top = el("div", "editor-top editor-chrome");
     top.append(this.prCard.element, this.agents.element);
     const conveyor = el("div", "editor-conveyor");
     if (slots.conveyor) conveyor.append(slots.conveyor);
-    this.element.append(top, this.host, conveyor, this.float.element);
+    this.element.append(top, this.host, this.promptStage.element, conveyor, this.float.element);
     if (slots.takeover) this.element.append(slots.takeover);
     this.list = createKeyedList(this.host, (row) => this.buildRow(row));
   }
@@ -97,11 +101,13 @@ class EditorController {
   }
 
   private render(state: GameState): void {
-    const rows = buildEditorRows(state, {
+    const options = {
       reducedMotion: this.ctx.prefs().reducedMotion,
       isPostCatch: this.postCatch,
-    });
+    };
+    const rows = buildEditorRows(state, options);
     this.agents.update(state);
+    this.promptStage.update(state, rows.length === 0, options);
     this.float.update(this.statusNote);
     if (this.list.sync(rows)) this.revealActive(rows);
   }

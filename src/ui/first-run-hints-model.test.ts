@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { EditorHunk, PullRequest } from "../core/domain-types";
 import { createInitialState } from "../core/state";
-import type { EditorHunk } from "../core/domain-types";
 import type { GameState } from "../core/state";
-import { dollars, ratio, seconds, tokens, xp } from "../core/units";
+import { arr, dollars, ratio, seconds, tokens, users, xp } from "../core/units";
 import {
-  CONTEXT_HINT_MS,
   FIRST_RUN_HINTS,
+  GUIDED_STEP_IDS,
+  GUIDE_STEP_TOTAL,
   HINT_MAX_WORDS,
   hintCommandsForEvents,
   selectFirstRunHint,
+  skipGuideCommands,
 } from "./first-run-hints-model";
 
 const base = createInitialState(19);
@@ -30,28 +32,54 @@ function withPending(reviewedByPlayer = false): GameState {
   return { ...base, editor: { ...base.editor, hunks: [hunk] } };
 }
 
+function makePr(): PullRequest {
+  return {
+    id: "pr-1",
+    ticketId: base.sprint.activeTicketId ?? "t-01-blue-button",
+    commitHashes: ["abc1234"],
+    stage: "merge",
+    stageRemainingSec: seconds(0),
+    stageDurationSec: seconds(1),
+    status: "waiting_manual",
+    ciChecksPassed: 0,
+    ciChecksTotal: 0,
+    bugs: [],
+    reviewer: "priya",
+    bounce: null,
+  };
+}
+
 function tutorial(patch: Partial<GameState["tutorial"]>): GameState {
   return { ...base, tutorial: { ...base.tutorial, ...patch } };
 }
 
-describe("first-run hints", () => {
-  it("keeps every caption at or under the word budget", () => {
-    expect(FIRST_RUN_HINTS).toHaveLength(6);
+describe("guided tutorial & first-run hints", () => {
+  it("defines 6 numbered walkthrough steps plus 1 Flow tip within the scannable word budget", () => {
+    expect(GUIDED_STEP_IDS).toHaveLength(GUIDE_STEP_TOTAL);
+    expect(FIRST_RUN_HINTS).toHaveLength(GUIDE_STEP_TOTAL + 1);
     for (const hint of FIRST_RUN_HINTS) {
+      expect(hint.kicker.length).toBeGreaterThan(0);
+      expect(hint.title.length).toBeGreaterThan(0);
       expect(hint.caption.split(/\s+/).filter((w) => /\w/.test(w)).length).toBeLessThanOrEqual(
         HINT_MAX_WORDS,
       );
+      expect(hint.autoDismissMs).toBeNull();
     }
   });
 
-  it("shows the Prompt hint first, then the verdict hint on the first pending hunk", () => {
-    expect(selectFirstRunHint(base)?.id).toBe("first-prompt");
+  it("walks through Step 1 (Prompt) -> Step 2 (LGTM vs Review) on the opening hunk", () => {
+    const first = selectFirstRunHint(base);
+    expect(first?.id).toBe("first-prompt");
+    expect(first?.step).toEqual({ current: 1, total: GUIDE_STEP_TOTAL });
+
     const pending = withPending();
-    expect(selectFirstRunHint(pending)?.id).toBe("first-verdict");
-    expect(selectFirstRunHint(pending)?.target).toBe("verdict");
+    const second = selectFirstRunHint(pending);
+    expect(second?.id).toBe("first-verdict");
+    expect(second?.target).toBe("verdict");
+    expect(second?.step).toEqual({ current: 2, total: GUIDE_STEP_TOTAL });
   });
 
-  it("never shows intro hints once the intro is completed, and nothing for Act 2+ veterans", () => {
+  it("never shows intro hints once completed, and shows nothing for Act 2+ veterans", () => {
     const done = tutorial({ introCompleted: true });
     expect(selectFirstRunHint(done)).toBeNull();
     const veteran: GameState = { ...base, clock: { ...base.clock, act: 2 } };
@@ -61,7 +89,7 @@ describe("first-run hints", () => {
     ).toEqual([]);
   });
 
-  it("dismisses the Prompt hint on stream and completes the intro on the first verdict", () => {
+  it("dismisses Step 1 on stream and completes the opening intro on the first verdict", () => {
     const streamed = hintCommandsForEvents(base, [
       { type: "HunkStreamed", hunkId: "h", ticketId: "t", lineCount: 3 },
     ]);
@@ -71,13 +99,19 @@ describe("first-run hints", () => {
     expect(verdict).toContainEqual({ type: "DismissTutorialStep", stepId: "first-verdict" });
   });
 
-  it("hides a dismissed hint", () => {
+  it("hides a dismissed step and skips the whole 6-step guide cleanly", () => {
     const dismissed = tutorial({ dismissedStepIds: ["first-prompt"] });
     expect(selectFirstRunHint(dismissed)).toBeNull();
     expect(selectFirstRunHint(withPending(true))).toBeNull();
+
+    const skip = skipGuideCommands(base);
+    expect(skip).toContainEqual({ type: "CompleteTutorialIntro" });
+    for (const stepId of GUIDED_STEP_IDS) {
+      expect(skip).toContainEqual({ type: "DismissTutorialStep", stepId });
+    }
   });
 
-  it("teaches reviewing the first time a change is under review (after the intro)", () => {
+  it("guides Step 3 (Line Review) while mid-review or on the next affordable change", () => {
     const pending = withPending(true);
     const hunk = pending.editor.hunks[0];
     if (!hunk) throw new Error("fixture");
@@ -88,24 +122,12 @@ describe("first-run hints", () => {
     };
     const hint = selectFirstRunHint(reviewing);
     expect(hint?.id).toBe("first-review");
-    expect(hint?.caption).toBe("Tap Review to check each line — bugs fix automatically");
+    expect(hint?.step).toEqual({ current: 3, total: GUIDE_STEP_TOTAL });
     expect(hint?.target).toBe("review");
-    expect(hint?.autoDismissMs).toBe(CONTEXT_HINT_MS);
-    const seen = {
-      ...reviewing,
-      tutorial: { ...reviewing.tutorial, dismissedStepIds: ["first-review"] },
-    };
-    expect(selectFirstRunHint(seen)).toBeNull();
-  });
 
-  it("teaches line-by-line Review on the next unreviewed change once the intro is done", () => {
-    const pending = withPending();
-    expect(selectFirstRunHint(pending)?.caption).toBe(
-      "LGTM pays cash ($) · Review spends 1◆ for XP",
-    );
     const after: GameState = {
-      ...pending,
-      tutorial: { ...pending.tutorial, introCompleted: true },
+      ...withPending(),
+      tutorial: { ...base.tutorial, introCompleted: true },
     };
     expect(selectFirstRunHint(after)?.id).toBe("first-review");
     const broke: GameState = { ...after, currencies: { ...after.currencies, tokens: tokens(0) } };
@@ -116,22 +138,7 @@ describe("first-run hints", () => {
     expect(step).toContainEqual({ type: "DismissTutorialStep", stepId: "first-review" });
   });
 
-  it("nudges the full coffee mug and an affordable upgrade in Act 1", () => {
-    const after = tutorial({ introCompleted: true });
-    const flow: GameState = {
-      ...after,
-      flow: { ...after.flow, meter: ratio(1), activeRemainingSec: seconds(0) },
-    };
-    expect(selectFirstRunHint(flow)?.id).toBe("first-flow");
-    expect(selectFirstRunHint(flow)?.target).toBe("flow");
-    const rich: GameState = {
-      ...after,
-      currencies: { ...after.currencies, dollars: dollars(1_000_000) },
-    };
-    expect(selectFirstRunHint(rich)?.id).toBe("first-upgrade");
-  });
-
-  it("points at Open PR once every change of the first ticket is approved", () => {
+  it("guides Step 4 (Open PR), Step 5 (Merge PR #1), Step 6 (Upgrade), and the Flow tip", () => {
     const after = tutorial({ introCompleted: true });
     const ready: GameState = {
       ...after,
@@ -141,22 +148,44 @@ describe("first-run hints", () => {
       },
     };
     expect(selectFirstRunHint(ready)?.id).toBe("first-pr-ready");
-    const shipped: GameState = { ...ready, stats: { ...ready.stats, careerTicketsShipped: 1 } };
-    expect(selectFirstRunHint(shipped)?.id).not.toBe("first-pr-ready");
-  });
+    expect(selectFirstRunHint(ready)?.step?.current).toBe(4);
 
-  it("retires each contextual hint the first time its action happens", () => {
-    const after = tutorial({ introCompleted: true });
-    expect(hintCommandsForEvents(after, [{ type: "PrOpened", prId: "p", ticketId: "t" }])).toEqual([
-      { type: "DismissTutorialStep", stepId: "first-pr-ready" },
-    ]);
+    const inFlight: GameState = {
+      ...after,
+      pipeline: { ...after.pipeline, pullRequests: [makePr()] },
+    };
+    expect(selectFirstRunHint(inFlight)?.id).toBe("first-merge");
+    expect(selectFirstRunHint(inFlight)?.step?.current).toBe(5);
     expect(
-      hintCommandsForEvents(after, [{ type: "FlowStateActivated", durationSec: seconds(12) }]),
-    ).toEqual([{ type: "DismissTutorialStep", stepId: "first-flow" }]);
-    const clean = hintCommandsForEvents(after, [
-      { type: "ReviewCompletedClean", hunkId: "h", xpEarned: xp(1) },
-    ]);
-    expect(clean).toContainEqual({ type: "DismissTutorialStep", stepId: "first-review" });
-    expect(clean).not.toContainEqual({ type: "CompleteTutorialIntro" });
+      hintCommandsForEvents(inFlight, [
+        {
+          type: "TicketShipped",
+          prId: "pr-1",
+          ticketId: "t",
+          usersGained: users(2),
+          arrGained: arr(2400),
+          escapedBugCount: 0,
+        },
+      ]),
+    ).toEqual([{ type: "DismissTutorialStep", stepId: "first-merge" }]);
+
+    const rich: GameState = {
+      ...after,
+      currencies: { ...after.currencies, dollars: dollars(1_000_000) },
+    };
+    expect(selectFirstRunHint(rich)?.id).toBe("first-upgrade");
+    expect(selectFirstRunHint(rich)?.step?.current).toBe(6);
+
+    const flow: GameState = {
+      ...after,
+      flow: { ...after.flow, meter: ratio(1), activeRemainingSec: seconds(0) },
+    };
+    expect(selectFirstRunHint(flow)?.id).toBe("first-flow");
+    expect(selectFirstRunHint(flow)?.step).toBeNull();
+    expect(
+      hintCommandsForEvents(after, [
+        { type: "ReviewCompletedClean", hunkId: "h", xpEarned: xp(4) },
+      ]),
+    ).toContainEqual({ type: "DismissTutorialStep", stepId: "first-review" });
   });
 });

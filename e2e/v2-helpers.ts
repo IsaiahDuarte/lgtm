@@ -152,6 +152,7 @@ export const ALL_DISMISSED_HINT_STEPS: readonly string[] = [
   "first-verdict",
   "first-review",
   "first-pr-ready",
+  "first-merge",
   "first-upgrade",
   "first-flow",
 ];

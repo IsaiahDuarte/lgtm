@@ -8,6 +8,7 @@
 @import "./styles/notice.css";
 @import "./styles/editor.css";
 @import "./styles/editor-code.css";
+@import "./styles/editor-prompt.css";
 @import "./styles/pr-card.css";
 @import "./styles/conveyor.css";
 @import "./styles/status.css";

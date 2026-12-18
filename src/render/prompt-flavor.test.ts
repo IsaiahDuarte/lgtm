@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
-import { seconds } from "../core/units";
-import { buildPromptFlavorContext, resolveHunkFlavor } from "./prompt-flavor";
+import { hunkCount, seconds, tokens } from "../core/units";
+import { buildPromptStageModel } from "./editor-prompt-stage";
+import { buildPromptFlavorContext, modelDisplayName, resolveHunkFlavor } from "./prompt-flavor";
 import type { PromptFlavorContext } from "./prompt-flavor";
 
 function makeCtx(patch: Partial<PromptFlavorContext> = {}): PromptFlavorContext {
@@ -107,5 +108,29 @@ describe("buildPromptFlavorContext", () => {
     expect(ctx.isPostIncident).toBe(true);
     expect(ctx.isBurstMode).toBe(true);
     expect(ctx.isPostCatch).toBe(true);
+  });
+});
+
+describe("buildPromptStageModel: live idle terminal prompt composer", () => {
+  it("shows the iconic opening prompt on second 0, switches on low tokens, and marks commit-ready PRs", () => {
+    const base = createInitialState(1);
+    const secondZero = buildPromptStageModel(base);
+    expect(secondZero.tone).toBe("ready");
+    expect(secondZero.modelName).toBe(modelDisplayName("tab-complete"));
+    expect(secondZero.costText).toBe("-2 ◆");
+    expect(secondZero.counterText).toBe("Prompt 1/1");
+    expect(secondZero.promptText).toBe("make the button blue. Make no mistakes.");
+
+    const broke: GameState = {
+      ...base,
+      currencies: { ...base.currencies, tokens: tokens(0) },
+    };
+    expect(buildPromptStageModel(broke).tone).toBe("limited");
+
+    const readyToCommit: GameState = {
+      ...base,
+      editor: { ...base.editor, hunksAcceptedSinceLastCommit: hunkCount(1) },
+    };
+    expect(buildPromptStageModel(readyToCommit).tone).toBe("commit");
   });
 });

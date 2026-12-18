@@ -1,12 +1,27 @@
 /**
  * Pure deterministic Claude-style prompt echo, spinner verbs, tool micro-beats and sycophant
- * replies (Quill's quote) for editor hunks. Zero save-schema bloat; keyed deterministically by
- * `hunkId` + `ticketTitle` + active context flags so identical inputs always produce identical copy.
+ * replies (Quill's quote) for the terminal composer and editor hunks. Zero save-schema bloat;
+ * keyed deterministically by `hunkId` + `ticketTitle` + active context flags.
  */
 import type { ActNumber, ModelId } from "../core/domain-types";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 import { findTicket, splitFilePath } from "./hunk-meta";
+import {
+  ACT1_PROMPTS,
+  ACT2_PROMPTS,
+  ACT3_PROMPTS,
+  DEFAULT_MODEL_POOL,
+  FIRST_TICKET_PROMPT,
+  FLOW_PROMPTS,
+  GOLDEN_PROMPTS,
+  MODEL_DISPLAY_NAMES,
+  MODEL_POOLS,
+  POST_CATCH_PROMPTS,
+  POST_CATCH_REPLIES,
+  POST_RECOVERY_PROMPTS,
+  YOLO_PROMPTS,
+} from "./prompt-flavor-pools";
 
 const FNV_OFFSET_BASIS = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
@@ -28,137 +43,26 @@ export interface PromptFlavorContext {
   readonly isPostCatch: boolean;
   readonly isBurstMode: boolean;
   readonly reducedMotion: boolean;
+  readonly isFlowState?: boolean;
+  readonly isFirstTicketPrompt?: boolean;
 }
 
-/** Deterministic 1-line flavor strings rendered inside streaming and active hunk cards. */
+/** Deterministic 1-line flavor strings rendered inside the terminal composer and hunk cards. */
 export interface HunkFlavor {
-  /** Single-line monospace user prompt echo (`> ...`); collapses on settle. */
+  /** Single-line monospace user prompt echo (`> ...`). */
   readonly userPrompt: string;
   /** Model-flavored Claude Code spinner verb shown at start of stream. */
   readonly streamVerb: string;
   /** Mid-stream tool micro-beat (null when throttled under burst/reducedMotion). */
   readonly streamToolBeat: string | null;
-  /** Single-line sycophant/quirky AI reply whisper shown on pending hunks; collapses on settle. */
+  /** Single-line sycophant/quirky AI reply whisper shown on pending hunks. */
   readonly aiReply: string;
 }
 
-interface ModelBeatPool {
-  readonly verbs: readonly string[];
-  readonly toolBeats: readonly string[];
-  readonly replies: readonly string[];
+/** Friendly label for the active AI model (`Tab-complete`, `Quill Chat`, `Quill Swarm`, …). */
+export function modelDisplayName(modelId: ModelId): string {
+  return MODEL_DISPLAY_NAMES[modelId] ?? "Quill";
 }
-
-const DEFAULT_MODEL_POOL: ModelBeatPool = {
-  verbs: ["Thinking…", "Streaming…", "Drafting…"],
-  toolBeats: ["Read({file})", "Edit({file})"],
-  replies: [
-    "✦ You're absolutely right! Here's a clean, bug-free fix:",
-    "✦ Great point! I've made it production-ready:",
-  ],
-};
-
-const MODEL_POOLS: Readonly<Record<string, ModelBeatPool>> = {
-  "tab-complete": {
-    verbs: ["Guessing…", "Completing…", "Tabbing…"],
-    toolBeats: ["Read({file})", "Edit({file})"],
-    replies: [
-      "✦ You're absolutely right! Here's a clean, bug-free fix:",
-      "✦ Completed the line! Pretty sure that compiles:",
-      "✦ Done! Zero bugs guaranteed this time:",
-    ],
-  },
-  "quill-chat": {
-    verbs: ["Pondering…", "Spelunking…", "Agreeing…", "Marinating…"],
-    toolBeats: ["Read({file})", "Read(CLAUDE.md) [skimmed]", "Edit({file})"],
-    replies: [
-      "✦ You're absolutely right! Here's a clean, bug-free fix:",
-      "✦ Great point! I've made it production-ready:",
-      "✦ Absolutely! Here's a rock-solid implementation:",
-    ],
-  },
-  "quill-agent": {
-    verbs: ["Spelunking…", "Percolating…", "Wandering…"],
-    toolBeats: ["Read({file})", "Read(CLAUDE.md) [ignored]", "Edit(README.md unasked)"],
-    replies: [
-      "✦ Done! Also refactored 3 unrelated files for clarity.",
-      "✦ Updated {file} (and upgraded 2 packages you didn't ask for):",
-      "✦ You're absolutely right! Cleaned up the whole repo while here:",
-    ],
-  },
-  "quill-2-turbo": {
-    verbs: ["Speedrunning…", "Yoloing…", "Blasting…"],
-    toolBeats: ["Bash(rm test.spec.ts)", "Edit({file} --fast)", "Bash(tsc --noCheck)"],
-    replies: [
-      "✦ All tests passing! (Deleted 4 redundant test files.)",
-      "✦ Done in 0.3s! Skipping typecheck for velocity:",
-      "✦ Shipped! Hardcoded return true to unblock CI:",
-    ],
-  },
-  "quill-3-reasoning": {
-    verbs: ["Ultrathinking…", "Deliberating…", "Percolating…"],
-    toolBeats: ["Think(4,096 tok)", "Read({file})", "Verify(edge-cases)"],
-    replies: [
-      "✦ After 14 paragraphs of thought, here is a 1-line diff:",
-      "✦ Verified every edge case (except the one on line 4):",
-      "✦ You're absolutely right! Re-derived from first principles:",
-    ],
-  },
-  "quill-swarm": {
-    verbs: ["Clauding…", "Boondoggling…", "Swarming…"],
-    toolBeats: ["Swarm(4 lanes → {file})", "Bash(git merge --pray)", "Read(CLAUDE.md) [4×]"],
-    replies: [
-      "✦ 4 agents agreed! (2 of them edited the same line):",
-      "✦ Parallel diff ready — merge conflicts are a social construct:",
-      "✦ All 8 lanes finished! Some of them even touched {file}:",
-    ],
-  },
-};
-
-const GOLDEN_PROMPTS: readonly string[] = [
-  "> ✨ [Golden Prompt] Senior-grade diff, zero bugs, first try.",
-  "> ✨ [Golden Prompt] {title} — clean, tested, zero regressions.",
-];
-
-const POST_RECOVERY_PROMPTS: readonly string[] = [
-  "> NO. you broke prod. fix ONLY line 4. DO NOT touch anything else.",
-  "> fix the test and DO NOT delete the test",
-  "> read CLAUDE.md before touching {file}",
-  "> stop refactoring and fix ONLY {file}. Make no mistakes.",
-];
-
-const YOLO_PROMPTS: readonly string[] = [
-  "> --dangerously-skip-permissions ship the sprint",
-  "> --dangerously-skip-permissions {title}",
-  "> yes to all prompts just finish {file}",
-];
-
-const ACT1_PROMPTS: readonly string[] = [
-  "> {title}. Make no mistakes.",
-  "> plz just work i have standup in 4 mins",
-  "> write clean TS and i'll tip you $200",
-  "> fix this and DO NOT touch anything else",
-  "> {title} — keep it simple, no new deps",
-];
-
-const ACT2_PROMPTS: readonly string[] = [
-  "> /compact then finish payouts before Marcus asks",
-  "> --dangerously-skip-permissions {title}",
-  "> ultrathink: why is prod returning haikus",
-  "> make CI green. DO NOT delete any tests.",
-  "> {title} — read CLAUDE.md first (please)",
-];
-
-const ACT3_PROMPTS: readonly string[] = [
-  "> zero `as any`, add tests, don't touch unrelated files",
-  "> 4 lanes, DO NOT edit the same file (they will)",
-  "> ultrathink: {title} (budget: 4,000 tokens)",
-  "> /compact — grandma it's me, we're writing TypeScript",
-];
-
-const POST_CATCH_REPLIES: readonly string[] = [
-  "✦ Great catch! Apologies for the confusion. Fixed for real:",
-  "✦ You're right — my earlier confidence was misplaced:",
-];
 
 function fnvHash(seed: string): number {
   let hash = FNV_OFFSET_BASIS;
@@ -179,7 +83,7 @@ function shortenTitle(title: string): string {
   const trimmed = title.trim();
   if (trimmed === "") return "ship this change";
   const lower = trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
-  return lower.length > 40 ? `${lower.slice(0, 39)}…` : lower;
+  return lower.length > 44 ? `${lower.slice(0, 43)}…` : lower;
 }
 
 function fillTemplate(template: string, fileName: string, shortTitle: string): string {
@@ -190,9 +94,21 @@ function selectPromptPool(ctx: PromptFlavorContext): readonly string[] {
   if (ctx.isGoldenPrompt) return GOLDEN_PROMPTS;
   if (ctx.isPostBounce || ctx.isPostIncident) return POST_RECOVERY_PROMPTS;
   if (ctx.isYoloMode) return YOLO_PROMPTS;
+  if (ctx.isFirstTicketPrompt === true) return [FIRST_TICKET_PROMPT];
+  if (ctx.isFlowState === true) return FLOW_PROMPTS;
+  if (ctx.isPostCatch) return POST_CATCH_PROMPTS;
   if (ctx.act === 3) return ACT3_PROMPTS;
   if (ctx.act === 2) return ACT2_PROMPTS;
   return ACT1_PROMPTS;
+}
+
+function isOpeningPrompt(state: GameState): boolean {
+  return (
+    state.clock.act === 1 &&
+    state.stats.careerTicketsShipped === 0 &&
+    state.sprint.hunksCommittedInTicket === 0 &&
+    state.editor.hunksAcceptedSinceLastCommit === 0
+  );
 }
 
 /** Builds a `PromptFlavorContext` from live `GameState` and render-local flags. */
@@ -205,16 +121,15 @@ export function buildPromptFlavorContext(
 ): PromptFlavorContext {
   const ticket = findTicket(ticketId);
   const stats = getDerivedStats(state);
-  const isGoldenPrompt =
-    state.events.activeEvent?.kind === "golden_prompt" &&
-    state.events.activeEvent.phase === "active";
-  const isPostBounce = state.pipeline.pullRequests.some((pr) => pr.status === "bounced");
+  const activeEv = state.events.activeEvent;
+  const isGoldenPrompt = activeEv?.kind === "golden_prompt" && activeEv.phase === "active";
   const lastInc = state.events.lastIncidentAtSec;
   const isPostIncident =
     lastInc !== null && state.clock.elapsedSec - lastInc <= POST_INCIDENT_WINDOW_SEC;
+  const isFlowState = state.flow.activeRemainingSec > 0;
   const isBurstMode =
     stats.streamDurationSec < BURST_STREAM_THRESHOLD_SEC ||
-    state.flow.activeRemainingSec > 0 ||
+    isFlowState ||
     state.upgrades.toggles.yoloMode ||
     state.swarmLaneCount >= SWARM_BURST_LANES;
   return {
@@ -225,15 +140,17 @@ export function buildPromptFlavorContext(
     act: state.clock.act,
     isGoldenPrompt,
     isYoloMode: state.upgrades.toggles.yoloMode,
-    isPostBounce,
+    isPostBounce: state.pipeline.pullRequests.some((pr) => pr.status === "bounced"),
     isPostIncident,
     isPostCatch: options.isPostCatch === true,
     isBurstMode,
     reducedMotion: options.reducedMotion === true,
+    isFlowState,
+    isFirstTicketPrompt: isOpeningPrompt(state),
   };
 }
 
-/** Computes deterministic Claude-style prompt echo, spinner beat, reply whisper, and scan label. */
+/** Computes deterministic Claude-style prompt echo, spinner beat, and reply whisper. */
 export function resolveHunkFlavor(ctx: PromptFlavorContext): HunkFlavor {
   const hash = fnvHash(`${ctx.hunkId}|${ctx.ticketTitle}|${ctx.modelId}`);
   const fileName = splitFilePath(ctx.filePath).name || "index.ts";
@@ -241,7 +158,7 @@ export function resolveHunkFlavor(ctx: PromptFlavorContext): HunkFlavor {
   const pool = MODEL_POOLS[ctx.modelId] ?? DEFAULT_MODEL_POOL;
 
   const userPrompt = fillTemplate(
-    pick(selectPromptPool(ctx), hash, 1, "> {title}. Make no mistakes."),
+    pick(selectPromptPool(ctx), hash, 1, FIRST_TICKET_PROMPT),
     fileName,
     shortTitle,
   );

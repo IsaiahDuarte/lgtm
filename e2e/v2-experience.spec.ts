@@ -97,8 +97,8 @@ test("PR Card blocks, Quill quote, V4.2 line-by-line Review, and 0-token fuel ga
   await dock.click();
 
   await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".hunk.is-active .hunk-prompt-line")).toBeVisible();
   await expect(page.locator(".hunk.is-active .hunk-quote")).toBeVisible();
-  await expect(page.locator(".hunk.is-active .hunk-prompt")).toHaveCount(0);
   await expect(page.locator(".hunk.is-active button")).toHaveCount(0);
   await expect(dock.locator(".dock-reward")).toHaveText("+$2");
   const secondary = page.locator("button.dock-secondary");
@@ -234,36 +234,32 @@ test("First-run hints auto-dismiss cleanly (no spotlight) and ? opens Help modal
   const hint = page.locator(".first-hint");
   await expect(hint).toBeVisible();
   await expect(hint).toHaveAttribute("data-step", "first-prompt");
-  await expect(hint.locator(".first-hint-txt")).toHaveText(
-    "Tap Prompt to generate your first code change",
-  );
+  await expect(hint.locator(".first-hint-kicker")).toHaveText("Step 1/6 · Prompt");
+  await expect(hint.locator(".first-hint-title")).toHaveText("Prompt your AI to write code");
   await expect(hint.locator('button.first-hint-x[aria-label="Dismiss tip"]')).toBeVisible();
+  await expect(page.locator(".prompt-stage")).toBeVisible();
 
   await page.locator("button.dock-primary").click();
   await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
   await expect(hint).toHaveAttribute("data-step", "first-verdict");
-  await expect(hint.locator(".first-hint-txt")).toHaveText(
-    "LGTM pays cash ($) · Review spends 1◆ for XP",
-  );
+  await expect(hint.locator(".first-hint-title")).toHaveText("LGTM for cash — or Review for XP");
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v4-first-run-hint-390x844.png") });
 
   await page.getByRole("button", { name: /^LGTM/ }).click();
   await expect(hint).toHaveAttribute("data-step", "first-pr-ready");
-  await expect(hint.locator(".first-hint-txt")).toHaveText(
-    "All changes in — Open PR to ship & earn $/min",
-  );
+  await expect(hint.locator(".first-hint-title")).toHaveText("Open PR #1 to ship your work");
   await hint.locator('button.first-hint-x[aria-label="Dismiss tip"]').click();
   await expect(hint).toBeHidden();
 
-  // Open PR #1 and prompt ticket #2 to verify the contextual first-review hint copy
+  // Open PR #1 -> Step 5 (Merge) shows while PR #1 travels, then dismiss to verify Step 3 (Review) on ticket #2
   await page.locator("button.dock-primary").click();
+  await expect(hint).toHaveAttribute("data-step", "first-merge");
+  await hint.locator('button.first-hint-x[aria-label="Dismiss tip"]').click();
   await expect(page.locator("button.dock-primary")).toHaveAccessibleName(/^Prompt/);
   await page.locator("button.dock-primary").click();
   await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
   await expect(hint).toHaveAttribute("data-step", "first-review");
-  await expect(hint.locator(".first-hint-txt")).toHaveText(
-    "Tap Review to check each line — bugs fix automatically",
-  );
+  await expect(hint.locator(".first-hint-title")).toHaveText("Tap Review to scan each line");
   await page.locator("button.dock-secondary").click();
   await expect(hint).not.toHaveAttribute("data-step", "first-review");
 

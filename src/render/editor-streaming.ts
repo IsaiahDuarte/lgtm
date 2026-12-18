@@ -1,7 +1,7 @@
 /**
- * Streaming hunk row: one compact diff header (file · +N −M · model-flavored spinner verb +
- * mid-stream tool micro-beat), and lines appearing as `streamProgress` grows with the caret on the
- * last visible line.
+ * Streaming hunk row: Claude-Code-style prompt + live tool beat transcript above one compact diff
+ * header (file · +N −M), and lines appearing as `streamProgress` grows with a caret on the last
+ * visible line.
  */
 import type { EditorHunk } from "../core/domain-types";
 import { el, writeClass, writeText } from "./dom";
@@ -15,6 +15,7 @@ import type { HunkFlavor } from "./prompt-flavor";
 type StreamingRow = Extract<EditorRow, { kind: "streaming" }>;
 
 const TOOL_BEAT_THRESHOLD = 0.45;
+const LEADING_CARET = /^>\s*/;
 
 interface StreamingParts {
   readonly code: HTMLOListElement;
@@ -24,17 +25,28 @@ interface StreamingParts {
   readonly lines: HTMLLIElement[];
 }
 
-function buildStatus(initialVerb: string): {
-  readonly element: HTMLSpanElement;
-  readonly text: HTMLSpanElement;
+function buildTranscript(flavor: HunkFlavor): {
+  readonly element: HTMLDivElement;
+  readonly statusText: HTMLSpanElement;
 } {
-  const status = el("span", "status");
+  const wrap = el("div", "hunk-transcript is-streaming");
+  const prompt = el("p", "hunk-prompt-line");
+  const caret = el("span", "prompt-caret", ">");
+  caret.setAttribute("aria-hidden", "true");
+  prompt.append(
+    caret,
+    el("span", "hunk-prompt-text", flavor.userPrompt.replace(LEADING_CARET, "")),
+  );
+
+  const beat = el("div", "hunk-tool-line");
   const dots = el("span", "dots");
   dots.setAttribute("aria-hidden", "true");
   dots.append(el("i"), el("i"), el("i"));
-  const text = el("span", "status-text", initialVerb);
-  status.append(dots, text);
-  return { element: status, text };
+  const statusText = el("span", "status-text", flavor.streamVerb);
+  beat.append(dots, statusText);
+
+  wrap.append(prompt, beat);
+  return { element: wrap, statusText };
 }
 
 function statusBeatForProgress(hunk: EditorHunk, flavor: HunkFlavor): string {
@@ -71,20 +83,20 @@ export function buildStreamingRow(row: StreamingRow): RowView {
   item.dataset["state"] = "streaming";
   const article = el("article");
   article.setAttribute("aria-label", `Hunk streaming: ${path}`);
+  const transcript = buildTranscript(row.flavor);
   const head = el("div", "hunk-head");
   const stat = buildDiffStat({ added: 0, removed: 0 });
-  const status = buildStatus(row.flavor.streamVerb);
-  head.append(buildFileLabel(path), stat.element, el("span", "spacer"), status.element);
+  head.append(buildFileLabel(path), stat.element);
   const scroll = el("div", "code-scroll");
   const code = el("ol", "code");
   scroll.append(code);
-  article.append(head, scroll);
+  article.append(transcript.element, head, scroll);
   item.append(article);
   const parts: StreamingParts = {
     code,
     added: stat.added,
     removed: stat.removed,
-    statusText: status.text,
+    statusText: transcript.statusText,
     lines: [],
   };
   return {

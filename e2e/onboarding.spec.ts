@@ -95,10 +95,16 @@ for (const viewport of VIEWPORTS) {
       await expect(dock.locator(".dock-fuel")).toBeVisible();
       await expect(hint).toBeVisible();
       await expect(hint).toHaveAttribute("data-step", "first-prompt");
-      await expect(hint.locator(".first-hint-txt")).toHaveText(
-        "Tap Prompt to generate your first code change",
-      );
+      await expect(hint.locator(".first-hint-kicker")).toHaveText("Step 1/6 · Prompt");
+      await expect(hint.locator(".first-hint-title")).toHaveText("Prompt your AI to write code");
       await expect(hint.locator('button.first-hint-x[aria-label="Dismiss tip"]')).toBeVisible();
+      await expect(
+        hint.locator('button.first-hint-skip[aria-label="Skip guided tutorial"]'),
+      ).toBeVisible();
+      await expect(page.locator(".prompt-stage")).toBeVisible();
+      await expect(page.locator(".prompt-stage-text")).toHaveText(
+        "make the button blue. Make no mistakes.",
+      );
       await assertHintClearsStage(page);
       await expect(page.locator(".pr-card .pr-card-badge")).toHaveText("PR #1");
       await expect(page.locator('.pr-tray .pr-block[data-state="pending"]').first()).toBeVisible();
@@ -110,11 +116,14 @@ for (const viewport of VIEWPORTS) {
       await dock.click();
       const lgtm = page.getByRole("button", { name: /^LGTM/ });
       await expect(lgtm).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(".prompt-stage")).toBeHidden();
+      await expect(page.locator(".hunk.is-active .hunk-prompt-line")).toBeVisible();
+      await expect(page.locator(".hunk.is-active .hunk-quote")).toBeVisible();
       await expect(dock).toHaveAccessibleName(/^LGTM \+\$\d/);
       await expect(page.getByRole("button", { name: /^Review \+XP/ })).toBeVisible();
       await expect(hint).toHaveAttribute("data-step", "first-verdict");
-      await expect(hint.locator(".first-hint-txt")).toHaveText(
-        "LGTM pays cash ($) · Review spends 1◆ for XP",
+      await expect(hint.locator(".first-hint-title")).toHaveText(
+        "LGTM for cash — or Review for XP",
       );
       expect(await page.locator(".hunk.is-active .ln").count()).toBeGreaterThanOrEqual(4);
       await expect(page.locator(".swipe-progress, .ghost-hand, .hunk-actions, .tut")).toHaveCount(
@@ -124,19 +133,15 @@ for (const viewport of VIEWPORTS) {
 
       await lgtm.click();
       await expect(hint).toHaveAttribute("data-step", "first-pr-ready");
-      await expect(hint.locator(".first-hint-txt")).toHaveText(
-        "All changes in — Open PR to ship & earn $/min",
-      );
+      await expect(hint.locator(".first-hint-title")).toHaveText("Open PR #1 to ship your work");
       await expect(page.locator(".dock-pop.is-cash")).toHaveText(/^\+\$\d/);
       await expect(page.locator(".pr-card")).toHaveAttribute("data-ready", "true");
       await expect(dock).toHaveAccessibleName(/^Commit & Open PR #1/);
       await dock.click();
       await expect(hint).not.toHaveAttribute("data-step", "first-pr-ready");
-      if (await hint.isVisible()) {
-        await expect(hint).toHaveAttribute("data-step", "first-upgrade");
-        await hint.locator('button.first-hint-x[aria-label="Dismiss tip"]').click();
-        await expect(hint).toBeHidden();
-      }
+      await expect(hint).toHaveAttribute("data-step", "first-merge");
+      await hint.locator('button.first-hint-skip[aria-label="Skip guided tutorial"]').click();
+      await expect(hint).toBeHidden();
       await expect(page.locator(".conveyor")).not.toHaveAttribute("data-idle", "true");
       await expect(page.locator(".conveyor .cv-stub")).toBeVisible();
       await shipFirstTicket(page);

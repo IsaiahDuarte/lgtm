@@ -1,10 +1,11 @@
 /**
- * The hunk under judgement as a pure, readable diff card: ONE compact header row
- * (`ClaimForm.tsx +6 −0 · ✎ "You're absolutely right!"`, the Quill one-liner once per PR), state
- * chips (Bug Sense, `Reviewing 2/5`, Auto-scanned ✓), and crisp syntax-highlighted code rows. Rows
- * are never buttons: each Review tap in the dock checks the next line, so checked rows get a green
- * gutter ✓ (`data-checked`) and the review cursor (`data-scanning-line`) steps down the diff. The
- * row is built once per status; review steps are guarded attribute writes, never a rebuild.
+ * The hunk under judgement as a readable terminal diff card:
+ *  - On pending hunks: a clean 2-line Claude-Code transcript (your prompt `> ...` + Quill's full
+ *    reply `✦ ...` on its own line so nothing ever truncates next to the filename); collapses
+ *    automatically when reviewing so the diff owns the screen;
+ *  - Compact diff header (`SubmitButton.tsx +4 −0`, Bug Sense / Reviewing N/M / Auto-scanned chips);
+ *  - Crisp syntax-highlighted code rows (`data-checked` ✓ and `data-scanning-line` cursor).
+ * Rows are never buttons; review steps are guarded attribute writes, never a rebuild.
  */
 import type { EditorHunk } from "../core/domain-types";
 import { el, icon, writeAttr, writeText } from "./dom";
@@ -19,10 +20,11 @@ import { hunkDiffStat, plural, resolveHunkFilePath } from "./hunk-meta";
 
 type ActiveRow = Extract<EditorRow, { kind: "active" }>;
 
+const LEADING_CARET = /^>\s*/;
 const LEADING_SPARKLE = /^[\s✦✧*]+/u;
-const FIRST_SENTENCE = /^.*?[!.?](?=\s|$)/u;
+const FIRST_SENTENCE = /^.*?[!.?:](?=\s|$)/u;
 
-/** Quill's reply trimmed to its first sentence, without the leading sparkle (`You're absolutely right!`). */
+/** Quill's reply trimmed cleanly without the leading sparkle (`You're absolutely right!`). */
 export function quillQuote(aiReply: string): string {
   const text = aiReply.replace(LEADING_SPARKLE, "").trim();
   return FIRST_SENTENCE.exec(text)?.[0] ?? text;
@@ -54,6 +56,28 @@ function chip(className: string, iconId: string, label: string): HTMLSpanElement
   return node;
 }
 
+function buildPendingTranscript(row: ActiveRow): HTMLDivElement | null {
+  if (row.hunk.status !== "pending") return null;
+  const wrap = el("div", "hunk-transcript");
+  const prompt = el("p", "hunk-prompt-line");
+  const caret = el("span", "prompt-caret", ">");
+  caret.setAttribute("aria-hidden", "true");
+  prompt.append(
+    caret,
+    el("span", "hunk-prompt-text", row.flavor.userPrompt.replace(LEADING_CARET, "")),
+  );
+  wrap.append(prompt);
+  if (row.showFlavor) {
+    const quote = el("p", "hunk-quote");
+    quote.append(
+      icon("quill", "icon-sm"),
+      el("q", "", row.flavor.aiReply.replace(LEADING_SPARKLE, "").trim()),
+    );
+    wrap.append(quote);
+  }
+  return wrap;
+}
+
 interface HeadParts {
   readonly head: HTMLDivElement;
   /** `2/5` inside the Reviewing chip (null when the hunk is not under review). */
@@ -62,13 +86,7 @@ interface HeadParts {
 
 function buildHead(row: ActiveRow, path: string, stat: DiffStat): HeadParts {
   const head = el("div", "hunk-head");
-  head.append(buildFileLabel(path), buildDiffStat(stat).element);
-  if (row.showFlavor && row.hunk.status === "pending") {
-    const quote = el("span", "hunk-quote");
-    quote.append(icon("quill", "icon-sm"), el("q", "", quillQuote(row.flavor.aiReply)));
-    head.append(quote);
-  }
-  head.append(el("span", "spacer"));
+  head.append(buildFileLabel(path), buildDiffStat(stat).element, el("span", "spacer"));
   if (row.hasBugSense && row.hunk.bug !== null) {
     const sense = chip("chip-sense", "flame", "Bug Sense");
     sense.append(el("span", "num", "1"));
@@ -108,8 +126,10 @@ export function buildActiveHunkRow(row: ActiveRow): RowView {
   const path = resolveHunkFilePath(hunk);
   const stat = hunkDiffStat(hunk);
   const article = el("article");
+  const transcript = buildPendingTranscript(row);
   const { head, reviewCount } = buildHead(row, path, stat);
   const { scroll, lines } = buildCode(row);
+  if (transcript) article.append(transcript);
   article.append(head, scroll);
   item.append(article);
   const update = (next: EditorRow): void => {

@@ -1,9 +1,9 @@
 /**
- * First-run hints (pure): six one-line contextual nudges for Act 1. Two intro steps teach the core
- * loop (first Prompt, first LGTM vs Review) and four appear the first time a new mechanic is in play
- * (the line-by-line Review, a PR ready to open, an affordable upgrade, a full coffee mug). Each is a
- * ≤ 11-word caption plus a pulse on one control; each resolves itself when the player acts, can be
- * dismissed with ×, and is persisted via `DismissTutorialStep`. Act 2+ veterans never see them.
+ * Guided Tutorial & First-Run Hints (pure): a 6-step interactive Act 1 walkthrough (Prompt →
+ * LGTM vs Review → Line Review → Open PR → Merge to Prod → First Upgrade) plus a later Flow State
+ * tip. Every step explains *what* to tap and *why* it matters, advances automatically when the
+ * player does it, can be dismissed one step at a time (`×`) or skipped entirely (`Skip`), and
+ * persists via `DismissTutorialStep` + `CompleteTutorialIntro`. Act 2+ veterans never see them.
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
@@ -22,67 +22,114 @@ export type FirstRunHintId =
   | "first-verdict"
   | "first-review"
   | "first-pr-ready"
+  | "first-merge"
   | "first-upgrade"
   | "first-flow";
-/** Which control pulses while the hint is up (`data-hint` on the layout). */
+
+/** Which control pulses while the step is active (`data-hint` on the layout). */
 export type FirstRunHintTarget = "primary" | "verdict" | "review" | "upgrade" | "flow";
 
-/** View model for the single visible hint. */
+/** Progress indicator for the 6-step walkthrough (null for the later standalone Flow tip). */
+export interface GuideStepProgress {
+  readonly current: number;
+  readonly total: number;
+}
+
+/** View model for the single visible walkthrough card. */
 export interface FirstRunHint {
   readonly id: FirstRunHintId;
+  readonly kicker: string;
+  readonly title: string;
   readonly caption: string;
   readonly target: FirstRunHintTarget;
-  /** Contextual hints retire themselves after this long on screen; intro steps wait for the player. */
+  readonly step: GuideStepProgress | null;
+  /** Null = stays until the player acts, dismisses, or skips; ms = optional auto-retire. */
   readonly autoDismissMs: number | null;
 }
 
-/** How long a contextual hint stays up before it is persisted as seen. */
-export const CONTEXT_HINT_MS = 12_000;
+export const GUIDE_STEP_TOTAL = 6;
+/** Max words for the body sentence so every card stays crisp and scannable on 360px phones. */
+export const HINT_MAX_WORDS = 24;
 
 const PROMPT_HINT: FirstRunHint = {
   id: "first-prompt",
-  caption: "Tap Prompt to generate your first code change",
+  kicker: "Step 1/6 · Prompt",
+  title: "Prompt your AI to write code",
+  caption: "Day 1 at Bluefin. Tap Prompt (Space) — spends 2 ◆ tokens to stream PR #1's change.",
   target: "primary",
+  step: { current: 1, total: GUIDE_STEP_TOTAL },
   autoDismissMs: null,
 };
 const VERDICT_HINT: FirstRunHint = {
   id: "first-verdict",
-  caption: "LGTM pays cash ($) · Review spends 1◆ for XP",
+  kicker: "Step 2/6 · Ship or Check",
+  title: "LGTM for cash — or Review for XP",
+  caption: "LGTM (Space) pays instant cash but risks bugs. Review (R) spends 1 ◆ to earn XP.",
   target: "verdict",
+  step: { current: 2, total: GUIDE_STEP_TOTAL },
   autoDismissMs: null,
 };
 const REVIEW_HINT: FirstRunHint = {
   id: "first-review",
-  caption: "Tap Review to check each line — bugs fix automatically",
+  kicker: "Step 3/6 · Line Review",
+  title: "Tap Review to scan each line",
+  caption: "Each tap checks the next line — bugs fix automatically (+15 XP), clean code +4 XP.",
   target: "review",
-  autoDismissMs: CONTEXT_HINT_MS,
+  step: { current: 3, total: GUIDE_STEP_TOTAL },
+  autoDismissMs: null,
 };
 const PR_READY_HINT: FirstRunHint = {
   id: "first-pr-ready",
-  caption: "All changes in — Open PR to ship & earn $/min",
+  kicker: "Step 4/6 · Open PR",
+  title: "Open PR #1 to ship your work",
+  caption: "Every change is in! Tap Commit & Open PR #1 (Space) to start the CI → Prod track.",
   target: "primary",
-  autoDismissMs: CONTEXT_HINT_MS,
+  step: { current: 4, total: GUIDE_STEP_TOTAL },
+  autoDismissMs: null,
+};
+const MERGE_HINT: FirstRunHint = {
+  id: "first-merge",
+  kicker: "Step 5/6 · Ship to Prod",
+  title: "Merge PR #1 to earn live $/min",
+  caption: "Wait for Merge, then tap Merge (Space) — shipped PRs add real users paying $/min.",
+  target: "primary",
+  step: { current: 5, total: GUIDE_STEP_TOTAL },
+  autoDismissMs: null,
 };
 const UPGRADE_HINT: FirstRunHint = {
   id: "first-upgrade",
-  caption: "Upgrade ready — buy one to scale faster",
+  kicker: "Step 6/6 · Scale Up",
+  title: "Buy your first upgrade",
+  caption: "Tap the gold Quick-Buy bar (or Upgrades) to grow diff size, tokens, and automation.",
   target: "upgrade",
-  autoDismissMs: CONTEXT_HINT_MS,
+  step: { current: 6, total: GUIDE_STEP_TOTAL },
+  autoDismissMs: null,
 };
 const FLOW_HINT: FirstRunHint = {
   id: "first-flow",
-  caption: "Coffee full! Tap the mug for 3× speed & half tokens",
+  kicker: "Tip · Flow State",
+  title: "Coffee full — activate Flow State!",
+  caption: "Tap the glowing mug for 3× streaming speed and half token cost.",
   target: "flow",
-  autoDismissMs: CONTEXT_HINT_MS,
+  step: null,
+  autoDismissMs: null,
 };
 
-/** Max words per caption (one glance; punctuation-only tokens such as `(+$)` do not count). */
-export const HINT_MAX_WORDS = 11;
+export const GUIDED_STEP_IDS: readonly FirstRunHintId[] = [
+  "first-prompt",
+  "first-verdict",
+  "first-review",
+  "first-pr-ready",
+  "first-merge",
+  "first-upgrade",
+];
+
 export const FIRST_RUN_HINTS: readonly FirstRunHint[] = [
   PROMPT_HINT,
   VERDICT_HINT,
   REVIEW_HINT,
   PR_READY_HINT,
+  MERGE_HINT,
   UPGRADE_HINT,
   FLOW_HINT,
 ];
@@ -96,6 +143,9 @@ function hasUnreviewedPending(state: GameState): boolean {
 }
 
 function introHint(state: GameState): FirstRunHint | null {
+  if (state.editor.hunks.some((h) => h.status === "reviewing")) {
+    return isDismissed(state, REVIEW_HINT.id) ? null : REVIEW_HINT;
+  }
   if (hasUnreviewedPending(state)) {
     return isDismissed(state, VERDICT_HINT.id) ? null : VERDICT_HINT;
   }
@@ -120,22 +170,28 @@ function isFirstPrReady(state: GameState): boolean {
   );
 }
 
-/** Contextual hints in priority order: the thing under the thumb first, then the meta loop. */
+/** PR #1 is on the CI → Prod conveyor and has not shipped yet. */
+function isFirstPrInFlight(state: GameState): boolean {
+  return state.stats.careerTicketsShipped === 0 && state.pipeline.pullRequests.length > 0;
+}
+
+/** Contextual & follow-through steps in priority order: active action first, then meta loop. */
 function contextHint(state: GameState): FirstRunHint | null {
-  if (pickTakeover(state, true) !== null) return null;
   const candidates: readonly (readonly [FirstRunHint, () => boolean])[] = [
     [REVIEW_HINT, () => canTeachReview(state)],
     [PR_READY_HINT, () => isFirstPrReady(state)],
-    [FLOW_HINT, () => canTriggerFlow(state)],
+    [MERGE_HINT, () => isFirstPrInFlight(state)],
     [UPGRADE_HINT, () => buildQuickBuy(state).affordable],
+    [FLOW_HINT, () => canTriggerFlow(state)],
   ];
   const match = candidates.find(([hint, applies]) => !isDismissed(state, hint.id) && applies());
   return match ? match[0] : null;
 }
 
-/** Picks the hint to show right now, or null (Act 2+ veterans never see hints). */
+/** Picks the active guided step or tip to show right now, or null (Act 2+ veterans never see it). */
 export function selectFirstRunHint(state: GameState): FirstRunHint | null {
   if (state.clock.act > 1) return null;
+  if (pickTakeover(state, true) !== null) return null;
   const intro = isTutorialIntroCompleted(state) ? null : introHint(state);
   return intro ?? contextHint(state);
 }
@@ -147,19 +203,30 @@ const VERDICT_EVENTS: ReadonlySet<DomainEvent["type"]> = new Set([
   "ReviewCompletedClean",
 ]);
 
-/** The event types that mean "the player did the thing this hint teaches". */
+/** The event types that mean "the player completed the step this card teaches". */
 const RESOLVING_EVENTS: Readonly<Record<FirstRunHintId, ReadonlySet<DomainEvent["type"]>>> = {
   "first-prompt": new Set(["HunkStreamed"]),
   "first-verdict": VERDICT_EVENTS,
   "first-review": new Set(["ReviewLineChecked", "BugCaught", "ReviewCompletedClean"]),
   "first-pr-ready": new Set(["PrOpened"]),
+  "first-merge": new Set(["TicketShipped"]),
   "first-upgrade": new Set(["UpgradePurchased"]),
   "first-flow": new Set(["FlowStateActivated"]),
 };
 
+/** Commands that dismiss the entire 6-step guided walkthrough cleanly in one tap ("Skip"). */
+export function skipGuideCommands(state: GameState): readonly Command[] {
+  const out: Command[] = [];
+  for (const stepId of GUIDED_STEP_IDS) {
+    if (!isDismissed(state, stepId)) out.push({ type: "DismissTutorialStep", stepId });
+  }
+  if (!state.tutorial.introCompleted) out.push({ type: "CompleteTutorialIntro" });
+  return out;
+}
+
 /**
- * Commands that resolve hints this frame: each hint is dismissed the first time its action
- * happens (seen or not), and the first LGTM/Review verdict also completes the intro.
+ * Commands that resolve steps this frame: each step persists as seen the first time its action
+ * happens, and the first LGTM/Review verdict also marks the opening intro complete for core gating.
  */
 export function hintCommandsForEvents(
   state: GameState,
