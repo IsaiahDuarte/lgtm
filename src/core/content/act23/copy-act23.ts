@@ -21,7 +21,7 @@ export const ACT23_UPGRADE_COPY = {
   },
   yolo_mode_unlock: {
     name: "YOLO Mode",
-    effectText: "Auto-LGTM hunks, 3x speed, 2x bugs",
+    effectText: "Auto-LGTM hunks, 1.5x speed, 2x bugs",
     flavorLine: "Eyes closed, thumb resting, prod praying.",
   },
   friday_deploys_unlock: {
@@ -36,7 +36,7 @@ export const ACT23_UPGRADE_COPY = {
   },
   quill_2_turbo: {
     name: "Quill Turbo",
-    effectText: "2x stream speed, half token cost",
+    effectText: "2x stream speed, bigger 8-line diffs",
     flavorLine: "CI is green! Do not look at the test count.",
   },
   cloud_autoscale: {

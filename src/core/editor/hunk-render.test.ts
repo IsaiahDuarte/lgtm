@@ -107,7 +107,7 @@ describe("hunk rendering, slot interpolation, and uniform window slicing", () =>
     expect(sawBug).toBe(true);
   });
 
-  it("produces varying start lineNumbers for clean sliced hunks over 8 lines (no line-1 tell)", () => {
+  it("produces varying start lineNumbers for clean sliced hunks over 4 lines (no line-1 tell)", () => {
     const cleanStarts = new Set<number>();
     const activeGpBase = {
       ...createInitialState(1),
@@ -127,7 +127,7 @@ describe("hunk rendering, slot interpolation, and uniform window slicing", () =>
       const s = { ...activeGpBase, rng: createInitialState(seed).rng };
       const rendered = renderEditorHunk(s, ACT1_TICKETS[0], 0, [LONG_TEMPLATE]);
       expect(rendered.hunk.bug).toBeNull();
-      expect(rendered.hunk.lines).toHaveLength(8);
+      expect(rendered.hunk.lines).toHaveLength(4);
       cleanStarts.add(rendered.hunk.lines[0]?.lineNumber ?? -1);
     }
     expect(cleanStarts.size).toBeGreaterThan(1);
@@ -166,7 +166,7 @@ describe("hunk rendering, slot interpolation, and uniform window slicing", () =>
         [LONG_TEMPLATE],
       );
       if (r.hunk.bug !== null) {
-        expect(r.hunk.lines).toHaveLength(8);
+        expect(r.hunk.lines).toHaveLength(6);
         expect(r.hunk.bug.lineIndex).toBeGreaterThanOrEqual(0);
         expect(r.hunk.bug.lineIndex).toBeLessThan(r.hunk.lines.length);
         sawBugSliced = true;

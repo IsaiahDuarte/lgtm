@@ -42,6 +42,15 @@ export function sumUpgradeEffect(state: GameState, effectKind: V1UpgradeEffectKi
   return total;
 }
 
+/** Sums owned levels across all V1 upgrades matching an effectKind. */
+export function sumUpgradeLevels(state: GameState, effectKind: V1UpgradeEffectKind): number {
+  let total = 0;
+  for (const def of ALL_UPGRADES) {
+    if (def.effectKind === effectKind) total += getUpgradeLevel(state, def);
+  }
+  return total;
+}
+
 /** Returns true if at least one upgrade with the given effectKind is owned. */
 export function hasUpgradeEffect(state: GameState, effectKind: V1UpgradeEffectKind): boolean {
   return sumUpgradeEffect(state, effectKind) > 0;
@@ -93,7 +102,7 @@ export function effectivePromptTokenCost(state: GameState): Tokens {
   const reduction = Math.min(1, sumUpgradeEffect(state, "token_cost_reduction"));
   const flowMult = state.flow.activeRemainingSec > 0 ? EVENTS_TUNING.flow.tokenCostMultiplier : 1;
   const raw = model.tokenCost * (1 - reduction) * flowMult;
-  return tokens(Math.max(CORE_TUNING.tokens.minPromptCost, Math.round(raw)));
+  return tokens(Math.max(CORE_TUNING.tokens.minPromptCost, Math.floor(raw)));
 }
 
 /** Effective rendered lines per hunk (model base + Context Boost / Bigger Hunks). */
@@ -137,7 +146,9 @@ export function effectiveReviewXp(state: GameState, kind: ReviewXpKind): Xp {
     return xp(Math.round(base * eagleMult));
   }
   if (kind === "skim") return xp(Math.round(CORE_TUNING.review.skimCatchBaseXp * eagleMult));
-  return CORE_TUNING.review.cleanReviewBaseXp;
+  const skimBonus =
+    sumUpgradeLevels(state, "skim_accuracy") * CORE_TUNING.review.cleanReviewXpPerSkimLevel;
+  return xp(CORE_TUNING.review.cleanReviewBaseXp + skimBonus);
 }
 
 /** Effective probability that Skim catches a bug in a hunk (spec-v1.md §2). */
@@ -232,9 +243,15 @@ export function goldenPromptBonusDollars(state: GameState): Dollars {
   return dollars(Math.max(EVENTS_TUNING.goldenPrompt.minBonusDollars, Math.round(scaled)));
 }
 
-/** Effective lines inspected per ReviewStepLine tap (base 1, scaled by Speed Reading). */
+/** Effective lines inspected per ReviewStepLine tap (base 1, +1 per Speed Reading level). */
 export function effectiveLinesPerReviewTap(state: GameState): number {
-  return Math.max(1, Math.round(1 + sumUpgradeEffect(state, "review_speed_pct")));
+  return Math.max(1, 1 + sumUpgradeLevels(state, "review_speed_pct"));
+}
+
+/** Hunk cash value multiplier from effectiveLinesPerHunk (1.0x at 1 line, scaling with Context Boost / models). */
+export function effectiveHunkCodeValueMultiplier(state: GameState): number {
+  const extraLines = Math.max(0, effectiveLinesPerHunk(state) - 1);
+  return 1 + extraLines * CORE_TUNING.economy.hunkValueBonusPerExtraLine;
 }
 
 /** Effective LGTM streak cash multiplier (1.0x base up to 1 + lgtmStreakBonusMax). */
@@ -247,14 +264,17 @@ export function effectiveLgtmStreakMultiplier(state: GameState): number {
   return 1 + streakBonus;
 }
 
-/** Immediate clicker cash bounty awarded on accepting a hunk (chunky cash + streak on LGTM; $0 on Review). */
+/** Immediate clicker cash bounty awarded on accepting a hunk (chunky cash + code scale + streak on LGTM; $0 on Review). */
 export function hunkAcceptBountyDollars(state: GameState, viaLgtm = false): Dollars {
   if (!viaLgtm) return dollars(0);
   const eco = CORE_TUNING.economy;
   const baseScaled = effectiveDollarsPerSec(state) * eco.hunkAcceptIncomeSeconds;
   const base = Math.max(eco.hunkAcceptMinDollars, Math.round(baseScaled));
-  const total = Math.round(base * eco.lgtmBountyMultiplier * effectiveLgtmStreakMultiplier(state));
-  return dollars(Math.max(eco.hunkAcceptMinDollars, total));
+  const mult =
+    eco.lgtmBountyMultiplier *
+    effectiveHunkCodeValueMultiplier(state) *
+    effectiveLgtmStreakMultiplier(state);
+  return dollars(Math.max(eco.hunkAcceptMinDollars, Math.round(base * mult)));
 }
 
 /** Effective Flow State duration including Deep Focus upgrades. */

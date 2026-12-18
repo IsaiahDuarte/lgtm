@@ -16,7 +16,7 @@ import type { GameState } from "../state";
 import { allocateEntityId } from "../step-result";
 import { ratio } from "../units";
 
-const MIN_READABLE_DIFF_LINES = 8;
+const MIN_READABLE_DIFF_LINES = 4;
 const SLOT_PATTERN = /\{\{(entity|entityType|entityPlural|field|route|component|fnName)\}\}/g;
 
 const SLOT_KEYS: Readonly<Record<keyof TicketDomainSlots, true>> = {

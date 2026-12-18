@@ -19,7 +19,7 @@ export const ACT1_MODELS = [
     act: 1,
     linesPerHunk: 5,
     streamDurationSec: seconds(0.5),
-    tokenCost: tokens(3),
+    tokenCost: tokens(4),
     bugChance: ratio(0.3),
     unlockCostDollars: dollars(165),
     unlockAfterTickets: 5,

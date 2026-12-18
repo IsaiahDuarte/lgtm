@@ -10,7 +10,7 @@ import type { Act1UpgradeId } from "./upgrades";
 export const ACT1_UPGRADE_COPY = {
   context_boost: {
     name: "Context Boost",
-    effectText: "Hunk size +{{effect}}",
+    effectText: "+{{effect}} diff line, bigger LGTM pay",
     flavorLine: "Paste the whole file into the prompt. All of it.",
   },
   plus_plan: {
@@ -65,12 +65,12 @@ export const ACT1_UPGRADE_COPY = {
   },
   review_speed: {
     name: "Speed Reading",
-    effectText: "+{{effect}}% faster diff reviews",
+    effectText: "+1 line/tap, +{{effect}}% scan speed",
     flavorLine: "Your eyes skip straight to the diff. And the bug.",
   },
   bigger_hunks: {
     name: "Bigger Hunks",
-    effectText: "+{{effect}} lines per prompt",
+    effectText: "+{{effect}} diff line, bigger LGTM pay",
     flavorLine: "Ask for the whole component in one shot.",
   },
   unit_tests: {
@@ -85,7 +85,7 @@ export const ACT1_UPGRADE_COPY = {
   },
   skim_accuracy: {
     name: "Sharp Skim",
-    effectText: "+{{effect}}% auto-scan bug catch",
+    effectText: "+1 clean XP, +{{effect}}% Auto-Scan",
     flavorLine: "Glancing at diffs, but professionally.",
   },
   coffee_pot: {

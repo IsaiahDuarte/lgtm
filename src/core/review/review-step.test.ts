@@ -171,9 +171,9 @@ describe("ReviewStepLine line-by-line review contract", () => {
     );
   });
 
-  it("scales inspected lines per tap with Speed Reading and catches bugs inside multi-line slices", () => {
+  it("scales inspected lines per tap with Speed Reading (+1/lv, zero dead levels) and catches bugs inside multi-line slices", () => {
     const base = createInitialState(24);
-    const expectedByLevel = [1, 1, 2, 2, 3, 3, 4] as const;
+    const expectedByLevel = [1, 2, 3, 4, 5, 6, 7] as const;
     for (let lvl = 0; lvl < expectedByLevel.length; lvl += 1) {
       const s: GameState = {
         ...base,
@@ -185,7 +185,7 @@ describe("ReviewStepLine line-by-line review contract", () => {
 
     const fastState: GameState = {
       ...base,
-      upgrades: { ...base.upgrades, skills: { review_speed: 4 } },
+      upgrades: { ...base.upgrades, skills: { review_speed: 2 } },
       editor: { ...base.editor, hunks: [makeMultiLineHunk(6, 4)] },
     };
     const s1 = stepLine(fastState);

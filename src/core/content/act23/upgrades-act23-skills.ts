@@ -148,7 +148,7 @@ export const ACT23_SKILL_UPGRADES = [
     act: 3,
     branch: "delegation",
     baseCost: 120,
-    maxLevel: 24,
+    maxLevel: 27,
     costGrowth: 1.09,
     changesPlay: true,
     effectKind: "mentor_theo_xp_rate",

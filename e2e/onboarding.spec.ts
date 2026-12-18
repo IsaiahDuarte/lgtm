@@ -116,7 +116,7 @@ for (const viewport of VIEWPORTS) {
       await expect(hint.locator(".first-hint-txt")).toHaveText(
         "LGTM pays cash ($) · Review spends 1◆ for XP",
       );
-      expect(await page.locator(".hunk.is-active .ln").count()).toBeGreaterThanOrEqual(5);
+      expect(await page.locator(".hunk.is-active .ln").count()).toBeGreaterThanOrEqual(4);
       await expect(page.locator(".swipe-progress, .ghost-hand, .hunk-actions, .tut")).toHaveCount(
         0,
       );

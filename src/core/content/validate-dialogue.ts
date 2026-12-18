@@ -117,6 +117,15 @@ export function validateEconomyAndChallengeTuning(
   if (!Number.isFinite(eco.lgtmStreakBonusMax) || eco.lgtmStreakBonusMax < 0) {
     errors.push("economy lgtmStreakBonusMax must be >= 0");
   }
+  if (!Number.isFinite(eco.hunkValueBonusPerExtraLine) || eco.hunkValueBonusPerExtraLine < 0) {
+    errors.push("economy hunkValueBonusPerExtraLine must be >= 0");
+  }
+  if (
+    !Number.isFinite(coreTuning.review.cleanReviewXpPerSkimLevel) ||
+    coreTuning.review.cleanReviewXpPerSkimLevel < 0
+  ) {
+    errors.push("review cleanReviewXpPerSkimLevel must be >= 0");
+  }
   const chal = coreTuning.challenges;
   if (
     chal.eodDemoDurationSec <= 0 ||

@@ -175,7 +175,7 @@ describe("buildUpgradeRows", () => {
     const state = makeState({ dollars: half, dollarsPerSec: 1 });
     const row = buildUpgradeRow(state, def("context_boost"));
     expect(row.name).toBe("Context Boost");
-    expect(row.effectText).toBe("Hunk size +1");
+    expect(row.effectText).toBe("+1 diff line, bigger LGTM pay");
     expect(row.flavor.length).toBeGreaterThan(0);
     expect(row.status).toBe("no");
     expect(row.progress).toBeCloseTo(0.5);

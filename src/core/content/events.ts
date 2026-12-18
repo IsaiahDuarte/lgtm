@@ -30,6 +30,7 @@ export const CORE_TUNING = {
     maxAutoScanChance: ratio(0.8),
     eagleEyeBaseXp: xp(15),
     cleanReviewBaseXp: xp(4),
+    cleanReviewXpPerSkimLevel: xp(1),
     skimCatchBaseXp: xp(8),
     queueCatchXpMultiplier: 1,
     wrongTapPenaltySec: seconds(0.5),
@@ -60,6 +61,7 @@ export const CORE_TUNING = {
     lgtmBountyMultiplier: 2,
     lgtmStreakBonusPerStep: 0.1,
     lgtmStreakBonusMax: 0.5,
+    hunkValueBonusPerExtraLine: 0.04,
   },
   squawk: {
     firstCalmBannerSec: seconds(12),

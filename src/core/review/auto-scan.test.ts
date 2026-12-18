@@ -96,7 +96,9 @@ describe("F3-A passive Auto-Scan upgrade", () => {
       if (cleanEv?.type === "ReviewAutoScanned" && !cleanEv.caughtBug) {
         sawCleanScan = true;
         expect(cleanEv.bugKind).toBeNull();
-        expect(cleanEv.xpGained).toBe(CORE_TUNING.review.cleanReviewBaseXp);
+        expect(cleanEv.xpGained).toBe(
+          CORE_TUNING.review.cleanReviewBaseXp + 4 * CORE_TUNING.review.cleanReviewXpPerSkimLevel,
+        );
         expect(resClean.state.editor.hunks[0]?.status).toBe("pending");
         expect(resClean.state.editor.hunks[0]?.reviewedByPlayer).toBe(true);
       }

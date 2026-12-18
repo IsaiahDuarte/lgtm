@@ -50,7 +50,7 @@ export const ACT23_PRACTICE_UPGRADES = [
     baseCost: 8,
     prerequisiteId: "staging_env",
     effectKind: "practice_canary_deploys",
-    effectPerLevel: 0.94,
+    effectPerLevel: 0.96,
   }),
   act23Practice({
     id: "oncall_bot",

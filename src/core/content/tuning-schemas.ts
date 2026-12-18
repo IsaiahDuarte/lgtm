@@ -38,6 +38,7 @@ export interface CoreTuningDef {
     readonly maxAutoScanChance: Ratio;
     readonly eagleEyeBaseXp: Xp;
     readonly cleanReviewBaseXp: Xp;
+    readonly cleanReviewXpPerSkimLevel: Xp;
     readonly skimCatchBaseXp: Xp;
     readonly queueCatchXpMultiplier: number;
     readonly wrongTapPenaltySec: Seconds;
@@ -68,6 +69,7 @@ export interface CoreTuningDef {
     readonly lgtmBountyMultiplier: number;
     readonly lgtmStreakBonusPerStep: number;
     readonly lgtmStreakBonusMax: number;
+    readonly hunkValueBonusPerExtraLine: number;
   };
   readonly squawk: {
     readonly firstCalmBannerSec: Seconds;

@@ -12,8 +12,10 @@ import {
   effectiveDollarsPerSec,
   effectiveFlowDurationSec,
   effectiveFlowMeterPerCommit,
+  effectiveHunkCodeValueMultiplier,
   effectiveIncidentLessons,
   effectiveLinesPerHunk,
+  effectiveLinesPerReviewTap,
   effectivePromptTokenCost,
   effectiveReviewXp,
   effectiveServerCapacity,
@@ -117,7 +119,9 @@ describe("core formulas", () => {
     );
     expect(effectiveReviewXp(upgraded, "queue")).toBeGreaterThan(CORE_TUNING.review.eagleEyeBaseXp);
     expect(effectiveReviewXp(upgraded, "skim")).toBeGreaterThan(CORE_TUNING.review.skimCatchBaseXp);
-    expect(effectiveReviewXp(upgraded, "clean")).toBe(CORE_TUNING.review.cleanReviewBaseXp);
+    expect(effectiveReviewXp(upgraded, "clean")).toBe(
+      CORE_TUNING.review.cleanReviewBaseXp + 2 * CORE_TUNING.review.cleanReviewXpPerSkimLevel,
+    );
     expect(effectiveSkimAccuracy(upgraded)).toBeCloseTo(0.6 + 0.16);
     expect(effectiveCiCoverage(upgraded)).toBeCloseTo(0.25 + 0.24 - 0.15);
     expect(effectiveFlowDurationSec(upgraded)).toBe(EVENTS_TUNING.flow.baseDurationSec + 6);
@@ -255,5 +259,34 @@ describe("core formulas", () => {
       upgrades: { ...base.upgrades, skills: { review_speed: maxLevels } },
     };
     expect(effectiveSkimDurationSec(maxed)).toBe(minSec);
+  });
+
+  it("scales LGTM bounty with Context Boost/models and gives Tight Prompts Lv 1 immediate token savings", () => {
+    const base = createInitialState(5);
+    expect(effectiveHunkCodeValueMultiplier(base)).toBe(1);
+    const boosted = {
+      ...base,
+      model: { ...base.model, activeModelId: "quill-chat" },
+      upgrades: {
+        ...base.upgrades,
+        tools: { context_boost: 5 },
+        skills: { bigger_hunks: 2, prompt_efficiency: 1, review_speed: 1 },
+      },
+    };
+    expect(effectiveLinesPerHunk(boosted)).toBe(12);
+    expect(effectiveHunkCodeValueMultiplier(boosted)).toBeCloseTo(
+      1 + 11 * CORE_TUNING.economy.hunkValueBonusPerExtraLine,
+    );
+    expect(hunkAcceptBountyDollars(boosted, true)).toBeGreaterThan(
+      hunkAcceptBountyDollars(base, true),
+    );
+    expect(effectivePromptTokenCost(boosted)).toBe(3);
+    expect(
+      effectivePromptTokenCost({
+        ...base,
+        upgrades: { ...base.upgrades, skills: { prompt_efficiency: 1 } },
+      }),
+    ).toBe(1);
+    expect(effectiveLinesPerReviewTap(boosted)).toBe(2);
   });
 });
