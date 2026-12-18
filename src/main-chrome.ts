@@ -1,5 +1,7 @@
 import type { GameState } from "./core/state";
 import type { AudioEngine } from "./platform/audio-engine";
+import { MUSIC_TRACK_OPTIONS } from "./platform/audio-music-types";
+import type { MusicEngine } from "./platform/audio-music-types";
 import type {
   DevicePreferences,
   SaveSlotId,
@@ -7,7 +9,12 @@ import type {
   StorageAdapter,
 } from "./platform/storage";
 import type { GameShell } from "./shell/game-loop";
-import { highContrastCallback, readHighContrast, syncDocumentPrefs } from "./main-prefs";
+import {
+  buildMusicCallbacks,
+  createPrefApplier,
+  highContrastCallback,
+  readHighContrast,
+} from "./main-prefs";
 import type { Announcer } from "./ui/announcer";
 import { button, el, icon, writeText } from "./ui/dom";
 import { formatDollars, formatNumber } from "./ui/format";
@@ -93,6 +100,9 @@ function readSettingsSnapshot(shell: GameShell): SettingsSnapshot {
     highContrast: readHighContrast(),
     keyboardVolume: prefs.keyboardVolume,
     sfxVolume: prefs.sfxVolume,
+    musicVolume: prefs.musicVolume,
+    musicTrack: prefs.musicTrack,
+    musicTrackOptions: MUSIC_TRACK_OPTIONS,
     haptics: prefs.haptics,
     keyboardShortcuts: prefs.keyboardShortcuts,
     slots: shell.listSlots().map((item) => describeSlot(item, active, live)),
@@ -141,16 +151,11 @@ export function buildSettingsCallbacks(
   shell: GameShell,
   storage: StorageAdapter,
   audio: AudioEngine,
+  music: MusicEngine,
   rerender: () => void,
   help: SettingsHelpCallbacks = {},
 ): SettingsCallbacks {
-  const apply = (patch: Partial<DevicePreferences>): void => {
-    shell.updatePreferences(patch);
-    const next = shell.getPreferences();
-    syncDocumentPrefs(next);
-    audio.setVolumes({ keyboardVolume: next.keyboardVolume, sfxVolume: next.sfxVolume });
-    rerender();
-  };
+  const apply = createPrefApplier(shell, audio, music, rerender);
   const pref =
     <K extends keyof DevicePreferences>(key: K) =>
     (value: DevicePreferences[K]): void => {
@@ -167,6 +172,7 @@ export function buildSettingsCallbacks(
     onHighContrastChange: highContrastCallback(shell, rerender),
     onKeyboardVolumeChange: pref("keyboardVolume"),
     onSfxVolumeChange: pref("sfxVolume"),
+    ...buildMusicCallbacks(music, apply),
     onHapticsChange: pref("haptics"),
     onKeyboardShortcutsChange: pref("keyboardShortcuts"),
     ...buildSlotActions(shell, storage),

@@ -11,7 +11,12 @@ import {
   hasSeniorPerfReview,
 } from "../../src/core/formulas-v1";
 import { countStoryTicketsShippedInAct } from "../../src/core/progression/acts";
-import { canPrompt, canTriggerFlow, getDerivedStats } from "../../src/core/selectors/selectors";
+import {
+  canPrompt,
+  canTriggerFlow,
+  effectiveCareerXp,
+  getDerivedStats,
+} from "../../src/core/selectors/selectors";
 import type { GameState } from "../../src/core/state";
 import {
   computeCampaignReviewReadSec,
@@ -193,7 +198,7 @@ function shouldSaveXpForPromotion(state: GameState): boolean {
   return (
     state.clock.act === 1 &&
     countStoryTicketsShippedInAct(state, 1) >= CORE_TUNING.economy.act1CompletionTickets &&
-    state.currencies.xp < CORE_TUNING.economy.act1PromotionXpRequired
+    effectiveCareerXp(state) < CORE_TUNING.economy.act1PromotionXpRequired
   );
 }
 

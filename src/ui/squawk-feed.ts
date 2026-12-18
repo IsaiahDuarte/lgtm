@@ -1,8 +1,8 @@
 /**
  * Unified Squawk message feed (`ol.feed`) plus shared avatar and Squawk parrot mark builders.
- * Every message wears an origin pill (`#deploys`, `DM · Priya`) and an unread indicator; uses
- * `planFeedDiff` so appending messages never rebuilds existing nodes and in-place unread sync
- * preserves scroll position and cosmetic reaction toggles.
+ * Every message wears an origin pill (`#deploys`, `DM · Priya`) and an unread indicator. The feed
+ * is unread-first (newest on top) and keyed by message id: existing nodes are reused and only
+ * reordered, so cosmetic reaction toggles survive, and fresh unread messages scroll it to the top.
  */
 import type { CharacterId } from "../core/squawk-types";
 import { button, el, icon, srOnly, writeAttr, writeClass, writeHidden, writeText } from "./dom";
@@ -18,14 +18,13 @@ import {
   isMentionText,
   lineText,
   messageClock,
-  planFeedDiff,
   reactionEntries,
   reactionLabel,
   splitMentions,
 } from "./squawk-model";
+import { hasFreshUnread, sameIdOrder } from "./squawk-session";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const SCROLL_STICKY_PX = 48;
 const GRAWLIX_PATTERN = /\b[a-z]\*{2,}/gi;
 
 interface RenderedMsgNodes {
@@ -180,42 +179,25 @@ function syncUnreadStates(
   }
 }
 
-function isNearBottom(node: HTMLElement): boolean {
-  return node.scrollHeight - node.scrollTop - node.clientHeight <= SCROLL_STICKY_PX;
-}
-
-function applyFeedPlan(
+function reconcileFeed(
   element: HTMLOListElement,
   items: readonly UnifiedSquawkMessage[],
-  renderedIds: readonly string[],
-  plan: ReturnType<typeof planFeedDiff>,
   uncensored: boolean,
   myReactions: Set<string>,
   nodesById: Map<string, RenderedMsgNodes>,
 ): void {
-  if (plan.kind === "rebuild") {
-    nodesById.clear();
-    const built = items.map((entry) => {
-      const rendered = buildMessageItem(entry, uncensored, myReactions);
-      nodesById.set(entry.message.id, rendered);
-      return rendered.li;
-    });
-    element.replaceChildren(...built);
-    return;
+  const keep = new Set(items.map((entry) => entry.message.id));
+  for (const id of [...nodesById.keys()]) {
+    if (!keep.has(id)) nodesById.delete(id);
   }
-  for (let i = 0; i < plan.dropHead; i += 1) {
-    const droppedId = renderedIds[i];
-    if (droppedId !== undefined) nodesById.delete(droppedId);
-    element.firstElementChild?.remove();
-  }
-  const byId = new Map(items.map((entry) => [entry.message.id, entry]));
-  for (const id of plan.append) {
-    const entry = byId.get(id);
-    if (!entry) continue;
+  const ordered = items.map((entry) => {
+    const existing = nodesById.get(entry.message.id);
+    if (existing) return existing.li;
     const rendered = buildMessageItem(entry, uncensored, myReactions);
-    nodesById.set(id, rendered);
-    element.append(rendered.li);
-  }
+    nodesById.set(entry.message.id, rendered);
+    return rendered.li;
+  });
+  element.replaceChildren(...ordered);
 }
 
 /** Creates an incremental unified Squawk message feed list (`ol.feed`). */
@@ -233,17 +215,16 @@ export function createSquawkFeed(): SquawkFeedView {
     update(items, filterKey, uncensored) {
       const nextIds = items.map((entry) => entry.message.id);
       const reset = filterKey !== lastFilter || uncensored !== lastUncensored;
-      const plan = reset ? { kind: "rebuild" as const } : planFeedDiff(renderedIds, nextIds);
-      const changed = plan.kind === "rebuild" || plan.dropHead > 0 || plan.append.length > 0;
-      const shouldStick = changed && (reset || isNearBottom(element));
-      if (changed) {
-        applyFeedPlan(element, items, renderedIds, plan, uncensored, myReactions, nodesById);
+      if (reset) nodesById.clear();
+      const fresh = reset || hasFreshUnread(renderedIds, items);
+      if (reset || !sameIdOrder(renderedIds, nextIds)) {
+        reconcileFeed(element, items, uncensored, myReactions, nodesById);
       }
       syncUnreadStates(items, nodesById);
       renderedIds = nextIds;
       lastFilter = filterKey;
       lastUncensored = uncensored;
-      if (shouldStick) element.scrollTop = element.scrollHeight;
+      if (fresh) element.scrollTop = 0;
     },
     clear() {
       element.replaceChildren();

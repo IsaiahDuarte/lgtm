@@ -6,7 +6,11 @@
 import { getStoryTicketsForAct } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
 import type { ActiveTicketPreview } from "../core/selectors/selectors";
-import { getAvailableBossIds, getDerivedStats } from "../core/selectors/selectors";
+import {
+  effectiveCareerXp,
+  getAvailableBossIds,
+  getDerivedStats,
+} from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -95,7 +99,9 @@ export function canPromoteToAct2(state: GameState): boolean {
   const { shippedTicketIds } = state.sprint;
   const shipped = getStoryTicketsForAct(1).filter((ticket) => shippedTicketIds.includes(ticket.id));
   const { act1CompletionTickets, act1PromotionXpRequired } = CORE_TUNING.economy;
-  return shipped.length >= act1CompletionTickets && state.currencies.xp >= act1PromotionXpRequired;
+  return (
+    shipped.length >= act1CompletionTickets && effectiveCareerXp(state) >= act1PromotionXpRequired
+  );
 }
 
 /** First startable Act boss while nothing else (boss, event, conflict, offer, cooldown) is running. */

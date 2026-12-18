@@ -11,7 +11,7 @@ export interface Watch {
   readonly errors: string[];
 }
 
-function defaultPrefsJson(theme: "dark" | "light", largeText: boolean): string {
+function defaultPrefsJson(theme: "dark" | "light", largeText: boolean, musicVolume = 0): string {
   return JSON.stringify({
     theme,
     textScale: largeText ? "large" : "normal",
@@ -19,6 +19,8 @@ function defaultPrefsJson(theme: "dark" | "light", largeText: boolean): string {
     uncensoredChat: false,
     keyboardVolume: 0,
     sfxVolume: 0,
+    musicVolume,
+    musicTrack: "auto",
     haptics: false,
     activeSlot: 1,
   });
@@ -32,6 +34,7 @@ export async function bootV2(
     readonly height: number;
     readonly theme?: "dark" | "light";
     readonly largeText?: boolean;
+    readonly musicVolume?: number;
   },
 ): Promise<Watch> {
   const errors: string[] = [];
@@ -40,7 +43,11 @@ export async function bootV2(
     if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
   });
   const rawSave = options.state ? serializeSave(options.state, Date.now()) : null;
-  const prefsJson = defaultPrefsJson(options.theme ?? "dark", options.largeText === true);
+  const prefsJson = defaultPrefsJson(
+    options.theme ?? "dark",
+    options.largeText === true,
+    options.musicVolume ?? 0,
+  );
   await page.addInitScript(
     ([raw, prefs]) => {
       document.addEventListener("securitypolicyviolation", (ev) => {
@@ -138,6 +145,15 @@ export const ALL_DISMISSED_TIPS: readonly string[] = [
   "tip_yolo",
 ];
 
+export const ALL_DISMISSED_HINT_STEPS: readonly string[] = [
+  "first-prompt",
+  "first-verdict",
+  "first-review",
+  "first-pr-ready",
+  "first-upgrade",
+  "first-flow",
+];
+
 export function withTipsDismissed(state: GameState): GameState {
   return {
     ...state,
@@ -145,6 +161,7 @@ export function withTipsDismissed(state: GameState): GameState {
       ...state.tutorial,
       introCompleted: true,
       dismissedTips: ALL_DISMISSED_TIPS,
+      dismissedStepIds: ALL_DISMISSED_HINT_STEPS,
     },
   };
 }

@@ -13,6 +13,11 @@
   height: 3.25rem;
   padding: 0 var(--space-1) 0 var(--page-gutter);
 }
+.hdr-mark {
+  flex: none;
+  width: 1.625rem;
+  height: 1.625rem;
+}
 .bal {
   flex: none;
   display: flex;
@@ -165,13 +170,28 @@
   background: var(--bg-hover);
 }
 
-/* Narrow phones: tighten spacing, keep everything on one row. */
+/* Narrow phones: tighten spacing and stack +$/min under balance so 360px stress never overflows. */
 @container hdr (max-width: 24.99rem) {
   .hdr-inner {
-    gap: var(--space-2);
-    padding-left: var(--space-2-5);
+    gap: var(--space-1-5);
+    padding-left: var(--space-2);
+  }
+  .hdr-mark {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+  .bal {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
   }
   .bal-amount {
-    font-size: var(--fs-lg);
+    font-size: var(--fs-md);
+  }
+  .bal-rate {
+    font-size: var(--fs-2xs);
+  }
+  .hdr-goal {
+    padding: 0 var(--space-1);
   }
 }

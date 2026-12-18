@@ -20,6 +20,7 @@ import {
 import type { SaveParseError } from "./guard-utils";
 import {
   CHARACTER_IDS,
+  DM_DECISION_KINDS,
   parseChannelId,
   validateDmDecision,
   validateSquawkBanner,
@@ -108,6 +109,15 @@ type SquawkMetaSlice = Pick<
   | "recentLineIds"
 >;
 
+function validateLastDmDecisionKind(
+  raw: unknown,
+  fallback: SquawkState["lastDmDecisionKind"],
+): Result<SquawkState["lastDmDecisionKind"], SaveParseError> {
+  if (raw === undefined) return ok(fallback);
+  if (raw === null) return ok(null);
+  return pickLiteral(raw, DM_DECISION_KINDS, "squawk.lastDmDecisionKind");
+}
+
 function validateSquawkMeta(
   raw: Record<string, unknown>,
   defaults: SquawkState,
@@ -164,6 +174,11 @@ export function validateSquawkState(
       ? ok(defaults.pendingDmDecision)
       : validateDmDecision(raw["pendingDmDecision"], "squawk.pendingDmDecision");
   if (!pendingDmDecision.ok) return pendingDmDecision;
+  const lastDmDecisionKind = validateLastDmDecisionKind(
+    raw["lastDmDecisionKind"],
+    defaults.lastDmDecisionKind,
+  );
+  if (!lastDmDecisionKind.ok) return lastDmDecisionKind;
   const meta = validateSquawkMeta(raw, defaults);
   if (!meta.ok) return meta;
   return ok({
@@ -171,6 +186,7 @@ export function validateSquawkState(
     roster: roster.value,
     activeBanners: activeBanners.value,
     pendingDmDecision: pendingDmDecision.value,
+    lastDmDecisionKind: lastDmDecisionKind.value,
     ...meta.value,
   });
 }

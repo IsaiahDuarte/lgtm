@@ -232,6 +232,13 @@ function validateMttrAndIntervals(catalog: ContentCatalog, errors: string[]): vo
   if (!Number.isFinite(review.aiReviewTokenCost) || review.aiReviewTokenCost < 0) {
     errors.push("review aiReviewTokenCost must be >= 0");
   }
+  const squawk = catalog.coreTuning.squawk;
+  if (!Number.isFinite(squawk.firstCalmBannerSec) || squawk.firstCalmBannerSec <= 0) {
+    errors.push("squawk firstCalmBannerSec must be > 0");
+  }
+  if (squawk.firstCalmBannerSec > squawk.calmBannerCooldownSec) {
+    errors.push("squawk firstCalmBannerSec must be <= calmBannerCooldownSec");
+  }
   validateEconomyAndChallengeTuning(catalog.coreTuning, errors);
 }
 

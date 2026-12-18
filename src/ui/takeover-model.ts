@@ -45,6 +45,21 @@ export function pickTakeover(state: GameState, isJobHopDismissed: boolean): Take
   return null;
 }
 
+/** Eyebrow pill per real minigame, so the player knows coding is paused; offers get none. */
+const MINIGAME_EYEBROWS: Readonly<Partial<Record<TakeoverKind, string>>> = {
+  incident: "Work paused · Incident",
+  boss: "Work paused · Boss",
+  audit: "Work paused · Boss",
+  conflict: "Work paused · Merge conflict",
+  finale: "Work paused · Finale",
+};
+
+/** The `Work paused · …` eyebrow for a minigame takeover, or null (job-hop offer, result card). */
+export function minigameEyebrow(kind: TakeoverKind | "result"): string | null {
+  if (kind === "result") return null;
+  return MINIGAME_EYEBROWS[kind] ?? null;
+}
+
 /** Everything the takeover's top band shows; `ratio === null` hides the timer bar. */
 export interface TakeoverBand {
   readonly bandClass: string;

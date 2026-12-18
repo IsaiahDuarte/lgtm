@@ -23,7 +23,7 @@ import {
   goldenTitle,
 } from "./notice-model";
 import { appendEmojiText } from "./reaction-icons";
-import { createAvatar } from "./squawk-feed";
+import { createAvatar, createSquawkLogo } from "./squawk-feed";
 import { bannerChannelText, bannerLabel, displayName, lineText } from "./squawk-model";
 
 /** Golden bar nodes that tick every frame (title, countdown, Claim label). */
@@ -183,21 +183,37 @@ export function buildUrgentCard(
   return buildSquawkBannerCard("urgent", "Dismiss alert", banner, uncensored, onOpen, onDismiss);
 }
 
-/** Calm rate-capped Squawk feed peek: tap to open Squawk, ✕ to dismiss (auto-dismisses in 4.5s). */
+/**
+ * Calm Squawk peek: a lively full-width chat card (big avatar, "Squawk · Name · #channel", the
+ * witty line clamped to two lines, an "Open" cue) — tap opens Squawk, ✕ dismisses. A hairline
+ * along the bottom drains over `visibleMs` so the player can see how long it stays.
+ */
 export function buildPeekCard(
   banner: SquawkBanner,
   uncensored: boolean,
-  onOpen: () => void,
-  onDismiss: () => void,
+  handlers: { readonly onOpen: () => void; readonly onDismiss: () => void },
+  visibleMs: number,
 ): HTMLDivElement {
-  return buildSquawkBannerCard(
-    "peek",
-    "Dismiss message peek",
-    banner,
-    uncensored,
-    onOpen,
-    onDismiss,
+  const text = lineText(banner.lineId, banner.vars, uncensored);
+  const node = card("peek");
+  writeStyle(node, "--peek-ms", `${String(visibleMs)}ms`);
+  const main = button("notice-main peek-main");
+  main.setAttribute("aria-label", `${bannerLabel(banner, text)}. Open Squawk.`);
+  const meta = el("span", "notice-meta peek-meta");
+  const more = banner.count > 1 ? ` · +${String(banner.count - 1)} more` : "";
+  meta.append(
+    createSquawkLogo(14, "peek-logo"),
+    el("b", "", displayName(banner.sender)),
+    document.createTextNode(` · ${bannerChannelText(banner.channelId)}${more}`),
   );
+  const open = el("span", "peek-open", "Open");
+  open.append(icon("chev", "icon-sm"));
+  main.append(createAvatar(banner.sender), textBlock(meta, text), open);
+  main.addEventListener("click", handlers.onOpen);
+  const life = el("span", "peek-life");
+  life.setAttribute("aria-hidden", "true");
+  node.append(main, closeButton("Dismiss message peek", handlers.onDismiss), life);
+  return node;
 }
 
 function toastCardKind(kind: ToastItem["kind"]): string {

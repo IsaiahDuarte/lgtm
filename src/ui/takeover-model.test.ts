@@ -3,7 +3,13 @@ import type { ActiveBossState, IncidentState, MergeConflictState } from "../core
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import { seconds } from "../core/units";
-import { incidentTitle, mttrWindow, pickTakeover, takeoverBand } from "./takeover-model";
+import {
+  incidentTitle,
+  minigameEyebrow,
+  mttrWindow,
+  pickTakeover,
+  takeoverBand,
+} from "./takeover-model";
 
 const base = createInitialState(7);
 
@@ -113,5 +119,17 @@ describe("takeoverBand", () => {
     expect(finale?.ratio).toBeNull();
     expect(takeoverBand(base, "jobhop")?.iconId).toBe("job-hop-offer");
     expect(takeoverBand(base, "boss")).toBeNull();
+  });
+});
+
+describe("minigameEyebrow", () => {
+  it("labels every real minigame as paused work and leaves offers and results unlabeled", () => {
+    expect(minigameEyebrow("incident")).toBe("Work paused · Incident");
+    expect(minigameEyebrow("boss")).toBe("Work paused · Boss");
+    expect(minigameEyebrow("audit")).toBe("Work paused · Boss");
+    expect(minigameEyebrow("conflict")).toBe("Work paused · Merge conflict");
+    expect(minigameEyebrow("finale")).toBe("Work paused · Finale");
+    expect(minigameEyebrow("jobhop")).toBeNull();
+    expect(minigameEyebrow("result")).toBeNull();
   });
 });

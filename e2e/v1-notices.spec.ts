@@ -87,6 +87,8 @@ for (const entry of INCIDENT_CASES) {
     const takeover = page.locator('section.takeover[data-kind="incident"]');
     await expect(takeover).toBeVisible();
     await expect(page.locator('.app[data-takeover="incident"]')).toBeVisible();
+    await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
+    await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused · Incident");
     const title = page.locator("h2.takeover-title#takeover-title");
     await expect(title).toHaveText(/^SEV-[123] · Prod incident$/);
     await expectNoOverflow(page, "h2.takeover-title");
@@ -258,9 +260,13 @@ for (const [width, height] of [
     await expect(streamRoot).toBeVisible();
     await expect(streamRoot.locator(".sq-tabs")).toHaveCount(0);
     await expect(streamRoot.locator(".sq-filters")).toHaveCount(0);
-    await expect(streamRoot.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
+    await expect(streamRoot.locator(".sq-feed-head")).toBeVisible();
+    await expect(streamRoot.locator(".sq-feed-head .sq-new-count")).toContainText("new");
+    await expect(streamRoot.locator(".sq-feed-head button.sq-mark-read")).toHaveText(
+      "Mark all read",
+    );
     await expect(streamRoot.locator(".msg-origin").first()).toBeVisible();
-    await expect(streamRoot.locator("button.react svg").first()).toBeVisible();
+    await expect(streamRoot.locator('button.react svg[data-reaction="r-rocket"]')).toBeVisible();
     await expectNoOverflow(page, ".pane-squawk");
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, `v1-squawk-tabs-${size}.png`) });
     expect(errors).toEqual([]);

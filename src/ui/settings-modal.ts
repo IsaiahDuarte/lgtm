@@ -6,57 +6,40 @@
  */
 import type { GameState } from "../core/state";
 import { button, el, icon, writeText } from "./dom";
-import { buildSection, buildSlider, buildSwitch, buildThemeControl } from "./settings-controls";
-import type { SliderControl, SwitchControl, ThemeControl } from "./settings-controls";
-import { createSaveSlotsView } from "./settings-slots";
+import {
+  buildSection,
+  buildSelect,
+  buildSlider,
+  buildSwitch,
+  buildThemeControl,
+} from "./settings-controls";
 import type {
-  SaveSlotCallbacks,
+  SelectControl,
+  SelectOption,
+  SliderControl,
+  SwitchControl,
+  ThemeControl,
+} from "./settings-controls";
+import { createSaveSlotsView } from "./settings-slots";
+import type { SaveSlotsView } from "./settings-slots";
+import type {
   SaveSlotIndex,
   SaveSlotSummary,
-  SaveSlotsView,
-} from "./settings-slots";
-import type { UiContext, UiView } from "./view";
+  SettingsCallbacks,
+  SettingsModalView,
+  SettingsSnapshot,
+} from "./settings-types";
+import type { UiContext } from "./view";
 
-export type { SaveSlotIndex, SaveSlotSummary };
+export type {
+  SaveSlotIndex,
+  SaveSlotSummary,
+  SettingsCallbacks,
+  SettingsModalView,
+  SettingsSnapshot,
+};
 
 let settingsSeq = 0;
-
-/** Device + presentation settings snapshot read by the Settings modal. */
-export interface SettingsSnapshot {
-  readonly theme: "dark" | "light";
-  readonly uncensoredChat: boolean;
-  readonly reducedMotion: boolean;
-  readonly largeText: boolean;
-  readonly highContrast?: boolean;
-  readonly keyboardVolume: number;
-  readonly sfxVolume: number;
-  readonly haptics: boolean;
-  readonly keyboardShortcuts?: boolean;
-  readonly slots: readonly SaveSlotSummary[];
-}
-
-/** Typed callbacks the Settings modal raises for device prefs, saves and playtest export. */
-export interface SettingsCallbacks extends SaveSlotCallbacks {
-  readonly getSnapshot: () => SettingsSnapshot;
-  readonly onThemeChange: (theme: "dark" | "light") => void;
-  readonly onUncensoredChange: (enabled: boolean) => void;
-  readonly onReducedMotionChange: (enabled: boolean) => void;
-  readonly onLargeTextChange: (enabled: boolean) => void;
-  readonly onHighContrastChange?: ((enabled: boolean) => void) | undefined;
-  readonly onKeyboardVolumeChange: (volume: number) => void;
-  readonly onSfxVolumeChange: (volume: number) => void;
-  readonly onHapticsChange: (enabled: boolean) => void;
-  readonly onKeyboardShortcutsChange?: ((enabled: boolean) => void) | undefined;
-  readonly onExportPlaytestLog: () => void;
-  readonly onOpenHelp?: ((opener: HTMLElement | null) => void) | undefined;
-}
-
-/** Settings modal lifecycle view. */
-export interface SettingsModalView extends UiView {
-  open(opener?: HTMLElement | null): void;
-  close(): void;
-  refresh(): void;
-}
 
 interface SettingsControls {
   readonly theme: ThemeControl;
@@ -68,8 +51,13 @@ interface SettingsControls {
   readonly shortcuts: SwitchControl;
   readonly keyboardVol: SliderControl;
   readonly sfxVol: SliderControl;
+  readonly musicVol: SliderControl;
+  readonly musicTrack: SelectControl;
   readonly haptics: SwitchControl;
 }
+
+const DEFAULT_MUSIC_VOL = 0.45;
+const FALLBACK_TRACKS: readonly SelectOption[] = [{ id: "auto", label: "Auto (match act)" }];
 
 type DisplaySwitches = Pick<SettingsControls, "reducedMotion" | "largeText" | "highContrast">;
 
@@ -122,6 +110,13 @@ function createControls(
     }),
     keyboardVol: buildSlider(`${prefix}-kbd`, "Keyboard volume", callbacks.onKeyboardVolumeChange),
     sfxVol: buildSlider(`${prefix}-sfx`, "SFX volume", callbacks.onSfxVolumeChange),
+    musicVol: buildSlider(`${prefix}-music`, "Music volume", (v) => {
+      callbacks.onMusicVolumeChange?.(v);
+    }),
+    musicTrack: buildSelect(`${prefix}-track`, "Soundtrack", "Ambient focus loop", (id) => {
+      callbacks.onMusicTrackChange?.(id);
+      onRefresh();
+    }),
     haptics: buildSwitch("Haptics", "Subtle vibration on supported devices", (v) => {
       callbacks.onHapticsChange(v);
       onRefresh();
@@ -192,6 +187,9 @@ class SettingsController {
     this.controls.shortcuts.setChecked(snap.keyboardShortcuts !== false);
     this.controls.keyboardVol.setValue(snap.keyboardVolume);
     this.controls.sfxVol.setValue(snap.sfxVolume);
+    this.controls.musicVol.setValue(snap.musicVolume ?? DEFAULT_MUSIC_VOL);
+    this.controls.musicTrack.setOptions(snap.musicTrackOptions ?? FALLBACK_TRACKS);
+    this.controls.musicTrack.setValue(snap.musicTrack ?? "auto");
     this.controls.haptics.setChecked(snap.haptics);
     this.slots.update(snap.slots);
   }
@@ -248,7 +246,14 @@ class SettingsController {
         c.easyMode.row,
         c.shortcuts.row,
       ),
-      buildSection("Audio & haptics", c.keyboardVol.row, c.sfxVol.row, c.haptics.row),
+      buildSection(
+        "Audio & haptics",
+        c.musicVol.row,
+        c.musicTrack.row,
+        c.keyboardVol.row,
+        c.sfxVol.row,
+        c.haptics.row,
+      ),
       this.buildHelpSection(),
       buildSection("Save slots", this.slots.element),
       buildSection("Diagnostics", exportLogBtn, this.status),
@@ -276,23 +281,13 @@ export function createSettingsModal(
   ctx: UiContext,
   callbacks: SettingsCallbacks,
 ): SettingsModalView {
-  const controller = new SettingsController(ctx, callbacks);
+  const c = new SettingsController(ctx, callbacks);
   return {
-    element: controller.dialog,
-    open: (opener) => {
-      controller.open(opener);
-    },
-    close: () => {
-      controller.close();
-    },
-    refresh: () => {
-      controller.refresh();
-    },
-    update: (state) => {
-      controller.update(state);
-    },
-    destroy: () => {
-      controller.destroy();
-    },
+    element: c.dialog,
+    open: c.open.bind(c),
+    close: c.close.bind(c),
+    refresh: c.refresh.bind(c),
+    update: c.update.bind(c),
+    destroy: c.destroy.bind(c),
   };
 }

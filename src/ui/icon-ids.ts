@@ -138,7 +138,7 @@ const UPGRADE_ICON_IDS = [
   "upg-scan",
 ] as const;
 
-/** v3 Squawk reaction glyphs that replace colour emoji (see reaction-icons.ts). */
+/** Full-colour Squawk emoji glyphs (hardcoded fills, not currentColor) that replace raw emoji. */
 const REACTION_ICON_IDS = [
   "r-skull",
   "r-fire",
@@ -172,7 +172,24 @@ const REACTION_ICON_IDS = [
   "r-inbox",
   "r-headphones",
   "r-emote",
+  "r-rocket",
+  "r-coffee",
+  "r-zap",
+  "r-bug",
+  "r-warn",
+  "r-red",
+  "r-siren",
+  "r-key",
+  "r-moon",
+  "r-bell",
+  "r-hourglass",
+  "r-yellow",
+  "r-laptop",
+  "r-cat",
 ] as const;
+
+/** Brand marks (full-colour, last in the sprite). */
+const BRAND_ICON_IDS = ["lgtm-mark"] as const;
 
 /** Every sprite symbol id, in sprite order. */
 export const SPRITE_ICON_IDS = [
@@ -180,6 +197,7 @@ export const SPRITE_ICON_IDS = [
   ...EVENT_ICON_IDS,
   ...UPGRADE_ICON_IDS,
   ...REACTION_ICON_IDS,
+  ...BRAND_ICON_IDS,
 ] as const;
 
 /** A sprite symbol id: pass to `icon(id)` from dom.ts, which renders `<use href="#i-{id}">`. */

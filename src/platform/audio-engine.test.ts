@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createAudioEngine, createAudioEngineWithFactory } from "./audio-engine";
 import type {
+  AudioCompressorLike,
   AudioContextLike,
   AudioGainLike,
+  AudioMasterFilterLike,
   ExtendedAudioContextState,
   SoundPatch,
 } from "./audio-engine";
@@ -158,5 +160,76 @@ describe("platform WebAudio engine", () => {
       throw new Error("bad synth node");
     });
     expect(played).toBe(false);
+  });
+
+  it("inserts warm high-shelf filter and soft limiter when the context supports them", () => {
+    const base = createFakeAudioContext("running");
+    const filters: (AudioMasterFilterLike & { connectedTo: unknown })[] = [];
+    const compressors: (AudioCompressorLike & { connectedTo: unknown })[] = [];
+
+    const richCtx: FakeAudioContext = {
+      ...base,
+      createBiquadFilter() {
+        const node: AudioMasterFilterLike & { connectedTo: unknown } = {
+          type: "lowpass",
+          frequency: { value: 350 },
+          gain: { value: 0 },
+          connectedTo: null,
+          connect(dest: unknown): unknown {
+            node.connectedTo = dest;
+            return dest;
+          },
+        };
+        filters.push(node);
+        return node;
+      },
+      createDynamicsCompressor() {
+        const node: AudioCompressorLike & { connectedTo: unknown } = {
+          threshold: { value: -24 },
+          knee: { value: 30 },
+          ratio: { value: 12 },
+          attack: { value: 0.003 },
+          release: { value: 0.25 },
+          connectedTo: null,
+          connect(dest: unknown): unknown {
+            node.connectedTo = dest;
+            return dest;
+          },
+        };
+        compressors.push(node);
+        return node;
+      },
+    };
+
+    const engine = createAudioEngineWithFactory(() => richCtx);
+    expect(engine.unlock()).toBe(true);
+    expect(filters).toHaveLength(1);
+    expect(compressors).toHaveLength(1);
+
+    const warmth = filters[0];
+    const limiter = compressors[0];
+    expect(warmth?.type).toBe("highshelf");
+    expect(warmth?.frequency.value).toBe(10_500);
+    expect(warmth?.gain.value).toBeLessThan(0);
+    expect(warmth?.connectedTo).toBe(limiter);
+    expect(limiter?.threshold.value).toBe(-10);
+    expect(limiter?.ratio.value).toBe(6);
+    expect(limiter?.connectedTo).toBe(richCtx.destination);
+    expect(richCtx.gains[0]?.connectedTo).toBe(warmth);
+    expect(richCtx.gains[1]?.connectedTo).toBe(warmth);
+  });
+
+  it("falls back directly to destination if master bus node creation throws", () => {
+    const base = createFakeAudioContext("running");
+    const brokenMasterCtx: FakeAudioContext = {
+      ...base,
+      createDynamicsCompressor() {
+        throw new Error("compressor unsupported");
+      },
+    };
+    const engine = createAudioEngineWithFactory(() => brokenMasterCtx);
+    expect(engine.unlock()).toBe(true);
+    expect(brokenMasterCtx.gains[0]?.connectedTo).toBe(brokenMasterCtx.destination);
+    expect(brokenMasterCtx.gains[1]?.connectedTo).toBe(brokenMasterCtx.destination);
   });
 });

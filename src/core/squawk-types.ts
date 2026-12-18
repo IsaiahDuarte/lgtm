@@ -47,7 +47,8 @@ export const ALL_SQUAWK_CHANNEL_IDS: readonly SquawkChannelId[] = [
 export type CharacterStatus = "online" | "ooo" | "laid_off" | "typing";
 
 /** Category of one-tap coworker DM decision. */
-export type SquawkDmDecisionKind = "review_request" | "eod_demo" | "skip_tests" | "job_offer";
+export type SquawkDmDecisionKind =
+  "review_request" | "eod_demo" | "skip_tests" | "clean_ship" | "prompt_sprint" | "job_offer";
 
 /** Template interpolation values passed to presentation-layer dialogue formatters. */
 export type SquawkTemplateVars = Readonly<Record<string, string | number>>;
@@ -104,6 +105,7 @@ export interface SquawkState {
   readonly lastRateLimitChatterAtSec: Seconds | null;
   readonly lastAmbientBanterAtSec: Seconds | null;
   readonly lastDmDecisionAtSec: Seconds | null;
+  readonly lastDmDecisionKind: SquawkDmDecisionKind | null;
   readonly recentLineIds: readonly string[];
 }
 
@@ -144,6 +146,7 @@ export function createInitialSquawkState(): SquawkState {
     lastRateLimitChatterAtSec: null,
     lastAmbientBanterAtSec: null,
     lastDmDecisionAtSec: null,
+    lastDmDecisionKind: null,
     recentLineIds: [],
   };
 }

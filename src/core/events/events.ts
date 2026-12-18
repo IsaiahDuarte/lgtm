@@ -188,10 +188,10 @@ function maybeIssueGoldenPrompt(state: GameState): StepResult | null {
 
 function maybeIssueHazardIncident(state: GameState, dt: Seconds): StepResult {
   const lastAt = state.events.lastIncidentAtSec;
-  const cooldownMet =
-    lastAt === null || state.clock.elapsedSec - lastAt >= EVENTS_TUNING.incident.minCooldownSec;
-  if (!cooldownMet) return { state, events: [] };
-
+  const blocked = state.clock.act === 1 && !state.tutorial.firstIncidentScripted;
+  const onCooldown =
+    lastAt !== null && state.clock.elapsedSec - lastAt < EVENTS_TUNING.incident.minCooldownSec;
+  if (blocked || onCooldown) return { state, events: [] };
   const hazardPerMin = incidentHazardPerMin(state);
   if (hazardPerMin <= 0) return { state, events: [] };
 

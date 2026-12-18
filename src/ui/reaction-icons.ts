@@ -1,7 +1,8 @@
 /**
  * Colour emoji → sprite glyphs. Linux desktops without a colour-emoji font (Omarchy, CI) draw `□` tofu for
- * Squawk reactions and inline emoji, so the UI never prints raw emoji: reactions render a `r-*` (or shared
- * one-meaning) sprite icon with a spoken label, and message text is split into text + glyph segments.
+ * Squawk reactions and inline emoji, so the UI never prints raw emoji: every emoji renders a full-colour
+ * `r-*` sprite glyph (never a monochrome UI icon) with a spoken label, and message text is split into
+ * text + glyph segments.
  * Every emoji used in src/core/content is mapped (reaction-icons.test.ts); anything new falls back to the
  * neutral `r-emote` glyph instead of tofu.
  */
@@ -23,8 +24,8 @@ const EMOJI_GLYPHS: ReadonlyMap<string, readonly [SpriteIconId, string]> = new M
 >([
   ["💀", ["r-skull", "skull"]],
   ["🔥", ["r-fire", "fire"]],
-  ["🚀", ["rocket", "rocket"]],
-  ["🚢", ["rocket", "ship it"]],
+  ["🚀", ["r-rocket", "rocket"]],
+  ["🚢", ["r-rocket", "ship it"]],
   ["👀", ["r-eyes", "eyes"]],
   ["👁", ["r-eyes", "eye"]],
   ["🔍", ["r-eyes", "looking"]],
@@ -68,8 +69,8 @@ const EMOJI_GLYPHS: ReadonlyMap<string, readonly [SpriteIconId, string]> = new M
   ["👉", ["r-point", "point right"]],
   ["💯", ["r-100", "hundred"]],
   ["🤖", ["r-bot", "robot"]],
-  ["🐈", ["cat", "cat"]],
-  ["🐱", ["cat", "cat"]],
+  ["🐈", ["r-cat", "cat"]],
+  ["🐱", ["r-cat", "cat"]],
   ["🐕", ["r-paw", "dog"]],
   ["🐶", ["r-paw", "dog"]],
   ["🐴", ["r-paw", "horse"]],
@@ -92,18 +93,18 @@ const EMOJI_GLYPHS: ReadonlyMap<string, readonly [SpriteIconId, string]> = new M
   ["📬", ["r-inbox", "mailbox"]],
   ["📦", ["r-inbox", "package"]],
   ["🎧", ["r-headphones", "headphones"]],
-  ["🔑", ["key", "key"]],
-  ["☕", ["mug", "coffee"]],
-  ["⚡", ["bolt", "zap"]],
-  ["🐛", ["bug", "bug"]],
-  ["🔴", ["alert", "red alert"]],
-  ["⚠", ["alert", "warning"]],
-  ["🚨", ["incident-siren", "siren"]],
-  ["🟡", ["clock", "pending"]],
-  ["⏳", ["clock", "waiting"]],
-  ["🔔", ["bell", "bell"]],
-  ["💻", ["terminal", "laptop"]],
-  ["🌙", ["moon", "moon"]],
+  ["🔑", ["r-key", "key"]],
+  ["☕", ["r-coffee", "coffee"]],
+  ["⚡", ["r-zap", "zap"]],
+  ["🐛", ["r-bug", "bug"]],
+  ["🔴", ["r-red", "red alert"]],
+  ["⚠", ["r-warn", "warning"]],
+  ["🚨", ["r-siren", "siren"]],
+  ["🟡", ["r-yellow", "pending"]],
+  ["⏳", ["r-hourglass", "waiting"]],
+  ["🔔", ["r-bell", "bell"]],
+  ["💻", ["r-laptop", "laptop"]],
+  ["🌙", ["r-moon", "moon"]],
 ]);
 
 /** The neutral glyph for an emoji not in the table (never tofu, never a misleading picture). */

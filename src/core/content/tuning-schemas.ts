@@ -70,6 +70,7 @@ export interface CoreTuningDef {
     readonly lgtmStreakBonusMax: number;
   };
   readonly squawk: {
+    readonly firstCalmBannerSec: Seconds;
     readonly calmBannerCooldownSec: Seconds;
     readonly rateLimitChatterCooldownSec: Seconds;
     readonly ambientBanterCooldownSec: Seconds;
@@ -97,6 +98,16 @@ export interface CoreTuningDef {
     readonly skipTestsBonusIncomeSec: Seconds;
     readonly skipTestsMinDollars: Dollars;
     readonly skipTestsRewardXp: Xp;
+    readonly cleanShipDurationSec: Seconds;
+    readonly cleanShipTargetPrs: number;
+    readonly cleanShipBonusIncomeSec: Seconds;
+    readonly cleanShipMinDollars: Dollars;
+    readonly cleanShipRewardXp: Xp;
+    readonly promptSprintDurationSec: Seconds;
+    readonly promptSprintTargetPrompts: number;
+    readonly promptSprintBonusIncomeSec: Seconds;
+    readonly promptSprintMinDollars: Dollars;
+    readonly promptSprintRewardXp: Xp;
   };
 }
 

@@ -82,7 +82,11 @@ function maybeTriggerYoloRmRf(state: GameState, acceptedCount: number): StepResu
       ...current.currencies,
       xp: addXp(current.currencies.xp, ACT23_TUNING.yolo.rmRfRecoveryXp),
     },
-    stats: { ...current.stats, rmRfSurvived: current.stats.rmRfSurvived + 1 },
+    stats: {
+      ...current.stats,
+      rmRfSurvived: current.stats.rmRfSurvived + 1,
+      lifetimeXp: addXp(current.stats.lifetimeXp, ACT23_TUNING.yolo.rmRfRecoveryXp),
+    },
   };
   return triggerSquawk(recovered, { kind: "rm_rf_event" });
 }

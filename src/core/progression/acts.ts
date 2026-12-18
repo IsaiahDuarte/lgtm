@@ -4,6 +4,7 @@ import { getStoryTicketsForAct } from "../content/catalog";
 import { CORE_TUNING } from "../content/events";
 import type { ActNumber, JobHopOfferState } from "../domain-types";
 import type { DomainEvent } from "../events";
+import { effectiveCareerXp } from "../formulas-v1";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { mergeResult, reject } from "../step-result";
@@ -28,7 +29,7 @@ export function canPromoteToAct2(state: GameState): boolean {
   if (state.clock.act !== 1) return false;
   return (
     countStoryTicketsShippedInAct(state, 1) >= CORE_TUNING.economy.act1CompletionTickets &&
-    state.currencies.xp >= CORE_TUNING.economy.act1PromotionXpRequired
+    effectiveCareerXp(state) >= CORE_TUNING.economy.act1PromotionXpRequired
   );
 }
 

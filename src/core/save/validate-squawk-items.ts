@@ -47,10 +47,13 @@ const PUBLIC_CHANNEL_IDS = [
   "ai-adoption",
 ] as const satisfies readonly SquawkPublicChannelId[];
 
-const DM_DECISION_KINDS = [
+/** Valid coworker DM decision kinds for save validation. */
+export const DM_DECISION_KINDS = [
   "review_request",
   "eod_demo",
   "skip_tests",
+  "clean_ship",
+  "prompt_sprint",
   "job_offer",
 ] as const satisfies readonly SquawkDmDecisionKind[];
 

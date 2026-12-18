@@ -1,11 +1,13 @@
 /**
  * Unified Squawk stream panel (`div.sq.sq-pane`): the active DM decision pinned at the top with
- * tactile Decline / Accept keys, one chronological feed of every channel and DM (no filters; opening
- * Squawk marks everything read), and a bottom-pinned typing bar.
+ * tactile Decline / Accept keys, a "3 new messages · Mark all read" bar, one unread-first feed of
+ * every channel and DM (newest on top), and a bottom-pinned typing bar. Opening Squawk marks
+ * everything read in core, so the panel keeps this session's "New" snapshot (see squawk-session)
+ * until Squawk closes (app-nav writes `data-shown` on this element) or the player marks all read.
  */
 import type { SquawkChannelId, SquawkDmDecision } from "../core/squawk-types";
 import type { GameState } from "../core/state";
-import { button, el, writeClass, writeHidden, writeText } from "./dom";
+import { button, el, writeAttr, writeClass, writeHidden, writeText } from "./dom";
 import { appendEmojiText } from "./reaction-icons";
 import { createAvatar, createSquawkFeed } from "./squawk-feed";
 import type { SquawkFeedView } from "./squawk-feed";
@@ -18,6 +20,7 @@ import {
   originPillLabel,
   typingText,
 } from "./squawk-model";
+import { newCountLabel, newMessageCount, nextKeptUnread } from "./squawk-session";
 import type { UiContext, UiView } from "./view";
 
 /** Squawk panel contract: mount `element` in the Squawk pane or desktop left rail. */
@@ -81,6 +84,20 @@ function buildDecisionCard(
   return card;
 }
 
+function buildFeedHead(onMarkRead: () => void): {
+  readonly head: HTMLDivElement;
+  readonly count: HTMLSpanElement;
+} {
+  const head = el("div", "sq-feed-head");
+  const count = el("span", "sq-new-count");
+  count.setAttribute("aria-live", "polite");
+  const markRead = button("tactile-btn tactile-sm sq-mark-read", "Mark all read");
+  markRead.addEventListener("click", onMarkRead);
+  head.append(count, markRead);
+  head.hidden = true;
+  return { head, count };
+}
+
 class SquawkPanelController {
   readonly element = el("div", "sq sq-pane");
   private readonly feed: SquawkFeedView = createSquawkFeed();
@@ -90,13 +107,36 @@ class SquawkPanelController {
   private activeChannel: SquawkChannelId = "general";
   private lastState: GameState | null = null;
   private lastDecisionKey = "";
+  private keptUnread: ReadonlySet<string> = new Set();
+  private wasShown = false;
+  private readonly feedHead = buildFeedHead(() => {
+    this.markAllRead();
+  });
 
   constructor(private readonly ctx: UiContext) {
     this.decisionSlot.hidden = true;
     this.feed.element.tabIndex = -1;
     const body = el("div", "sq-pane-body");
-    body.append(this.decisionSlot, this.feed.element, this.empty);
+    body.append(this.decisionSlot, this.feedHead.head, this.feed.element, this.empty);
     this.element.append(body, this.typing.bar);
+  }
+
+  private markAllRead(): void {
+    this.keptUnread = new Set();
+    if (this.feedHead.head.contains(document.activeElement)) this.feed.element.focus();
+    this.ctx.dispatch({ type: "SquawkMarkAllRead" });
+    if (this.lastState) this.render(this.lastState);
+  }
+
+  private syncSession(state: GameState): void {
+    const isShown = this.element.dataset["shown"] === "true";
+    this.keptUnread = nextKeptUnread({
+      kept: this.keptUnread,
+      squawk: state.squawk,
+      wasShown: this.wasShown,
+      isShown,
+    });
+    this.wasShown = isShown;
   }
 
   selectChannel(channelId: SquawkChannelId): void {
@@ -110,6 +150,7 @@ class SquawkPanelController {
 
   update(state: GameState): void {
     this.lastState = state;
+    this.syncSession(state);
     this.render(state);
   }
 
@@ -138,8 +179,12 @@ class SquawkPanelController {
     this.activeChannel = clampActiveChannel(state.squawk, this.activeChannel);
     const uncensored = this.ctx.prefs().uncensoredChat;
     this.updateDecisionSlot(state.squawk.pendingDmDecision, uncensored);
-    const items = buildUnifiedMessages(state.squawk);
+    const items = buildUnifiedMessages(state.squawk, this.keptUnread);
     this.feed.update(items, STREAM_KEY, uncensored);
+    const label = newCountLabel(newMessageCount(items));
+    writeHidden(this.feedHead.head, label === "");
+    writeText(this.feedHead.count, label);
+    writeAttr(this.element, "data-new", label === "" ? null : "true");
     writeHidden(this.empty, items.length > 0 || state.squawk.pendingDmDecision !== null);
     const typing = typingText(state.squawk.roster);
     writeText(this.typing.label, typing);

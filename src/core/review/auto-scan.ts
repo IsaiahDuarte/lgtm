@@ -25,6 +25,7 @@ function applyAutoScanBugFix(state: GameState, hunk: EditorHunk, bug: HunkBug): 
       ...replaced.stats,
       hunksReviewed: replaced.stats.hunksReviewed + 1,
       bugsCaughtByReview: replaced.stats.bugsCaughtByReview + 1,
+      lifetimeXp: addXp(replaced.stats.lifetimeXp, xpGained),
     },
   };
   return {
@@ -68,7 +69,11 @@ function scanCleanHunkInPlace(state: GameState, hunk: EditorHunk): StepResult {
   const next: GameState = {
     ...replaced,
     currencies: { ...replaced.currencies, xp: addXp(replaced.currencies.xp, xpGained) },
-    stats: { ...replaced.stats, hunksReviewed: replaced.stats.hunksReviewed + 1 },
+    stats: {
+      ...replaced.stats,
+      hunksReviewed: replaced.stats.hunksReviewed + 1,
+      lifetimeXp: addXp(replaced.stats.lifetimeXp, xpGained),
+    },
   };
   return {
     state: next,

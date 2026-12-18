@@ -155,10 +155,10 @@ describe("Act 1 human-speed balance simulator", () => {
       const yolo101 = suite.yolo.runs[0];
       expect(careful101).toBeDefined();
       expect(yolo101).toBeDefined();
-      expect(Math.round(careful101?.completionTimeSec ?? 0)).toBe(1733);
-      expect(Math.round(yolo101?.completionTimeSec ?? 0)).toBe(1481);
-      expect(careful101?.incidentCount).toBe(1);
-      expect(yolo101?.incidentCount).toBe(4);
+      expect(Math.round(careful101?.completionTimeSec ?? 0)).toBe(1737);
+      expect(Math.round(yolo101?.completionTimeSec ?? 0)).toBe(1630);
+      expect(careful101?.incidentCount).toBe(2);
+      expect(yolo101?.incidentCount).toBe(3);
       expect(careful101?.firstIncidentSec).toBeCloseTo(723.0, 1);
       expect(yolo101?.firstIncidentSec).toBeCloseTo(723.0, 1);
       expect(suite.yoloToCarefulIncidentRatio).toBeGreaterThanOrEqual(2.0);

@@ -153,6 +153,8 @@ for (const [width, height] of [
     const takeover = page.locator('section.takeover[data-kind="conflict"]');
     await expect(takeover).toBeVisible();
     await expect(page.locator('.app[data-takeover="conflict"]')).toBeVisible();
+    await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
+    await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused · Merge conflict");
     await expect(page.locator("h2.takeover-title#takeover-title")).toHaveText("Merge conflict");
     await expect(takeover.locator(".mc-hint-text")).toContainText("skipping plants");
     await expect(takeover.locator(".mc-side.mc-ours")).toBeVisible();
@@ -174,6 +176,8 @@ test("boss takeover: Space presses the dock action and Escape never dismisses", 
   const takeover = page.locator('section.takeover[data-kind="boss"]');
   await expect(takeover).toBeVisible();
   await expect(page.locator('.app[data-takeover="boss"]')).toBeVisible();
+  await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
+  await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused · Boss");
   await expect(page.locator("h2.takeover-title#takeover-title")).toContainText("Boss ·");
   const bossBtn = page.locator('.dock-takeover [data-action="boss"]');
   await expect(bossBtn).toBeVisible();
@@ -199,6 +203,8 @@ test("job hop takeover: offer letter, Stay reopen chip, perk radio, then Sprout"
   });
   const takeover = page.locator('section.takeover[data-kind="jobhop"]');
   await expect(takeover).toBeVisible();
+  await expect(page.locator('.app[data-minigame="true"]')).toHaveCount(0);
+  await expect(takeover.locator(".takeover-eyebrow")).toBeHidden();
   await expect(takeover.locator(".offer-letter")).toBeVisible();
   await expect(takeover.locator(".offer-keep")).toBeVisible();
   await expect(takeover.locator(".offer-reset")).toBeVisible();

@@ -6,6 +6,7 @@ import { ACT23_TUNING } from "../core/content/act23/tuning-act23";
 import { ALL_TICKETS, getStoryTicketsForAct } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
 import type { ActNumber } from "../core/domain-types";
+import { effectiveCareerXp } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 import { formatNumber } from "./format";
 import { workspaceName } from "./squawk-model";
@@ -82,7 +83,7 @@ function act1Progress(state: GameState): CareerProgress {
   const reqTickets = CORE_TUNING.economy.act1CompletionTickets;
   const reqXp = CORE_TUNING.economy.act1PromotionXpRequired;
   const shipped = storyTicketsShipped(state, 1);
-  const xpVal = Math.floor(state.currencies.xp);
+  const xpVal = Math.floor(effectiveCareerXp(state));
   const ticketRatio = clampRatio(shipped / reqTickets);
   const xpRatio = reqXp > 0 ? clampRatio(xpVal / reqXp) : 1;
   const isReady = shipped >= reqTickets && xpVal >= reqXp;

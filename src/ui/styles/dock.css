@@ -1,5 +1,8 @@
-/* Clicker Dock: tactile primary (+ token fuel gauge), single Review verb, offer chip, hint, pops. */
+/* Clicker Dock: tactile primary (+ token fuel gauge), single Review verb, offer chip, hint, pops.
+   Every key is exactly --dock-key-h tall in every state, and the review hint floats above the dock
+   (out of flow), so the row never moves while the loop cycles Prompt → LGTM → Commit. */
 .dock {
+  position: relative;
   display: grid;
   gap: var(--space-2);
   padding: var(--space-2-5) var(--page-gutter) var(--space-3);
@@ -16,7 +19,8 @@
 .dock-secondary {
   justify-content: flex-start;
   gap: var(--space-3);
-  min-height: var(--touch-dock);
+  height: var(--dock-key-h);
+  min-height: var(--dock-key-h);
   text-align: left;
   overflow: hidden;
   -webkit-user-select: none;
@@ -24,7 +28,7 @@
 .dock-primary {
   flex: 1 1 0;
   min-width: 0;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-1) var(--space-4);
 }
 .dock-primary[aria-disabled="true"] {
   cursor: default;
@@ -44,8 +48,10 @@
 .dock-text {
   position: relative;
   display: grid;
-  gap: 0.125rem;
+  align-content: center;
+  gap: 0.0625rem;
   min-width: 0;
+  max-height: 100%;
 }
 .dock-lbl-row {
   display: inline-flex;
@@ -153,7 +159,7 @@
 .dock-secondary {
   flex: 0 1 auto;
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
 }
 .dock-secondary .dock-lbl {
   font-size: var(--fs-md);
@@ -163,13 +169,32 @@
   opacity: 1;
 }
 
-/* One-line review hint above the row ("Tap the buggy line"). */
+/* One-line review hint ("Tap the buggy line"): an overlay pill floating just above the dock, so
+   entering / leaving the review hunt never inserts a row and never shifts the keys. Taps pass
+   through to the code lines below it. A first-run hint owns that spot while it is up. */
 .dock-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--space-2));
+  max-width: calc(100% - 2 * var(--page-gutter));
   margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-raised);
+  box-shadow: var(--elev-2);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
-  color: var(--fg-muted);
+  color: var(--fg-strong);
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.layout[data-hint] .dock-hint {
+  visibility: hidden;
 }
 
 /* Calm optional offer (promotion, boss): one quiet row above the dock, never pressed by Space. */

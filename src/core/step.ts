@@ -9,7 +9,7 @@ import { tickEvents } from "./events/events";
 import { tickPipeline } from "./pipeline/pipeline";
 import { evaluateAchievements } from "./progression/achievements";
 import { maybePromoteAct1ToAct2 } from "./progression/acts";
-import { isDeadTime } from "./selectors/selectors";
+import { effectiveCareerXp, isDeadTime } from "./selectors/selectors";
 import { triggerSquawk } from "./squawk/squawk";
 import { tickSquawkAmbient } from "./squawk/squawk-ambient";
 import { DAY_DURATION_SEC } from "./state";
@@ -95,7 +95,7 @@ export function step(state: GameState, command: Command): StepResult {
     return result;
   }
   const afterPromo =
-    result.state.clock.act === 1 && result.state.currencies.xp > state.currencies.xp
+    result.state.clock.act === 1 && effectiveCareerXp(result.state) > effectiveCareerXp(state)
       ? mergeResult(result.events, maybePromoteAct1ToAct2(result.state))
       : result;
   return mergeResult(afterPromo.events, evaluateAchievements(afterPromo.state));

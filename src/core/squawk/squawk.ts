@@ -49,6 +49,25 @@ function recordRecentLineId(recent: readonly string[], lineId: string): readonly
   return [...deduped, lineId].slice(-CORE_TUNING.squawk.recentLineHistorySize);
 }
 
+function selectFreshPool(
+  active: readonly V1SquawkLineDef[],
+  recentLineIds: readonly string[],
+): readonly V1SquawkLineDef[] {
+  const fresh = active.filter((line) => !recentLineIds.includes(line.id));
+  if (fresh.length > 0) return fresh;
+  if (active.length <= 1) return active;
+  const activeIds = new Set(active.map((line) => line.id));
+  let mostRecentId: string | undefined;
+  for (let i = recentLineIds.length - 1; i >= 0; i -= 1) {
+    const id = recentLineIds[i];
+    if (id !== undefined && activeIds.has(id)) {
+      mostRecentId = id;
+      break;
+    }
+  }
+  return mostRecentId === undefined ? active : active.filter((line) => line.id !== mostRecentId);
+}
+
 function pickFromPool(
   state: GameState,
   candidates: readonly V1SquawkLineDef[],
@@ -61,8 +80,7 @@ function pickFromPool(
   );
   if (active.length === 0) return { lines: [], state };
   const isInteractiveDm = trigger.kind === "dm_decision";
-  const fresh = active.filter((line) => !state.squawk.recentLineIds.includes(line.id));
-  const pool = fresh.length > 0 ? fresh : active;
+  const pool = selectFreshPool(active, state.squawk.recentLineIds);
 
   let chosen: V1SquawkLineDef | undefined;
   let nextRng = state.rng;
@@ -126,13 +144,12 @@ function canShowUrgentBanner(line: V1SquawkLineDef): boolean {
 
 function canShowCalmPeek(state: GameState, line: V1SquawkLineDef): boolean {
   if (line.priority !== "normal" || line.decision !== undefined) return false;
-  if ((state.upgrades.tools["dnd_mode"] ?? 0) > 0 && MUTABLE_BOT_SENDERS.has(line.sender)) {
-    return false;
-  }
-  const cooldown = CORE_TUNING.squawk.calmBannerCooldownSec;
+  if (MUTABLE_BOT_SENDERS.has(line.sender)) return false;
   const now = state.clock.elapsedSec;
   const lastAt = state.squawk.lastCalmBannerAtSec;
-  return lastAt === null ? now >= cooldown : now - lastAt >= cooldown;
+  return lastAt === null
+    ? now >= CORE_TUNING.squawk.firstCalmBannerSec
+    : now - lastAt >= CORE_TUNING.squawk.calmBannerCooldownSec;
 }
 
 function maybeAttachBanner(

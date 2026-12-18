@@ -56,6 +56,36 @@ export function syncAvailableModels(state: GameState): StepResult {
   return { state: current, events };
 }
 
+function accrueTickEconomy(synced: GameState, dt: Seconds): GameState {
+  const gainedTokens = tokens(synced.currencies.tokenRefillPerSec * dt);
+  const gainedDollars = dollars(synced.product.dollarsPerSec * dt);
+  const passiveXpPerSec = effectiveMentorTheoXpPerSec(synced);
+  const gainedXp = passiveXpPerSec > 0 ? xp(passiveXpPerSec * dt) : xp(0);
+  const nextXp = gainedXp > 0 ? addXp(synced.currencies.xp, gainedXp) : synced.currencies.xp;
+  const peakDollarsPerSec =
+    synced.product.dollarsPerSec > synced.stats.peakDollarsPerSec
+      ? synced.product.dollarsPerSec
+      : synced.stats.peakDollarsPerSec;
+  const nextStats =
+    peakDollarsPerSec === synced.stats.peakDollarsPerSec && gainedXp === 0
+      ? synced.stats
+      : {
+          ...synced.stats,
+          peakDollarsPerSec,
+          lifetimeXp: addXp(synced.stats.lifetimeXp, gainedXp),
+        };
+  return {
+    ...synced,
+    currencies: {
+      ...synced.currencies,
+      tokens: addTokensClamped(synced.currencies.tokens, gainedTokens, synced.currencies.tokenCap),
+      dollars: addDollars(synced.currencies.dollars, gainedDollars),
+      xp: nextXp,
+    },
+    stats: nextStats,
+  };
+}
+
 /** Advances passive income, Mentor Theo XP, token refill, rollback expiry, model drops, and milestones. */
 export function tickEconomy(state: GameState, dt: Seconds): StepResult {
   const activeRollbacks = state.prod.rolledBack.filter(
@@ -66,33 +96,7 @@ export function tickEconomy(state: GameState, dt: Seconds): StepResult {
       ? state
       : { ...state, prod: { ...state.prod, rolledBack: activeRollbacks } };
 
-  const synced = syncDerivedEconomy(afterRollback);
-  const gainedTokens = tokens(synced.currencies.tokenRefillPerSec * dt);
-  const gainedDollars = dollars(synced.product.dollarsPerSec * dt);
-  const passiveXpPerSec = effectiveMentorTheoXpPerSec(synced);
-  const nextXp =
-    passiveXpPerSec > 0
-      ? addXp(synced.currencies.xp, xp(passiveXpPerSec * dt))
-      : synced.currencies.xp;
-
-  const peakDollarsPerSec =
-    synced.product.dollarsPerSec > synced.stats.peakDollarsPerSec
-      ? synced.product.dollarsPerSec
-      : synced.stats.peakDollarsPerSec;
-  const accrued: GameState = {
-    ...synced,
-    currencies: {
-      ...synced.currencies,
-      tokens: addTokensClamped(synced.currencies.tokens, gainedTokens, synced.currencies.tokenCap),
-      dollars: addDollars(synced.currencies.dollars, gainedDollars),
-      xp: nextXp,
-    },
-    stats:
-      peakDollarsPerSec === synced.stats.peakDollarsPerSec
-        ? synced.stats
-        : { ...synced.stats, peakDollarsPerSec },
-  };
-
+  const accrued = accrueTickEconomy(syncDerivedEconomy(afterRollback), dt);
   const models = syncAvailableModels(accrued);
   const milestones = checkMilestones(models.state);
   return {

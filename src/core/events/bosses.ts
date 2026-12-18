@@ -142,6 +142,10 @@ function completeBossVictory(state: GameState, bossDef: BossEventDef): StepResul
       xp: addXp(state.currencies.xp, bossDef.rewardXp),
       lessons: addLessons(state.currencies.lessons, bossDef.rewardLessons),
     },
+    stats: {
+      ...state.stats,
+      lifetimeXp: addXp(state.stats.lifetimeXp, bossDef.rewardXp),
+    },
   };
   const event: DomainEvent = {
     type: "BossCompleted",

@@ -185,7 +185,7 @@ export const ACT2_POOL_SQUAWK_LINES = [
     "sq-act2-flow-dana-vibes",
     "general",
     "dana",
-    "Look at those diffs fly!! Pure 10x vibes right now ⚡",
+    "Diffs flying!! Marcus just promoted you to '10x Vibe Engineer' ⚡",
     { kind: "flow_activated" },
     { reactions: { "⚡": 4 } },
   ),

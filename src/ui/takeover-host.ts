@@ -14,7 +14,7 @@ import { findIncidentResolved, resolutionSummary } from "./incident-model";
 import type { ResolutionSummary } from "./incident-model";
 import { RESULT_DOCK, takeoverDock } from "./takeover-actions";
 import type { TakeoverDockSpec, TakeoverEffect } from "./takeover-actions";
-import { pickTakeover, takeoverBand } from "./takeover-model";
+import { minigameEyebrow, pickTakeover, takeoverBand } from "./takeover-model";
 import type { TakeoverBand, TakeoverKind } from "./takeover-model";
 import { createTakeoverPanes } from "./takeover-panes";
 import type { TakeoverPanes } from "./takeover-panes";
@@ -50,6 +50,7 @@ const RESULT_BAND: TakeoverBand = {
 interface BandParts {
   readonly band: HTMLElement;
   readonly glyph: HTMLSpanElement;
+  readonly eyebrow: HTMLSpanElement;
   readonly title: HTMLHeadingElement;
   readonly timer: HTMLSpanElement;
   readonly caption: HTMLSpanElement;
@@ -63,14 +64,18 @@ function buildBand(): BandParts {
   const title = el("h2", "takeover-title");
   title.id = "takeover-title";
   title.tabIndex = -1;
+  const eyebrow = el("span", "takeover-eyebrow");
+  eyebrow.hidden = true;
+  const heading = el("div", "takeover-heading");
+  heading.append(eyebrow, title);
   const timer = el("span", "takeover-timer num");
   const caption = el("span", "takeover-caption");
   const clock = el("span", "takeover-clock");
   timer.append(caption, clock);
-  band.append(glyph, title, timer);
+  band.append(glyph, heading, timer);
   const bar = el("div", "takeover-timer-bar");
   bar.setAttribute("aria-hidden", "true");
-  return { band, glyph, title, timer, caption, clock, bar };
+  return { band, glyph, eyebrow, title, timer, caption, clock, bar };
 }
 
 function renderBand(parts: BandParts, band: TakeoverBand): void {
@@ -163,6 +168,7 @@ class TakeoverHost {
     window.clearTimeout(this.resultTimer);
     this.panes.destroy();
     this.options.app.removeAttribute("data-takeover");
+    this.options.app.removeAttribute("data-minigame");
     this.element.remove();
   }
 
@@ -180,6 +186,10 @@ class TakeoverHost {
     writeHidden(this.element, next === null);
     writeAttr(this.options.app, "data-takeover", next);
     writeAttr(this.element, "data-kind", next);
+    const eyebrow = next === null ? null : minigameEyebrow(next);
+    writeAttr(this.options.app, "data-minigame", eyebrow === null ? null : "true");
+    writeHidden(this.band.eyebrow, eyebrow === null);
+    writeText(this.band.eyebrow, eyebrow ?? "");
     if (next === null) return;
     const band = next === "result" ? RESULT_BAND : takeoverBand(state, next);
     if (band) renderBand(this.band, band);

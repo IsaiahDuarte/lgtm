@@ -10,7 +10,6 @@ import {
   originPillLabel,
   originPillTone,
   pendingDecisionCount,
-  planFeedDiff,
   splitMentions,
   typingText,
   unreadTotal,
@@ -26,7 +25,7 @@ function makeMsg(
 }
 
 describe("squawk-model", () => {
-  it("merges channels chronologically with origin pills and unread flags", () => {
+  it("merges channels unread-first (newest on top), then read newest-first", () => {
     const base = createInitialSquawkState();
     const squawk = {
       ...base,
@@ -52,14 +51,18 @@ describe("squawk-model", () => {
 
     expect(unreadTotal(squawk)).toBe(2);
     const all = buildUnifiedMessages(squawk);
-    expect(all.map((item) => item.message.id)).toEqual(["msg-1", "msg-2", "msg-3", "msg-4"]);
+    expect(all.map((item) => item.message.id)).toEqual(["msg-4", "msg-3", "msg-2", "msg-1"]);
     expect(all.map((item) => item.originLabel)).toEqual([
-      "#general",
       "#deploys",
       "DM · Priya",
       "#deploys",
+      "#general",
     ]);
-    expect(all.map((item) => item.isUnread)).toEqual([false, false, true, true]);
+    expect(all.map((item) => item.isUnread)).toEqual([true, true, false, false]);
+
+    const kept = buildUnifiedMessages(squawk, new Set(["msg-1"]));
+    expect(kept.map((item) => item.message.id)).toEqual(["msg-4", "msg-3", "msg-1", "msg-2"]);
+    expect(kept.map((item) => item.isUnread)).toEqual([true, true, true, false]);
   });
 
   it("formats origin pills and tones for channels and DMs", () => {
@@ -101,20 +104,6 @@ describe("squawk-model", () => {
     expect(alertKind("[FIRING] 5xx > 5%")).toBe("firing");
     expect(alertKind("[RESOLVED] after 1m")).toBe("resolved");
     expect(alertKind("plain chat")).toBeNull();
-  });
-
-  it("plans append-only feed diffs and rebuilds when history diverges", () => {
-    expect(planFeedDiff(["m1", "m2"], ["m1", "m2", "m3"])).toEqual({
-      kind: "patch",
-      dropHead: 0,
-      append: ["m3"],
-    });
-    expect(planFeedDiff(["m1", "m2", "m3"], ["m2", "m3", "m4"])).toEqual({
-      kind: "patch",
-      dropHead: 1,
-      append: ["m4"],
-    });
-    expect(planFeedDiff(["m1", "m2"], ["m9"])).toEqual({ kind: "rebuild" });
   });
 
   it("clamps a missing DM channel back to general after a slot reset", () => {

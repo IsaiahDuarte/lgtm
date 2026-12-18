@@ -8,7 +8,7 @@ import type { UpgradeCategory } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
-import { button, el, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
+import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
 import { formatNumber, formatRatePerMin } from "./format";
 import { createHeaderMenu } from "./header-menu";
 import { CAREER_LABELS } from "./labels";
@@ -132,7 +132,7 @@ export function createHeaderView(callbacks: HeaderCallbacks): UiView {
   ]);
   const nodes: HeaderNodes = { ...buildBalance(), ...buildGoal(openTrophies), ...buildUsers() };
   const inner = el("div", "hdr-inner");
-  inner.append(nodes.bal, nodes.goal, nodes.users, menu.root);
+  inner.append(icon("lgtm-mark", "hdr-mark"), nodes.bal, nodes.goal, nodes.users, menu.root);
   element.append(inner);
   return {
     element,

@@ -166,6 +166,7 @@ function buildResolvedIncidentState(
       achievedIncidentTiers: tiers,
       leakedKeysRotated: afterEffect.stats.leakedKeysRotated + rotatedKey,
       bestMttrSec: nextBestMttr(afterEffect.stats.bestMttrSec, incident.elapsedSec),
+      lifetimeXp: addXp(afterEffect.stats.lifetimeXp, xpEarned),
     },
   });
 }

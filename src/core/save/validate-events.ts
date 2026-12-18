@@ -41,6 +41,8 @@ const CHALLENGE_KINDS = [
   "eod_demo",
   "review_sprint",
   "skip_tests",
+  "clean_ship",
+  "prompt_sprint",
 ] as const satisfies readonly ChallengeKind[];
 
 function validateIncidentLogLine(

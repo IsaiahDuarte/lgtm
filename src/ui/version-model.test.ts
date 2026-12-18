@@ -39,6 +39,21 @@ describe("version-model: header identity, career progress, and status tones", ()
     expect(versionLabel(act3)).toMatchObject({ company: "Sprout", version: "v1.0" });
   });
 
+  it("never drops Junior → Mid progress after XP is spent on Skills", () => {
+    const base = createInitialState(1);
+    const required = CORE_TUNING.economy.act1PromotionXpRequired;
+    const act1Tickets = getStoryTicketsForAct(1).map((t) => t.id);
+    const afterSkills = careerProgress({
+      ...base,
+      sprint: { ...base.sprint, shippedTicketIds: act1Tickets },
+      currencies: { ...base.currencies, xp: xp(2) },
+      stats: { ...base.stats, lifetimeXp: xp(required + 40) },
+    });
+    expect(afterSkills.ratio).toBe(1);
+    expect(afterSkills.isReady).toBe(true);
+    expect(afterSkills.shortLabel).toBe("Promo ready");
+  });
+
   it("tracks career promotion progress across Acts 1, 2, and 3", () => {
     const base = createInitialState(1);
     const act1Zero = careerProgress(base);

@@ -27,6 +27,18 @@ export interface ThemeControl {
   setTheme(theme: "dark" | "light"): void;
 }
 
+export interface SelectOption {
+  readonly id: string;
+  readonly label: string;
+}
+
+export interface SelectControl {
+  readonly row: HTMLDivElement;
+  readonly select: HTMLSelectElement;
+  setOptions(options: readonly SelectOption[]): void;
+  setValue(value: string): void;
+}
+
 /** Builds a labelled 44px `role="switch"` row with visible On/Off text (never colour alone). */
 export function buildSwitch(
   label: string,
@@ -129,6 +141,48 @@ export function buildThemeControl(onTheme: (theme: "dark" | "light") => void): T
       writeAttr(lightBtn, "aria-pressed", String(theme === "light"));
       writeAttr(darkBtn, "data-pressed", theme === "dark" ? "true" : null);
       writeAttr(lightBtn, "data-pressed", theme === "light" ? "true" : null);
+    },
+  };
+}
+
+/** Builds a labelled 44px select row for picking one option (e.g. soundtrack). */
+export function buildSelect(
+  id: string,
+  label: string,
+  hint: string,
+  onChange: (value: string) => void,
+): SelectControl {
+  const row = el("div", "settings-row");
+  const txt = el("div", "settings-txt");
+  const lbl = el("label", "settings-lbl", label);
+  lbl.htmlFor = id;
+  txt.append(lbl, el("span", "settings-hint", hint));
+  const select = el("select", "settings-select");
+  select.id = id;
+  select.addEventListener("change", () => {
+    onChange(select.value);
+  });
+  row.append(txt, select);
+  let lastKey = "";
+  return {
+    row,
+    select,
+    setOptions(options) {
+      const key = options.map((opt) => `${opt.id}:${opt.label}`).join("|");
+      if (key === lastKey) return;
+      lastKey = key;
+      const current = select.value;
+      select.replaceChildren(
+        ...options.map((opt) => {
+          const node = el("option", "", opt.label);
+          node.value = opt.id;
+          return node;
+        }),
+      );
+      if (current) select.value = current;
+    },
+    setValue(value) {
+      if (select.value !== value) select.value = value;
     },
   };
 }

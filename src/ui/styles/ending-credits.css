@@ -118,10 +118,18 @@ dialog.ending-credits::backdrop {
   font-size: var(--fs-lg);
 }
 .credits-roll {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: var(--space-2) 0 0;
   font-family: var(--font-display);
   font-size: var(--fs-2xs);
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--fg-subtle);
+}
+.credits-mark {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
 }

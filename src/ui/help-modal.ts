@@ -1,9 +1,11 @@
 /**
- * On-demand `?` Help / "How to Play" modal (`dialog.modal.help-modal`).
- * 4 scannable sections (Core Loop, Currencies, LGTM vs Review, Auto-Scan & Incidents,
- * Controls & Shortcuts) and optional `?` keyboard shortcut.
+ * On-demand `?` Help / "How to Play" modal (`dialog.modal.help-modal`): five scannable sections
+ * (Core loop, How to spot bugs, Currencies & career, Events & minigames, Controls & shortcuts; copy
+ * in help-content.ts) and an optional `?` keyboard shortcut.
  */
 import { button, el, icon, shouldIgnoreShortcut } from "./dom";
+import { HELP_SECTIONS, SHORTCUT_ITEMS } from "./help-content";
+import type { GuideSection } from "./help-content";
 
 export interface HelpModalOptions {
   readonly bindShortcut?: boolean | undefined;
@@ -17,87 +19,7 @@ export interface HelpModalView {
   destroy(): void;
 }
 
-interface GuideItem {
-  readonly glyph: string;
-  readonly glyphClass?: string;
-  readonly text: string;
-}
-
-const CORE_LOOP_ITEMS: readonly GuideItem[] = [
-  {
-    glyph: "1",
-    text: "Prompt (Space) — spend tokens (◆ gauge) so Quill streams a TypeScript diff.",
-  },
-  {
-    glyph: "2",
-    text: "Judge the hunk — LGTM ships fast (+$); Review (R) lets you tap the buggy line (+XP).",
-  },
-  { glyph: "3", text: "Commit & Open PR — land all ticket changes and merge to ship to users." },
-  {
-    glyph: "4",
-    text: "Scale up — real users generate passive $/min to buy Tools, faster AI models, and automation.",
-  },
-];
-
-const CURRENCY_ITEMS: readonly GuideItem[] = [
-  {
-    glyph: "$",
-    glyphClass: "help-glyph-usd",
-    text: "Budget — earned on LGTM clicks and passive $/min from users. Buys Tools & AI models.",
-  },
-  {
-    glyph: "◆",
-    glyphClass: "help-glyph-tokens",
-    text: "Tokens — spent to Prompt. The gauge inside the Prompt button refills over time.",
-  },
-  {
-    glyph: "XP",
-    glyphClass: "help-glyph-xp",
-    text: "Experience — earned by catching bugs, reviewing cleanly, and shipping tickets. Buys Skills.",
-  },
-  {
-    glyph: "L",
-    glyphClass: "help-glyph-lessons",
-    text: "Lessons — earned from production incident postmortems. Buys permanent Practices.",
-  },
-  {
-    glyph: "Users",
-    glyphClass: "help-glyph-users",
-    text: "Users / Cap — users drive ARR and $/min. Expand server capacity before overload cuts income.",
-  },
-];
-
-const MECHANIC_ITEMS: readonly GuideItem[] = [
-  {
-    glyph: "LGTM",
-    text: "Instant payout (+$) and fastest flow, but unreviewed bugs can slip into CI or production.",
-  },
-  {
-    glyph: "Review",
-    text: "Review (R) — read the change and tap the buggy line, or press Looks clean (+XP). Free.",
-  },
-  {
-    glyph: "Scan",
-    text: "Auto-Scan (Skills) reviews some hunks for you — they show Auto-scanned and only need LGTM.",
-  },
-  {
-    glyph: "Flow",
-    text: "Coffee Flow mug charges as you ship; activate at 100% for 3× stream speed and half token cost.",
-  },
-  {
-    glyph: "Sev",
-    text: "Incidents — match 3 root-cause log lines fast (S–C MTTR tier) and choose a fix to earn Lessons.",
-  },
-];
-
-const SHORTCUT_ITEMS: readonly { readonly key: string; readonly label: string }[] = [
-  { key: "Space", label: "Primary dock action (hold to keep prompting)" },
-  { key: "R", label: "Review the active hunk (then Looks clean)" },
-  { key: "?", label: "Open this How to Play guide" },
-  { key: "Esc", label: "Close modal or return from detail view" },
-];
-
-function buildGuideSection(heading: string, items: readonly GuideItem[]): HTMLElement {
+function buildGuideSection({ heading, items }: GuideSection): HTMLElement {
   const sec = el("section", "help-sec");
   const list = el("ul", "help-list");
   for (const item of items) {
@@ -133,7 +55,7 @@ function buildHeader(onClose: () => void): {
   closeBtn.setAttribute("aria-label", "Close help");
   closeBtn.append(icon("x"));
   closeBtn.addEventListener("click", onClose);
-  head.append(icon("help"), title, el("span", "spacer"), closeBtn);
+  head.append(icon("lgtm-mark", "help-mark"), title, el("span", "spacer"), closeBtn);
   return { head, closeBtn };
 }
 
@@ -187,13 +109,7 @@ class HelpModalController implements HelpModalView {
     });
     const foot = el("div", "help-foot");
     foot.append(gotItBtn);
-    body.append(
-      buildGuideSection("Core loop", CORE_LOOP_ITEMS),
-      buildGuideSection("Currencies", CURRENCY_ITEMS),
-      buildGuideSection("LGTM vs Review, Auto-Scan & Incidents", MECHANIC_ITEMS),
-      buildShortcutsSection(),
-      foot,
-    );
+    body.append(...HELP_SECTIONS.map(buildGuideSection), buildShortcutsSection(), foot);
     return body;
   }
 

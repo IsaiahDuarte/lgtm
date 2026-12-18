@@ -177,6 +177,7 @@ function buildShipStats(
     maxCleanShipStreak: Math.max(state.stats.maxCleanShipStreak, cleanShipStreak),
     buggyPrsShippedUnreviewed: state.stats.buggyPrsShippedUnreviewed + (buggyUnreviewed ? 1 : 0),
     fridayDeploysShipped: state.stats.fridayDeploysShipped + (rewards.isFridayDeploy ? 1 : 0),
+    lifetimeXp: addXp(state.stats.lifetimeXp, rewards.xpGained),
   };
 }
 
@@ -263,7 +264,10 @@ export function shipPullRequest(state: GameState, pr: PullRequest): StepResult {
       rewards.isFridayDeploy,
     ),
   );
-  const challengeRes = mergeResult(squawkRes.events, advanceChallengeOnPrShipped(squawkRes.state));
+  const challengeRes = mergeResult(
+    squawkRes.events,
+    advanceChallengeOnPrShipped(squawkRes.state, escaped.escapedBugCount),
+  );
   const milestonesRes = mergeResult(challengeRes.events, checkMilestones(challengeRes.state));
   return mergeResult(milestonesRes.events, checkActProgression(milestonesRes.state));
 }

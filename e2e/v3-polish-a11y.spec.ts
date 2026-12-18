@@ -208,7 +208,10 @@ test("Calm rate-capped Squawk peek renders at lowest priority and auto-dismisses
   const watch = await bootV2(page, { state: withPeek, width: 390, height: 844 });
   const peek = page.locator("section.notice-slot .notice.is-peek");
   await expect(peek).toBeVisible();
-  await expect(peek).toBeHidden({ timeout: 7_000 });
+  await expect(peek.locator(".peek-main")).toBeVisible();
+  await expect(peek.locator(".peek-open")).toBeVisible();
+  await expect(peek.locator(".peek-life")).toBeVisible();
+  await expect(peek).toBeHidden({ timeout: 8_000 });
   expect(watch.errors).toEqual([]);
 });
 

@@ -1,7 +1,7 @@
 import { ok } from "../assert";
 import type { Result } from "../assert";
 import type { StatsState } from "../state";
-import { dollars, seconds } from "../units";
+import { dollars, seconds, xp } from "../units";
 import {
   pickLiteral,
   readBool,
@@ -243,5 +243,12 @@ export function validateStats(
   if (!baseExtras.ok) return baseExtras;
   const careerExtras = validateStatCareerExtras(raw, defaults);
   if (!careerExtras.ok) return careerExtras;
-  return ok({ ...counts.value, ...baseExtras.value, ...careerExtras.value });
+  const lifetimeXp = readNonNeg(raw, "lifetimeXp", defaults.lifetimeXp, "stats.lifetimeXp");
+  if (!lifetimeXp.ok) return lifetimeXp;
+  return ok({
+    ...counts.value,
+    ...baseExtras.value,
+    ...careerExtras.value,
+    lifetimeXp: xp(lifetimeXp.value),
+  });
 }

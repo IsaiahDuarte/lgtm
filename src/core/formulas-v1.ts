@@ -210,3 +210,8 @@ export function effectiveAutoScanChance(state: GameState): Ratio {
     Math.min(CORE_TUNING.review.maxAutoScanChance, sumUpgradeEffect(state, "auto_scan_chance")),
   );
 }
+
+/** Returns monotonic career XP for promotion gating (never drops when spending XP on upgrades). */
+export function effectiveCareerXp(state: GameState): Xp {
+  return xp(Math.max(state.stats.lifetimeXp, state.currencies.xp));
+}

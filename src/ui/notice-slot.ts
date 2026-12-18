@@ -1,7 +1,9 @@
 /**
  * The single Notification Slot (`section.notice-slot`), an overlay band over the editor top: AT MOST
- * ONE card, chosen by `pickNotice` (DM decision → Golden Prompt → warning → urgent Squawk → toast).
- * Celebration toasts queue one at a time and their 4s timer only runs while they are on screen.
+ * ONE card, chosen by `pickNotice` (DM decision → Golden Prompt → warning → urgent Squawk → toast
+ * → calm peek). Celebration toasts queue one at a time and their 4s timer only runs while they are
+ * on screen; when a toast finishes and a calm Squawk peek is waiting, the peek gets its full 5.5s
+ * turn before the next queued toast, so routine celebrations never bury the team's banter.
  * The card DOM is rebuilt only when the chosen item changes; ticking countdowns use guarded writes.
  */
 import type { SquawkBanner, SquawkChannelId } from "../core/squawk-types";
@@ -22,14 +24,14 @@ import {
   updateGoldenCard,
 } from "./notice-cards";
 import type { ChallengeCard, GoldenCard } from "./notice-cards";
-import { noticeLane, pickNotice } from "./notice-model";
+import { calmPeekBanner, noticeLane, pickNotice } from "./notice-model";
 import type { NoticeItem } from "./notice-model";
 import type { UiContext, UiView } from "./view";
 
 /** Celebration toasts auto-dismiss after this long on screen. */
 export const TOAST_VISIBLE_MS = 4000;
 /** Calm Squawk feed peeks auto-dismiss after this long on screen. */
-export const PEEK_VISIBLE_MS = 4500;
+export const PEEK_VISIBLE_MS = 5500;
 
 /** Hooks the composition root passes (open Squawk on an urgent alert tap, takeover state). */
 export interface NoticeSlotCallbacks {
@@ -49,6 +51,8 @@ class NoticeSlotController {
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
   private peekTimer: ReturnType<typeof setTimeout> | undefined;
   private peekBannerId: string | null = null;
+  /** A toast just finished while a calm peek waited: the peek goes next, ahead of queued toasts. */
+  private peekTurn = false;
   private renderedKey = "";
   private golden: GoldenCard | null = null;
   private challenge: ChallengeCard | null = null;
@@ -108,12 +112,16 @@ class NoticeSlotController {
 
   private dismissToast(): void {
     this.nextToast();
-    if (this.lastState) this.render(this.lastState);
+    if (this.lastState) {
+      this.peekTurn = calmPeekBanner(this.lastState) !== null;
+      this.render(this.lastState);
+    }
   }
 
   private render(state: GameState): void {
     const suppressUrgent = this.callbacks.isTakeoverActive?.() ?? false;
-    const item = pickNotice(state, this.activeToast, suppressUrgent);
+    const item = pickNotice(state, this.activeToast, suppressUrgent, this.peekTurn);
+    if (this.peekTurn && item?.kind !== "peek") this.peekTurn = false;
     const uncensored = this.ctx.prefs().uncensoredChat;
     const key = item === null ? "" : `${item.key}:${uncensored ? "u" : "c"}`;
     if (key !== this.renderedKey) {
@@ -147,7 +155,7 @@ class NoticeSlotController {
     }, TOAST_VISIBLE_MS);
   }
 
-  /** Calm Squawk peeks auto-dismiss after 4.5s on screen via `SquawkDismissBanner`. */
+  /** Calm Squawk peeks auto-dismiss after 5.5s on screen via `SquawkDismissBanner`. */
   private syncPeekTimer(item: NoticeItem | null): void {
     if (item?.kind !== "peek") {
       clearTimeout(this.peekTimer);
@@ -212,7 +220,7 @@ class NoticeSlotController {
     };
     return kind === "urgent"
       ? buildUrgentCard(banner, uncensored, onOpen, onDismiss)
-      : buildPeekCard(banner, uncensored, onOpen, onDismiss);
+      : buildPeekCard(banner, uncensored, { onOpen, onDismiss }, PEEK_VISIBLE_MS);
   }
 }
 

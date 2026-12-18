@@ -69,11 +69,6 @@ export interface TextSegment {
   readonly mention: boolean;
 }
 
-/** Feed patch plan: drop `dropHead` oldest rendered nodes and append `append`, or rebuild all. */
-export type FeedPlan =
-  | { readonly kind: "rebuild" }
-  | { readonly kind: "patch"; readonly dropHead: number; readonly append: readonly string[] };
-
 /** DM channel id for a character. */
 export function dmChannelId(id: CharacterId): SquawkDmChannelId {
   return `dm:${id}`;
@@ -148,11 +143,23 @@ function messageSeq(id: string): number {
   return match?.[1] ? Number.parseInt(match[1], 10) : 0;
 }
 
+function compareChronological(a: UnifiedSquawkMessage, b: UnifiedSquawkMessage): number {
+  const timeDiff = a.message.createdAtSec - b.message.createdAtSec;
+  if (timeDiff !== 0) return timeDiff;
+  const seqDiff = messageSeq(a.message.id) - messageSeq(b.message.id);
+  return seqDiff !== 0 ? seqDiff : a.message.id.localeCompare(b.message.id);
+}
+
 /**
- * Merges every public channel and DM into one chronological unified stream, tagged with origin
- * pills and unread flags, capped to FEED_CAP.
+ * Merges every public channel and DM into one unified stream (the newest FEED_CAP messages),
+ * tagged with origin pills and unread flags, ordered **unread first** (newest unread on top) and
+ * then read messages newest first. `keptUnreadIds` keeps messages unread for this Squawk session
+ * even after opening Squawk marked them read in core, so the player still sees what is new.
  */
-export function buildUnifiedMessages(squawk: SquawkState): readonly UnifiedSquawkMessage[] {
+export function buildUnifiedMessages(
+  squawk: SquawkState,
+  keptUnreadIds: ReadonlySet<string> = new Set(),
+): readonly UnifiedSquawkMessage[] {
   const unified: UnifiedSquawkMessage[] = [];
   for (const channelId of channelIds(squawk)) {
     const channel = squawk.channels[channelId];
@@ -161,21 +168,17 @@ export function buildUnifiedMessages(squawk: SquawkState): readonly UnifiedSquaw
     const unreadStart = Math.max(0, len - Math.min(len, channel.unreadCount));
     const originLabel = originPillLabel(channelId);
     const originTone = originPillTone(channelId);
-    for (let i = 0; i < len; i += 1) {
-      const message = channel.messages[i];
-      if (!message) continue;
-      const isUnread = i >= unreadStart;
+    channel.messages.forEach((message, i) => {
+      const isUnread = i >= unreadStart || keptUnreadIds.has(message.id);
       const isDecision = getSquawkLineDef(message.lineId)?.decision !== undefined;
       unified.push({ message, channelId, originLabel, originTone, isUnread, isDecision });
-    }
+    });
   }
-  unified.sort((a, b) => {
-    const timeDiff = a.message.createdAtSec - b.message.createdAtSec;
-    if (timeDiff !== 0) return timeDiff;
-    const seqDiff = messageSeq(a.message.id) - messageSeq(b.message.id);
-    return seqDiff !== 0 ? seqDiff : a.message.id.localeCompare(b.message.id);
-  });
-  return unified.slice(-FEED_CAP);
+  const newestFirst = unified.sort(compareChronological).slice(-FEED_CAP).reverse();
+  return [
+    ...newestFirst.filter((item) => item.isUnread),
+    ...newestFirst.filter((item) => !item.isUnread),
+  ];
 }
 
 /** Total unread messages across every channel (drives the quiet ambient dot only). */
@@ -247,20 +250,6 @@ export function reactionEntries(
 export function reactionLabel(emoji: string, count: number, mine: boolean): string {
   const noun = count === 1 ? "reaction" : "reactions";
   return `${reactionGlyph(emoji).label}, ${String(count)} ${noun}${mine ? ", including yours" : ""}`;
-}
-
-/** Plans an append-only feed update when the new id list continues the rendered one. */
-export function planFeedDiff(previous: readonly string[], next: readonly string[]): FeedPlan {
-  if (previous.length === 0) return { kind: "patch", dropHead: 0, append: next };
-  const first = next[0];
-  const dropHead = first === undefined ? -1 : previous.indexOf(first);
-  if (dropHead === -1) return { kind: "rebuild" };
-  const overlap = previous.length - dropHead;
-  if (overlap > next.length) return { kind: "rebuild" };
-  for (let index = 0; index < overlap; index += 1) {
-    if (previous[dropHead + index] !== next[index]) return { kind: "rebuild" };
-  }
-  return { kind: "patch", dropHead, append: next.slice(overlap) };
 }
 
 /** Typing indicator text from the roster (player excluded). */

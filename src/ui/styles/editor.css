@@ -73,6 +73,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-1-5);
   flex: none;
   min-width: var(--touch-min);
@@ -88,6 +89,7 @@
 }
 .flow-mug .ring {
   position: relative;
+  flex: none;
   display: grid;
   place-items: center;
   width: 1.625rem;
@@ -117,6 +119,7 @@
 }
 .flow-mug .ring .icon {
   position: relative;
+  display: block;
   width: 0.875rem;
   height: 0.875rem;
   color: var(--flow);
@@ -125,6 +128,7 @@
 .hunks {
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding-bottom: 3rem;
   scroll-snap-type: y proximity;
   scrollbar-width: thin;
 }

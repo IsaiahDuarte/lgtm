@@ -89,6 +89,7 @@ function handleQueuedLineTap(
       eagleEyeStreak,
       maxEagleEyeStreak: Math.max(cleaned.stats.maxEagleEyeStreak, eagleEyeStreak),
       bugsCaughtByReview: cleaned.stats.bugsCaughtByReview + 1,
+      lifetimeXp: addXp(cleaned.stats.lifetimeXp, xpEarned),
     },
   };
   const events: DomainEvent[] = [
@@ -117,7 +118,12 @@ export function reviewQueuedHunk(
     ...state,
     currencies: { ...state.currencies, xp: addXp(state.currencies.xp, cleanXp) },
     reviewQueue: state.reviewQueue.filter((entry) => entry.id !== itemId),
-    stats: { ...state.stats, hunksReviewed: state.stats.hunksReviewed + 1, lgtmStreak: 0 },
+    stats: {
+      ...state.stats,
+      hunksReviewed: state.stats.hunksReviewed + 1,
+      lgtmStreak: 0,
+      lifetimeXp: addXp(state.stats.lifetimeXp, cleanXp),
+    },
   };
   const events: DomainEvent[] =
     item.bug === null

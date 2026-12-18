@@ -59,6 +59,7 @@ function nextEagleStreak(current: number, caughtBug: boolean, resetStreak: boole
 
 function buildReviewedStats(
   stats: GameState["stats"],
+  xpEarned: Xp,
   caughtBug: boolean,
   resetEagleStreak: boolean,
 ): GameState["stats"] {
@@ -71,6 +72,7 @@ function buildReviewedStats(
     eagleEyeStreak,
     maxEagleEyeStreak: Math.max(stats.maxEagleEyeStreak, eagleEyeStreak),
     bugsCaughtByReview: stats.bugsCaughtByReview + (caughtBug ? 1 : 0),
+    lifetimeXp: addXp(stats.lifetimeXp, xpEarned),
   };
 }
 
@@ -97,7 +99,7 @@ function applyReviewedHunkState(
         hunkCount(1),
       ),
     },
-    stats: buildReviewedStats(replaced.stats, caughtBug, resetEagleStreak),
+    stats: buildReviewedStats(replaced.stats, xpEarned, caughtBug, resetEagleStreak),
   };
 }
 

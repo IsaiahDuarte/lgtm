@@ -6,8 +6,8 @@ import type {
   MergeConflictState,
   MilestoneId,
 } from "./domain-types";
-import { dollars, seconds } from "./units";
-import type { Dollars, Seconds } from "./units";
+import { dollars, seconds, xp } from "./units";
+import type { Dollars, Seconds, Xp } from "./units";
 
 const INITIAL_SWARM_LANES = 1;
 
@@ -83,6 +83,7 @@ export interface StatsState {
   readonly peakDollarsPerSec: Dollars;
   readonly bestMttrSec: Seconds | null;
   readonly debugUsed: boolean;
+  readonly lifetimeXp: Xp;
 }
 
 function createInitialCareerStats(): Pick<
@@ -96,6 +97,7 @@ function createInitialCareerStats(): Pick<
   | "peakDollarsPerSec"
   | "bestMttrSec"
   | "debugUsed"
+  | "lifetimeXp"
 > {
   return {
     act1ClearSec: null,
@@ -107,6 +109,7 @@ function createInitialCareerStats(): Pick<
     peakDollarsPerSec: dollars(0),
     bestMttrSec: null,
     debugUsed: false,
+    lifetimeXp: xp(0),
   };
 }
 

@@ -26,12 +26,12 @@ import {
 import { validateContentCatalog, validateV1Content } from "./validate";
 
 describe("unified V1 content catalog", () => {
-  it("exposes all 6 models, 55 upgrades, 72 tickets, 152 templates, and 262 Squawk lines", () => {
+  it("exposes all 6 models, 55 upgrades, 72 tickets, 152 templates, and 280 Squawk lines", () => {
     expect(ALL_MODELS).toHaveLength(6);
     expect(ALL_UPGRADES).toHaveLength(55);
     expect(ALL_TICKETS).toHaveLength(72);
     expect(ALL_HUNK_TEMPLATES).toHaveLength(152);
-    expect(ALL_SQUAWK_LINES).toHaveLength(262);
+    expect(ALL_SQUAWK_LINES).toHaveLength(280);
     expect(validateV1Content()).toEqual([]);
   });
 

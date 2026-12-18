@@ -153,6 +153,8 @@ describe("device preferences persistence and clamping", () => {
       uncensoredChat: true,
       keyboardVolume: 1.5,
       sfxVolume: -0.2,
+      musicVolume: 1.4,
+      musicTrack: "felt",
       haptics: false,
       keyboardShortcuts: false,
       activeSlot: 3,
@@ -161,6 +163,8 @@ describe("device preferences persistence and clamping", () => {
     if (written.ok) {
       expect(written.value.keyboardVolume).toBe(1);
       expect(written.value.sfxVolume).toBe(0);
+      expect(written.value.musicVolume).toBe(1);
+      expect(written.value.musicTrack).toBe("felt");
     }
 
     expect(adapter.readPreferences()).toEqual({
@@ -170,9 +174,38 @@ describe("device preferences persistence and clamping", () => {
       uncensoredChat: true,
       keyboardVolume: 1,
       sfxVolume: 0,
+      musicVolume: 1,
+      musicTrack: "felt",
       haptics: false,
       keyboardShortcuts: false,
       activeSlot: 3,
+    });
+
+    // Backward compatibility: legacy lgtm:prefs:v1 without musicVolume / musicTrack defaults cleanly.
+    memory.setItem(
+      "lgtm:prefs:v1",
+      JSON.stringify({
+        theme: "light",
+        textScale: "normal",
+        reducedMotion: false,
+        uncensoredChat: true,
+        keyboardVolume: 0.5,
+        sfxVolume: 0.6,
+        haptics: true,
+        keyboardShortcuts: false,
+        activeSlot: 2,
+      }),
+    );
+    expect(adapter.readPreferences()).toEqual({
+      ...DEFAULT_DEVICE_PREFERENCES,
+      theme: "light",
+      uncensoredChat: true,
+      keyboardVolume: 0.5,
+      sfxVolume: 0.6,
+      keyboardShortcuts: false,
+      activeSlot: 2,
+      musicVolume: 0.45,
+      musicTrack: "auto",
     });
 
     memory.setItem("lgtm:prefs:v1", "not json");
@@ -184,6 +217,8 @@ describe("device preferences persistence and clamping", () => {
         textScale: "huge",
         keyboardVolume: Number.NaN,
         sfxVolume: "loud",
+        musicVolume: Number.NaN,
+        musicTrack: "invalid-track",
         activeSlot: 9,
       }),
     ).toEqual(DEFAULT_DEVICE_PREFERENCES);

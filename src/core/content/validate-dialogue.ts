@@ -121,7 +121,9 @@ export function validateEconomyAndChallengeTuning(
   if (
     chal.eodDemoDurationSec <= 0 ||
     chal.reviewSprintDurationSec <= 0 ||
-    chal.skipTestsDurationSec <= 0
+    chal.skipTestsDurationSec <= 0 ||
+    chal.cleanShipDurationSec <= 0 ||
+    chal.promptSprintDurationSec <= 0
   ) {
     errors.push("challenge durations must be > 0");
   }

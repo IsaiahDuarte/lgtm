@@ -98,6 +98,18 @@ describe("Acts 2-3 offers", () => {
     expect(canPromoteToAct2(ready)).toBe(true);
   });
 
+  it("stays ready after spending XP on Skills (career XP is monotonic)", () => {
+    const story = getStoryTicketsForAct(1).map((ticket) => ticket.id);
+    const required = CORE_TUNING.economy.act1PromotionXpRequired;
+    const spent: GameState = {
+      ...base,
+      currencies: { ...base.currencies, xp: xp(1) },
+      stats: { ...base.stats, lifetimeXp: xp(required + 5) },
+      sprint: { ...base.sprint, shippedTicketIds: story },
+    };
+    expect(canPromoteToAct2(spent)).toBe(true);
+  });
+
   it("offers a boss once its trigger ticket is reached, never while busy", () => {
     expect(availableBossId(base)).toBeNull();
     const reached: GameState = {

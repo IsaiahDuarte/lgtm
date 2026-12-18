@@ -29,6 +29,7 @@ import {
 import {
   effectiveAiReviewTokenCost,
   effectiveAutoScanChance,
+  effectiveCareerXp as selectEffectiveCareerXp,
   effectiveShipRewards,
   effectiveSkimDurationSec,
 } from "../formulas-v1";
@@ -36,7 +37,7 @@ import { getTicketDef } from "../progression/tickets";
 import { isTutorialIntroCompleted as selectTutorialIntroCompleted } from "../progression/tutorial";
 import type { GameState } from "../state";
 import { dollars } from "../units";
-import type { Dollars, Ratio, Seconds, Tokens, Users } from "../units";
+import type { Dollars, Ratio, Seconds, Tokens, Users, Xp } from "../units";
 
 const SECONDS_PER_MINUTE = 60;
 
@@ -200,6 +201,11 @@ export function getAvailableBossIds(state: GameState): readonly string[] {
 /** Returns true when first-PR onboarding intro is done (or player is an Act 2+ / shipped veteran). */
 export function isTutorialIntroCompleted(state: GameState): boolean {
   return selectTutorialIntroCompleted(state);
+}
+
+/** Returns monotonic career XP for promotion gating (never drops when spending XP on upgrades). */
+export function effectiveCareerXp(state: GameState): Xp {
+  return selectEffectiveCareerXp(state);
 }
 
 /** Returns true when the Flow State coffee mug is full and not already active. */

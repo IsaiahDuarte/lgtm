@@ -113,6 +113,20 @@ describe("pickNotice: one notification at a time, by strict priority", () => {
     expect(pickNotice(state, null)).toBeNull();
   });
 
+  it("gives a waiting calm peek its turn ahead of the next queued toast", () => {
+    const calm: GameState = {
+      ...base,
+      squawk: { ...base.squawk, activeBanners: [banner("calm", "normal")] },
+    };
+    expect(pickNotice(calm, toast, false, true)).toMatchObject({ kind: "peek", key: "peek:calm" });
+    expect(pickNotice(base, toast, false, true)?.kind).toBe("toast");
+    const urgent: GameState = {
+      ...calm,
+      squawk: { ...calm.squawk, activeBanners: [banner("calm", "normal"), banner("x", "urgent")] },
+    };
+    expect(pickNotice(urgent, toast, false, true)?.kind).toBe("urgent");
+  });
+
   it("routes each item to one lane: gold opportunity, red alarm, or a quiet float", () => {
     let state = withAll();
     const lanes: string[] = [];
@@ -176,7 +190,7 @@ describe("pickNotice: one notification at a time, by strict priority", () => {
 });
 
 describe("Active challenge formatting", () => {
-  it("formats goal, countdown, progress ratio and reward preview", () => {
+  it("formats the classic challenge goals and countdown", () => {
     expect(challengeGoalText(challenge)).toBe("CEO Demo: Ship 1 PR");
     expect(challengeGoalText({ ...challenge, kind: "review_sprint", progress: 1, target: 2 })).toBe(
       "Priya's Audit: 1/2 reviews",
@@ -185,6 +199,21 @@ describe("Active challenge formatting", () => {
       "Skip CI Sprint: Ship 1 PR",
     );
     expect(challengeTimerText(challenge)).toBe("0:41 left");
+  });
+
+  it("formats the V4.1 Clean Ship and Token Burn DM challenges", () => {
+    expect(challengeGoalText({ ...challenge, kind: "clean_ship", progress: 0, target: 1 })).toBe(
+      "Clean Ship: Ship 1 clean PR",
+    );
+    expect(challengeGoalText({ ...challenge, kind: "clean_ship", progress: 1, target: 3 })).toBe(
+      "Clean Ship: 1/3 clean PRs",
+    );
+    expect(
+      challengeGoalText({ ...challenge, kind: "prompt_sprint", progress: 4, target: 10 }),
+    ).toBe("Token Burn: 4/10 prompts");
+  });
+
+  it("formats the progress ratio and reward preview", () => {
     expect(challengeRewardText(40, 15)).toBe("+$40 · +15 XP");
     expect(challengeProgressRatio(challenge)).toBeCloseTo(41 / 45, 4);
   });

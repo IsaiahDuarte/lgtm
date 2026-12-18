@@ -1,39 +1,87 @@
 /**
- * First-run hints (pure): at most two quiet nudges for brand-new players — "first Prompt" and
- * "first LGTM vs Review". Each is a ≤ 6-word caption plus a pulse on one dock button. Hints never
- * appear once `isTutorialIntroCompleted(state)` is true and auto-dismiss on the matching action.
+ * First-run hints (pure): six one-line contextual nudges for Act 1. Two intro steps teach the core
+ * loop (first Prompt, first LGTM vs Review) and four appear the first time a new mechanic is in play
+ * (reviewing a change, a PR ready to open, an affordable upgrade, a full coffee mug). Each is a
+ * ≤ 11-word caption plus a pulse on one control; each resolves itself when the player acts, can be
+ * dismissed with ×, and is persisted via `DismissTutorialStep`. Act 2+ veterans never see them.
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
-import { isTutorialIntroCompleted } from "../core/selectors/selectors";
+import { canTriggerFlow, isTutorialIntroCompleted } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
+import { buildQuickBuy } from "./quick-buy-model";
+import { pickTakeover } from "./takeover-model";
 
 /** Stable step ids persisted in `state.tutorial.dismissedStepIds`. */
-export type FirstRunHintId = "first-prompt" | "first-verdict";
-/** Which dock control pulses while the hint is up. */
-export type FirstRunHintTarget = "primary" | "verdict";
+export type FirstRunHintId =
+  | "first-prompt"
+  | "first-verdict"
+  | "first-review"
+  | "first-pr-ready"
+  | "first-upgrade"
+  | "first-flow";
+/** Which control pulses while the hint is up (`data-hint` on the layout). */
+export type FirstRunHintTarget = "primary" | "verdict" | "upgrade" | "flow";
 
 /** View model for the single visible hint. */
 export interface FirstRunHint {
   readonly id: FirstRunHintId;
   readonly caption: string;
   readonly target: FirstRunHintTarget;
+  /** Contextual hints retire themselves after this long on screen; intro steps wait for the player. */
+  readonly autoDismissMs: number | null;
 }
+
+/** How long a contextual hint stays up before it is persisted as seen. */
+export const CONTEXT_HINT_MS = 12_000;
 
 const PROMPT_HINT: FirstRunHint = {
   id: "first-prompt",
-  caption: "Tap Prompt to write code",
+  caption: "Tap Prompt to generate your first code change",
   target: "primary",
+  autoDismissMs: null,
 };
 const VERDICT_HINT: FirstRunHint = {
   id: "first-verdict",
-  caption: "LGTM ships · Review catches bugs",
+  caption: "LGTM ships fast (+$) · Review hunts bugs (+XP)",
   target: "verdict",
+  autoDismissMs: null,
+};
+const REVIEW_HINT: FirstRunHint = {
+  id: "first-review",
+  caption: "Tap a suspicious line to catch bugs, or tap Looks clean",
+  target: "primary",
+  autoDismissMs: CONTEXT_HINT_MS,
+};
+const PR_READY_HINT: FirstRunHint = {
+  id: "first-pr-ready",
+  caption: "All changes in — Open PR to ship & earn $/min",
+  target: "primary",
+  autoDismissMs: CONTEXT_HINT_MS,
+};
+const UPGRADE_HINT: FirstRunHint = {
+  id: "first-upgrade",
+  caption: "Upgrade ready — buy one to scale faster",
+  target: "upgrade",
+  autoDismissMs: CONTEXT_HINT_MS,
+};
+const FLOW_HINT: FirstRunHint = {
+  id: "first-flow",
+  caption: "Coffee full! Tap the mug for 3× speed & half tokens",
+  target: "flow",
+  autoDismissMs: CONTEXT_HINT_MS,
 };
 
-/** Max words per caption (5-second test). */
-export const HINT_MAX_WORDS = 6;
-export const FIRST_RUN_HINTS: readonly FirstRunHint[] = [PROMPT_HINT, VERDICT_HINT];
+/** Max words per caption (one glance; punctuation-only tokens such as `(+$)` do not count). */
+export const HINT_MAX_WORDS = 11;
+export const FIRST_RUN_HINTS: readonly FirstRunHint[] = [
+  PROMPT_HINT,
+  VERDICT_HINT,
+  REVIEW_HINT,
+  PR_READY_HINT,
+  UPGRADE_HINT,
+  FLOW_HINT,
+];
 
 function isDismissed(state: GameState, id: FirstRunHintId): boolean {
   return state.tutorial.dismissedStepIds.includes(id);
@@ -43,14 +91,46 @@ function hasUnreviewedPending(state: GameState): boolean {
   return state.editor.hunks.some((h) => h.status === "pending" && !h.reviewedByPlayer);
 }
 
-/** Picks the hint to show right now, or null (never after the intro is completed). */
-export function selectFirstRunHint(state: GameState): FirstRunHint | null {
-  if (isTutorialIntroCompleted(state)) return null;
+function introHint(state: GameState): FirstRunHint | null {
   if (hasUnreviewedPending(state)) {
     return isDismissed(state, VERDICT_HINT.id) ? null : VERDICT_HINT;
   }
   if (isDismissed(state, PROMPT_HINT.id) || state.editor.hunks.length > 0) return null;
   return PROMPT_HINT;
+}
+
+function isReviewing(state: GameState): boolean {
+  return state.editor.hunks.some((hunk) => hunk.status === "reviewing");
+}
+
+/** The very first ticket has every change approved and the pipeline is empty: Open PR is next. */
+function isFirstPrReady(state: GameState): boolean {
+  if (state.stats.careerTicketsShipped > 0 || state.pipeline.pullRequests.length > 0) return false;
+  if (state.sprint.activeTicketId === null) return false;
+  const { hunksCommittedInTicket, hunksRequiredForTicket } = state.sprint;
+  return (
+    hunksCommittedInTicket + state.editor.hunksAcceptedSinceLastCommit >= hunksRequiredForTicket
+  );
+}
+
+/** Contextual hints in priority order: the thing under the thumb first, then the meta loop. */
+function contextHint(state: GameState): FirstRunHint | null {
+  if (pickTakeover(state, true) !== null) return null;
+  const candidates: readonly (readonly [FirstRunHint, () => boolean])[] = [
+    [REVIEW_HINT, () => isReviewing(state)],
+    [PR_READY_HINT, () => isFirstPrReady(state)],
+    [FLOW_HINT, () => canTriggerFlow(state)],
+    [UPGRADE_HINT, () => buildQuickBuy(state).affordable],
+  ];
+  const match = candidates.find(([hint, applies]) => !isDismissed(state, hint.id) && applies());
+  return match ? match[0] : null;
+}
+
+/** Picks the hint to show right now, or null (Act 2+ veterans never see hints). */
+export function selectFirstRunHint(state: GameState): FirstRunHint | null {
+  if (state.clock.act > 1) return null;
+  const intro = isTutorialIntroCompleted(state) ? null : introHint(state);
+  return intro ?? contextHint(state);
 }
 
 const VERDICT_EVENTS: ReadonlySet<DomainEvent["type"]> = new Set([
@@ -60,25 +140,34 @@ const VERDICT_EVENTS: ReadonlySet<DomainEvent["type"]> = new Set([
   "ReviewCompletedClean",
 ]);
 
+/** The event types that mean "the player did the thing this hint teaches". */
+const RESOLVING_EVENTS: Readonly<Record<FirstRunHintId, ReadonlySet<DomainEvent["type"]>>> = {
+  "first-prompt": new Set(["HunkStreamed"]),
+  "first-verdict": VERDICT_EVENTS,
+  "first-review": new Set(["BugCaught", "ReviewCompletedClean"]),
+  "first-pr-ready": new Set(["PrOpened"]),
+  "first-upgrade": new Set(["UpgradePurchased"]),
+  "first-flow": new Set(["FlowStateActivated"]),
+};
+
 /**
- * Commands that resolve hints this frame: the first `HunkStreamed` dismisses the Prompt hint; the
- * first LGTM/Review verdict dismisses the verdict hint and completes the intro.
+ * Commands that resolve hints this frame: each hint is dismissed the first time its action
+ * happens (seen or not), and the first LGTM/Review verdict also completes the intro.
  */
 export function hintCommandsForEvents(
   state: GameState,
   events: readonly DomainEvent[],
 ): readonly Command[] {
-  if (state.tutorial.introCompleted) return [];
+  if (state.clock.act > 1 || events.length === 0) return [];
+  const types = new Set(events.map((event) => event.type));
   const out: Command[] = [];
-  const prompted = events.some((e) => e.type === "HunkStreamed");
-  if (prompted && !isDismissed(state, PROMPT_HINT.id)) {
-    out.push({ type: "DismissTutorialStep", stepId: PROMPT_HINT.id });
-  }
-  if (events.some((e) => VERDICT_EVENTS.has(e.type))) {
-    if (!isDismissed(state, VERDICT_HINT.id)) {
-      out.push({ type: "DismissTutorialStep", stepId: VERDICT_HINT.id });
+  for (const hint of FIRST_RUN_HINTS) {
+    if (isDismissed(state, hint.id)) continue;
+    if ([...RESOLVING_EVENTS[hint.id]].some((type) => types.has(type))) {
+      out.push({ type: "DismissTutorialStep", stepId: hint.id });
     }
-    out.push({ type: "CompleteTutorialIntro" });
   }
+  const verdict = [...VERDICT_EVENTS].some((type) => types.has(type));
+  if (verdict && !state.tutorial.introCompleted) out.push({ type: "CompleteTutorialIntro" });
   return out;
 }

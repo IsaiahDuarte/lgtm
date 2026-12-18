@@ -58,6 +58,9 @@
 .help-glyph-users {
   color: var(--info);
 }
+.help-glyph-bug {
+  color: var(--danger);
+}
 .help-keys {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
@@ -112,4 +115,9 @@
   .help-kbd {
     border: 1px solid ButtonText;
   }
+}
+.help-mark {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
 }

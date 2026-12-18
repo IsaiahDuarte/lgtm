@@ -76,6 +76,33 @@ describe("reactionGlyph", () => {
     expect(reactionGlyph("⚔️").iconId).toBe("r-swords");
   });
 
+  it("renders every mapped emoji with a full-colour r-* glyph, never a monochrome UI icon", () => {
+    const sprite = readFileSync(resolve(import.meta.dirname, "icons.svg"), "utf8");
+    for (const raw of [
+      "🚀",
+      "☕",
+      "⚡",
+      "🐛",
+      "⚠️",
+      "🔴",
+      "🚨",
+      "🔑",
+      "🌙",
+      "🔔",
+      "⏳",
+      "🟡",
+      "💻",
+      "🐈",
+    ]) {
+      const { iconId } = reactionGlyph(raw);
+      expect(iconId, raw).toMatch(/^r-/);
+      const symbol =
+        new RegExp(`<symbol id="i-${iconId}"[^>]*>(.*?)</symbol>`).exec(sprite)?.[1] ?? "";
+      expect(symbol, iconId).toMatch(/fill="#[0-9a-f]{6}"/);
+      expect(symbol, iconId).not.toContain("currentColor");
+    }
+  });
+
   it("falls back to the neutral glyph instead of tofu", () => {
     expect(reactionGlyph("🦑")).toBe(FALLBACK_REACTION_GLYPH);
     expect(reactionGlyph("")).toBe(FALLBACK_REACTION_GLYPH);
@@ -109,7 +136,7 @@ describe("splitEmojiText", () => {
     ]);
     expect(glyphRaws("🚀 shipped ⚠️ careful 👍🏽!👩‍💻")).toEqual(["🚀", "⚠️", "👍🏽", "👩‍💻"]);
     const first = segments[0];
-    expect(first?.kind === "glyph" ? first.glyph.iconId : null).toBe("rocket");
+    expect(first?.kind === "glyph" ? first.glyph.iconId : null).toBe("r-rocket");
   });
 
   it("keeps skin-toned non-Emoji_Presentation graphemes and tag flags intact", () => {

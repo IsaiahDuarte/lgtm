@@ -11,6 +11,7 @@ import {
   startBossById,
   triggerBossAction,
 } from "./events/bosses";
+import { advanceChallengeOnPrompt } from "./events/challenges";
 import { tapGoldenPrompt, triggerFlowState } from "./events/events";
 import { incidentChooseResolution, incidentTapLogLine } from "./events/incidents";
 import { fixBouncedPr, manualAdvancePr, openPullRequest } from "./pipeline/pipeline";
@@ -31,6 +32,7 @@ import {
   markChannelRead,
 } from "./squawk/squawk-actions";
 import type { GameState } from "./state";
+import { mergeResult } from "./step-result";
 import type { StepResult } from "./step-result";
 
 export type NonTickCommand = Exclude<Command, { readonly type: "Tick" }>;
@@ -65,10 +67,16 @@ type V1ProgressionCommand = Extract<
 
 type MetaCommand = Exclude<NonTickCommand, CoreLoopAction | V1ProgressionCommand>;
 
+function dispatchManualPrompt(state: GameState, laneIndex: number | undefined): StepResult {
+  const prompted = promptCode(state, laneIndex);
+  if (!prompted.events.some((event) => event.type === "HunkStreamed")) return prompted;
+  return mergeResult(prompted.events, advanceChallengeOnPrompt(prompted.state));
+}
+
 function dispatchCoreLoopAction(state: GameState, command: CoreLoopAction): StepResult {
   switch (command.type) {
     case "Prompt":
-      return promptCode(state, command.laneIndex);
+      return dispatchManualPrompt(state, command.laneIndex);
     case "AcceptHunk":
       return acceptHunk(state, command.hunkId);
     case "StartReviewHunk":

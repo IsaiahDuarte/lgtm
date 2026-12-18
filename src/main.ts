@@ -7,11 +7,13 @@ import {
   surfaceBootNotices,
   updateDebugPill,
 } from "./main-chrome";
+import { createMusicStateDriver, type MusicStateDriver } from "./main-music";
 import { syncDocumentPrefs } from "./main-prefs";
 import { createSoundDispatcher } from "./main-sound";
 import { buildAppTree, collectFrameViews, createAppViews } from "./main-views";
 import type { AppRoots, AppViews } from "./main-views";
 import { createAudioEngine } from "./platform/audio-engine";
+import { createMusicEngine } from "./platform/audio-music";
 import { createBrowserClock } from "./platform/clock";
 import { createPlaytestLog } from "./platform/playtest-log";
 import { createMemoryStorage, createStorageAdapter, type StorageLike } from "./platform/storage";
@@ -48,6 +50,12 @@ function createRuntime(debugParams: DebugParams) {
   const storage = createStorageAdapter({ storage: backing, nowMs: () => clock.nowMs() });
   const playtestLog = createPlaytestLog({ storage: backing });
   const audio = createAudioEngine();
+  const initialPrefs = storage.readPreferences();
+  const music = createMusicEngine({
+    volume: initialPrefs.musicVolume,
+    track: initialPrefs.musicTrack,
+  });
+  const musicDriver = createMusicStateDriver(music);
   const shell = createGameShell({
     clock,
     storage,
@@ -58,7 +66,7 @@ function createRuntime(debugParams: DebugParams) {
     appTarget: APP_TARGET,
     autoStart: false,
   });
-  return { shell, storage, audio, clock, backing };
+  return { shell, storage, audio, music, musicDriver, clock, backing };
 }
 
 function createContexts(shell: GameShell): {
@@ -94,6 +102,7 @@ function createFrameRenderer(
   layoutEl: HTMLElement,
   views: readonly UiView[],
   announcer: Announcer,
+  musicDriver: MusicStateDriver,
   debugPill: HTMLDivElement | null,
 ) {
   return (state: GameState, events: readonly DomainEvent[]): void => {
@@ -101,6 +110,7 @@ function createFrameRenderer(
     writeAttr(document.documentElement, "data-mode", mode);
     writeAttr(layoutEl, "data-mode", mode);
     for (const view of views) view.update(state, events);
+    musicDriver(state);
     announceEvents(announcer, state, events);
     updateDebugPill(debugPill, shell);
   };
@@ -134,7 +144,7 @@ function buildSettings(
 ) {
   return createSettingsModal(
     uiCtx,
-    buildSettingsCallbacks(runtime.shell, runtime.storage, runtime.audio, rerender, {
+    buildSettingsCallbacks(runtime.shell, runtime.storage, runtime.audio, runtime.music, rerender, {
       onOpenHelp: (opener) => {
         views.helpModal.open(opener);
       },
@@ -164,6 +174,14 @@ function buildMountedViews(
   return { uiCtx, views };
 }
 
+function bindMusicUnlock(music: ReturnType<typeof createMusicEngine>): void {
+  const unlock = (): void => {
+    music.unlock();
+  };
+  window.addEventListener("pointerdown", unlock, { once: true, passive: true });
+  window.addEventListener("keydown", unlock, { once: true, passive: true });
+}
+
 function mountApp(root: HTMLElement, debugParams: DebugParams): void {
   const runtime = createRuntime(debugParams);
   const { shell } = runtime;
@@ -185,8 +203,10 @@ function mountApp(root: HTMLElement, debugParams: DebugParams): void {
     roots.layoutEl,
     allViews,
     announcer,
+    runtime.musicDriver,
     notices.debugPill,
   );
+  bindMusicUnlock(runtime.music);
   buildAppTree(roots, views);
   mountRootChildren(
     root,

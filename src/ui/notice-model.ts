@@ -5,6 +5,7 @@
  * → calm rate-capped Squawk peek). Each item rides one lane: gold opportunity, red alarm, or a
  * small non-pushing float.
  */
+import { assertNever } from "../core/assert";
 import { EVENTS_TUNING } from "../core/content/events";
 import type {
   ActiveChallengeState,
@@ -63,11 +64,15 @@ function goldenEvent(state: GameState): GoldenPromptState | null {
   return active?.kind === "golden_prompt" ? active : null;
 }
 
-/** The one item the slot shows right now (or null: the slot collapses to nothing). */
+/**
+ * The one item the slot shows right now (or null: the slot collapses to nothing). `peekFirst` lets a
+ * waiting calm peek take its turn ahead of the next celebration toast.
+ */
 export function pickNotice(
   state: GameState,
   toast: ToastItem | null,
   suppressForTakeover = false,
+  peekFirst = false,
 ): NoticeItem | null {
   if (suppressForTakeover) return null;
   const decision = state.squawk.pendingDmDecision;
@@ -84,24 +89,36 @@ export function pickNotice(
   if (banner && state.events.activeEvent?.kind !== "incident") {
     return { kind: "urgent", key: `urgent:${banner.id}:${String(banner.count)}`, banner };
   }
-  if (toast) return { kind: "toast", key: `toast:${toast.id}`, toast };
   const peek = calmPeekBanner(state);
-  return peek ? { kind: "peek", key: `peek:${peek.id}`, banner: peek } : null;
+  const peekItem: NoticeItem | null = peek
+    ? { kind: "peek", key: `peek:${peek.id}`, banner: peek }
+    : null;
+  if (peekFirst && peekItem) return peekItem;
+  if (toast) return { kind: "toast", key: `toast:${toast.id}`, toast };
+  return peekItem;
 }
 
 /** Concise live goal line for an active timed DM challenge. */
 export function challengeGoalText(challenge: ActiveChallengeState): string {
-  if (challenge.kind === "eod_demo") {
-    return challenge.target === 1
-      ? "CEO Demo: Ship 1 PR"
-      : `CEO Demo: ${String(challenge.progress)}/${String(challenge.target)} PRs`;
+  const progress = String(challenge.progress);
+  const target = String(challenge.target);
+  const isSingle = challenge.target === 1;
+  switch (challenge.kind) {
+    case "eod_demo":
+      return isSingle ? "CEO Demo: Ship 1 PR" : `CEO Demo: ${progress}/${target} PRs`;
+    case "review_sprint":
+      return `Priya's Audit: ${progress}/${target} reviews`;
+    case "skip_tests":
+      return isSingle ? "Skip CI Sprint: Ship 1 PR" : `Skip CI Sprint: ${progress}/${target} PRs`;
+    case "clean_ship":
+      return isSingle
+        ? "Clean Ship: Ship 1 clean PR"
+        : `Clean Ship: ${progress}/${target} clean PRs`;
+    case "prompt_sprint":
+      return `Token Burn: ${progress}/${target} prompts`;
+    default:
+      return assertNever(challenge.kind);
   }
-  if (challenge.kind === "review_sprint") {
-    return `Priya's Audit: ${String(challenge.progress)}/${String(challenge.target)} reviews`;
-  }
-  return challenge.target === 1
-    ? "Skip CI Sprint: Ship 1 PR"
-    : `Skip CI Sprint: ${String(challenge.progress)}/${String(challenge.target)} PRs`;
 }
 
 /** Reward preview text (`+$40 · +15 XP`), omitting zero components. */

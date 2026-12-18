@@ -206,6 +206,9 @@ class AppNavController {
       writeAttr(this.sideTabs[tab].button, "aria-selected", String(isOn));
       writeAttr(this.panes[tab], "data-open", isOn ? "true" : null);
     }
+    const squawkShown =
+      this.sideTab === "squawk" && (this.view === "squawk" || this.desktopMedia.matches);
+    writeAttr(this.panels.squawk, "data-shown", String(squawkShown));
     const coversWorkspace = this.view !== "code" && !this.desktopMedia.matches;
     const becameOpen = coversWorkspace && !workspace.inert;
     if (workspace.inert !== coversWorkspace) workspace.inert = coversWorkspace;

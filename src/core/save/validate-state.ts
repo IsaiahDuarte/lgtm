@@ -2,6 +2,7 @@ import { ok } from "../assert";
 import type { Result } from "../assert";
 import { createInitialState } from "../state";
 import type { GameState } from "../state";
+import { xp } from "../units";
 import { corrupt, isPlainObject, readClampedInt, readSection, validateArray } from "./guard-utils";
 import type { SaveParseError } from "./guard-utils";
 import { validateQueuedReviewItem } from "./validate-entities";
@@ -167,12 +168,18 @@ export function validateGameState(rawState: unknown): Result<GameState, SavePars
   const extras = validateV1ExtrasSlice(rawState, defaults);
   if (!extras.ok) return extras;
 
+  const backfilledStats = {
+    ...meta.value.stats,
+    lifetimeXp: xp(Math.max(meta.value.stats.lifetimeXp, sim.value.currencies.xp)),
+  };
+
   return ok({
     rng: rng.value,
     nextEntitySeq: nextEntitySeq.value,
     ...sim.value,
     ...ops.value,
     ...meta.value,
+    stats: backfilledStats,
     ...extras.value,
   });
 }

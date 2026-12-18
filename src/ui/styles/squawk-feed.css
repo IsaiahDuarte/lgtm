@@ -1,6 +1,6 @@
 /* Squawk feed: unified stream messages, origin pills, unread dots, reactions, typing indicator. */
 .feed {
-  grid-row: 2;
+  grid-row: 3;
   display: grid;
   align-content: start;
   overflow-y: auto;
@@ -18,6 +18,24 @@
 }
 .msg.is-unread {
   background: var(--bg-surface);
+}
+/* The first read message under the "New" group starts the "Earlier" section. */
+.msg.is-unread + .msg:not(.is-unread) {
+  position: relative;
+  margin-top: var(--space-5);
+  box-shadow: inset 0 1px 0 var(--border);
+}
+.msg.is-unread + .msg:not(.is-unread)::before {
+  content: "Earlier";
+  position: absolute;
+  top: calc(-1 * var(--space-5));
+  left: var(--space-3);
+  line-height: var(--space-5);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--fg-subtle);
 }
 .msg.mention {
   background: var(--sq-mention-bg);

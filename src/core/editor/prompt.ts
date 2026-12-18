@@ -129,6 +129,10 @@ export function tapThinkingBubble(state: GameState): StepResult {
         ...state.currencies,
         xp: addXp(state.currencies.xp, ACT23_TUNING.quirks.reasoningMonologueXp),
       },
+      stats: {
+        ...state.stats,
+        lifetimeXp: addXp(state.stats.lifetimeXp, ACT23_TUNING.quirks.reasoningMonologueXp),
+      },
       thinkingBubbleText: nextText,
     },
     events: [],

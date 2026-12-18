@@ -1,7 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0f1014" stroke="#2c303a" stroke-width="2" />
-  <rect x="10" y="12" width="44" height="40" rx="8" fill="#171920" stroke="#2a2e39" stroke-width="1.5" />
-  <path d="M18 26l7 6-7 6" fill="none" stroke="#6e7bf2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M30 38h8" fill="none" stroke="#a1a5b2" stroke-width="3.5" stroke-linecap="round" />
-  <path d="M39 24l4.5 4.5L51 20" fill="none" stroke="#5cc489" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>LGTM</title>
+  <rect width="512" height="512" rx="112" fill="#111318"/>
+  <g>
+    <rect x="96" y="120" width="320" height="304" rx="72" fill="#4c8f40" stroke="#13161b" stroke-width="16"/>
+    <rect x="96" y="88" width="320" height="296" rx="72" fill="#8be17a" stroke="#13161b" stroke-width="16"/>
+    <path d="M176 116h160" fill="none" stroke="#c6f6bb" stroke-width="12" stroke-linecap="round"/>
+    <g fill="none" stroke="#13161b" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M142 186l58 50-58 50"/>
+      <path d="M224 292h48"/>
+      <path d="M296 238l32 32 56-74"/>
+    </g>
+  </g>
 </svg>

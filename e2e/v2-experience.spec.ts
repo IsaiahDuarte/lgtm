@@ -1,10 +1,6 @@
 /**
- * V4 Tactile Terminal experience E2E suite:
- *  1. 1280x800 2-Pane Desktop Shell (single-row <=58px header, Game | Upgrades/Squawk tabs, ⚙ menu).
- *  2. PR Card blocks + Quill quote + F3-A Review hunt mode + 0-token fuel gauge refill state.
- *  3. Unified Squawk ticker + pinned DM decision + SVG reaction glyphs + badge discipline.
- *  4. Icon Trophy Case & Career modal (same-row header close, 5 shelves, Esc detail back, Stats, Leaders).
- *  5. Non-blocking First-Run Hints (no spotlight) + `?` Help modal.
+ * V4 Tactile Terminal experience E2E suite: desktop 2-pane shell, PR Card + Review hunt,
+ * unified Squawk feed, Career modal, First-Run Hints, and `?` Help modal.
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -188,13 +184,20 @@ test("Unified Squawk ticker pins DM decision, renders SVG reactions, and counts 
   await expect(pane).toHaveAttribute("data-open", "true");
   await expect(pane.locator(".sq-tabs")).toHaveCount(0);
   await expect(pane.locator(".sq-filters")).toHaveCount(0);
-  await expect(pane.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
+  await expect(pane.locator(".sq-feed-head")).toBeVisible();
+  await expect(pane.locator(".sq-feed-head .sq-new-count")).toContainText("new");
+  const markRead = pane.locator(".sq-feed-head button.sq-mark-read");
+  await expect(markRead).toHaveText("Mark all read");
   await expect(pane.locator(".sq-decision")).toBeVisible();
   await expect(pane.locator(".msg-origin").first()).toBeVisible();
-  await expect(pane.locator("button.react svg").first()).toBeVisible();
+  await expect(pane.locator('button.react svg[data-reaction^="r-"]').first()).toBeVisible();
 
   await assertZeroOverflow(page, 390, 844);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v2-squawk-unified-390x844.png") });
+
+  await markRead.click();
+  await expect(pane.locator(".sq-feed-head")).toBeHidden();
+  await expect(pane.locator(".msg.is-unread")).toHaveCount(0);
 
   await pane.locator(".sq-decision").getByRole("button", { name: "Pass" }).click();
   await expect(pane.locator(".sq-decision")).toBeHidden();
@@ -259,21 +262,34 @@ test("First-run hints auto-dismiss cleanly (no spotlight) and ? opens Help modal
   await expect(page.locator(".tut")).toHaveCount(0);
   const hint = page.locator(".first-hint");
   await expect(hint).toBeVisible();
-  await expect(hint).toContainText("Tap Prompt to write code");
+  await expect(hint).toHaveAttribute("data-step", "first-prompt");
+  await expect(hint.locator(".first-hint-txt")).toHaveText(
+    "Tap Prompt to generate your first code change",
+  );
+  await expect(hint.locator('button.first-hint-x[aria-label="Dismiss tip"]')).toBeVisible();
 
   await page.locator("button.dock-primary").click();
   await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
-  await expect(hint).toContainText("LGTM ships · Review catches bugs");
+  await expect(hint).toHaveAttribute("data-step", "first-verdict");
+  await expect(hint.locator(".first-hint-txt")).toHaveText(
+    "LGTM ships fast (+$) · Review hunts bugs (+XP)",
+  );
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v4-first-run-hint-390x844.png") });
 
   await page.getByRole("button", { name: /^LGTM/ }).click();
+  await expect(hint).toHaveAttribute("data-step", "first-pr-ready");
+  await expect(hint.locator(".first-hint-txt")).toHaveText(
+    "All changes in — Open PR to ship & earn $/min",
+  );
+  await hint.locator('button.first-hint-x[aria-label="Dismiss tip"]').click();
   await expect(hint).toBeHidden();
 
   await page.keyboard.press("?");
   const helpModal = page.locator("dialog.help-modal");
   await expect(helpModal).toBeVisible();
   await assertModalHeadSingleRow(page, "dialog.help-modal");
-  await expect(helpModal.locator(".help-sec")).toHaveCount(4);
+  await expect(helpModal.locator(".modal-head svg.help-mark")).toBeVisible();
+  await expect(helpModal.locator(".help-sec")).toHaveCount(5);
   await expect(helpModal.getByRole("button", { name: "Back to coding" })).toBeVisible();
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v2-help-modal-390x844.png") });
 

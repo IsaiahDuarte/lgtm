@@ -141,6 +141,7 @@ export function resolveMergeConflict(state: GameState, choice: MergeConflictSide
       stats: {
         ...cleared.stats,
         mergeConflictsResolved: cleared.stats.mergeConflictsResolved + 1,
+        lifetimeXp: addXp(cleared.stats.lifetimeXp, ACT23_TUNING.quirks.conflictBonusXp),
       },
     };
     return {

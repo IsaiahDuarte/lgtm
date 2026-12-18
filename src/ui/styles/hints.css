@@ -1,25 +1,67 @@
-/* ───────────── First-run hints: caption pill above the dock + dock pulse ───────────── */
+/* ───────────── First-run hints: caption pill above the dock + a pulse on the taught control ─────────────
+ * The pill overlays the bottom of the editor (zero layout shift) and lets taps fall through to the
+ * code underneath; only its × catches pointer events. */
 .first-hint {
   grid-area: editor;
   align-self: end;
   justify-self: center;
   z-index: var(--z-banner);
+  max-width: calc(100% - 2 * var(--space-3));
   margin: 0 var(--space-3) var(--space-2);
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--accent-border);
   border-radius: var(--radius-pill);
   background: var(--bg-raised);
+  box-shadow: var(--elev-2);
   color: var(--fg);
   font-size: var(--fs-sm);
+  line-height: 1.3;
   pointer-events: none;
+  animation: hint-in calc(220ms * var(--motion-scale, 1)) ease-out both;
 }
-.first-hint .icon {
+.first-hint[hidden] {
+  display: none;
+}
+.first-hint-ico {
+  flex: none;
   color: var(--accent);
 }
+.first-hint-txt {
+  min-width: 0;
+  text-wrap: balance;
+}
+.first-hint-x {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: calc(-1 * var(--space-1)) 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-muted);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.first-hint-x:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.first-hint-x:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
 
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+  }
+}
 @keyframes hint-pulse {
   0%,
   100% {
@@ -30,17 +72,33 @@
   }
 }
 .layout[data-hint="primary"] .dock-primary,
-.layout[data-hint="verdict"] .dock-primary,
-.layout[data-hint="verdict"] .dock-secondary {
+.layout[data-hint="verdict"] :is(.dock-primary, .dock-secondary),
+.layout[data-hint="upgrade"] :is(.quick-buy, .upg[data-afford="yes"] .upg-pill),
+.layout[data-hint="flow"] .flow-mug {
   animation: hint-pulse 1.6s ease-in-out infinite;
 }
-[data-reduced-motion="true"] .layout[data-hint] :is(.dock-primary, .dock-secondary) {
+/* Without motion the taught control keeps a steady accent ring instead of a pulse. */
+[data-reduced-motion="true"] .first-hint {
+  animation: none;
+}
+[data-reduced-motion="true"] .layout[data-hint="primary"] .dock-primary,
+[data-reduced-motion="true"] .layout[data-hint="verdict"] :is(.dock-primary, .dock-secondary),
+[data-reduced-motion="true"]
+  .layout[data-hint="upgrade"]
+  :is(.quick-buy, .upg[data-afford="yes"] .upg-pill),
+[data-reduced-motion="true"] .layout[data-hint="flow"] .flow-mug {
   animation: none;
   outline: 2px solid var(--accent-border);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .layout[data-hint] :is(.dock-primary, .dock-secondary) {
+  .first-hint {
+    animation: none;
+  }
+  .layout[data-hint="primary"] .dock-primary,
+  .layout[data-hint="verdict"] :is(.dock-primary, .dock-secondary),
+  .layout[data-hint="upgrade"] :is(.quick-buy, .upg[data-afford="yes"] .upg-pill),
+  .layout[data-hint="flow"] .flow-mug {
     animation: none;
     outline: 2px solid var(--accent-border);
     outline-offset: 2px;

@@ -7,6 +7,24 @@ export interface AudioGainLike {
   connect(destination: unknown): unknown;
 }
 
+/** Minimal DynamicsCompressorNode surface for the optional master soft limiter. */
+export interface AudioCompressorLike {
+  readonly threshold: { value: number };
+  readonly knee: { value: number };
+  readonly ratio: { value: number };
+  readonly attack: { value: number };
+  readonly release: { value: number };
+  connect(destination: unknown): unknown;
+}
+
+/** Minimal BiquadFilterNode surface for the optional warm high-shelf master filter. */
+export interface AudioMasterFilterLike {
+  type: BiquadFilterType;
+  readonly frequency: { value: number };
+  readonly gain: { value: number };
+  connect(destination: unknown): unknown;
+}
+
 /** AudioContext lifecycle states including iOS Safari's non-standard "interrupted" state. */
 export type ExtendedAudioContextState = AudioContextState | "interrupted";
 
@@ -16,6 +34,8 @@ export interface AudioContextLike<TGain extends AudioGainLike = GainNode> {
   readonly state: ExtendedAudioContextState;
   readonly destination: unknown;
   createGain(): TGain;
+  createDynamicsCompressor?(): AudioCompressorLike;
+  createBiquadFilter?(): AudioMasterFilterLike;
   resume(): Promise<void>;
   close(): Promise<void>;
 }
@@ -73,6 +93,13 @@ export interface AudioEngineOptions extends AudioEngineInit {
 
 const DEFAULT_KEYBOARD_VOLUME = 0.7;
 const DEFAULT_SFX_VOLUME = 0.8;
+const MASTER_HIGHSHELF_HZ = 10_500;
+const MASTER_HIGHSHELF_GAIN_DB = -3.5;
+const LIMITER_THRESHOLD_DB = -10;
+const LIMITER_KNEE_DB = 18;
+const LIMITER_RATIO = 6;
+const LIMITER_ATTACK_SEC = 0.003;
+const LIMITER_RELEASE_SEC = 0.14;
 
 function clampVolume(value: number, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
@@ -115,6 +142,28 @@ function resumeIfSuspended(ctx: AudioContextLike<AudioGainLike>): void {
   }
 }
 
+function configureMasterBus(ctx: AudioContextLike<AudioGainLike>): unknown {
+  if (typeof ctx.createDynamicsCompressor !== "function") return ctx.destination;
+  try {
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = LIMITER_THRESHOLD_DB;
+    limiter.knee.value = LIMITER_KNEE_DB;
+    limiter.ratio.value = LIMITER_RATIO;
+    limiter.attack.value = LIMITER_ATTACK_SEC;
+    limiter.release.value = LIMITER_RELEASE_SEC;
+    limiter.connect(ctx.destination);
+    if (typeof ctx.createBiquadFilter !== "function") return limiter;
+    const warmth = ctx.createBiquadFilter();
+    warmth.type = "highshelf";
+    warmth.frequency.value = MASTER_HIGHSHELF_HZ;
+    warmth.gain.value = MASTER_HIGHSHELF_GAIN_DB;
+    warmth.connect(limiter);
+    return warmth;
+  } catch {
+    return ctx.destination;
+  }
+}
+
 function initNodes<TCtx extends AudioContextLike<TGain>, TGain extends AudioGainLike>(
   factory: () => TCtx | null,
   volumes: AudioVolumeLevels,
@@ -123,10 +172,11 @@ function initNodes<TCtx extends AudioContextLike<TGain>, TGain extends AudioGain
   try {
     const ctx = factory();
     if (ctx === null) return null;
+    const masterInput = configureMasterBus(ctx);
     const keyboardGain = ctx.createGain();
     const sfxGain = ctx.createGain();
-    keyboardGain.connect(ctx.destination);
-    sfxGain.connect(ctx.destination);
+    keyboardGain.connect(masterInput);
+    sfxGain.connect(masterInput);
     const nodes: EngineNodes<TCtx, TGain> = { ctx, keyboardGain, sfxGain };
     applyChannelGains(nodes, volumes, muted);
     return nodes;

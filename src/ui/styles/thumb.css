@@ -50,17 +50,30 @@
   width: 1.25rem;
   height: 1.25rem;
 }
-/* Bottom-bar counts ("28", "99+") sit beside the icon in flow, never over it or past the border. */
+/* Bottom-bar counts ("28", "99+") sit beside the icon in flow, never over it or past the border.
+   The icon (+ visible badge) is centred both ways; a hidden badge takes no space at all. */
 .bar-btn .glyph {
   display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  justify-self: center;
   gap: 0.125rem;
   width: auto;
   min-width: 2.5rem;
+}
+.bar-btn .glyph > .badge[hidden] {
+  display: none;
 }
 .bar-btn .glyph > .badge {
   position: static;
   outline: none;
   font-family: var(--font-sans);
+}
+/* The quiet ambient dot rides the icon's shoulder so the icon itself stays dead centre. */
+.bar-btn .glyph > .badge.badge-dot {
+  position: absolute;
+  top: 0.0625rem;
+  left: calc(50% + 0.6875rem);
 }
 .tab-lbl {
   white-space: nowrap;

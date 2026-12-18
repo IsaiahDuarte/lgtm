@@ -58,7 +58,11 @@ function buildParts(dialog: HTMLDialogElement): CreditsParts {
   const close = button("tactile-btn credits-close", "Keep playing");
   const actions = el("div", "credits-actions");
   actions.append(endless, replay, close);
-  const roll = el("p", "credits-roll", "LGTM · thanks for playing · ship responsibly");
+  const roll = el("p", "credits-roll");
+  roll.append(
+    icon("lgtm-mark", "credits-mark"),
+    el("span", "", "LGTM · thanks for playing · ship responsibly"),
+  );
   card.append(glyph, kicker, title, tagline, summary, stats, actions, roll);
   dialog.append(card);
   return { glyph, kicker, title, tagline, summary, stats, endless, replay, close };

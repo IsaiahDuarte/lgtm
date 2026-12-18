@@ -55,6 +55,8 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await installCspWatcher(page);
 
   await page.goto("./");
+  await expect(page).toHaveTitle("LGTM — Prompt, skim, ship to prod");
+  await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
 
   const layout = page.locator(".layout");
   await expect(layout).toBeVisible();
@@ -130,13 +132,18 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
   await expect(page.locator(".side")).toBeHidden();
 
-  // 3. Open Squawk: unified story ticker (no filter tabs, no Mark all read); Esc returns to Code
+  // 3. Open Squawk: unified unread-first feed with Mark all read header; Esc returns to Code
   await nav.locator('button.tab.bar-btn[data-view="squawk"]').click();
   const squawkPane = page.locator(".pane-squawk");
   await expect(squawkPane).toHaveAttribute("data-open", "true");
   await expect(squawkPane.locator(".sq-tabs")).toHaveCount(0);
   await expect(squawkPane.locator(".sq-filters")).toHaveCount(0);
-  await expect(squawkPane.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
+  await expect(squawkPane.locator(".sq-feed-head")).toBeVisible();
+  await expect(squawkPane.locator(".sq-feed-head .sq-new-count")).toContainText("new");
+  const markRead = squawkPane.locator(".sq-feed-head button.sq-mark-read");
+  await expect(markRead).toHaveText("Mark all read");
+  await markRead.click();
+  await expect(squawkPane.locator(".sq-feed-head")).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(page.locator(".layout")).toHaveAttribute("data-view", "code");
 

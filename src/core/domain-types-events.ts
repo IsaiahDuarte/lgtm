@@ -122,7 +122,8 @@ export interface MergeConflictState {
 }
 
 /** Category of timed mini-challenge launched by accepting a coworker DM decision. */
-export type ChallengeKind = "eod_demo" | "review_sprint" | "skip_tests";
+export type ChallengeKind =
+  "eod_demo" | "review_sprint" | "skip_tests" | "clean_ship" | "prompt_sprint";
 
 /** Active timed mini-challenge started by accepting a coworker Squawk DM decision. */
 export interface ActiveChallengeState {

@@ -70,6 +70,8 @@ for (const theme of ["dark", "light"] as const) {
   }) => {
     const watch = await bootV2(page, { width: 390, height: 844, theme });
 
+    await expect(page).toHaveTitle("LGTM — Prompt, skim, ship to prod");
+    await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
     const hdrBox = await page.locator("header.hdr").boundingBox();
     expect(hdrBox).not.toBeNull();
     if (hdrBox) expect(hdrBox.height).toBeLessThanOrEqual(58);
@@ -156,6 +158,8 @@ for (const [width, height] of [
     const takeover = page.locator('section.takeover[data-kind="audit"]');
     await expect(takeover).toBeVisible();
     await expect(page.locator('.app[data-takeover="audit"]')).toBeVisible();
+    await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
+    await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused · Boss");
     await expect(page.locator("h2.takeover-title#takeover-title")).toHaveText("Boss · The Audit");
     await expect(takeover.locator(".tk-audit .tk-progress")).toHaveText(
       `0/${String(auditState.boss?.target ?? 0)} secrets scrubbed`,
@@ -223,7 +227,10 @@ for (const [width, height] of [
     page,
   }) => {
     const watch = await bootV2(page, { state: buildFinaleReadyState(), width, height });
-    await expect(page.locator('section.takeover[data-kind="finale"]')).toBeVisible();
+    const finale = page.locator('section.takeover[data-kind="finale"]');
+    await expect(finale).toBeVisible();
+    await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
+    await expect(finale.locator(".takeover-eyebrow")).toHaveText("Work paused · Finale");
     await page.locator('.dock-takeover [data-action="lgtm"]').click();
 
     const credits = page.locator("dialog.ending-credits");
@@ -257,11 +264,15 @@ test("Incident resolution flips to MTTR Result Card and returns to code via dock
   page,
 }) => {
   const watch = await bootV2(page, { state: buildReadyIncidentState(), width: 360, height: 800 });
-  await expect(page.locator('section.takeover[data-kind="incident"]')).toBeVisible();
+  const incident = page.locator('section.takeover[data-kind="incident"]');
+  await expect(incident).toBeVisible();
+  await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
+  await expect(incident.locator(".takeover-eyebrow")).toHaveText("Work paused · Incident");
 
   await page.locator('.dock-takeover [data-action="rollback"]').click();
   const resultTakeover = page.locator('section.takeover[data-kind="result"]');
   await expect(resultTakeover).toBeVisible();
+  await expect(resultTakeover.locator(".takeover-eyebrow")).toBeHidden();
   await expect(resultTakeover.locator(".incident-result .tier-letter")).toBeVisible();
   await expect(page.locator("section.notice-slot")).toBeHidden();
   await assertZeroOverflow(page, 360, 800);
