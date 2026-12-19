@@ -1,9 +1,9 @@
-const CACHE_NAME = "lgtm-457a15b0d8f2";
+const CACHE_NAME = "lgtm-c8aec6a53352";
 const PRECACHE_URLS = [
   "./",
   "./assets/icons-sBJ0f3Bz.svg",
-  "./assets/index-BOxVXHPU.css",
-  "./assets/index-BonXF1If.js",
+  "./assets/index-BrmM6s18.css",
+  "./assets/index-CqOPkfbD.js",
   "./fonts/IBMPlexMono-Bold-Latin1.woff2",
   "./fonts/IBMPlexMono-Medium-Latin1.woff2",
   "./fonts/IBMPlexSans-Regular-Latin1.woff2",
