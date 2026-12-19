@@ -1,18 +1,31 @@
-/* ───────── CI → Review → Merge → Deploy → Prod conveyor (bottom of the editor) ───────── */
+/* ───────── Action-only conveyor (bottom of the editor): hidden during passive play ───────── */
 .conveyor {
   position: relative;
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1-5) var(--space-2);
   min-width: 0;
   min-height: 3.25rem;
-  padding: var(--space-1-5) var(--page-gutter) var(--space-2);
+  padding: var(--space-1) var(--page-gutter);
   background: var(--bg-sunken);
   border-top: 1px solid var(--border-subtle);
 }
+.conveyor:is([data-action-visible="true"], [data-has-action="true"], [data-jackpot="true"]):not(
+    [hidden]
+  ),
+.conveyor:has(> .vibe-reel:not([hidden])):not([hidden]) {
+  display: flex;
+}
 .conveyor[hidden],
-.conveyor [hidden] {
+.conveyor [hidden],
+.cv-track,
+.cv-more,
+.cv-status,
+.cv-actions,
+.cv-station:last-child .cv-lbl,
+.cv-stub-x,
+.cv-stub[data-state="bounced"] .cv-stub-ico {
   display: none;
 }
 .cv-track {
@@ -114,9 +127,6 @@
 .cv-station[data-state="now"] .cv-lbl {
   color: var(--fg-strong);
 }
-.cv-station:last-child .cv-lbl {
-  display: none;
-}
 
 /* Focused PR stub: clears the CI node at --at: 0 and parks flush at Prod (--at: 1). */
 .cv-stub {
@@ -145,9 +155,6 @@
 .cv-stub-ico {
   color: var(--fg-subtle);
 }
-.cv-stub-x {
-  display: none;
-}
 .cv-stub[data-state="waiting"] {
   border-color: var(--info-border);
   color: var(--info);
@@ -157,9 +164,6 @@
   color: var(--danger);
   background: linear-gradient(var(--danger-bg), var(--danger-bg)), var(--bg-raised);
   animation: cv-warn calc(var(--dur-slow) * 2) var(--ease-out) 2;
-}
-.cv-stub[data-state="bounced"] .cv-stub-ico {
-  display: none;
 }
 .cv-stub[data-state="bounced"] .cv-stub-x {
   display: block;
@@ -189,7 +193,6 @@
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 .cv-status {
-  display: none;
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -202,16 +205,13 @@
   color: var(--ok);
   font-weight: var(--fw-medium);
 }
-/* Action slot (Fix / Retry / Vibe): strictly in flow inside .conveyor (top sub-row on phone). */
+/* Action slot (Fix / Retry / Merge / Vibe): single compact row on phone, trailing cell on wide. */
 .cv-actions {
-  display: none;
   order: -1;
   flex: 1 0 100%;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding-bottom: var(--space-1-5);
-  border-bottom: 1px solid var(--border-subtle);
 }
 .conveyor[data-has-action="true"] .cv-actions {
   display: flex;
@@ -222,8 +222,6 @@
   min-height: var(--touch-min);
   padding-inline: var(--space-3);
 }
-
-/* Reaching Prod: a one-shot ship flash on the rocket and a +N users burst toward the header $/min. */
 .conveyor.is-shipping .cv-station:last-child .cv-node {
   color: var(--approve-ink);
   background: var(--approve);
@@ -274,26 +272,29 @@
       scale(calc(1 - 0.4 * var(--motion-scale)));
   }
 }
-
-/* Desktop / wide game column: single row with track, inline status, and right-aligned CTA. */
-@container app (min-width: 40rem) {
+@container app (min-width: 40.0625rem) {
   .conveyor {
     flex-wrap: nowrap;
     min-height: 3.5rem;
     gap: var(--space-4);
+    padding: var(--space-1-5) var(--page-gutter) var(--space-2);
+  }
+  .cv-track,
+  .cv-status {
+    display: block;
+  }
+  .cv-more:not([hidden]) {
+    display: inline;
   }
   .cv-actions {
     order: 0;
     flex: none;
     justify-content: flex-end;
-    padding-bottom: 0;
-    border-bottom: 0;
   }
   .cv-cta {
     min-height: 2.25rem;
   }
   .cv-status {
-    display: block;
     max-width: 16rem;
   }
 }

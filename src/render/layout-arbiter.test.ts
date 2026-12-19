@@ -109,13 +109,29 @@ describe("layoutArbiter", () => {
     ).toBe("takeover");
   });
 
-  it("enforces Event Zone priority: DM > Golden Pin > Notice, and sets golden & offer flags", () => {
+  it("enforces single transient event priority: Takeover > DM > Golden > Surge > Offer > Info", () => {
     const base = createInitialState(1);
     const withNotice = layoutArbiter(base, { ...CALM_SIGNALS, hasNotice: true });
     expect(withNotice.eventOwner).toBe("notice");
     expect(withNotice.hideOfferOnPhone).toBe(false);
+    expect(withNotice.suppressInformationalToasts).toBe(false);
 
-    const golden = withGolden(base);
+    const withOffer: GameState = {
+      ...base,
+      sprint: { ...base.sprint, activeTicketId: "t-20-q4-demo-polish" },
+    };
+    const offerDecision = layoutArbiter(withOffer, { ...CALM_SIGNALS, hasNotice: true });
+    expect(offerDecision.hideOfferOnPhone).toBe(false);
+    expect(offerDecision.suppressInformationalToasts).toBe(true);
+
+    const surge = withSurge(withOffer);
+    const surgeDecision = layoutArbiter(surge, { ...CALM_SIGNALS, hasNotice: true });
+    expect(surgeDecision.contextOwner).toBe("surge");
+    expect(surgeDecision.eventOwner).toBe("none");
+    expect(surgeDecision.hideOfferOnPhone).toBe(true);
+    expect(surgeDecision.suppressInformationalToasts).toBe(true);
+
+    const golden = withGolden(surge);
     const goldenDecision = layoutArbiter(golden, { ...CALM_SIGNALS, hasNotice: true });
     expect(goldenDecision.eventOwner).toBe("golden");
     expect(goldenDecision.isGoldenActive).toBe(true);
@@ -126,14 +142,32 @@ describe("layoutArbiter", () => {
     const dmDecision = layoutArbiter(dmAndGolden, { ...CALM_SIGNALS, hasNotice: true });
     expect(dmDecision.eventOwner).toBe("dm");
     expect(dmDecision.isGoldenActive).toBe(true);
+    expect(dmDecision.suppressInformationalToasts).toBe(true);
     expect(dmDecision.hideOfferOnPhone).toBe(true);
+
+    const takeoverDecision = layoutArbiter(dmAndGolden, {
+      ...CALM_SIGNALS,
+      isTakeoverActive: true,
+      hasNotice: true,
+    });
+    expect(takeoverDecision.contextOwner).toBe("takeover");
+    expect(takeoverDecision.eventOwner).toBe("none");
+    expect(takeoverDecision.hideOfferOnPhone).toBe(true);
+    expect(takeoverDecision.suppressInformationalToasts).toBe(true);
   });
 
-  it("merges Status Row on phone: Ops Strip wins in Era 2+, Squawk Ticker shows in Era 1", () => {
+  it("merges Status Row on phone: Ops Strip wins only when urgent ops actions are live in Era 2+", () => {
     const act1 = createInitialState(1);
     expect(layoutArbiter(act1, { ...CALM_SIGNALS, hasTicker: true }).statusOwner).toBe("ticker");
 
-    const act2: GameState = { ...act1, clock: { ...act1.clock, act: 2 } };
-    expect(layoutArbiter(act2, { ...CALM_SIGNALS, hasTicker: true }).statusOwner).toBe("ops");
+    const act2Active: GameState = {
+      ...act1,
+      clock: { ...act1.clock, act: 2 },
+      v6: {
+        ...act1.v6,
+        quirks: { ...act1.v6.quirks, mergeLordRemainingSec: seconds(15) },
+      },
+    };
+    expect(layoutArbiter(act2Active, { ...CALM_SIGNALS, hasTicker: true }).statusOwner).toBe("ops");
   });
 });

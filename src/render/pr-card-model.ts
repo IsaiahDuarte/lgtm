@@ -1,7 +1,7 @@
 /**
- * Pure model of the PR Card (`.editor-top`), the stage object of the core loop: the active PR's
- * `PR #N` badge + full ticket title, one physical block per hunk (hollow slot → filled block → ✓
- * shine / crisp fixed block), `done/target`, and the projected `→ +N users · +$X/min` payout.
+ * Pure model of the PR Card (`.editor-top`), collapsed to one slim ticket strip: the active PR's
+ * `PR #N` badge + title + compact `done/target` count + thin 3px progress rail beneath it. Projected
+ * payout (`usersText`, `rateText`) stays on the model for `ariaLabel` and unit tests.
  * Reads `getActivePrStageSnapshot` only, so hidden bugs never leak. DOM-free (runs in Vitest).
  */
 import type { ActivePrBlockState } from "../core/domain-types";

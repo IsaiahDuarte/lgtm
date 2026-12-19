@@ -37,12 +37,48 @@ function makeHunk(id: string, status: EditorHunk["status"]): EditorHunk {
 }
 
 describe("ops-strip-model", () => {
-  it("hides the ops strip in Era 1 and during the finale, and shows it in Era 2 and Era 3", () => {
+  it("hides the ops strip unless Era 2+ has an urgent/active action (Rewrite, Merge Lord, Autopilot)", () => {
     expect(isOpsStripVisible(actState(1))).toBe(false);
-    expect(isOpsStripVisible(actState(2))).toBe(true);
-    expect(isOpsStripVisible(actState(3))).toBe(true);
-    const finale: GameState = {
+    expect(isOpsStripVisible(actState(2))).toBe(false);
+    expect(isOpsStripVisible(actState(3))).toBe(false);
+
+    const act2 = actState(2);
+    const rewriteReady: GameState = {
+      ...act2,
+      v6: { ...act2.v6, debt: { ...act2.v6.debt, level01: ratio(1) } },
+    };
+    expect(isOpsStripVisible(rewriteReady)).toBe(true);
+
+    const passiveDebt: GameState = {
+      ...act2,
+      v6: { ...act2.v6, debt: { ...act2.v6.debt, level01: ratio(0.48) } },
+    };
+    expect(isOpsStripVisible(passiveDebt)).toBe(false);
+
+    const lordActive: GameState = {
       ...actState(3),
+      v6: {
+        ...actState(3).v6,
+        quirks: { ...actState(3).v6.quirks, mergeLordRemainingSec: seconds(15) },
+      },
+    };
+    expect(isOpsStripVisible(lordActive)).toBe(true);
+
+    const apOffered: GameState = {
+      ...act2,
+      v6: { ...act2.v6, autopilot: { ...act2.v6.autopilot, phase: "offered" } },
+    };
+    expect(isOpsStripVisible(apOffered)).toBe(true);
+
+    const apRunning: GameState = {
+      ...act2,
+      v6: { ...act2.v6, autopilot: { ...act2.v6.autopilot, phase: "running" } },
+    };
+    expect(isOpsStripVisible(apRunning)).toBe(true);
+
+    const finale: GameState = {
+      ...rewriteReady,
+      clock: { ...rewriteReady.clock, act: 3 },
       ending: {
         chosenEndingId: "ending_lgtm_chaos",
         unlockedEndingIds: ["ending_lgtm_chaos"],

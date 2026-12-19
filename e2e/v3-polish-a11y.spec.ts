@@ -182,7 +182,7 @@ test("Timed DM challenge banner lifecycle and calm Squawk peek auto-dismiss", as
   expect(watch.errors).toEqual([]);
 });
 
-test("Calm 1-line Squawk Comedy Ticker renders incoming message and opens Squawk", async ({
+test("Playfield hides Squawk ticker clutter while bottom bar opens Squawk cleanly", async ({
   page,
 }) => {
   const base = createInitialState(2026);
@@ -201,13 +201,11 @@ test("Calm 1-line Squawk Comedy Ticker renders incoming message and opens Squawk
   });
   const watch = await bootV2(page, { state: withTicker, width: 390, height: 844 });
   const ticker = page.locator("button.sq-ticker");
-  await expect(ticker).toBeVisible();
-  await expect(ticker.locator(".sq-ticker-who")).toHaveText("Dana Okafor");
-  await expect(ticker.locator(".sq-ticker-ch")).toHaveText("#general");
-  await expect(ticker.locator(".sq-ticker-msg")).not.toHaveText("");
+  await expect(ticker).toHaveCount(1);
+  await expect(ticker).toBeHidden();
   await expect(page.locator("section.notice-slot .notice.is-peek")).toHaveCount(0);
   await assertZeroOverflow(page, 390, 844);
-  await ticker.click();
+  await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="squawk"]').click();
   await expect(page.locator('.layout[data-view="squawk"]')).toBeVisible();
   await expect(page.locator(".pane-squawk .sq-pane")).toBeVisible();
   expect(watch.errors).toEqual([]);

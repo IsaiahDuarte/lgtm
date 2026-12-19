@@ -125,7 +125,8 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
   const conveyor = page.locator(".conveyor");
   await expect(conveyor).not.toHaveAttribute("data-idle", "true");
   await expect(conveyor.locator(".cv-station")).toHaveCount(5);
-  await expect(conveyor.locator(".cv-stub")).toBeVisible();
+  await expect(conveyor).toBeHidden();
+  await expect(conveyor.locator(".cv-stub")).toHaveAttribute("data-state", "moving");
 
   await driveFirstPullRequestToShip(page);
 

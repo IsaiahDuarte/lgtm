@@ -66,8 +66,12 @@
     visibility: hidden;
   }
 }
-/* Mobile vertical budget (≤ 40rem): single Event Zone (DM > Golden > Notice), single Context Zone,
-   merged Status Row (Ops Strip wins over Squawk Ticker), compact offer hiding, and protected editor. */
+/* Hide the offer pill whenever a higher-priority event (Takeover / DM / Golden / Surge / Warning) is live. */
+.app[data-offer-hidden="true"] .dock-offer {
+  display: none;
+}
+/* Mobile vertical budget (≤ 40rem): strict single transient event slot
+   (Takeover > DM Decision > Golden Prompt > Surge > Offer Queue > Info Toast). */
 @media (max-width: 40rem) {
   .app {
     grid-template-rows: auto minmax(0, 1fr) auto auto;
@@ -81,12 +85,15 @@
   .app > .golden-pin {
     grid-area: event;
   }
-  .app[data-event-owner="golden"] > .notice-slot,
+  .app[data-context-owner="takeover"] > :is(.surge-band, .golden-pin, .notice-slot),
+  .app[data-context-owner="dm"] > .surge-band,
   .app[data-event-owner="dm"] > .golden-pin,
+  .app[data-event-owner="golden"] > :is(.notice-slot, .surge-band),
+  .app[data-context-owner="surge"] > .notice-slot:not(:has(.notice[data-lane="alarm"])),
   .app[data-suppress-info="true"] > .notice-slot:has(.notice[data-lane="float"]),
+  .app:has(.dock-offer:not([hidden])) > .notice-slot:has(.notice[data-lane="float"]),
+  .app:has(> .notice-slot:not([hidden]) .notice:not([data-lane="float"])) .dock-offer,
   .app[data-status-owner="ops"] .sq-ticker,
-  .app[data-offer-hidden="true"] .dock-offer,
-  .app:is([data-context-owner="takeover"], [data-context-owner="dm"]) > .surge-band,
   .app:not([data-context-owner="thinking"]) .agents > .think {
     display: none;
   }

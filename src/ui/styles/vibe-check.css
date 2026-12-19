@@ -40,7 +40,7 @@
 .vibe-seg[data-outcome="fire"] {
   background: var(--vibe-fire);
 }
-@container app (min-width: 40rem) {
+@container app (min-width: 40.0625rem) {
   .cv-action-status {
     display: none;
   }

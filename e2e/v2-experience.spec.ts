@@ -53,7 +53,8 @@ test("1280x800 2-Pane Desktop Shell fits 100dvh with clickable ⚙ menu above .s
   await expect(hdr.locator(".hdr-goal")).toBeVisible();
   await expect(page.locator(".side .side-tabs")).toBeVisible();
   await expect(page.locator(".side .pane-upgrades")).toHaveAttribute("data-open", "true");
-  await expect(page.locator(".conveyor .cv-stub")).toBeVisible();
+  await expect(page.locator(".conveyor")).not.toHaveAttribute("data-idle", "true");
+  await expect(page.locator(".conveyor")).toBeHidden();
 
   await page.locator("button.dock-primary").click();
   await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
@@ -90,7 +91,8 @@ test("PR Card blocks, model quote, V4.2 line-by-line Review, and 0-token fuel ga
 
   await expect(page.locator(".pr-card .pr-card-badge")).toHaveText("PR #1");
   expect(await page.locator(".pr-tray .pr-block").count()).toBeGreaterThanOrEqual(1);
-  await expect(page.locator(".pr-card-payout")).toBeVisible();
+  await expect(page.locator(".pr-card-count")).toBeVisible();
+  await expect(page.locator(".pr-card-payout")).toBeHidden();
 
   const dock = page.locator("button.dock-primary");
   await expect(dock.locator(".dock-fuel")).toBeVisible();

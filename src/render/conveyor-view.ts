@@ -8,7 +8,12 @@ import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
-import { CONVEYOR_STATIONS, PROD_STATION, buildConveyor } from "./conveyor-model";
+import {
+  CONVEYOR_STATIONS,
+  PROD_STATION,
+  buildConveyor,
+  hasConveyorAction,
+} from "./conveyor-model";
 import type { ConveyorModel } from "./conveyor-model";
 import type { ShippedPr } from "./pr-strip-model";
 import { compactCount } from "./objective-model";
@@ -50,6 +55,7 @@ function buildStations(): HTMLLIElement[] {
 export function buildConveyorParts(onCta: () => void): ConveyorParts {
   const root = el("div", "conveyor");
   root.setAttribute("role", "group");
+  root.hidden = true;
   const track = el("div", "cv-track");
   track.setAttribute("aria-hidden", "true");
   const list = el("ol", "cv-stations");
@@ -172,11 +178,17 @@ function mountJuice(
   parts.actions.append(vibe.cta);
   parts.root.append(vibe.reel, jackpot.element);
   return {
-    update(state: GameState, events: readonly DomainEvent[], hasFixCta: boolean): void {
+    update(state: GameState, events: readonly DomainEvent[], model: ConveyorModel): void {
+      const hasFixCta = model.cta !== null;
       vibe.update(state, events, hasFixCta);
       jackpot.update(events, state);
       ghosts.update(state);
-      writeAttr(parts.root, "data-has-action", hasFixCta || !vibe.cta.hidden ? "true" : null);
+      const hasVibeCta = !vibe.cta.hidden;
+      const hasVibeReel = !vibe.reel.hidden;
+      const hasJackpot = !jackpot.element.hidden;
+      writeAttr(parts.root, "data-has-action", hasFixCta || hasVibeCta ? "true" : null);
+      const visible = hasConveyorAction(model, { hasVibeCta, hasVibeReel, hasJackpot });
+      writeAttr(parts.root, "data-action-visible", visible ? "true" : null);
     },
     destroy(): void {
       vibe.destroy();
@@ -227,7 +239,7 @@ export function createConveyor(
     update(state, events, shipped) {
       model = buildConveyor(state, shipped);
       renderConveyor(parts, model);
-      juice.update(state, events, model.cta !== null);
+      juice.update(state, events, model);
       const users = shippedUsers(events);
       if (users !== null) ship.flash(users);
     },

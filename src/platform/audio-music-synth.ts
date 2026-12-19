@@ -20,15 +20,15 @@ import { SILENT, variationUnit } from "./audio-synth";
 
 /** Master music bus scaling so the bed sits comfortably beneath Tactile Terminal SFX. */
 export const MUSIC_BUS_GAIN_SCALE = 0.72;
+const MIN_ATTACK_SEC = 0.003;
+const ZERO_TAIL_SEC = 0.015;
 
 /** Converts a MIDI note number (69 = A4) into frequency in Hz. */
 export const midiToHz = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12);
 
 function wire(...nodes: readonly MusicAudioNode[]): void {
   for (let i = 0; i < nodes.length - 1; i += 1) {
-    const curr = nodes[i];
-    const next = nodes[i + 1];
-    if (curr && next) curr.connect(next);
+    if (nodes[i + 1]) nodes[i]?.connect(nodes[i + 1]);
   }
 }
 
@@ -53,19 +53,22 @@ function makeEnv(
   mid?: readonly [number, number],
 ): MusicGainNode {
   const [start, attack, peak, dur] = shape;
+  const safeDur = Math.max(dur, MIN_ATTACK_SEC * 2);
+  const safeAttack = Math.min(Math.max(attack, MIN_ATTACK_SEC), safeDur * 0.5);
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(SILENT, start);
-  gain.gain.linearRampToValueAtTime(peak, start + attack);
-  if (mid) gain.gain.exponentialRampToValueAtTime(mid[0], start + mid[1]);
-  gain.gain.exponentialRampToValueAtTime(SILENT, start + dur);
+  gain.gain.value = 0;
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(Math.max(peak, SILENT * 2), start + safeAttack);
+  if (mid && mid[1] > safeAttack && mid[1] < safeDur) {
+    gain.gain.exponentialRampToValueAtTime(Math.max(mid[0], SILENT * 2), start + mid[1]);
+  }
+  gain.gain.exponentialRampToValueAtTime(SILENT, start + safeDur);
+  gain.gain.linearRampToValueAtTime(0, start + safeDur + ZERO_TAIL_SEC);
   return gain;
 }
 
 function makeDecay(ctx: MusicAudioContext, amp: number, start: number, end: number): MusicGainNode {
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(amp, start);
-  gain.gain.exponentialRampToValueAtTime(SILENT, end);
-  return gain;
+  return makeEnv(ctx, [start, MIN_ATTACK_SEC, amp, Math.max(MIN_ATTACK_SEC * 2, end - start)]);
 }
 
 function runOscs(oscs: readonly MusicOscillatorNode[], start: number, stopAt: number): void {
@@ -94,16 +97,20 @@ export function createReverbImpulse(
   return impulse;
 }
 
-/** Synthesizes a 4-second looping pink-noise + sparse micro-crackle vinyl air bed. */
+/** Synthesizes a 4-second seamlessly looping, click-free silky pink-noise air bed. */
 export function createVinylNoiseBuffer(ctx: MusicAudioContext): AudioBuffer {
   const length = Math.max(1, Math.floor(ctx.sampleRate * 4));
   const buf = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buf.getChannelData(0);
+  const fade = Math.min(Math.floor(length / 4), Math.max(1, Math.floor(ctx.sampleRate * 0.05)));
   let pink = 0;
-  for (let i = 0; i < length; i += 1) {
-    pink = pink * 0.96 + (variationUnit(i, 41) * 2 - 1) * 0.04;
-    const crackle = variationUnit(i, 97) > 0.9993 ? (variationUnit(i, 5) - 0.5) * 0.35 : 0;
-    data[i] = pink * 0.65 + crackle;
+  const nextPink = (idx: number): number => {
+    pink = pink * 0.97 + (variationUnit(idx, 41) * 2 - 1) * 0.03;
+    return pink * 0.55;
+  };
+  for (let i = 0; i < length; i += 1) data[i] = nextPink(i);
+  for (let k = 0; k < fade; k += 1) {
+    data[k] = (data[k] ?? 0) * (k / fade) + nextPink(length + k) * (1 - k / fade);
   }
   return buf;
 }
@@ -221,10 +228,12 @@ export function playPadVoice(out: MusicVoiceOut, note: MusicNote, cutoff = 950):
   filter.frequency.linearRampToValueAtTime(cutoff, start + dur * 0.45);
   filter.frequency.linearRampToValueAtTime(cutoff * 0.6, start + dur);
   const gain = out.ctx.createGain();
-  gain.gain.setValueAtTime(SILENT, start);
-  gain.gain.linearRampToValueAtTime(amp, start + dur * 0.36);
-  gain.gain.linearRampToValueAtTime(amp * 0.85, start + dur * 0.72);
+  gain.gain.value = 0;
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(Math.max(amp, SILENT * 2), start + dur * 0.36);
+  gain.gain.linearRampToValueAtTime(Math.max(amp * 0.85, SILENT * 2), start + dur * 0.72);
   gain.gain.exponentialRampToValueAtTime(SILENT, start + dur);
+  gain.gain.linearRampToValueAtTime(0, start + dur + ZERO_TAIL_SEC);
   wire(oscA, filter, gain, out.dest);
   oscB.connect(filter);
   runOscs([oscA, oscB], start, start + dur + 0.1);
@@ -242,10 +251,8 @@ export function playMarimbaNote(
   const filter = makeFilter(out.ctx, "lowpass", 2100);
   wire(osc, filter, makeEnv(out.ctx, [start, 0.005, amp, 0.42]), out.dest);
   wire(overtone, makeDecay(out.ctx, amp * 0.22, start, start + 0.045), filter);
-  osc.start(start);
-  overtone.start(start);
-  osc.stop(start + 0.47);
-  overtone.stop(start + 0.08);
+  runOscs([osc], start, start + 0.47);
+  runOscs([overtone], start, start + 0.08);
 }
 
 /** Pillowy muted low-passed kick pulse. */
@@ -267,6 +274,7 @@ export function playSoftBrush(
   const dur = opts.dur ?? 0.085;
   const src = out.ctx.createBufferSource();
   src.buffer = noise;
+  src.loop = true;
   const filter = makeFilter(out.ctx, "bandpass", opts.freq ?? 1750, opts.q ?? 0.9);
   const env = makeEnv(out.ctx, [start, opts.attack ?? 0.004, opts.amp ?? 0.045, dur]);
   wire(src, filter, env, out.dest);

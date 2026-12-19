@@ -1,6 +1,7 @@
 /**
- * Single-row ~52px header (phone and desktop): brand mark · `$` + `$/min` · Career goal bar
- * (`.hdr-goal`, opens inline Career view/tab) · server-capacity alert · `?` Guide · `⚙` Settings.
+ * Single-row ~52px header (phone and desktop): brand mark · `$` + `$/min` · Career goal pill
+ * (`.hdr-goal`, opens inline Career view/tab) · desktop-only server-capacity alert (`> 40rem`) ·
+ * `?` Guide · `⚙` Settings. Mobile keeps strictly 3 crisp items: Cash + `$/min`, Career goal, `?`/`⚙`.
  * Zero popovers: every utility is one honest 44px icon button.
  */
 import type { CareerLevel } from "../core/domain-types";

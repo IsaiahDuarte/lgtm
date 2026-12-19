@@ -1,12 +1,12 @@
 /**
- * Pure Ops Strip model (spec §3.2.2, Era 2+): the Tech Debt cell (meter, or the gold `The Rewrite`
- * key at 100 %), the agent pill (`◉◉ Quill Agent · writing · 3 queued`), and the Merge Lord pips /
- * badge (only with Quill Swarm). Hidden in Era 1 and during the finale. The Autopilot cell has its
- * own view (`autopilot-view.ts`). DOM-free.
+ * Pure Ops Strip model (Era 2+): urgent/active actions ONLY (`The Rewrite` at 100% debt, active
+ * Merge Lord burst, or Autopilot offered/running). Hidden whenever none of those 3 actions is live,
+ * and during Era 1 or the finale. Helper builders stay exported for unit tests. DOM-free.
  */
 import { V6_TUNING } from "../core/content/v6/tuning-v6";
-import { getOrgLanesSnapshot } from "../core/selectors/v6-selectors";
 import {
+  getOrgLanesSnapshot,
+  selectAutopilotView,
   selectEraState,
   selectQuirkCuesView,
   selectTechDebtView,
@@ -64,10 +64,14 @@ const STATUS_TEXT: Readonly<Record<AgentStatus, string>> = {
   idle: "idle",
 };
 
-/** Whether the strip shows at all: Era 2+ steady state, never during the finale. */
+/** Whether the strip shows at all: Era 2+ steady state AND at least one active/urgent action. */
 export function isOpsStripVisible(state: GameState): boolean {
   const era = selectEraState(state).era;
-  return era === "foreman" || era === "org";
+  if (era !== "foreman" && era !== "org") return false;
+  if (selectTechDebtView(state).canRewrite) return true;
+  if (selectQuirkCuesView(state).mergeLordActive) return true;
+  const autopilot = selectAutopilotView(state);
+  return autopilot.canStart || autopilot.isRunning;
 }
 
 export function buildDebtCell(state: GameState): DebtCellModel | null {

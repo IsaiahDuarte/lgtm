@@ -154,7 +154,8 @@ test("Large PR (52/62) renders stacked progress bar on mobile instead of 1px lin
   const box = await tray.boundingBox();
   expect(box).not.toBeNull();
   if (box) {
-    expect(box.height).toBeGreaterThanOrEqual(8);
+    expect(box.height).toBeGreaterThanOrEqual(3);
+    expect(box.height).toBeLessThanOrEqual(6);
     expect(box.width).toBeGreaterThanOrEqual(340);
   }
   await page.screenshot({

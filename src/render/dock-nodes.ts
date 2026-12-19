@@ -91,11 +91,13 @@ function buildSecondary(): SecondaryNodes {
 
 function buildOffer(): Pick<DockNodes, "offer" | "offerLabel" | "offerQueue"> {
   const offer = button("tactile-btn tactile-sm dock-offer hit");
+  const offerDot = el("i", "dock-offer-dot");
+  offerDot.setAttribute("aria-hidden", "true");
   const offerLabel = el("span", "dock-offer-lbl");
   const offerQueue = el("span", "dock-offer-queue num");
   offerQueue.setAttribute("aria-hidden", "true");
   offerQueue.hidden = true;
-  offer.append(offerLabel, offerQueue);
+  offer.append(offerDot, offerLabel, offerQueue);
   offer.hidden = true;
   return { offer, offerLabel, offerQueue };
 }

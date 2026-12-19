@@ -145,31 +145,19 @@ for (const viewport of VIEWPORTS) {
       await hint.locator('button.first-hint-skip[aria-label="Skip guided tutorial"]').click();
       await expect(hint).toBeHidden();
       await expect(page.locator(".conveyor")).not.toHaveAttribute("data-idle", "true");
-      await expect(page.locator(".conveyor .cv-stub")).toBeVisible();
+      await expect(page.locator(".conveyor")).toBeHidden();
+      await expect(page.locator(".conveyor .cv-stub")).toHaveAttribute("data-state", "moving");
       await shipFirstTicket(page);
       await playIntoMidRun(page);
-      await expect(page.locator(".conveyor .cv-stub")).toBeVisible();
+      await expect(page.locator(".conveyor")).toBeHidden();
       await expect(page.locator(".product-preview")).toHaveCount(0);
       await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Bluefin v0\.1/);
-      const conveyorFits = await page.locator(".conveyor").evaluate((conveyor) => {
-        const box = conveyor.getBoundingClientRect();
+      const editorFits = await page.evaluate(() => {
+        const editor = document.querySelector(".editor")?.getBoundingClientRect();
         const thumb = document.querySelector(".thumb")?.getBoundingClientRect();
-        const labels = [...conveyor.querySelectorAll(".cv-lbl")].filter(
-          (node) => getComputedStyle(node).display !== "none",
-        );
-        return (
-          labels.length > 0 &&
-          labels.every((node) => {
-            const r = node.getBoundingClientRect();
-            return (
-              r.top >= box.top - 1 &&
-              r.bottom <= box.bottom + 1 &&
-              (thumb === undefined || r.bottom <= thumb.top + 1)
-            );
-          })
-        );
+        return Boolean(editor && thumb && editor.height > 200 && editor.bottom <= thumb.top + 1);
       });
-      expect(conveyorFits).toBe(true);
+      expect(editorFits).toBe(true);
       await shot("2-mid-run");
       expect(errors).toEqual([]);
     });

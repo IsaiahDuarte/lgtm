@@ -7,6 +7,7 @@
  */
 import { selectSurgeView } from "../core/selectors/v6-selectors";
 import type { GameState } from "../core/state";
+import { buildDockOffer } from "./dock-offer";
 import { writeAttr } from "./dom";
 import { isOpsStripVisible } from "./ops-strip-model";
 
@@ -49,11 +50,13 @@ function resolveEventOwner(
   signals: LayoutArbiterSignals,
   hasDm: boolean,
   hasGolden: boolean,
+  hasSurge: boolean,
 ): EventZoneOwner {
-  if (hasDm && !signals.isTakeoverActive) return "dm";
+  if (signals.isTakeoverActive) return "none";
+  if (hasDm) return "dm";
   if (hasGolden) return "golden";
-  if (signals.hasNotice && !signals.isTakeoverActive) return "notice";
-  return "none";
+  if (hasSurge) return "none";
+  return signals.hasNotice ? "notice" : "none";
 }
 
 function resolveStatusOwner(state: GameState, signals: LayoutArbiterSignals): StatusRowOwner {
@@ -69,11 +72,19 @@ export function layoutArbiter(
   const hasDm = state.squawk.pendingDmDecision !== null;
   const hasGolden = state.events.activeEvent?.kind === "golden_prompt";
   const hasSurge = selectSurgeView(state) !== null || signals.isSurgeSummaryActive === true;
+  const hasWarning = state.events.pendingWarning !== null;
+  const hasOffer = buildDockOffer(state) !== null;
   const contextOwner = resolveContextOwner(state, signals, hasDm, hasSurge);
-  const eventOwner = resolveEventOwner(signals, hasDm, hasGolden);
+  const eventOwner = resolveEventOwner(signals, hasDm, hasGolden, hasSurge);
   const statusOwner = resolveStatusOwner(state, signals);
-  const suppressInformationalToasts = hasGolden || hasDm || hasSurge || signals.isJackpotActive;
-  const hideOfferOnPhone = eventOwner === "dm" || eventOwner === "golden";
+  const suppressInformationalToasts =
+    signals.isTakeoverActive ||
+    hasGolden ||
+    hasDm ||
+    hasSurge ||
+    signals.isJackpotActive ||
+    hasOffer;
+  const hideOfferOnPhone = signals.isTakeoverActive || hasDm || hasGolden || hasSurge || hasWarning;
   return {
     contextOwner,
     eventOwner,

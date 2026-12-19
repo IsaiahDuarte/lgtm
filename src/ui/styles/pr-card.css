@@ -1,12 +1,12 @@
-/* ───────── PR Card (top of the editor): the active PR as a card, one block per hunk ───────── */
+/* ───────── PR Card (top of the editor): one slim ticket strip + thin 3px progress rail ───────── */
 .pr-card {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1-5);
-  padding: var(--space-2) var(--page-gutter);
+  gap: var(--space-1);
+  padding: var(--space-1-5) var(--page-gutter);
   background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: var(--hairline) solid var(--border-subtle);
   font-size: var(--fs-sm);
 }
 .pr-card [hidden] {
@@ -14,8 +14,8 @@
 }
 .pr-card-head {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-1-5);
   min-width: 0;
 }
 .pr-card-badge {
@@ -23,7 +23,6 @@
   align-items: center;
   flex: none;
   gap: var(--space-1);
-  margin-top: 0.0625rem;
   padding: 0.0625rem var(--space-1-5);
   border-radius: var(--radius-sm);
   font-family: var(--font-display);
@@ -44,62 +43,70 @@
 .pr-card[data-ready="true"] .pr-card-badge .icon {
   color: var(--ok);
 }
-/* The full joke: wraps cleanly (2 lines on a phone for real titles; 3 is only a safety net). */
+/* Single-line calm ticket title on the slim strip; full title stays in `title` and `aria-label`. */
 .pr-card-title {
-  display: -webkit-box;
+  display: block;
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow-wrap: anywhere;
-  font-size: var(--fs-md);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
-  line-height: var(--lh-snug);
+  line-height: var(--lh-tight);
   letter-spacing: var(--tracking-tight);
   color: var(--fg-strong);
+}
+.pr-card-count {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: var(--font-num-variant);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.pr-card[data-ready="true"] .pr-card-count {
+  color: var(--ok);
 }
 .pr-card-extras {
   display: inline-flex;
   align-items: center;
   flex: none;
   gap: var(--space-1);
-  margin-block: calc(-1 * var(--space-2));
+  margin-block: calc(-1 * var(--space-1-5));
 }
-.pr-card-extras:empty {
+.pr-card-extras:empty,
+.pr-card-extras:not(:has(> :not([hidden]))) {
   display: none;
 }
-.pr-card-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
+/* Hide noisy duplicate dashboard metadata on the playfield PR card (beats pr-credit & era-org). */
+.editor .pr-card :is(.pr-credit, .pr-card-payout, .model-chip) {
+  display: none;
 }
 
-/* Block tray: hollow slot → filled tactile block → ✓ shine (reviewed) / crisp fixed block (caught). */
-.pr-tray {
-  display: grid;
-  flex: 1 1 7rem;
-  grid-template-columns: repeat(var(--n, 1), minmax(0, 1.125rem));
-  gap: 3px;
+/* Thin 3px progress rail beneath the single ticket row. */
+.editor .pr-card .pr-card-body {
+  display: flex;
+  align-items: center;
   min-width: 0;
 }
-.pr-tray[data-dense="true"] {
+.editor .pr-card .pr-tray {
+  display: grid;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
   grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
   gap: 2px;
+  height: 0.1875rem;
 }
-.pr-tray[data-bar="true"] {
+.editor .pr-card .pr-tray[data-bar="true"] {
   display: flex;
   align-items: stretch;
   gap: 0;
-  height: 0.625rem;
+  height: 0.1875rem;
   border-radius: var(--radius-pill);
   background: var(--bg-sunken);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
   overflow: hidden;
 }
 .pr-bar-seg {
@@ -114,92 +121,50 @@
   background: var(--info);
 }
 .pr-bar-seg[data-seg="accepted"] {
-  background: var(--fg-muted);
+  background: var(--accent);
 }
 .pr-block {
-  display: grid;
-  place-items: center;
-  height: 1.125rem;
-  border-radius: 3px;
-  color: var(--fg-strong);
+  display: block;
+  height: 0.1875rem;
+  border-radius: var(--radius-pill);
   background: var(--bg-sunken);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
-.pr-tray[data-dense="true"] .pr-block {
-  height: 0.875rem;
-  border-radius: 2px;
-}
-.pr-block[data-state="accepted_unreviewed"],
-.pr-block[data-state="reviewed_clean"],
-.pr-block[data-state="bug_caught"] {
-  background: var(--tactile-face);
-  box-shadow:
-    inset 0 1px 0 var(--tactile-highlight),
-    inset 0 0 0 1px var(--edge),
-    0 2px 0 var(--edge);
-  animation: pr-block-drop var(--dur-stamp) var(--ease-stamp) 1;
+.pr-block[data-state="accepted_unreviewed"] {
+  background: var(--accent);
+  box-shadow: none;
 }
 .pr-block[data-state="reviewed_clean"] {
-  color: var(--ok);
-  background:
-    linear-gradient(135deg, transparent 40%, var(--ok-bg) 50%, transparent 60%), var(--ok-bg);
+  background: var(--ok);
+  box-shadow: none;
 }
 .pr-block[data-state="bug_caught"] {
-  color: var(--info);
-  background: var(--info-bg);
+  background: var(--info);
+  box-shadow: none;
 }
 .pr-block-ico {
   display: none;
-  width: 0.6875rem;
-  height: 0.6875rem;
 }
-.pr-block[data-state="reviewed_clean"] .pr-ico-ok,
-.pr-block[data-state="bug_caught"] .pr-ico-fix {
-  display: block;
-}
-.pr-tray[data-dense="true"] .pr-block-ico {
-  display: none;
-}
-@keyframes pr-block-drop {
-  from {
-    transform: translateY(calc(-8px * var(--motion-scale)));
-    opacity: 0.4;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-.pr-card-count {
-  flex: none;
-  font-family: var(--font-display);
-  font-weight: var(--fw-bold);
-  color: var(--fg-strong);
-}
-.pr-card[data-ready="true"] .pr-card-count {
-  color: var(--ok);
-}
-.pr-card-payout {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
+
+/* Era 3 compact parity: keep the same single-row strip + full-width 3px rail (beats era-org.css). */
+.editor .pr-card[data-compact="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
-  margin-left: auto;
-  white-space: nowrap;
+  min-height: 0;
+  padding-block: var(--space-1-5);
 }
-.pr-card-payout .icon {
-  color: var(--fg-subtle);
+.editor .pr-card[data-compact="true"] .pr-card-head {
+  flex: initial;
+  align-items: center;
 }
-.pr-sep {
-  color: var(--fg-subtle);
+.editor .pr-card[data-compact="true"] .pr-card-body {
+  flex: initial;
+  min-width: 0;
 }
-.pr-rate {
-  font-weight: var(--fw-semibold);
-  color: var(--fg-muted);
-}
-.pr-rate-qual {
-  color: var(--fg-subtle);
-  font-weight: var(--fw-regular);
+.editor .pr-card[data-compact="true"] .pr-tray {
+  flex: 1 1 100%;
+  min-width: 0;
 }
 
 /* Commit & Open PR: transient stamp centred over .editor (never covers PR card header or queue). */
@@ -248,7 +213,7 @@
 }
 @keyframes pr-handoff {
   from {
-    transform: translateY(calc(6px * var(--motion-scale)));
+    transform: translateY(calc(4px * var(--motion-scale)));
     opacity: 0.3;
   }
   to {
@@ -257,44 +222,32 @@
   }
 }
 
-/* Era 3 compact PR card: title always owns a full-width top row so it never crushes to `P..`. */
-.editor .pr-card[data-compact="true"] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  padding-block: var(--space-1-5);
-}
-.editor .pr-card[data-compact="true"] .pr-card-head {
-  align-items: center;
-}
-.editor .pr-card[data-compact="true"] .pr-card-body {
-  flex-wrap: nowrap;
-  gap: var(--space-1-5);
-}
-
 @container app (max-width: 26rem) {
-  .pr-card-title {
-    font-size: var(--fs-sm);
-  }
-  .pr-tray[data-dense="true"],
-  .pr-tray[data-bar="true"] {
-    flex: 1 1 100%;
-  }
   .pr-card-extras .flow-mug {
     padding: 0 var(--space-1);
     gap: var(--space-1);
   }
-  .pr-card-extras .mug-text,
-  .pr-card-extras .model-chip {
+  .pr-card-extras .mug-text {
     display: none;
   }
 }
-@container app (max-width: 25rem) {
-  .pr-credit-short[data-short-mult] {
-    font-size: 0;
+
+[data-reduced-motion="true"] :is(.pr-bar-seg, .pr-card-stamp, .pr-card.is-stamping .pr-tray) {
+  animation: none;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-bar-seg,
+  .pr-card-stamp,
+  .pr-card.is-stamping .pr-tray {
+    animation: none;
+    transition: none;
   }
-  .pr-credit-short[data-short-mult]::after {
-    content: attr(data-short-mult);
-    font-size: var(--fs-2xs);
+}
+
+@media (forced-colors: active) {
+  .pr-block[data-state="accepted_unreviewed"] {
+    forced-color-adjust: none;
+    background: Highlight;
   }
 }

@@ -4,7 +4,7 @@ import type { PullRequest } from "../core/domain-types";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import { seconds, tokens } from "../core/units";
-import { PROD_STATION, buildConveyor } from "./conveyor-model";
+import { PROD_STATION, buildConveyor, hasConveyorAction } from "./conveyor-model";
 
 const ticket = getStoryTicketsForAct(1)[2];
 const ticketId = ticket?.id ?? "t-x";
@@ -78,5 +78,21 @@ describe("buildConveyor", () => {
     const refilled = buildConveyor(withPrs([bouncedPr], rich), null).cta;
     expect(dipped).toMatchObject({ label: "Fix", disabled: true });
     expect(refilled).toMatchObject({ label: "Fix", disabled: false });
+  });
+
+  it("reports conveyor visible only when a Fix/Merge/Vibe CTA or reveal reel is active", () => {
+    const idle = buildConveyor(base, null);
+    const passive = buildConveyor(withPrs([pr({})]), null);
+    const shipped = buildConveyor(base, { prId: "pr-3", ticketId });
+    expect(hasConveyorAction(idle)).toBe(false);
+    expect(hasConveyorAction(passive)).toBe(false);
+    expect(hasConveyorAction(shipped)).toBe(false);
+
+    const bounce = { bugType: "off_by_one", caughtBy: "ci", isFlaky: false } as const;
+    const bounced = buildConveyor(withPrs([pr({ status: "bounced", bounce })]), null);
+    expect(hasConveyorAction(bounced)).toBe(true);
+    expect(hasConveyorAction(passive, { hasVibeCta: true })).toBe(true);
+    expect(hasConveyorAction(passive, { hasVibeReel: true })).toBe(true);
+    expect(hasConveyorAction(shipped, { hasJackpot: true })).toBe(true);
   });
 });

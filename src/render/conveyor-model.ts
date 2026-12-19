@@ -122,3 +122,22 @@ export function buildConveyor(state: GameState, shipped: ShippedPr | null): Conv
     ariaLabel: strip?.ariaLabel ?? `PR #${String(pair.stub.ticketNumber)}`,
   };
 }
+
+export interface ConveyorActionSignals {
+  readonly hasVibeCta?: boolean;
+  readonly hasVibeReel?: boolean;
+  readonly hasJackpot?: boolean;
+}
+
+/** True only when a player action (Fix/Retry/Merge/Vibe CTA) or reveal reel needs the conveyor bar. */
+export function hasConveyorAction(
+  model: ConveyorModel,
+  signals: ConveyorActionSignals = {},
+): boolean {
+  return (
+    model.cta !== null ||
+    signals.hasVibeCta === true ||
+    signals.hasVibeReel === true ||
+    signals.hasJackpot === true
+  );
+}

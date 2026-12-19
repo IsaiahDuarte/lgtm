@@ -1,4 +1,4 @@
-/* ───────────── Header: one ~52px row (mark · $ · goal-to-Career · alert · ? · ⚙) ───────────── */
+/* ───────────── Header: one ~52px row (Cash + $/min · Career goal · ? / ⚙; alert > 40rem) ───────────── */
 .hdr {
   container: hdr / inline-size;
   position: relative;
@@ -243,6 +243,17 @@
   color: var(--fg-strong);
   background: var(--bg-selected);
 }
+/* Mobile (<= 40rem): keep only Cash + $/min, Career goal pill, and ? / ⚙ (never crowd with capacity alert). */
+@media (max-width: 40rem) {
+  .hdr-users {
+    display: none;
+  }
+}
+@container hdr (max-width: 40rem) {
+  .hdr-users {
+    display: none;
+  }
+}
 /* Responsive header compaction via container queries (never clips at 360 / 390 LT). */
 @container hdr (max-width: 26rem) {
   .hdr-inner {
@@ -267,12 +278,10 @@
   .hdr-goal {
     padding: 0 var(--space-1-5);
   }
-  .hdr-goal-full,
-  .hdr-users-full {
+  .hdr-goal-full {
     display: none;
   }
-  .hdr-goal-short,
-  .hdr-users-short {
+  .hdr-goal-short {
     display: inline;
   }
 }

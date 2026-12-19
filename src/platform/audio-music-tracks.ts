@@ -113,25 +113,31 @@ function startStepScheduler(
   return runtime.timers.setInterval(tick, cfg.intervalMs);
 }
 
+const VINYL_AIR_GAIN = 0.015;
+
 function startVinylAir(runtime: MusicTrackRuntime): MusicTrackStopper {
   const { ctx, dest, buffers } = runtime;
+  const now = ctx.currentTime;
   const vinyl = ctx.createBufferSource();
   vinyl.buffer = buffers.vinylNoise;
   vinyl.loop = true;
   const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.value = 1400;
-  filter.Q.value = 0.6;
+  filter.type = "lowpass";
+  filter.frequency.value = 1200;
+  filter.Q.value = 0.5;
   const gain = ctx.createGain();
-  gain.gain.value = 0.045;
+  gain.gain.value = 0;
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(VINYL_AIR_GAIN, now + 0.08);
   vinyl.connect(filter);
   filter.connect(gain);
   gain.connect(dest);
-  vinyl.start(ctx.currentTime);
+  vinyl.start(now);
   return () => {
     try {
-      gain.gain.setTargetAtTime(SILENT, ctx.currentTime, 0.05);
-      vinyl.stop(ctx.currentTime + 0.15);
+      const stopAt = ctx.currentTime;
+      gain.gain.setTargetAtTime(SILENT, stopAt, 0.03);
+      vinyl.stop(stopAt + 0.25);
     } catch {
       // Ignore already-stopped vinyl source.
     }

@@ -142,7 +142,7 @@ async function readBox(page: Page, selector: string) {
   return box ?? { x: 0, y: 0, width: 0, height: 0 };
 }
 
-test("1. Mobile CI/CD Fix CTA sits outside .cv-track row and stays stable at 0 tokens (390)", async ({
+test("1. Mobile CI/CD Fix CTA renders as compact 1-row bar (hiding .cv-track) and stays stable at 0 tokens (390)", async ({
   browser,
 }) => {
   const ctx1 = await browser.newContext();
@@ -152,11 +152,10 @@ test("1. Mobile CI/CD Fix CTA sits outside .cv-track row and stays stable at 0 t
   await expect(cta1).toBeVisible();
   await expect(cta1).toHaveText("Fix");
   await expect(cta1).not.toHaveAttribute("aria-disabled", "true");
-  const track1 = await readBox(page1, ".cv-track");
-  const ctaBox1 = await readBox(page1, "button.cv-cta");
-  const outsideTrackRow =
-    ctaBox1.y + ctaBox1.height <= track1.y + 1 || track1.y + track1.height <= ctaBox1.y + 1;
-  expect(outsideTrackRow, ".cv-cta must sit outside .cv-track row").toBe(true);
+  await expect(page1.locator(".cv-track")).toBeHidden();
+  await expect(page1.locator(".cv-action-status")).toBeVisible();
+  const bar1 = await readBox(page1, ".conveyor");
+  expect(bar1.height, "compact 1-row action conveyor").toBeLessThanOrEqual(64);
   await assertZeroOverflow(page1, 390, 844);
   await page1.screenshot({ path: resolve(SCREENSHOT_DIR, "v6-ci-fix-390x844.png") });
   await ctx1.close();
@@ -167,9 +166,9 @@ test("1. Mobile CI/CD Fix CTA sits outside .cv-track row and stays stable at 0 t
   const cta2 = page2.locator("button.cv-cta");
   await expect(cta2).toBeVisible();
   await expect(cta2).toHaveAttribute("aria-disabled", "true");
-  const track2 = await readBox(page2, ".cv-track");
-  expect(Math.abs(track1.width - track2.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(track1.x - track2.x)).toBeLessThanOrEqual(1);
+  await expect(page2.locator(".cv-track")).toBeHidden();
+  const bar2 = await readBox(page2, ".conveyor");
+  expect(Math.abs(bar1.height - bar2.height)).toBeLessThanOrEqual(1);
   await assertZeroOverflow(page2, 390, 844);
   await ctx2.close();
   expect([...watch1.errors, ...watch2.errors]).toEqual([]);
@@ -179,17 +178,16 @@ for (const [width, height] of [
   [390, 844],
   [1280, 800],
 ] as const) {
-  test(`2. Era 2 Foreman Feed, Ops Strip, Stance, Squawk Ticker & Golden Pin (${String(width)}x${String(height)})`, async ({
+  test(`2. Era 2 Foreman Feed, Calm Ops Strip, Stance & Golden Pin (${String(width)}x${String(height)})`, async ({
     page,
   }) => {
     const watch = await bootV2(page, { state: foremanState(), width, height });
     await expect(page.locator('.app[data-era="foreman"]')).toBeVisible();
     await expect(page.locator(".editor > ol.feed .feed-card").first()).toBeVisible();
-    await expect(page.locator(".ops-strip .debt-meter")).toBeVisible();
-    await expect(page.locator(".ops-strip .ops-agent")).toBeVisible();
-    if (width < 640) await expect(page.locator("button.sq-ticker")).toBeHidden();
-    else await expect(page.locator("button.sq-ticker")).toBeVisible();
+    await expect(page.locator(".ops-strip")).toBeHidden();
+    await expect(page.locator("button.sq-ticker")).toBeHidden();
     await expect(page.locator("section.golden-pin")).toBeVisible();
+    await expect(page.locator("button.dock-offer")).toBeHidden();
     await expect(page.locator(".dock-stance-slot")).toHaveCount(0);
     await assertZeroOverflow(page, width, height);
     await page.screenshot({
