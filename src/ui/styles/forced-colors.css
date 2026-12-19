@@ -43,8 +43,7 @@
   .think,
   .swarm-lane,
   .role-pill,
-  .qb-glyph,
-  .hdr-goal.is-endless {
+  .qb-glyph {
     border: 1px solid ButtonText;
   }
   .bar-back {

@@ -191,7 +191,7 @@
   min-height: 2.25rem;
   margin-bottom: var(--press-drop-sm);
   padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   border-color: var(--accent);
   background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--bg-raised);
   color: var(--fg-strong);
