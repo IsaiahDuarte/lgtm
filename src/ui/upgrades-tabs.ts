@@ -1,8 +1,9 @@
 /**
- * Currency tab strip for the Upgrades panel: `$ Tools`, `XP Skills`, `L Practices`, each with its
- * category glyph (`UPGRADE_CATEGORY_ICONS`) and its balance in its unit (`$40`, `30 XP`, `2 Lessons`)
- * beside the affordable count; the active tab gets a clean rounded border in its currency colour.
- * A tab appears once its currency is earned; with only Tools revealed the strip hides entirely.
+ * Currency tab strip for the Upgrades panel: `Tools`, `Skills`, `Practices`, each with its
+ * currency-coloured icon (`UPGRADE_CATEGORY_ICONS`) and its balance in its unit (`$40`, `30 XP`,
+ * `2 Lessons`) beside the affordable count; the active tab gets a clean rounded border in its
+ * currency colour. A tab appears once its currency is earned; with only Tools revealed the strip
+ * hides entirely.
  */
 import type { UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
@@ -11,7 +12,7 @@ import { formatBadge } from "./format";
 import { isCategoryRevealed } from "./disclosure";
 import { affordableCount, currencyBalance, UPGRADE_CATEGORIES } from "./upgrade-model";
 import { UPGRADE_CATEGORY_ICONS } from "./upgrade-icons";
-import { CURRENCY_GLYPHS, formatPrice } from "./upgrades-format";
+import { formatPrice } from "./upgrades-format";
 import type { UpgradeCurrency } from "../core/content/schemas";
 
 interface TabSpec {
@@ -42,11 +43,7 @@ export interface CurrencyTabsView {
 
 function buildTop(category: UpgradeCategory, spec: TabSpec): HTMLElement {
   const top = el("span", "top");
-  top.append(
-    icon(UPGRADE_CATEGORY_ICONS[category], "tab-icon"),
-    el("span", "g", CURRENCY_GLYPHS[spec.currency]),
-    spec.label,
-  );
+  top.append(icon(UPGRADE_CATEGORY_ICONS[category], "tab-icon"), spec.label);
   return top;
 }
 

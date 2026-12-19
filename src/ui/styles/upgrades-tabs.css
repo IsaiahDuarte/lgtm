@@ -1,45 +1,27 @@
-/* ───────────── Upgrades head: single-row currency tabs + Buy max, 1-line explainer ───────────── */
+/* ───────────── Upgrades head: full-width currency tabs, then explainer + Buy max ───────────── */
 .upg-head {
   display: grid;
   background: var(--bg-surface);
   border-bottom: var(--hairline) solid var(--border-subtle);
 }
-.upg-head-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1-5) var(--page-gutter) 0;
-  min-width: 0;
-}
 .cur-tabs {
-  flex: 1 1 auto;
-  min-width: 0;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-1);
+  padding: var(--space-1-5) var(--page-gutter) 0;
+  min-width: 0;
 }
-@container side (max-width: 22rem) {
-  .upg-head-bar {
-    flex-wrap: wrap;
-  }
-  .upg-head-bar .cur-tabs {
-    flex-basis: 100%;
-  }
-  .upg-head-bar .buy-all {
-    margin-left: auto;
-  }
+.upg-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-2);
+  padding: var(--space-1-5) var(--page-gutter) var(--space-2);
+  min-width: 0;
 }
-@container side (max-width: 26rem) {
-  [data-text-scale="large"] .upg-head-bar {
-    flex-wrap: wrap;
-  }
-  [data-text-scale="large"] .upg-head-bar .cur-tabs {
-    flex-basis: 100%;
-  }
-  [data-text-scale="large"] .upg-head-bar .buy-all {
-    margin-left: auto;
-  }
+.upg-subbar .buy-all {
+  margin-left: auto;
 }
 .cur-tab {
   display: grid;
@@ -68,16 +50,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cur-tab .g {
-  font-family: var(--font-mono);
-  font-weight: var(--fw-bold);
-  color: var(--cur, var(--fg-subtle));
-}
 .cur-tab .tab-icon {
   flex: none;
   width: 1rem;
   height: 1rem;
   color: var(--cur, var(--fg-subtle));
+}
+@container side (max-width: 24rem) {
+  [data-text-scale="large"] .cur-tab {
+    font-size: var(--fs-xs);
+    padding-inline: 0.2rem;
+  }
+  [data-text-scale="large"] .cur-tab .tab-icon {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
 }
 .cur-tab .badge {
   height: 1.125rem;
@@ -128,12 +115,10 @@
   --cur: var(--cur-resume);
 }
 .upg-explainer {
+  flex: 1 1 10rem;
+  min-width: 0;
   margin: 0;
-  padding: var(--space-1-5) var(--page-gutter) var(--space-2);
   font-size: var(--fs-xs);
   line-height: var(--lh-snug);
   color: var(--fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

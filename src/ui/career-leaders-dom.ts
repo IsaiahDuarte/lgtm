@@ -162,7 +162,10 @@ export function validateBoardHandle(raw: string): string | null {
 }
 
 /** Maps a leaderboard API error code to friendly copy. */
-export function leaderboardErrorText(code: string): string {
+export function leaderboardErrorText(code: string, retryAfter?: number): string {
+  if (code === "too_soon" && typeof retryAfter === "number" && retryAfter > 0) {
+    return `Just synced — try again in ${String(Math.ceil(retryAfter))}s.`;
+  }
   return ERRORS[code] ?? "Something went wrong with the leaderboard. Try again soon.";
 }
 

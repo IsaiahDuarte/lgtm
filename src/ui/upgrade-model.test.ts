@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getUpgradeDef } from "../core/content/catalog";
 import { getAct1Upgrade } from "../core/content/upgrades";
 import type { UpgradeDef } from "../core/content/schemas";
 import type { UpgradeCategory } from "../core/domain-types";
@@ -131,6 +132,18 @@ describe("unlock and max state", () => {
     expect(isUnlocked(promoted, mid)).toBe(true);
   });
 
+  it("locks model upgrades until the model drop is available", () => {
+    const turbo = getUpgradeDef("quill_2_turbo");
+    expect(turbo).toBeDefined();
+    if (!turbo) return;
+    const base = makeState({ dollars: 50_000, tools: { quill_agent: 1 } });
+    const act2: GameState = { ...base, clock: { ...base.clock, act: 2, careerLevel: "mid" } };
+    expect(buildUpgradeRow(act2, turbo)).toMatchObject({ locked: true, lockReason: "Ship 30 PRs" });
+    const avail = [...act2.model.availableModelIds, "quill-2-turbo"] as const;
+    const dropped: GameState = { ...act2, model: { ...act2.model, availableModelIds: avail } };
+    expect(buildUpgradeRow(dropped, turbo)).toMatchObject({ locked: false, affordable: true });
+  });
+
   it("names the missing prerequisite", () => {
     expect(buildUpgradeRow(makeState(), def("pro_plan")).lockReason).toBe("Needs Plus Plan");
   });
@@ -145,10 +158,8 @@ describe("unlock and max state", () => {
 
 describe("buildUpgradeRows", () => {
   it("contains every catalog entry of the category", () => {
-    for (const category of CATEGORIES) {
-      expect(buildUpgradeRows(makeState(), category)).toHaveLength(
-        categoryDefs(category, 1).length,
-      );
+    for (const cat of CATEGORIES) {
+      expect(buildUpgradeRows(makeState(), cat)).toHaveLength(categoryDefs(cat, 1).length);
     }
   });
 
@@ -209,10 +220,10 @@ describe("buildUpgradeRows", () => {
 describe("next buy, quick buys and counts", () => {
   it("counts affordable upgrades", () => {
     expect(affordableCount(makeState(), "tools")).toBe(0);
-    const expectedAt30 = categoryDefs("tools", 1).filter(
-      (item) => item.prerequisiteId === undefined && upgradeCost(item, 0) <= 30,
-    ).length;
-    expect(affordableCount(makeState({ dollars: 30 }), "tools")).toBe(expectedAt30);
+    const open = categoryDefs("tools", 1).filter(
+      (i) => i.prerequisiteId === undefined && upgradeCost(i, 0) <= 30,
+    );
+    expect(affordableCount(makeState({ dollars: 30 }), "tools")).toBe(open.length);
   });
 
   it("picks the cheapest affordable item in a category", () => {
@@ -276,13 +287,12 @@ describe("buyAllPlan", () => {
 
   it("unlocks prerequisites bought earlier in the same plan", () => {
     const cost = upgradeCost(def("auto_commit"), 0) + upgradeCost(def("ci_pipeline"), 0);
+    const maxed = categoryDefs("tools", 1).filter(
+      (d) => d.id !== "auto_commit" && d.id !== "ci_pipeline",
+    );
     const state = makeState({
       dollars: cost,
-      tools: Object.fromEntries(
-        categoryDefs("tools", 1)
-          .filter((d) => d.id !== "auto_commit" && d.id !== "ci_pipeline")
-          .map((d) => [d.id, d.maxLevel]),
-      ),
+      tools: Object.fromEntries(maxed.map((d) => [d.id, d.maxLevel])),
     });
     expect(buyAllPlan(state, "tools")).toEqual({ count: 2, total: cost });
   });

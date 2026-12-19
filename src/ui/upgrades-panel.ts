@@ -1,7 +1,7 @@
 /**
- * Upgrades panel body (`div.panel-body`): single-row header (currency tabs + Buy max),
- * 1-line truncated explainer, sticky group headers (Affordable · Saving up · Locked · Owned),
- * Owned collapsed by default, and a gold `NEXT` marker on Quick-Buy's target row.
+ * Upgrades panel body (`div.panel-body`): full-width currency tabs on row 1, category explainer +
+ * Buy max on row 2, sticky group headers (Affordable · Saving up · Locked · Owned), Owned
+ * collapsed by default, and a gold `NEXT` marker on Quick-Buy's target row.
  */
 import type { UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
@@ -77,11 +77,11 @@ function buildPanelDom(
   const element = el("div", "panel-body upg-panel");
   const tabs = createCurrencyTabs(onSelect);
   const buyAll = buildBuyAll();
-  const headBar = el("div", "upg-head-bar");
-  headBar.append(tabs.element, buyAll.button);
   const explainer = el("p", "upg-explainer");
+  const subbar = el("div", "upg-subbar");
+  subbar.append(explainer, buyAll.button);
   const head = el("div", "upg-head");
-  head.append(headBar, explainer);
+  head.append(tabs.element, subbar);
 
   const tabpanel = el("div", "upg-tabpanel");
   tabpanel.id = "upg-tabpanel";

@@ -90,9 +90,34 @@ function buildParts(trailing: HTMLElement | null): CardParts {
   return { ...rest, root, body };
 }
 
-/** Rebuilds the tray only when the block count changes; afterwards only `data-state` flips. */
+const BAR_SEGS = ["reviewed", "caught", "accepted"] as const;
+
+function syncBarTray(tray: HTMLSpanElement, model: PrCardModel): void {
+  if (tray.dataset["bar"] !== "true" || tray.childElementCount !== BAR_SEGS.length) {
+    tray.replaceChildren(
+      ...BAR_SEGS.map((seg) => {
+        const node = el("i", "pr-bar-seg");
+        node.dataset["seg"] = seg;
+        return node;
+      }),
+    );
+  }
+  writeAttr(tray, "data-bar", "true");
+  writeAttr(tray, "data-dense", null);
+  const widths = [model.bar.reviewedPct, model.bar.caughtPct, model.bar.acceptedPct];
+  widths.forEach((width, index) => {
+    const seg = tray.children[index];
+    if (seg instanceof HTMLElement) writeStyle(seg, "--w", width);
+  });
+}
+
+/** Rebuilds the tray only when the mode or block count changes; afterwards only attributes/widths flip. */
 function syncTray(tray: HTMLSpanElement, model: PrCardModel): void {
-  if (tray.childElementCount !== model.blocks.length) {
+  if (model.isBar) {
+    syncBarTray(tray, model);
+    return;
+  }
+  if (tray.dataset["bar"] === "true" || tray.childElementCount !== model.blocks.length) {
     tray.replaceChildren(
       ...model.blocks.map(() => {
         const block = el("i", "pr-block");
@@ -104,6 +129,7 @@ function syncTray(tray: HTMLSpanElement, model: PrCardModel): void {
       }),
     );
   }
+  writeAttr(tray, "data-bar", null);
   writeStyle(tray, "--n", String(Math.max(1, model.blocks.length)));
   writeAttr(tray, "data-dense", model.isDense ? "true" : null);
   model.blocks.forEach((state, index) => {

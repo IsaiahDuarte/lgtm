@@ -2,7 +2,7 @@
  * Pure, DOM-free upgrade selectors for the Upgrades panel and the Quick-Buy strip, over the unified
  * V1 catalog (all 54 upgrades across Acts 1-3; later-act rows show as Locked until reached).
  */
-import { ALL_UPGRADES, getUpgradeCopy, getUpgradeDef } from "../core/content/catalog";
+import { ALL_UPGRADES, getModelDef, getUpgradeCopy, getUpgradeDef } from "../core/content/catalog";
 import type { V1UpgradeDef as UpgradeDef } from "../core/content/catalog";
 import type { UpgradeCopyDef, UpgradeCurrency } from "../core/content/schemas";
 import type { CareerLevel, UpgradeCategory } from "../core/domain-types";
@@ -116,9 +116,18 @@ function lockReasonWith(state: GameState, def: UpgradeDef, levelOf: LevelOf): st
   if (CAREER_RANK[state.clock.careerLevel] < CAREER_RANK[def.requiredCareerLevel]) {
     return CAREER_LABEL[def.requiredCareerLevel];
   }
-  if (prerequisiteOwned(def, levelOf)) return "";
-  const prerequisiteId = def.prerequisiteId ?? "";
-  return `Needs ${getUpgradeCopy(prerequisiteId)?.name ?? prerequisiteId}`;
+  if (!prerequisiteOwned(def, levelOf)) {
+    const prerequisiteId = def.prerequisiteId ?? "";
+    return `Needs ${getUpgradeCopy(prerequisiteId)?.name ?? prerequisiteId}`;
+  }
+  if (
+    def.unlocksModelId !== undefined &&
+    !state.model.availableModelIds.includes(def.unlocksModelId)
+  ) {
+    const model = getModelDef(def.unlocksModelId);
+    return model ? `Ship ${String(model.unlockAfterTickets)} PRs` : "Locked";
+  }
+  return "";
 }
 
 /** True when career level, act and prerequisite all allow buying the upgrade. */

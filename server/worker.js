@@ -430,7 +430,7 @@ const scoreArgs = (s) => [
 async function updateExisting(env, cur, id, hash, name, key, s, now) {
   if (cur.secret_hash !== hash) return fail(403, "wrong_secret");
   if (!hasImprovement(cur, name, s)) return json({ ok: true, name: cur.name, changed: false });
-  if (now - cur.updated < SUBMIT_GAP_MS) {
+  if (cur.name === name && now - cur.updated < SUBMIT_GAP_MS) {
     return fail(429, "too_soon", {
       retryAfter: Math.ceil((SUBMIT_GAP_MS - (now - cur.updated)) / 1000),
     });

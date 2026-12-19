@@ -8,8 +8,16 @@ import type { ActivePrBlockState } from "../core/domain-types";
 import type { ActivePrStageSnapshot } from "../core/selectors/stage-selectors";
 import { compactCount, compactDollars } from "./objective-model";
 
-/** Above this many hunks the tray switches from chunky squares to slim bars (still 1 per hunk). */
+/** Above this many hunks the tray switches from chunky squares to slim bars. */
 export const DENSE_BLOCK_THRESHOLD = 12;
+/** Above this many hunks the tray becomes a continuous stacked progress bar (no 1px barcode). */
+export const BAR_BLOCK_THRESHOLD = 16;
+
+export interface PrBarSegments {
+  readonly reviewedPct: string;
+  readonly caughtPct: string;
+  readonly acceptedPct: string;
+}
 
 export interface PrCardModel {
   /** False when no ticket is active (the card shows the calm "All tickets shipped" line). */
@@ -18,6 +26,8 @@ export interface PrCardModel {
   readonly title: string;
   readonly blocks: readonly ActivePrBlockState[];
   readonly isDense: boolean;
+  readonly isBar: boolean;
+  readonly bar: PrBarSegments;
   readonly isReady: boolean;
   readonly countText: string;
   readonly usersText: string;
@@ -51,12 +61,37 @@ export function ratePreviewText(dollarsPerMin: number): string {
   return `+${compactDollars(Math.round(dollarsPerMin))}/min`;
 }
 
+const EMPTY_BAR: PrBarSegments = { reviewedPct: "0%", caughtPct: "0%", acceptedPct: "0%" };
+
+function pct(count: number, total: number): string {
+  if (count <= 0 || total <= 0) return "0%";
+  return `${((count / total) * 100).toFixed(2)}%`;
+}
+
+function buildBarSegments(blocks: readonly ActivePrBlockState[]): PrBarSegments {
+  let reviewed = 0;
+  let caught = 0;
+  let accepted = 0;
+  for (const state of blocks) {
+    if (state === "reviewed_clean") reviewed += 1;
+    else if (state === "bug_caught") caught += 1;
+    else if (state === "accepted_unreviewed") accepted += 1;
+  }
+  return {
+    reviewedPct: pct(reviewed, blocks.length),
+    caughtPct: pct(caught, blocks.length),
+    acceptedPct: pct(accepted, blocks.length),
+  };
+}
+
 const NO_TICKET: PrCardModel = {
   hasTicket: false,
   badge: "",
   title: "All tickets shipped",
   blocks: [],
   isDense: false,
+  isBar: false,
+  bar: EMPTY_BAR,
   isReady: false,
   countText: "",
   usersText: "",
@@ -75,12 +110,15 @@ export function buildPrCard(snapshot: ActivePrStageSnapshot): PrCardModel {
   const rateText = ratePreviewText(snapshot.payoutPreview);
   const isReady = done >= snapshot.hunksTarget;
   const readiness = isReady ? "Ready to open." : `${countText} changes.`;
+  const isBar = blocks.length > BAR_BLOCK_THRESHOLD;
   return {
     hasTicket: true,
     badge,
     title: snapshot.title,
     blocks,
-    isDense: blocks.length > DENSE_BLOCK_THRESHOLD,
+    isDense: !isBar && blocks.length > DENSE_BLOCK_THRESHOLD,
+    isBar,
+    bar: isBar ? buildBarSegments(blocks) : EMPTY_BAR,
     isReady,
     countText,
     usersText,

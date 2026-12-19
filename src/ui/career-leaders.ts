@@ -89,7 +89,7 @@ class LeadersController implements CareerLeadersTab {
     this.paintIdentity();
     this.paintRanks(this.sync.ranks());
     this.paintBoard();
-    if (this.client.getIdentity() !== null) void this.sync.sync(true);
+    if (this.client.getIdentity() !== null) void this.sync.sync(false);
     void this.loadBoard(false);
   }
   hide(): void {
@@ -204,7 +204,7 @@ class LeadersController implements CareerLeadersTab {
     this.busy = false;
     writeText(this.joinDom.goBtn, this.editing ? "Save" : "Join");
     if (!res.ok) {
-      this.setHandleError(leaderboardErrorText(res.error.code));
+      this.setHandleError(leaderboardErrorText(res.error.code, res.error.retryAfter));
       return;
     }
     if (res.value.ranks) {

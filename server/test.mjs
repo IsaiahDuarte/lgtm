@@ -293,8 +293,8 @@ async function test() {
     [1, 1],
   );
 
-  // Rename and leave decrement totals cleanly.
-  env.DB.raw.exec("UPDATE players SET updated = 0");
+  // Rename succeeds immediately after a recent sync (not blocked by score SUBMIT_GAP_MS),
+  // and leave decrements totals cleanly.
   r = await call("POST", "/v1/submit", { ...a, name: "Senior Dev", ...valid });
   assert.equal(r.status, 200);
   assert.equal(r.body.name, "Senior Dev");

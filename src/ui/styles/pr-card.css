@@ -92,6 +92,30 @@
   grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
   gap: 2px;
 }
+.pr-tray[data-bar="true"] {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  height: 0.625rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  overflow: hidden;
+}
+.pr-bar-seg {
+  flex: 0 0 auto;
+  width: var(--w, 0%);
+  transition: width var(--dur-fast) var(--ease-out);
+}
+.pr-bar-seg[data-seg="reviewed"] {
+  background: var(--ok);
+}
+.pr-bar-seg[data-seg="caught"] {
+  background: var(--info);
+}
+.pr-bar-seg[data-seg="accepted"] {
+  background: var(--fg-muted);
+}
 .pr-block {
   display: grid;
   place-items: center;
@@ -223,6 +247,10 @@
 @container app (max-width: 26rem) {
   .pr-card-title {
     font-size: var(--fs-sm);
+  }
+  .pr-tray[data-dense="true"],
+  .pr-tray[data-bar="true"] {
+    flex: 1 1 100%;
   }
   .pr-card-extras .flow-mug {
     padding: 0 var(--space-1);
