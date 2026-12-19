@@ -5,7 +5,7 @@ const s3 = squawkLine.bind(null, 3);
 
 /**
  * Act 3 story beats: Job Hop welcome at Sprout, offer perks, Theo vibe-coding like Act 1 you,
- * Quill 3 Reasoning & Quill Swarm model drops, and Hacker Feed Launch Day.
+ * Megacluster model drop, and Hacker Feed Launch Day.
  */
 export const ACT3_STORY_SQUAWK_LINES = [
   s3(
@@ -62,7 +62,7 @@ export const ACT3_STORY_SQUAWK_LINES = [
     "sq-act3-perk-senior",
     "dm:priya",
     "priya",
-    "Senior title comes with Quill Agent. keep it on a leash.",
+    "Senior title comes with Teraflop Workstation. keep it on a leash.",
     { kind: "job_hop_accepted", perkId: "senior_title" },
     { banner: true },
   ),
@@ -85,7 +85,7 @@ export const ACT3_STORY_SQUAWK_LINES = [
     "sq-act3-theo-sorry",
     "eng",
     "theo",
-    "my bad!! Quill told me `--force` was faster 😭",
+    "my bad!! Teraflop told me `--force` was faster 😭",
     { kind: "theo_vibe_coding" },
     { beatId: "act3_theo_main", order: 2 },
   ),
@@ -101,7 +101,7 @@ export const ACT3_STORY_SQUAWK_LINES = [
     "sq-act3-theo-900lines",
     "dm:theo",
     "theo",
-    "quick tiny PR for ya 🙏 900 lines, Quill swore it's clean",
+    "quick tiny PR for ya 🙏 900 lines, Teraflop swore it's clean",
     { kind: "theo_vibe_coding" },
     { banner: true },
   ),
@@ -121,47 +121,10 @@ export const ACT3_STORY_SQUAWK_LINES = [
     { kind: "theo_vibe_coding" },
   ),
   s3(
-    "sq-act3-quill3-drop",
-    "ai-adoption",
-    "quill-bot",
-    "📣 Quill 3 Reasoning. Slower. Pricier. Actually checks its own work.",
-    { kind: "model_drop", modelId: "quill-3-reasoning" },
-    {
-      banner: true,
-      beatId: "model_drop_quill_3_reasoning",
-      order: 1,
-      reactions: { "🧠": 7 },
-    },
-  ),
-  s3(
-    "sq-act3-quill3-bench",
-    "ai-adoption",
-    "quill-bot",
-    "📊 Burned 800 tokens debating `null`. Worth every cent.",
-    { kind: "model_drop", modelId: "quill-3-reasoning" },
-    { beatId: "model_drop_quill_3_reasoning", order: 2 },
-  ),
-  s3(
-    "sq-act3-quill3-priya",
-    "eng",
-    "priya",
-    "tap its Thinking bubble. genuinely unhinged.",
-    { kind: "model_drop", modelId: "quill-3-reasoning" },
-    { beatId: "model_drop_quill_3_reasoning", order: 3 },
-  ),
-  s3(
-    "sq-act3-quill3-theo",
-    "eng",
-    "theo",
-    "it lectured me for using `as any`. rude as hell tbh",
-    { kind: "model_drop", modelId: "quill-3-reasoning" },
-    { beatId: "model_drop_quill_3_reasoning", order: 4 },
-  ),
-  s3(
     "sq-act3-swarm-drop",
     "ai-adoption",
     "quill-bot",
-    "📣 Quill Swarm: 2 to 8 parallel lanes. Sleep is now optional.",
+    "📣 Teraflop Megacluster: 2 to 8 parallel lanes. Sleep is now optional.",
     { kind: "model_drop", modelId: "quill-swarm" },
     { banner: true, beatId: "model_drop_quill_swarm", order: 1, reactions: { "🐝": 9, "🚀": 6 } },
   ),

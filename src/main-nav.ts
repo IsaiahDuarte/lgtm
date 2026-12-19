@@ -1,7 +1,11 @@
 /**
  * Composition-root shortcut binding (`bindNavShortcuts`) bridging AppNav, Help/Guide, Settings,
- * Career detail back-out, and event-takeover suppression.
+ * Career detail back-out, `M` model-tier cycling, and event-takeover suppression.
  */
+import type { ModelId } from "./core/domain-types";
+import { getTierSnapshot } from "./core/selectors/tier-selectors";
+import type { GameState } from "./core/state";
+import type { GameShell } from "./shell/game-loop";
 import type { AppNavView } from "./ui/app-nav";
 import type { HelpModalView } from "./ui/help-modal";
 import { bindNavShortcuts } from "./ui/nav-shortcuts";
@@ -12,9 +16,18 @@ export interface AppNavShortcutWiring {
   readonly helpModal: HelpModalView;
   readonly openSettings: (opener?: HTMLElement | null) => void;
   readonly careerBack: () => boolean;
+  readonly shell?: Pick<GameShell, "getState" | "dispatch">;
 }
 
-/** Wires `1`-`4`, `?`, `,`, and capture-phase `Esc` layering to the mounted views. */
+/** Returns the next unlocked model ID in tier order for the `M` shortcut, or null when locked/single. */
+export function nextUnlockedModelId(state: GameState): ModelId | null {
+  const snap = getTierSnapshot(state);
+  if (snap.unlocked.length < 2 || snap.current.isFinaleMax) return null;
+  const idx = snap.unlocked.findIndex((opt) => opt.selected);
+  return snap.unlocked[(idx + 1) % snap.unlocked.length]?.modelId ?? null;
+}
+
+/** Wires `1`-`4`, `M`, `?`, `,`, and capture-phase `Esc` layering to the mounted views. */
 export function wireAppNavShortcuts(deps: AppNavShortcutWiring): () => void {
   return bindNavShortcuts({
     currentView: () => deps.nav.current(),
@@ -43,5 +56,12 @@ export function wireAppNavShortcuts(deps: AppNavShortcutWiring): () => void {
       deps.openSettings(active instanceof HTMLElement ? active : null);
     },
     careerBack: deps.careerBack,
+    cycleModel: () => {
+      if (deps.shell === undefined) return false;
+      const modelId = nextUnlockedModelId(deps.shell.getState());
+      if (modelId === null) return false;
+      deps.shell.dispatch({ type: "SelectModel", modelId });
+      return true;
+    },
   });
 }

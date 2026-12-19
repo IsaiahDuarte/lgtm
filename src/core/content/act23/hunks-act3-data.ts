@@ -23,7 +23,7 @@ export const ACT3_DATA_HUNKS = [
         bugType: "hallucinated_import",
         lineIndex: 0,
         buggyText: 'import { z } from "zod/plants";',
-        tell: "zod/plants does not exist. Theo asked Quill for 'zod but for plants'.",
+        tell: "zod/plants does not exist. Theo asked Teraflop for 'zod but for plants'.",
       },
       {
         bugType: "off_by_one",
@@ -62,7 +62,7 @@ export const ACT3_DATA_HUNKS = [
         bugType: "hallucinated_import",
         lineIndex: 0,
         buggyText: 'import { integer, pgTable, real, text, timestamp } from "drizzle-orm/sprout";',
-        tell: "Drizzle does not ship a Sprout adapter. Yet. Quill is very sure it does.",
+        tell: "Drizzle does not ship a Sprout adapter. Yet. Teraflop is very sure it does.",
       },
       {
         bugType: "agent_wandered",

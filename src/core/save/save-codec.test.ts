@@ -60,11 +60,13 @@ describe("save codec serialization and v1 fixture", () => {
     expect(reparsed).toEqual(parsed);
   });
 
-  it("loads and round-trips the v2-save.json fixture identically", () => {
+  it("migrates v2-save.json cleanly to v3 with dryCueShown=false and round-trips", () => {
     const parsed = parseSave(loadV2FixtureJson());
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.value.version).toBe(2);
+    expect(parsed.value.version).toBe(SAVE_VERSION);
+    expect(parsed.value.state.model.dryCueShown).toBe(false);
+    expect(parsed.value.state.currencies.dollars).toBe(1840.25);
     expect(parsed.value.state.tutorial.introCompleted).toBe(true);
     expect(parsed.value.state.tutorial.dismissedStepIds).toEqual(["intro_prompt", "intro_judge"]);
     const reparsed = parseSave(serializeSave(parsed.value.state, parsed.value.savedAt));

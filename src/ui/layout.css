@@ -27,18 +27,24 @@
   overflow-x: clip;
 }
 
-/* Game workspace: editor (fills; first-run hint anchors at its bottom) · notice band · Clicker Dock. */
+/* Game workspace: V6 surge band · editor (fills; first-run hint anchors at its bottom) · notice band ·
+   V6 golden pin · Clicker Dock. `surge` / `golden` are gap-free `auto` rows that collapse to 0px while
+   `.surge-band` / `.golden-pin` (V6 overlays, which set their own grid-area) are absent, so Act 1 second 0
+   is pixel-identical to the 3-row shell. */
 .app {
   container: app / inline-size;
   position: relative;
   grid-area: main;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
   grid-template-areas:
+    "surge"
     "editor"
     "notice"
+    "golden"
     "thumb";
+  gap: 0;
   width: 100%;
   max-width: var(--main-col-max);
   min-height: 0;

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { getUpgradeDef } from "../core/content/catalog";
 import { getAct1Upgrade } from "../core/content/upgrades";
 import type { UpgradeDef } from "../core/content/schemas";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import { dollars } from "../core/units";
+import { formatModelName } from "./labels";
 import { buildUpgradeRow, upgradeCost } from "./upgrade-model";
 import {
   buyAllLabel,
@@ -139,5 +141,41 @@ describe("upgrade labels", () => {
       "Buy max: buys cheapest first while funds last, 1 item for $12",
     );
     expect(buyAllLabel(3, 7, "lessons")).toContain("3 items for 7 Lessons");
+  });
+
+  it("formats V7 model shop rows with brand names, live Speed & Weight, and no fuel glyph", () => {
+    expect(formatModelName("tab-complete")).toBe("Tab-complete");
+    expect(formatModelName("quill-chat")).toBe("Teraflop Toaster");
+    expect(formatModelName("quill-agent")).toBe("Teraflop Workstation");
+    expect(formatModelName("quill-3-reasoning")).toBe("Teraflop Mainframe");
+    expect(formatModelName("quill-2-turbo")).toBe("Teraflop Mainframe");
+    expect(formatModelName("quill-swarm")).toBe("Teraflop Megacluster");
+    expect(formatModelName("custom-beta")).toBe("Custom Beta");
+
+    const agentDef = getUpgradeDef("quill_agent");
+    expect(agentDef).toBeDefined();
+    if (!agentDef) return;
+    const base = makeState({ dollars: 20_000, tools: { quill_chat: 1 } });
+    const act2: GameState = {
+      ...base,
+      clock: { ...base.clock, act: 2, careerLevel: "mid" },
+      model: { ...base.model, availableModelIds: [...base.model.availableModelIds, "quill-agent"] },
+    };
+    const row = buildUpgradeRow(act2, agentDef);
+    expect(row.name).toBe("Teraflop Workstation");
+    expect(row.tierMeta).toMatchObject({
+      role: "workhorse",
+      speedText: "123 tok/s",
+      weightText: "×2",
+    });
+    expect(row.effectText).toBe("Speed 123 tok/s · ×2");
+    expect(row.effectText).not.toContain("◆");
+    expect(upgradeCardLabel(row)).toContain("Speed 123 tok/s · ×2");
+
+    const swarmDef = getUpgradeDef("quill_swarm");
+    expect(swarmDef).toBeDefined();
+    if (!swarmDef) return;
+    const swarmRow = buildUpgradeRow(act2, swarmDef);
+    expect(swarmRow.tierMeta?.weightText).toBe("×6 · 2 lanes");
   });
 });

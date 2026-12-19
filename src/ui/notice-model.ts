@@ -1,9 +1,10 @@
 /**
  * Pure model of the single Notification Slot, docked directly above the Prompt/LGTM dock (zero
  * button shift and never covers the PR card): AT MOST ONE item at a time, picked by strict priority
- * (DM decision → Active Timed Challenge → Golden Prompt → incoming-event warning → urgent Squawk
- * alert → one celebration toast → calm rate-capped Squawk peek). Each item rides one lane: gold
- * opportunity, red alarm, or a compact float.
+ * (DM decision → Active Timed Challenge → incoming-event warning → urgent Squawk alert → one
+ * celebration toast). Each item rides one lane: gold opportunity, red alarm, or a compact float.
+ * The Golden Prompt lives in its own pinned row (`golden-pin.ts`) and calm Squawk chatter in the
+ * one-line ticker (`squawk-ticker.ts`), so neither competes for this slot.
  */
 import { assertNever } from "../core/assert";
 import { EVENTS_TUNING } from "../core/content/events";
@@ -20,13 +21,11 @@ import { formatCountdown, formatDollars, formatNumber } from "./format";
 export type NoticeItem =
   | { readonly kind: "dm"; readonly key: string; readonly decision: SquawkDmDecision }
   | { readonly kind: "challenge"; readonly key: string; readonly challenge: ActiveChallengeState }
-  | { readonly kind: "golden"; readonly key: string; readonly golden: GoldenPromptState }
   | { readonly kind: "warning"; readonly key: string; readonly warning: PendingEventWarning }
   | { readonly kind: "urgent"; readonly key: string; readonly banner: SquawkBanner }
-  | { readonly kind: "toast"; readonly key: string; readonly toast: ToastItem }
-  | { readonly kind: "peek"; readonly key: string; readonly banner: SquawkBanner };
+  | { readonly kind: "toast"; readonly key: string; readonly toast: ToastItem };
 
-/** Visual lane: gold opportunity (has a CTA), red alarm, or a compact celebration/peek float. */
+/** Visual lane: gold opportunity (has a CTA), red alarm, or a compact celebration float. */
 export type NoticeLane = "opportunity" | "alarm" | "float";
 
 /** Which lane an item rides. */
@@ -34,14 +33,12 @@ export function noticeLane(item: NoticeItem): NoticeLane {
   switch (item.kind) {
     case "dm":
     case "challenge":
-    case "golden":
       return "opportunity";
     case "warning":
       return item.warning.kind === "incident" ? "alarm" : "opportunity";
     case "urgent":
       return "alarm";
     case "toast":
-    case "peek":
       return "float";
   }
 }
@@ -51,36 +48,17 @@ export function urgentBanner(banners: readonly SquawkBanner[]): SquawkBanner | n
   return banners.filter((banner) => banner.priority === "urgent").at(-1) ?? null;
 }
 
-/** Newest calm Squawk peek, muted automatically during Flow State and active incidents. */
-export function calmPeekBanner(state: GameState): SquawkBanner | null {
-  if (state.flow.activeRemainingSec > 0) return null;
-  if (state.events.activeEvent?.kind === "incident") return null;
-  if (state.events.pendingWarning?.kind === "incident") return null;
-  return state.squawk.activeBanners.filter((banner) => banner.priority === "normal").at(-1) ?? null;
-}
-
-function goldenEvent(state: GameState): GoldenPromptState | null {
-  const active = state.events.activeEvent;
-  return active?.kind === "golden_prompt" ? active : null;
-}
-
-/**
- * The one item the slot shows right now (or null: the slot collapses to nothing). `peekFirst` lets a
- * waiting calm peek take its turn ahead of the next celebration toast.
- */
+/** The one item the slot shows right now (or null: the slot collapses to nothing). */
 export function pickNotice(
   state: GameState,
   toast: ToastItem | null,
   suppressForTakeover = false,
-  peekFirst = false,
 ): NoticeItem | null {
   if (suppressForTakeover) return null;
   const decision = state.squawk.pendingDmDecision;
   if (decision) return { kind: "dm", key: `dm:${decision.id}`, decision };
   const challenge = state.events.activeChallenge;
   if (challenge) return { kind: "challenge", key: `challenge:${challenge.id}`, challenge };
-  const golden = goldenEvent(state);
-  if (golden) return { kind: "golden", key: `golden:${golden.id}:${golden.phase}`, golden };
   const warning = state.events.pendingWarning;
   if (warning)
     return { kind: "warning", key: `warning:${warning.kind}:${warning.message}`, warning };
@@ -89,13 +67,7 @@ export function pickNotice(
   if (banner && state.events.activeEvent?.kind !== "incident") {
     return { kind: "urgent", key: `urgent:${banner.id}:${String(banner.count)}`, banner };
   }
-  const peek = calmPeekBanner(state);
-  const peekItem: NoticeItem | null = peek
-    ? { kind: "peek", key: `peek:${peek.id}`, banner: peek }
-    : null;
-  if (peekFirst && peekItem) return peekItem;
-  if (toast) return { kind: "toast", key: `toast:${toast.id}`, toast };
-  return peekItem;
+  return toast ? { kind: "toast", key: `toast:${toast.id}`, toast } : null;
 }
 
 /** Concise live goal line for an active timed DM challenge. */
@@ -138,6 +110,18 @@ export function challengeTimerText(challenge: ActiveChallengeState): string {
 export function challengeProgressRatio(challenge: ActiveChallengeState): number {
   if (challenge.durationSec <= 0) return 0;
   return Math.max(0, Math.min(1, challenge.remainingSec / challenge.durationSec));
+}
+
+/** The live Golden Prompt (either phase), or null. */
+export function liveGolden(state: GameState): GoldenPromptState | null {
+  const active = state.events.activeEvent;
+  return active?.kind === "golden_prompt" ? active : null;
+}
+
+/** The Golden Prompt while it can still be claimed (drifting), or null. */
+export function claimableGolden(state: GameState): GoldenPromptState | null {
+  const golden = liveGolden(state);
+  return golden?.phase === "drifting" ? golden : null;
 }
 
 /** Bar copy for the Golden Prompt: `Golden Prompt · 5× speed` (compact across both phases). */

@@ -53,20 +53,20 @@ describe("F3-A passive Auto-Scan upgrade", () => {
       ...base,
       upgrades: { ...base.upgrades, skills: { skim_accuracy: 1, auto_scan: 1 } },
     };
-    expect(effectiveAutoScanChance(lv1)).toBeCloseTo(0.2);
+    expect(effectiveAutoScanChance(lv1)).toBeCloseTo(0.1);
 
     const lv2: GameState = {
       ...base,
       upgrades: { ...base.upgrades, skills: { skim_accuracy: 1, auto_scan: 2 } },
     };
-    expect(effectiveAutoScanChance(lv2)).toBeCloseTo(0.4);
-    expect(getDerivedStats(lv2).autoScanChance).toBeCloseTo(0.4);
+    expect(effectiveAutoScanChance(lv2)).toBeCloseTo(0.2);
+    expect(getDerivedStats(lv2).autoScanChance).toBeCloseTo(0.2);
 
     const lv4: GameState = {
       ...base,
       upgrades: { ...base.upgrades, skills: { skim_accuracy: 1, auto_scan: 4 } },
     };
-    expect(effectiveAutoScanChance(lv4)).toBeCloseTo(CORE_TUNING.review.maxAutoScanChance);
+    expect(effectiveAutoScanChance(lv4)).toBeCloseTo(0.4);
 
     const capped: GameState = {
       ...base,
@@ -92,10 +92,14 @@ describe("F3-A passive Auto-Scan upgrade", () => {
         sawBugCatch = true;
         expect(bugEv.bugKind).toBe("null_check");
         expect(bugEv.xpGained).toBeGreaterThan(0);
-        expect(resBug.state.editor.hunks[0]?.status).toBe("pending");
+        expect(resBug.state.editor.hunks[0]?.status).toBe("fixed");
         expect(resBug.state.editor.hunks[0]?.bug).toBeNull();
         expect(resBug.state.editor.hunks[0]?.reviewedByPlayer).toBe(true);
         expect(resBug.state.editor.hunks[0]?.autoScannedBugFixed).toBe(true);
+        expect(resBug.events.some((e) => e.type === "HunkAccepted" && e.bountyDollars > 0)).toBe(
+          true,
+        );
+        expect(resBug.state.editor.hunksAcceptedSinceLastCommit).toBeGreaterThanOrEqual(1);
       }
 
       const cleanState: GameState = {
@@ -111,8 +115,12 @@ describe("F3-A passive Auto-Scan upgrade", () => {
         expect(cleanEv.xpGained).toBe(
           CORE_TUNING.review.cleanReviewBaseXp + 4 * CORE_TUNING.review.cleanReviewXpPerSkimLevel,
         );
-        expect(resClean.state.editor.hunks[0]?.status).toBe("pending");
+        expect(resClean.state.editor.hunks[0]?.status).toBe("accepted");
         expect(resClean.state.editor.hunks[0]?.reviewedByPlayer).toBe(true);
+        expect(resClean.events.some((e) => e.type === "HunkAccepted" && e.bountyDollars > 0)).toBe(
+          true,
+        );
+        expect(resClean.state.editor.hunksAcceptedSinceLastCommit).toBeGreaterThanOrEqual(1);
       }
     }
 
@@ -184,6 +192,8 @@ describe("F3-A passive Auto-Scan upgrade", () => {
     expect(skimRes.state.currencies.xp).toBe(xpBefore);
 
     const acceptRes = step(scannedState, { type: "AcceptHunk", hunkId: scannedId });
-    expect(acceptRes.events.some((e) => e.type === "HunkAccepted")).toBe(true);
+    expect(acceptRes.events).toEqual([
+      { type: "CommandRejected", commandType: "AcceptHunk", reason: "invalid_stage" },
+    ]);
   });
 });

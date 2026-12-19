@@ -5,6 +5,7 @@
  * saving-up fill otherwise). Tapping is wired by the panel (hold repeats).
  */
 import { button, el, icon, writeAttr, writeHidden, writeStyle, writeText } from "./dom";
+import { TIER_ICON } from "./icon-ids";
 import { upgradeIconId } from "./upgrade-icons";
 import type { UpgradeRow } from "./upgrade-model";
 import {
@@ -22,6 +23,8 @@ export interface UpgradeRowView {
   readonly card: HTMLButtonElement;
   readonly eta: HTMLElement;
   readonly nextTag: HTMLSpanElement;
+  readonly tierSpeed?: HTMLSpanElement;
+  readonly tierWeight?: HTMLSpanElement;
 }
 
 /** Key that forces a fresh card node when it changes (buy state, level or price). */
@@ -46,13 +49,26 @@ function buildTitle(row: UpgradeRow): {
   return { title, nextTag };
 }
 
-function buildEffect(row: UpgradeRow): HTMLSpanElement | null {
+function buildEffect(row: UpgradeRow): {
+  readonly node: HTMLSpanElement | null;
+  readonly tierSpeed?: HTMLSpanElement;
+  readonly tierWeight?: HTMLSpanElement;
+} {
   if (row.locked) {
     const lock = el("span", "upg-effect is-locked");
     lock.append(icon("lock"), plainLockReason(row.lockReason));
-    return lock;
+    return { node: lock };
   }
-  return row.effectText ? el("span", "upg-effect", row.effectText) : null;
+  if (row.tierMeta !== undefined) {
+    const line = el("span", "upg-effect upg-tier-stats");
+    const speed = el("span", "upg-tier-speed");
+    const tierSpeed = el("span", "num", row.tierMeta.speedText);
+    speed.append(icon("upg-speed"), "Speed ", tierSpeed);
+    const tierWeight = el("span", "num", row.tierMeta.weightText);
+    line.append(speed, " · ", tierWeight);
+    return { node: line, tierSpeed, tierWeight };
+  }
+  return { node: row.effectText ? el("span", "upg-effect", row.effectText) : null };
 }
 
 function buildPill(row: UpgradeRow): HTMLSpanElement {
@@ -86,26 +102,38 @@ export function createUpgradeRowView(row: UpgradeRow): UpgradeRowView {
   const card = button("upg-card");
   card.dataset["upgradeId"] = row.def.id;
   if (row.status !== "yes") card.setAttribute("aria-disabled", "true");
-  const glyph = el("span", "upg-icon");
+  const glyph = el("span", row.tierMeta ? "upg-icon upg-icon-tier" : "upg-icon");
   glyph.setAttribute("aria-hidden", "true");
-  glyph.append(icon(upgradeIconId(row.def)));
+  glyph.append(icon(row.tierMeta ? TIER_ICON[row.tierMeta.role] : upgradeIconId(row.def)));
   const text = el("span", "upg-text");
   const { title, nextTag } = buildTitle(row);
   text.append(title);
-  const effect = buildEffect(row);
+  const { node: effect, tierSpeed, tierWeight } = buildEffect(row);
   if (effect) text.append(effect);
   const eta = el("small", "upg-eta");
   card.append(glyph, text, buildMeta(row, eta), buildPill(row));
   element.append(card);
-  const view = { key: upgradeRowKey(row), element, card, eta, nextTag };
+  const view: UpgradeRowView = {
+    key: upgradeRowKey(row),
+    element,
+    card,
+    eta,
+    nextTag,
+    ...(tierSpeed !== undefined ? { tierSpeed } : {}),
+    ...(tierWeight !== undefined ? { tierWeight } : {}),
+  };
   updateUpgradeRowView(view, row, false);
   return view;
 }
 
-/** Guarded per-frame writes: saving-up fill, ETA caption, NEXT marker, and accessible name. */
+/** Guarded per-frame writes: saving-up fill, ETA caption, NEXT marker, live tier stats, aria-label. */
 export function updateUpgradeRowView(view: UpgradeRowView, row: UpgradeRow, isNext = false): void {
   writeAttr(view.card, "aria-label", upgradeCardLabel(row));
   writeHidden(view.nextTag, !isNext);
+  if (row.tierMeta !== undefined && view.tierSpeed && view.tierWeight) {
+    writeText(view.tierSpeed, row.tierMeta.speedText);
+    writeText(view.tierWeight, row.tierMeta.weightText);
+  }
   if (row.status !== "no") return;
   writeStyle(view.card, "--p", row.progress.toFixed(3));
   const eta = formatEtaShort(row.etaSec);

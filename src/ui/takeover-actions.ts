@@ -9,7 +9,7 @@ import type { PerkId } from "../core/domain-types";
 import type { GameState } from "../core/state";
 import { activeIncident } from "./incident-model";
 import { BOSS_ACTIONS } from "./takeover-model";
-import type { TakeoverKind } from "./takeover-model";
+import type { HostTakeoverKind } from "./takeover-model";
 
 export type TakeoverTone = "approve" | "neutral" | "danger";
 
@@ -107,6 +107,24 @@ function conflictDock(state: GameState): TakeoverDockSpec {
   };
 }
 
+/** Lowest-index legacy block still standing (Space smashes it), or null when all are rubble. */
+export function nextRewriteBlock(state: GameState): number | null {
+  const block = state.v6.rewrite?.blocks.find((item) => item.hitsLeft > 0);
+  return block === undefined ? null : block.index;
+}
+
+function rewriteDock(state: GameState): TakeoverDockSpec {
+  const rewrite = state.v6.rewrite;
+  if (rewrite === null) return { status: null, actions: [] };
+  const next = nextRewriteBlock(state);
+  const sub = `Smashed ${String(rewrite.smashed)}/${String(rewrite.target)}`;
+  const smash = command({ type: "SmashRewriteBlock", blockIndex: next ?? 0 });
+  return {
+    status: null,
+    actions: [action("smash", "Smash next", sub, "approve", "Space", smash, next === null)],
+  };
+}
+
 function jobHopDock(local: TakeoverLocal): TakeoverDockSpec {
   const perk = JOB_HOP_PERKS.find((item) => item.id === local.selectedPerkId);
   const sub = perk ? `Join Sprout · ${perk.name}` : "Pick a perk first";
@@ -151,7 +169,7 @@ function finaleDock(state: GameState): TakeoverDockSpec {
 /** The dock for `kind` while its takeover owns the editor. */
 export function takeoverDock(
   state: GameState,
-  kind: TakeoverKind,
+  kind: HostTakeoverKind,
   local: TakeoverLocal,
 ): TakeoverDockSpec {
   switch (kind) {
@@ -163,6 +181,8 @@ export function takeoverDock(
       return auditDock(state);
     case "conflict":
       return conflictDock(state);
+    case "rewrite":
+      return rewriteDock(state);
     case "jobhop":
       return jobHopDock(local);
     case "finale":

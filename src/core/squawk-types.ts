@@ -61,6 +61,7 @@ export interface SquawkMessage {
   readonly vars?: SquawkTemplateVars;
   readonly createdAtSec: Seconds;
   readonly reactions: Readonly<Record<string, number>>;
+  readonly reactive?: true;
 }
 
 /** Per-channel unread state and message history in Squawk. */

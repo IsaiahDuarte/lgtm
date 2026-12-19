@@ -1,6 +1,7 @@
 import { JOB_HOP_PERKS } from "../content/act23/bosses-endings";
 import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import { getStoryTicketsForAct } from "../content/catalog";
+import { DOPAMINE_TUNING } from "../content/dopamine-tuning";
 import { CORE_TUNING } from "../content/events";
 import type { ActNumber, JobHopOfferState } from "../domain-types";
 import type { DomainEvent } from "../events";
@@ -24,6 +25,14 @@ export function countStoryTicketsShippedInAct(state: GameState, act: ActNumber):
   return shipped.size;
 }
 
+/** Counts Act 2 story tickets plus capped Layoff Blitz filler tickets toward the Act 2 Job Hop gate. */
+export function countAct2GateTicketsShipped(state: GameState): number {
+  const blitzCredit = Math.min(
+    DOPAMINE_TUNING.layoffBlitz.maxGateTickets,
+    state.story.layoffBlitzTicketsShipped,
+  );
+  return countStoryTicketsShippedInAct(state, 2) + blitzCredit;
+}
 /** Returns true when Act 1 completion tickets and promotion XP threshold are both met. */
 export function canPromoteToAct2(state: GameState): boolean {
   if (state.clock.act !== 1) return false;
@@ -46,19 +55,24 @@ function buildAct2Sprint(state: GameState): GameState["sprint"] {
   };
 }
 
+function buildAct2Editor(comboCount: number): GameState["editor"] {
+  return {
+    hunks: [],
+    hunksAcceptedSinceLastCommit: hunkCount(0),
+    commitsSinceLastPr: 0,
+    pendingPrBugs: [],
+    pendingPrCommitHashes: [],
+    pendingPrBlocks: [],
+    comboCount,
+  };
+}
+
 function performAct1ToAct2Promotion(state: GameState): StepResult {
   const promoted: GameState = {
     ...state,
     clock: { ...state.clock, act: 2, careerLevel: "mid" },
     sprint: buildAct2Sprint(state),
-    editor: {
-      hunks: [],
-      hunksAcceptedSinceLastCommit: hunkCount(0),
-      commitsSinceLastPr: 0,
-      pendingPrBugs: [],
-      pendingPrCommitHashes: [],
-      pendingPrBlocks: [],
-    },
+    editor: buildAct2Editor(state.editor.comboCount),
     tutorial: state.tutorial.introCompleted
       ? state.tutorial
       : { ...state.tutorial, introCompleted: true },
@@ -126,15 +140,25 @@ function maybeTriggerAct2Layoffs(state: GameState): StepResult {
   if (countStoryTicketsShippedInAct(state, 2) < ACT23_TUNING.progression.act2LayoffsTicketCount) {
     return { state, events: [] };
   }
+  const blitz = DOPAMINE_TUNING.layoffBlitz;
   const marked: GameState = {
     ...state,
     sprint: { ...state.sprint, backlogOrder: doubleRemainingBacklog(state) },
+    events: { ...state.events, layoffBlitzRemainingSec: blitz.durationSec },
     story: { ...state.story, layoffsOccurred: true },
   };
   const layoffSq = triggerSquawk(marked, { kind: "layoffs_event" });
   return {
     state: layoffSq.state,
-    events: [{ type: "LayoffsTriggered" }, ...layoffSq.events],
+    events: [
+      { type: "LayoffsTriggered" },
+      {
+        type: "LayoffBlitzStarted",
+        durationSec: blitz.durationSec,
+        cashMultiplier: blitz.cashMultiplier,
+      },
+      ...layoffSq.events,
+    ],
   };
 }
 
@@ -142,7 +166,7 @@ function maybeTriggerAct2JobHopOffer(state: GameState): StepResult {
   if (state.clock.act !== 2 || state.jobHopOffer !== null) {
     return { state, events: [] };
   }
-  if (countStoryTicketsShippedInAct(state, 2) < ACT23_TUNING.progression.act2CompletionTickets) {
+  if (countAct2GateTicketsShipped(state) < ACT23_TUNING.progression.act2CompletionTickets) {
     return { state, events: [] };
   }
   const offer: JobHopOfferState = {
@@ -152,7 +176,8 @@ function maybeTriggerAct2JobHopOffer(state: GameState): StepResult {
     offeredAtSec: state.clock.elapsedSec,
   };
   const withOffer: GameState = { ...state, jobHopOffer: offer };
-  const priyaSq = triggerSquawk(withOffer, { kind: "priya_quits" });
+  const offerEvent: DomainEvent = { type: "JobHopOffered", fromAct: 2, toAct: 3 };
+  const priyaSq = mergeResult([offerEvent], triggerSquawk(withOffer, { kind: "priya_quits" }));
   return mergeResult(priyaSq.events, triggerSquawk(priyaSq.state, { kind: "job_hop_offer" }));
 }
 

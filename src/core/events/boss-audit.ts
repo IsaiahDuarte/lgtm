@@ -1,6 +1,7 @@
 import { AUDIT_CLEAN_LINES, AUDIT_SECRET_LINES } from "../content/audit-secrets";
 import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import type { ActiveBossState, BossSecretLine } from "../domain-types";
+import { breakShipCombo } from "../editor/dopamine";
 import type { DomainEvent } from "../events";
 import { drawFrom } from "../rng";
 import type { RngState } from "../rng";
@@ -101,11 +102,12 @@ function resolveAuditMiss(
     penaltySec,
   };
   const nextBoss: ActiveBossState = { ...active, remainingSec };
-  const nextState: GameState = { ...state, boss: nextBoss };
+  const broken = breakShipCombo({ ...state, boss: nextBoss });
+  const events: readonly DomainEvent[] = [missEvent, ...broken.events];
   if (remainingSec <= 0) {
-    return { kind: "expired", state: nextState, active: nextBoss, events: [missEvent] };
+    return { kind: "expired", state: broken.state, active: nextBoss, events };
   }
-  return { kind: "result", stepResult: { state: nextState, events: [missEvent] } };
+  return { kind: "result", stepResult: { state: broken.state, events } };
 }
 
 function resolveAuditSecretHit(

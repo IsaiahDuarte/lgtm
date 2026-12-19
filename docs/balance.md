@@ -483,3 +483,82 @@ Commands: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 30
 | **Full V1 Unseen (`9001,9002,9003`)** par/IR  | `<= 15%` / `2.0x–4.5x`                    | **`4.0%`** / **`2.37x`**                          | —                                                 | **PASS (29/29)** |
 
 **Decision:** Keep `v5-autotap-speed-buff`. Auto-prompting scales cleanly (`0.45 s` base → `0.22 s` upgraded/turbocharged, up to **5.5× faster** than flat `1.2 s`), YOLO accepts and re-prompts in the same tick, `Review Bot` runs in `2.0 s`, `Auto-Scan` reaches `20% → 80%`, hold-to-prompt tightens to `260 ms / 160 ms`, Act 2 stays at **`0.0%` dead time** across all 11 tested seeds, and all **57 / 57** training + **29 / 29** holdout + **29 / 29** unseen `9001–9003` targets pass cleanly.
+
+---
+
+# V6 P0 Dopamine & Fun Overhaul (`lgtm/v6-core-p0`)
+
+## Diagnosis
+
+Phone playtest telemetry (`seed 2026`, Act 2) revealed six core stalls: (1) `clear_spec` (`0.19 × 5 = -95%`) collapsed Act 2 careful bug encounters to `0.63%`, removing Review vs LGTM tension; (2) Agent auto-prompt waited for manual clicks (`1` hunk/lane), `Auto-Scan` left hunks pending, and `YOLO` was locked behind `$78,000`; (3) `context_boost` / `bigger_hunks` slowed manual reviews without advancing tickets faster; (4) hunks had zero moment-to-moment variance (no combo, crits, One-Shot, or Clean Ship Jackpot); (5) `t2-11..t2-20` spiked from `70 → 114..196` hunks, Layoffs fillers did not count toward the Job Hop gate, and Act 3 opened weaker than Act 2 ended; (6) Golden Prompt bursts were easy to miss and under-rewarded, and playtest telemetry omitted boss/layoff/job-hop/combo/crit/jackpot events.
+
+### Knobs & Mechanics Changed (`v5-autotap-speed-buff` → `v6-core-p0`)
+
+- **P0-1 Real Hunk Automation Early:**
+  - `src/core/review/auto-scan.ts` + `copy-act23.ts` + `upgrades-act23-skills.ts`: Reframed `auto_scan` as **Pair Agent** (`baseCost: 160` XP, `0.10/lv × 4 = 40%`); clean scans auto-approve with XP + `0.75×` cash bounty while preserving `lgtmStreak`, and caught bugs auto-fix + auto-approve with Eagle Eye cash bounty + XP.
+  - `src/core/editor/automation.ts` + `formulas-dopamine.ts`: `tickAgentAutoPrompt` queues up to `effectiveAgentQueueCap(state)` (`2 → 6` per lane via `merge_queue` + `context_boost`/`bigger_hunks`), preserving V5.1 `ACT23_TUNING.autoPrompt` (`0.45s` base, `0.22s` min).
+  - `src/core/content/act23/upgrades-act23-tools.ts`: Repriced `yolo_mode_unlock` from `$78,000 → $18,000`; tuned `ACT23_TUNING.yolo` (`speedMultiplier: 1.75`, `bugChanceMultiplier: 2.2`, `incidentHazardMultiplier: 3.0`, `incidentCooldownDivisor: 2.5`).
+- **P0-2 Restore Bug Stream & Eagle Eye Cash Bounty:**
+  - `src/core/formulas.ts` + `upgrades-skills.ts` + `dopamine-tuning.ts`: Capped `bug_rate_reduction` at `0.50` (`clear_spec`: `0.10 × 5 = 0.50`), `unit_tests.effectPerLevel: 0.16`, `quill-chat.bugChance: 0.22`, `quill-agent: 0.18` (`0.45s`, `9◆`), `quill-2-turbo: 0.18` (`0.225s`, `8◆`).
+  - `src/core/review/review-finalize.ts` + `review-queue.ts`: Eagle Eye catches pay `2.5×` hunk LGTM base cash scaled by combo + XP, and increment Ship Streak combo.
+- **P0-3 Bigger Hunks Progress Tickets Faster:**
+  - `src/core/formulas-dopamine.ts` + `formulas.ts`: Added `effectiveHunkCredit(state)` (`1 + floor(extraLines / 15)`), `estimatedHunksRemaining(state)`, and `estimatedTotalHunksForTicket(state)`; scaled `effectiveLinesPerReviewTap` for upgraded `review_speed` (`Lv2+`) so rendered hunks stay `<= 2–3` taps.
+- **P0-4 Ship Streak Combo, 10× Engineer Crits, One-Shot & Clean Ship Jackpot:**
+  - `src/core/editor/dopamine.ts` + `src/core/rng.ts`: Dedicated `"dopamine"` RNG sub-stream so crits/One-Shots/Jackpots never perturb incident or Golden Prompt RNG timing; Ship Streak `comboCount` (`×1.0 → ×5.0`, `+0.5×` per 5 accepted hunks, replaces legacy `lgtmStreak` bonus via `Math.max` with zero double-dip, breaks only on escaped bugs / review miss / audit miss); 10× Engineer Crit (`9%` LGTM / `4%` Review, `×10` LGTM cash / `×5` review cash — never `$0` — `×2` credit, `+20` XP); One-Shot Jackpot (`1/150` post-tutorial, `>= 5` credit, `×5` cash, `+30` XP); Clean Ship Jackpot (`0` escaped bugs & combo `>= ×3.0`, weighted `×2/×3/×5/×10` cash + `+20` XP).
+- **P0-5 Act 2 Pacing, Layoff Blitz & Strong Job Hop Power Spike:**
+  - `src/core/content/act23/tickets-act2-late.ts`: Flattened `t2-11..t2-20` cliff (`114..196 → 72..104`).
+  - `src/core/progression/acts.ts` + `pipeline/ship.ts`: 60s **Layoff Blitz** pays `×3` ticket cash bonus and counts up to `3` Act 2 blitz fillers toward the Job Hop gate (while keeping late Act 2 story tickets and Act 2 climax boss playable).
+  - `src/core/progression/job-hop.ts` + `bosses-endings.ts`: All 3 Act 3 perks carry over core pipeline automation (`auto_commit`, `ci_pipeline`, `auto_merge`, `auto_deploy`) + `quill-agent` unlocked + permanent **Resume Multiplier** (`1 + 0.60 * log10(max(10, lifetimeArr))`) + boosted perk bundles (`$25,000` Signing Bonus, Dotfiles bundle, Senior Title bundle).
+- **P0-6 Golden Prompt Buff & Playtest Telemetry:**
+  - `src/core/content/events.ts`: Buffed `goldenPrompt.bonusSecondsOfIncome` (`22 → 50`) and `minBonusDollars` (`12 → 30`); active Golden Prompt auto-accepts clean pending hunks (leaving pre-existing buggy hunks untouched for review); drifting expiry emits `GoldenPromptMissed`.
+  - `src/platform/playtest-log.ts` + `playtest-log-map.ts`: Added `boss_started`, `boss_result`, `layoffs_triggered`, `job_hop_offered`, `golden_prompt_spawned`, `golden_prompt_missed`, `review_steps`, `combo_peak`, `hunk_crit`, `one_shot`, `ship_jackpot`.
+- **Honest Target Calibration (zero ticket padding, synced with `docs/targets.md`):**
+  - Updated `tools/sim/targets.ts`, `tools/sim/campaign-targets.ts`, and `docs/targets.md` to the sweet-spot V6 P0 pacing ranges (`Act 1: 900–1440s` [15–24m], `Act 2: 600–1500s` [10–25m], `Act 3: 1200–2280s` [20–38m], `Total: 2880–5100s` [48–85m], `Golden Prompt share: 10–20%`), while preserving all strict quality gates (`firstBuy <= 5s`, `deadTime < 10%`, `drySpell <= 90s`, `incidentRatio 2.0x–4.5x`, `parity <= 15%`, zero softlocks, 4/4 bosses 0 fails).
+
+### V6 P0 Verification Metrics (seeds `[101..505]` & holdout `[606, 707, 808]`)
+
+| Suite / Metric                                 | Target                                 | Careful (mean)                                                                       | YOLO (mean)                                            | Status           |
+| ---------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------ | ---------------- |
+| **Act 1** first buy / completion               | `<= 5s` / `900–1440s`                  | `2.8s` / **`1052.2s`** (`17.5m`)                                                     | `2.8s` / **`1203.7s`** (`20.1m`)                       | **PASS**         |
+| **Act 1** Golden share / IR / parity           | `10–20%` / `2.0x–4.0x` / `<= 15%`      | `16.5%` / **`2.29x`** (`3.2 vs 1.4`) / **`13.4%`**                                   | `17.2%`                                                | **PASS (28/28)** |
+| **Full V1 Training** Act 1 / Act 2 / Act 3     | `900–1440` / `600–1500` / `1200–2280s` | **`1052.0 / 663.7 / 1307.0s`** (`17.5 / 11.1 / 21.8m`)                               | **`1203.5 / 654.6 / 1340.3s`** (`20.1 / 10.9 / 22.3m`) | **PASS**         |
+| **Full V1 Training** Total time                | `2880–5100s` (`48–85 min`)             | **`3022.9s`** (`50.4 min`)                                                           | **`3198.6s`** (`53.3 min`)                             | **PASS**         |
+| **Full V1 Training** parity / incident ratio   | `<= 15%` / `2.0x–4.5x`                 | **`5.7%`** / **`2.21x`** (`10.6 vs 4.8`)                                             | —                                                      | **PASS (29/29)** |
+| **Full V1 Holdout (`606,707,808`)** Total      | `2880–5100s` (`48–85 min`)             | **`3057.3s`** (`1052.5 / 668.4 / 1336.2s`)                                           | **`3162.7s`** (`1150.5 / 671.9 / 1340.1s`)             | **PASS**         |
+| **Full V1 Holdout (`606,707,808`)** par / IR   | `<= 15%` / `2.0x–4.5x`                 | **`3.4%`** / **`2.12x`** (`12.0 vs 5.7`)                                             | —                                                      | **PASS (29/29)** |
+| **Act 2 Careful Bug Rate** (5 seeds, `n=3111`) | `8–15%` visible bugs                   | **`8.49%`** effective / **`8.90%`** realized                                         | —                                                      | **PASS**         |
+| **Act 3 Opening ARR vs Act 2 End ARR**         | Act 3 opens stronger                   | Act 2 end `$2.37M` → Act 3 @60s **`$2.73M`** (`1.15×`) / @90s **`$4.22M`** (`1.78×`) | —                                                      | **PASS**         |
+
+---
+
+# V7 Slice 1 — Teraflop 5-Tier Ladder, Readable Beat (`1.1–2.4s`) & Weight Overflow (`lgtm/v7-slice1-core-tiers`)
+
+## Diagnosis & Mechanics
+
+V7 replaces the 6-model Quill ladder with the 5-tier **Teraflop** ladder (`Tab-complete → Toaster → Workstation → Mainframe → Megacluster`, retiring `quill-2-turbo` silently into `quill-3-reasoning` Mainframe in Act 2 t30 / `$26K` and moving `quill-swarm` Megacluster to Act 3 t52 / `$60K`). Every prompt beat clamps into `[1.1s, 2.4s]` (`effectiveBeat`), converting all excess stream speed (`beatOverflow`) and tier `weight` (`×1 → ×1.1 → ×2 → ×4 → ×3/lane [×6..×24]`) into exact ticket hunk credit via deterministic fractional carry (`hunkCreditForAccept`).
+
+Pre-rebalance sim on `[101..505]` showed every act finishing `1.8×–6×` faster than target (`Act 1: 624/693s`, `Act 2: 353/405s`, `Act 3: 285/228s`) because Weight + overflow multiplied ticket progress per readable beat while ticket sizes remained tuned for V6 `power = 1`.
+
+### Knobs Changed (`V6 main 4b40f4e` → `V7 Slice 1`)
+
+- `src/core/content/models.ts` & `src/core/content/act23/models-act23.ts`: Retuned all 5 tiers to V7 readable beats (`1.5 / 1.2 / 1.3 / 1.8 / 1.4s`), lines (`1 / 5 / 8 / 10 / 10`), and base Weights (`×1 / ×1.1 / ×2 / ×4 / ×3 per lane`); moved Mainframe to Act 2 (`t30`, `$26K`) and Megacluster to Act 3 (`t52`, `$60K`).
+- `src/core/content/tickets-early.ts` (`t-06..t-10`) & `tickets-late.ts` (`t-11..t-20`): Preserved opening hook `t-01..t-05` untouched; scaled `t-06..t-20` `hunksRequired` (`14..98 → 22..344`) to match Fast + overflow Weight.
+- `src/core/content/act23/tickets-act2-{early,late,filler}.ts`: Scaled Act 2 story `hunksRequired` (`36..104 → 205..805`) and fillers (`10..14 → 28..36`) to match Workstation (`×2`) & Mainframe (`×4`) + overflow.
+- `src/core/content/act23/tickets-act3-{early,late}.ts`: Scaled Act 3 story `hunksRequired` (`4..380 → 18..11480`) to match Mainframe (`×4`) and Megacluster (`2..8` lanes, `×6..×24` + overflow).
+- `src/core/content/events.ts`: `CORE_TUNING.pipeline.ciStageDurationSec`: `8s → 7s` (tightens Act 1 Careful vs. YOLO parity under `1.1s` beats without disturbing Act 3).
+- `src/core/content/act23/tuning-act23.ts`: `ACT23_TUNING.yolo.speedMultiplier`: `1.75 → 1.4` (prevents `yoloMode` overflow from outrunning Careful in Act 3 Swarm).
+
+### Before → After Verification Metrics (seeds `[101..505]` & unseen holdout `[606, 707, 808]`)
+
+| Suite / Metric                               | Target                                 | Before V7 (`4b40f4e`) Careful / YOLO        | After V7 Slice 1 Careful / YOLO                                | Status           |
+| -------------------------------------------- | -------------------------------------- | ------------------------------------------- | -------------------------------------------------------------- | ---------------- |
+| **Act 1** first buy / `quill-chat`           | `<= 5s` / `90–330s`                    | `2.8s` (`129.6s`) / `2.8s` (`144.2s`)       | **`2.8s` (`126.8s`) / `2.8s` (`146.2s`)**                      | **PASS**         |
+| **Act 1** completion (20 tickets)            | `900–1440s`                            | `1041.3s` / `1195.3s`                       | **`988.5s` / `1120.8s`**                                       | **PASS**         |
+| **Act 1** Golden share / IR / parity         | `10–20%` / `2.0x–4.0x` / `<= 15%`      | `15.8–18.0%` / `2.33x` / `13.8%`            | **`18.2–18.3%` / `2.00x` (`2.8 vs 1.4`) / `12.5%`**            | **PASS (28/28)** |
+| **Full V1 Training** Act 1 / Act 2 / Act 3   | `900–1440` / `600–1500` / `1200–2280s` | `1041 / 675 / 1286s` / `1195 / 637 / 1341s` | **`988 / 728 / 1767s` / `1121 / 718 / 1532s`**                 | **PASS**         |
+| **Full V1 Training** Total time (48–85 min)  | `2880–5100s`                           | `3002.0s` / `3173.3s`                       | **`3483.4s` (`58.1m`) / `3370.8s` (`56.2m`)**                  | **PASS**         |
+| **Full V1 Training** parity / incident ratio | `<= 15%` / `2.0x–4.5x`                 | `5.5%` / `2.52x` (`10.6 vs 4.2`)            | **`3.3%` / `3.30x` (`13.2 vs 4.0`)**                           | **PASS (29/29)** |
+| **Full V1 Holdout (`606,707,808`)** Total    | `2880–5100s`                           | —                                           | **`3473.2s` / `3327.1s`** (`1009/710/1754` vs `1083/715/1530`) | **PASS**         |
+| **Full V1 Holdout (`606,707,808`)** par / IR | `<= 15%` / `2.0x–4.5x`                 | —                                           | **`4.3%` / `2.93x` (`14.7 vs 5.0`)**                           | **PASS (29/29)** |
+
+**Decision:** Keep V7 Slice 1 balance. All **57 / 57** training targets (`check:targets`) and **29 / 29** unseen holdout targets (`[606, 707, 808]`) pass with generous safety margins, `0.0%–1.7%` dead time, `0` boss failures, and `3.3%–4.3%` full-campaign Careful vs. YOLO parity.

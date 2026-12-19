@@ -70,7 +70,7 @@ test("1280x800 2-Pane Desktop Shell fits 100dvh with clickable ⚙ menu above .s
   await context.close();
 });
 
-test("PR Card blocks, Quill quote, V4.2 line-by-line Review, and 0-token fuel gauge", async ({
+test("PR Card blocks, model quote, V4.2 line-by-line Review, and 0-token fuel gauge", async ({
   page,
   browser,
 }) => {

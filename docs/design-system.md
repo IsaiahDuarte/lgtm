@@ -32,7 +32,7 @@ The visual language for LGTM. **Tokens** live in [`src/ui/tokens.css`](../src/ui
 6. **One icon = one meaning.** `trophy`, `star` and `medal` mean *achievement* and nothing else. Events use their takeover glyph, opportunities use `golden-prompt` / `next-buy`, "new" uses `new-mechanic`, each upgrade effect has its own `upg-*` glyph, and emoji never render raw (§9).
 7. **Never colour alone.** Every state has a glyph, a sign or a label too: diff `+`/`−`, ✓ on accepted rows, ✗ + "Fix" on bounced PRs, flame + amber wash for Bug Sense, lock + "Locked", fill bar + ETA for "saving up", `@` in mention pills, a title + icon on every band.
 8. **Thumb-first.** Primary actions sit in the bottom ~40% of a phone. Every tappable element is ≥ `--touch-min` (44px); compact visuals keep a 44px hit area through `.hit`.
-9. **Original parody, not pastiche.** Squawk is an original chat app with a yellow parrot mark as its only brand colour. Quill is a feather, not anyone's logo.
+9. **Original parody, not pastiche.** Squawk is an original chat app with a yellow parrot mark as its only brand colour. Our fictional AI vendor is **Teraflop** (`Tab-complete / Toaster / Workstation / Mainframe / Megacluster`), with zero real-world AI model or vendor product names anywhere in player-facing copy (enforced by `npm run check:content` and `src/core/content/brand.test.ts`). The existing `i-quill` feather glyph means **Story** (badges, first-run hints), never the AI vendor.
 
 ### 1.1 The 5-second visual gate
 
@@ -334,6 +334,22 @@ Every viewport (and large text) must show 0 horizontal overflow on the document,
 
 Every animated element has a reduced-motion end state that carries the same information.
 
+## 7a. V6 juice tiers
+
+V6 ("Dopamine & Fun Overhaul") adds tiered payoffs (Ship Streak combo, crits, One-Shot, Ship Jackpot, Viral Surges, stickers) on top of §7. Tokens are in `tokens.css` (§1 scales, §2/§3 literals, §4 aliases). The amendments to the rules above:
+
+| Rule | V6 amendment |
+| --- | --- |
+| **Gold** | Also tints **luck payoffs**: crit pops, the Ship Jackpot, combo ≥ ×3. Text, particles and outlines only; the one gold **fill** per region still belongs to the opportunity (Next Buy / Golden Prompt / The Rewrite). Tokens: `--crit` / `--crit-fg` (alias gold), `--crit-flash-bg` (one-shot wash, `--gold-fg` on it ≥ 5.3:1), `--combo-hot-glow` (×5.0 outline; `0 0 0 2px var(--edge)` with no blur in high contrast), `--combo-tier-{0,1,3,5}`. |
+| **Motion** | `--micro-shake-amp` (2px, one cycle, the dock row only) on a crit. The playfield shake (`--shake-amp`) stays incidents and bosses only. New one-shot durations `--dur-reveal` 1200ms (Vibe Check and Jackpot reels), `--dur-crit` 520ms, `--dur-morph` 5000ms (Act 1→2 promotion), `--dur-converge` 2400ms (finale) are all 0 under reduced motion, and `--micro-shake-amp` becomes 0px. |
+| **Bands** | `--band-surge` (+ `-ink` / `-fg` / `-bg`): magenta **positive chaos** (Viral Surge), ink on fill ≥ 7.7:1, fg on surface ≥ 6.9:1. `--band-rewrite` (+ `-ink` / `-fg` / `-bg`) is an alias of `--band-boss` (The Rewrite is a boss-grade event). |
+| Status aliases | `--vibe-{win,warn,fire}`, `--lane-{coding,reviewing,conflict,shipping,idle}` (Era 3 org map), `--debt-{calm,warn,danger}` (Tech Debt meter) point at existing status/band tokens, so they never add a hue. |
+| Stickers | `--sticker-paper` (die-cut paper, 17:1 vs `--bg-app` dark; white framed by `--edge` light) and `--sticker-shadow`. Gold rarity rings mark a collectible, not a control. |
+| Layout rows | `.app` grid areas are `"surge" "editor" "notice" "golden" "thumb"`. `surge` (`--surge-band-h` 56px) and `golden` (`--golden-pin-h` 52px) are gap-free `auto` rows that collapse to 0px while empty, so Act 1 second 0 is pixel-identical. Other row heights: `--ticker-h` 24px, `--ops-strip-h` 32px, `--feed-card-h` 44px, `--lane-tile-h` 64px, `--spark-h` 28px, `--combo-rail-h{,-hot}` 3/4px (all grow in large text). |
+| Layering | `--z-fx-banner` 71: the ONE-SHOT pill and jackpot dim (`--jackpot-dim`) sit above the fx canvas (70) and below the incident frame (75). |
+
+Still forbidden: flashing (a "flash" is one ≤ 600ms fade, never a repeat), playfield shake on a crit, and gold fills on non-opportunity controls.
+
 ## 8. Content rules
 
 - **Upgrade copy (spec §4):**
@@ -424,7 +440,7 @@ Act 1 at second 0 looks exactly as above: no Acts 2-3 control exists until core 
 - **Settings & How to play:** 4-tab top-layer `<dialog>` utilities (`Display / Sound / Play / Saves` and `Basics / Bugs / Economy / Keys` + UI-only 6-step walkthrough replay), opened directly from header `⚙` and `?`.
 - **Upgrades:** single-row currency tabs + `Buy max`, sticky group headers, `Locked` and `Owned` collapsed by default behind `Show`, and a gold `NEXT` tag on Quick-Buy's target.
 - **Squawk:** unified unread-first stream with pinned DM decision card, sticky `N new · Mark all read` header, and a quiet `.sq-jump` chip when scrolled away from new messages.
-- **Agent strip** (in the status strip): Swarm lane badges only with 2 or more lanes. The Quill 3 Reasoning
+- **Agent strip** (in the status strip): Swarm lane badges only with 2 or more lanes. The Teraflop Mainframe
   "Thinking…" bubble only while core has bubble text; tapping it gives XP.
 - **Risk switches** (YOLO Mode, Friday Deploys): at the top of Tools, each appearing only once its unlock
   upgrade is owned.
@@ -450,6 +466,9 @@ Act 1 at second 0 looks exactly as above: no Acts 2-3 control exists until core 
 | Opportunities & tags | `golden-prompt`, `next-buy`, `new-mechanic` | Replace ☆ on the Golden Prompt, Next Buy and the "New mechanic" tag |
 | Upgrades | 51 `upg-*` glyphs (e.g. `upg-context`, `upg-tokens`, `upg-speed`, `upg-servers`, `upg-review`, `upg-sense`, `upg-auto`, `upg-shield`, `upg-model`, `upg-practice`, `upg-team`), plus `upg-tools` / `upg-skills` / `upg-practice` for tabs and `upg-scan` for the F3-A Auto-scan upgrade | `upgradeIconId(def)` (`upgrade-icons.ts`): id override → unlocked toggle → `UPGRADE_EFFECT_ICONS[effectKind]`, a Record exhaustive over `V1UpgradeEffectKind` |
 | Squawk reactions | 32 `r-*` glyphs (`r-fire`, `r-skull`, `r-eyes`, `r-party`, `r-pray`, `r-laugh`, `r-heart`, `r-thumbs`, `r-shock`, `r-cry`, `r-bot`, `r-100`, …) plus shared one-meaning glyphs (`rocket`, `bug`, `mug`, `bolt`, `key`, `cat`, `alert`, `clock`, `bell`) | `reaction-icons.ts`: `reactionGlyph(raw)`, `renderReactionGlyph(raw)`, `reactionAriaLabel(raw, n)`, `splitEmojiText(text)` |
+| V6 juice | `combo`, `crit` (4-point burst, never `star`), `one-shot`, `jackpot`, `dice`, `debt`, `rewrite`, `surge`, `stance-careful` / `stance-ultra` / `stance-yolo`, `autopilot`, `org-map`, `sparkline` (≠ `chart`), `benchmark`, `necromancer`, `wander`, `merge-lord` (≠ `crown`, the leaderboard #1) | `V6_ICON_IDS` (`icon-ids.ts`) |
+| V6 stickers | 16 monochrome `stk-*` die-cut glyphs (`stk-friday`, `stk-10k-pr`, `stk-rm-rf`, `stk-wfm`, `stk-10x`, `stk-necro`, `stk-oneshot`, `stk-merge-lord`, `stk-rust`, `stk-front-page`, `stk-combo`, `stk-jackpot`, `stk-thinking`, `stk-blind`, `stk-autopilot`, `stk-apology`) | `STICKER_ICON_IDS`, tinted from existing palette tokens by `sticker-art.ts` |
+| V7 tier emblems | 5 monochrome role emblems whose ink mass grows with tier: `i-tier-starter` (Tab arrow into bar), `i-tier-fast` (double chevrons), `i-tier-workhorse` (horseshoe + 4 nail dots), `i-tier-heavy` (barbell), `i-tier-flagship` (3-hex hive) | `TIER_ICON_IDS` / `TIER_ICON[role]` (`icon-ids.ts`): 16px pill, 20px strip & shop model rows, 48px Benchmark eyebrow (`--fg-strong`); Speed uses `upg-speed` and Weight uses `upg-context` (never `◆`) |
 
 - **Emoji never render raw.** Linux desktops without a colour-emoji font (Omarchy, CI) draw `□` tofu. Reactions render their sprite glyph with an `aria-label` from `reactionAriaLabel`; message text goes through `splitEmojiText` and swaps each emoji segment for its glyph. Every emoji in `src/core/content` is mapped (`reaction-icons.test.ts`); unknown emoji fall back to the neutral `r-emote` glyph, never tofu and never a misleading picture.
 - `src/render/**` may not import `src/ui/**` (eslint zones). A render-layer view that needs these helpers either receives the icon id from a ui caller or the helper moves to a shared module in a later wave.

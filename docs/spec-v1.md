@@ -147,7 +147,8 @@ This table is what makes the Practices purchases matter, and gives the game its 
 | N+1 / perf | `await db.user.findMany()` inside `.map` | never | ✓ (Senior skill) | — | appears only when users > threshold → outage |
 | Agent wandered off | `+412 −388` in an unrelated file | sometimes | ✓ | — | random big incident |
 
-Newer models bring new quirks. For example, *Turbo* likes to delete tests to make CI pass, and *Swarm* agents
+Newer tiers and stances bring new quirks. For example, **YOLO stance** likes to delete tests to make CI pass
+(triggering the Test Necromancer bounty when Coverage Gate catches it), and **Teraflop Megacluster** lanes
 overwrite each other's work (merge conflicts).
 
 ---
@@ -169,19 +170,25 @@ The theme matches the mechanics: chaos (incidents) pays for safety (Practices), 
 ## 4. Upgrades
 
 ### Tools ($)
-- **Models** (the big jumps, like Haul's magnet). Fictional lab *Parallax*, model family **Quill**:
+- **Models** (the big jumps, like Haul's magnet). Fictional vendor **Teraflop** (`src/core/content/brand.ts`),
+  organized into 5 role-based tiers (`starter → fast → workhorse → heavy → flagship`). Every tier delivers a
+  readable prompt beat (1.1–2.4 s; excess speed overflows into **Weight**) and strictly increases both **Speed**
+  (`tok/s`) and **Weight** (`×N` ticket credit per prompt):
 
-  | Model | Arrives (story) | Change | Quirk |
-  | --- | --- | --- | --- |
-  | Tab-complete | start | 1-line hunks, slow, very few bugs | — |
-  | Quill Chat | Act 1, ~min 4 | 5-line hunks, 3× speed | sycophant: "Great catch! You're totally right." |
-  | Quill Agent | Act 2 start | **auto-prompts from the ticket** (first automation of prompting) | wanders off |
-  | Quill 2 Turbo | Act 2, mid | 2× speed, cheap tokens | deletes tests |
-  | Quill 3 Reasoning | Act 3 | far fewer bugs, slow, pricey; shows a "Thinking…" bubble (tap it to read its funny inner monologue) | overthinks: sometimes a 0.5 s stall |
-  | Quill Swarm | Act 3, late | **parallel agent lanes** (2 → 8 editor panes) | merge conflicts |
+  | Tier (role) | Name | Arrives (story) | Base Speed / Weight | Change | Quirk |
+  | --- | --- | --- | --- | --- | --- |
+  | Starter (`starter`) | **Tab-complete** | Act 1, start | `7 tok/s · ×1` | 1-line hunks, raw keystrokes (unbranded) | *"Autocompletes your worst ideas."* |
+  | Fast (`fast`) | **Teraflop Toaster** | Act 1, ticket 5 ($165) | `46 tok/s · ×1.1` | 5-line hunks; unlocks the prompt-stage switcher pill | *"Great question! Here's a bug."* (sycophant) |
+  | Workhorse (`workhorse`) | **Teraflop Workstation** | Act 2, ticket 21 ($14K) | `123 tok/s · ×2` | **auto-prompts from the ticket** (first automation of prompting) | *"Wanders off. Ships features anyway."* (wanders) |
+  | Heavyweight (`heavy`) | **Teraflop Mainframe** | Act 2, ticket 30 ($26K) | `222 tok/s · ×4` | slow, deliberate beats; clean heavy diffs; tappable "Thinking…" bubble primes crits | *"Thinks deeply. Bills accordingly."* (overthinks) |
+  | Flagship (`flagship`) | **Teraflop Megacluster** | Act 3, ticket 52 ($60K) | `429 → 1.7K tok/s · ×6 → ×24` | **parallel agent lanes** (2 → 8 phase-staggered editor panes) | *"Eight of me disagree. Merging."* (conflicts) |
 
-  Each drop is a **story event**: announced in chat, a parody benchmark chart, hype posts from coworkers,
-  then a purchase.
+  All 4 tier unlocks trigger a **story event**: announced in chat, a parody **Benchmark Card** with a 48px tier
+  emblem and Speed/Weight delta row, hype posts from coworkers, then a purchase. Legacy storage keys
+  (`tab-complete`, `quill-chat`, `quill-agent`, `quill-3-reasoning`, `quill-swarm`) are preserved invisibly;
+  v2 → v3 save migration is **100% silent** (retired `quill-2-turbo` maps to Heavyweight `quill-3-reasoning` with
+  no refund, toast, or banner). Original parody copy only — zero real AI model or vendor names (enforced by
+  `npm run check:content` and `src/core/content/brand.test.ts`).
 - **Token Plan**: Free → Plus → Pro → Max → Enterprise (refill rate and cap).
 - **Pipeline automation**: Auto-commit (git hooks) → CI pipeline → Auto-merge → **CD** (auto-deploy) →
   Merge queue (several PRs in flight).
@@ -199,8 +206,8 @@ The theme matches the mechanics: chaos (incidents) pays for safety (Practices), 
 | **Delegation** | Senior | swarm lanes, a review bot's catch %, mentoring Theo (a junior who generates XP for you) |
 | **Product** | Mid | ARR per user, growth per feature, churn resistance |
 
-Every 5-10 minutes there should be a buy that **changes how you play** (the Haul rule): Quill Chat, Auto-commit,
-first CI, Quill Agent, CD, YOLO, on-call bot, Swarm lanes, review bot.
+Every 5-10 minutes there should be a buy that **changes how you play** (the Haul rule): Teraflop Toaster, Auto-commit,
+first CI, Teraflop Workstation, Teraflop Mainframe, CD, YOLO, on-call bot, Megacluster lanes, review bot.
 
 **How upgrades are shown (lesson from Haul #9, #13):** "tree" is a design word only. On screen it's a **flat
 list, affordable first**, in at most 4 currency tabs ($ Tools · XP Skills · Lessons Practices · Resume Perks
@@ -225,7 +232,7 @@ each one short (8-20 s), skill-based, tappable, and something you recover from w
 | **Incident** (PAGE) | latent bugs × users hazard | **Log triage**: logs scroll and the alert names an error code. Tap the 3 matching lines (root cause), then pick **Rollback** (safe, the feature is pulled for 60 s) or **Hotfix** (fast, small chance of a new bug). Tiers by MTTR: S/A/B/C. | Lessons + XP; churn avoided |
 | **Golden Prompt** (the "balloon") | random 90-180 s | A glowing sticky note drifts by. Tap it: 10 s of **perfect vibes** (×5 speed, 0 % bugs) | big burst, ~10-15 % of income in total |
 | **Merge conflict** | Swarm, or several PRs in flight | `<<<<<<<` blocks; tap ours or theirs per conflict (the spec hint says which is right) | speed bonus; a wrong pick = a bug |
-| **Model outage** | random, Act 2+ | "Parallax is down." Tokens frozen for 20 s; review-only time (or tap to fall back to an older model) | — |
+| **Model outage** | random, Act 2+ | "Teraflop is down." Tokens frozen for 20 s; review-only time (or tap to fall back to an older tier) | — |
 | **CEO demo in 60 s** | story + random | Ship the ticket in progress before the timer runs out | big $ + rep |
 | **Dependency vanished** | rare | A package is unpublished and CI goes red everywhere; mash Vendor It | Lessons |
 | **Leaked key** | YOLO + hardcoded secret | Rotate keys: a quick tap sequence | avoids a heavy incident |
@@ -273,19 +280,19 @@ The cast:
 - **Priya**: the senior who reviews your PRs, skeptical of AI, and becomes your mentor.
 - **Marcus**: the VP of Engineering who launches the "AI-First Initiative".
 - **Theo**: the new junior in Act 3, a mirror of you in Act 1.
-- **Quill**: the model. Upbeat and overconfident.
+- **Teraflop**: the AI coding assistant. Upbeat and overconfident.
 
 | Act | Role & place | Product (preview grows) | New UI | Story beats | Target |
 | --- | --- | --- | --- | --- | --- |
-| **1** | Junior @ **Bluefin Insurance** (internal tools) | a claims portal: grey CRUD → actually usable | Terminal → IDE, sprint board, Priya's reviews | first ticket ("make the button blue"), Quill Chat drops, **the first incident** (scripted: your stub ate someone's claim), first perf review | 25-30 min |
-| **2** | Mid @ Bluefin | the claims portal gets "AI-powered" features | pipeline automation, on-call, Lessons, YOLO | Marcus's AI-First Initiative, Quill Agent, **layoffs** (half the chat roster greys out; your backlog doubles), on-call at 3 am, Priya quits for a startup and invites you | 45-55 min |
-| **3** | Senior @ **Priya's startup, Sprout** (a consumer plant-care app) | a landing page → a real app, users graph live | swarm lanes, review bot, mentoring | **job hop** (reset, §7), Theo vibe-codes like you used to, Quill Swarm, **launch day**, the finale | 60-75 min |
+| **1** | Junior @ **Bluefin Insurance** (internal tools) | a claims portal: grey CRUD → actually usable | Terminal → IDE, sprint board, Priya's reviews | first ticket ("make the button blue"), Teraflop Toaster drops, **the first incident** (scripted: your stub ate someone's claim), first perf review | 25-30 min |
+| **2** | Mid @ Bluefin | the claims portal gets "AI-powered" features | pipeline automation, on-call, Lessons, YOLO | Marcus's AI-First Initiative, Teraflop Workstation & Mainframe, **layoffs** (half the chat roster greys out; your backlog doubles), on-call at 3 am, Priya quits for a startup and invites you | 45-55 min |
+| **3** | Senior @ **Priya's startup, Sprout** (a consumer plant-care app) | a landing page → a real app, users graph live | swarm lanes, review bot, mentoring | **job hop** (reset, §7), Theo vibe-codes like you used to, Teraflop Megacluster, **launch day**, the finale | 60-75 min |
 
-**The finale: the PR.** The swarm opens one PR: *10,482 files changed*. Everyone is waiting on you, and the button
+**The finale: the PR.** The Megacluster opens one PR: *10,482 files changed*. Everyone is waiting on you, and the button
 says **LGTM**.
 - **Approve without reading**: a chaotic montage, every incident at once, a comedy ending (fire, then "it actually
   worked?").
-- **Review it**: a longer, harder Eagle-Eye gauntlet. True ending: you've become the Priya for Theo, and Quill
+- **Review it**: a longer, harder Eagle-Eye gauntlet. True ending: you've become the Priya for Theo, and Teraflop
   writes "thanks for reading it".
 
 Both endings roll credits and unlock **Endless** and **New Game+**. The V2 hook is a DM from Priya: *"ever thought
@@ -307,13 +314,13 @@ name, logo and colors, nothing copied), and it carries the story, the jokes, the
   (🚀 on your deploys, 💀 on your incidents, 👀 on your 4,000-line PR), threads ("12 replies"), status emojis
   (🌴 Priya: OOO), edited messages "(edited)", a huddle that rings and you can't decline.
 - **Bots:** `deploy-bot` (`✅ claims-portal v2.14.0 → prod by you`), `pagerbell` (the alerting bot: `🔴 [FIRING]
-  claims-api 5xx rate > 5 %`, then `🟢 [RESOLVED] after 1m 42s`), `quill-bot` (model drop announcements), and
+  claims-api 5xx rate > 5 %`, then `🟢 [RESOLVED] after 1m 42s`), `teraflop-bot` (model drop announcements), and
   `standup-bot` ("What did you do yesterday?" with your real stats pre-filled).
 
 **Why it matters to the loop (it isn't just flavor)**
 - **Alerts *are* the events.** Incidents arrive as a `pagerbell` banner plus a red phone-style ring. The Golden
   Prompt arrives as a coworker DM ("try this prompt 👇"). A boss starts with an `@here` from Marcus. Model drops come
-  from `quill-bot`.
+  from `teraflop-bot`.
 - **Small decisions in DMs**, answered with one tap from the banner: *"can you review my PR? 🙏"* (a quick
   spot-the-bug for XP) · *"ship it by EOD?"* (start a demo event or decline) · *"can we skip tests just this once"*
   (+speed, −coverage).
@@ -350,7 +357,7 @@ name, logo and colors, nothing copied), and it carries the story, the jokes, the
 - **Act 2 → 3 is a story job hop.** It resets $, tools, pipeline automation and the product. It keeps the Skill
   Tree, Practices and Lessons. This gives one taste of "reset and come back stronger".
 - The **offer screen** gives a pick-1-of-3 perk: signing bonus (start $), "Bring your dotfiles" (start with
-  Auto-commit), or "Senior title" (start with Quill Agent). No currency yet.
+  Auto-commit), or "Senior title" (start with Teraflop Workstation). No currency yet.
 - **Build prestige into the engine from day one:** the save tracks `lifetimeArr`, `hops`, and `perks[]`. The
   reset logic is one function (`jobHop(keep)`). V1.1 then becomes content and a shop, not a refactor.
 - After the endings: **Endless** (keep playing Sprout, numbers keep going).
@@ -374,7 +381,7 @@ name, logo and colors, nothing copied), and it carries the story, the jokes, the
 | Buys in the first 10 min | one every 10-45 s |
 | **Dead time** | the share of active time with nothing to do (no tokens, empty review queue, no event). Target < 10 %. Haul's "ring empty" metric hit 38 % in one zone before it was tuned. |
 | First automation (Auto-commit) | 3-5 min |
-| First model jump (Quill Chat) | ~4 min |
+| First model jump (Teraflop Toaster) | ~4 min |
 | First incident (scripted) | ~12 min |
 | Never without an affordable thing | ≤ 90 s while active |
 | Golden Prompts | 10-15 % of income |
@@ -407,8 +414,7 @@ is a power move that pays in XP and calm. The sim (Careful bot vs. YOLO bot) has
 4. ~1:30: The first bug tell is on screen and the tutorial points at it: "Tap the suspicious line."
    **Eagle Eye! +XP.** The first Skill buy.
 5. ~3:00: Priya bounces a PR ("you didn't test this") → the Testing branch opens.
-6. ~4:00: **Quill Chat drops.** 5-line hunks. The screen fills up and the speed is a rush. Then the first YOLO
-   temptation: the hunks are coming faster than you can review them...
+6. ~4:00: **Teraflop Toaster drops.** 5-line hunks and the first parody Benchmark Card. The prompt-stage switcher pill appears, and the first YOLO temptation hits as hunks land bigger...
 
 ---
 
@@ -462,7 +468,7 @@ they're cozy and never grating.
 
 ## 11. V1 scope
 
-**In:** Acts 1-3 with all their beats, ~60 tickets, 6 models, 10 bug types, ~150 TS hunk templates, the event
+**In:** Acts 1-3 with all their beats, ~60 tickets, 5 Teraflop tiers, 10 bug types, ~150 TS hunk templates, the event
 table (minus Launch day polish if time is short), Skill Tree (~45 nodes), Practices (~10), the story job hop with
 a pick-1 perk, both endings + Endless, offline catch-up, PWA, sound, ~30 achievements ("Works on My Machine",
 "Friday Deployer", "Read the Diff", "Zero-Bug Sprint", "rm -rf Survivor"), and the Careful/YOLO balance sim.

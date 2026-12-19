@@ -35,6 +35,8 @@ import {
 import type { GameState } from "./state";
 import { mergeResult } from "./step-result";
 import type { StepResult } from "./step-result";
+import { dispatchV6, isV6Command } from "./v6/dispatch-v6";
+import type { V6Command } from "./v6/dispatch-v6";
 
 export type NonTickCommand = Exclude<Command, { readonly type: "Tick" }>;
 
@@ -67,7 +69,20 @@ type V1ProgressionCommand = Extract<
   | { readonly type: "ResolveMergeConflict" }
 >;
 
-type MetaCommand = Exclude<NonTickCommand, CoreLoopAction | V1ProgressionCommand>;
+type TutorialSettingsCommand = Extract<
+  NonTickCommand,
+  | { readonly type: "DismissTip" }
+  | { readonly type: "CompleteTutorialIntro" }
+  | { readonly type: "DismissTutorialStep" }
+  | { readonly type: "ResetTutorial" }
+  | { readonly type: "UpdateSetting" }
+  | { readonly type: "ToggleFeature" }
+>;
+
+type MetaCommand = Exclude<
+  NonTickCommand,
+  CoreLoopAction | V1ProgressionCommand | TutorialSettingsCommand | V6Command
+>;
 
 function dispatchManualPrompt(state: GameState, laneIndex: number | undefined): StepResult {
   const prompted = promptCode(state, laneIndex);
@@ -131,10 +146,39 @@ function dispatchV1ProgressionCommand(state: GameState, command: V1ProgressionCo
   }
 }
 
+function markDryCueShown(state: GameState): StepResult {
+  if (state.model.dryCueShown) return { state, events: [] };
+  return { state: { ...state, model: { ...state.model, dryCueShown: true } }, events: [] };
+}
+
+function dispatchTutorialOrSettings(
+  state: GameState,
+  command: TutorialSettingsCommand,
+): StepResult {
+  switch (command.type) {
+    case "DismissTip":
+      return dismissTip(state, command.tipId);
+    case "CompleteTutorialIntro":
+      return completeTutorialIntro(state);
+    case "DismissTutorialStep":
+      return dismissTutorialStep(state, command.stepId);
+    case "ResetTutorial":
+      return resetTutorial(state);
+    case "UpdateSetting":
+      return updateSetting(state, command.patch);
+    case "ToggleFeature":
+      return toggleFeature(state, command.feature, command.enabled);
+    default:
+      return assertNever(command);
+  }
+}
+
 function dispatchMetaCommand(state: GameState, command: MetaCommand): StepResult {
   switch (command.type) {
     case "SelectModel":
       return selectModel(state, command.modelId);
+    case "MarkDryCueShown":
+      return markDryCueShown(state);
     case "BuyUpgrade":
       return buyUpgrade(state, command.category, command.upgradeId);
     case "BuyAllAffordable":
@@ -155,18 +199,6 @@ function dispatchMetaCommand(state: GameState, command: MetaCommand): StepResult
       return dismissBanner(state, command.bannerId);
     case "SquawkAnswerDm":
       return answerDm(state, command.decisionId, command.accept);
-    case "DismissTip":
-      return dismissTip(state, command.tipId);
-    case "CompleteTutorialIntro":
-      return completeTutorialIntro(state);
-    case "DismissTutorialStep":
-      return dismissTutorialStep(state, command.stepId);
-    case "ResetTutorial":
-      return resetTutorial(state);
-    case "UpdateSetting":
-      return updateSetting(state, command.patch);
-    case "ToggleFeature":
-      return toggleFeature(state, command.feature, command.enabled);
     default:
       return assertNever(command);
   }
@@ -205,9 +237,24 @@ function isV1ProgressionCommand(
   );
 }
 
+function isTutorialSettingsCommand(
+  command: Exclude<NonTickCommand, CoreLoopAction | V1ProgressionCommand | V6Command>,
+): command is TutorialSettingsCommand {
+  return (
+    command.type === "DismissTip" ||
+    command.type === "CompleteTutorialIntro" ||
+    command.type === "DismissTutorialStep" ||
+    command.type === "ResetTutorial" ||
+    command.type === "UpdateSetting" ||
+    command.type === "ToggleFeature"
+  );
+}
+
 /** Dispatches every non-Tick player command cleanly into its owning core subsystem. */
 export function dispatchCommand(state: GameState, command: NonTickCommand): StepResult {
+  if (isV6Command(command)) return dispatchV6(state, command);
   if (isCoreLoopAction(command)) return dispatchCoreLoopAction(state, command);
   if (isV1ProgressionCommand(command)) return dispatchV1ProgressionCommand(state, command);
+  if (isTutorialSettingsCommand(command)) return dispatchTutorialOrSettings(state, command);
   return dispatchMetaCommand(state, command);
 }

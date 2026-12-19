@@ -116,21 +116,27 @@ export interface BugTypeDef {
   readonly incidentLogLines: readonly string[];
 }
 
-/** Signature behavioral quirk of an AI model tier. */
-export type ModelQuirk =
-  "none" | "sycophant" | "wanders" | "deletes_tests" | "overthinks" | "conflicts";
+/** Architectural tier role of an AI coding model (V7 §1.1). */
+export type ModelTierRole = "starter" | "fast" | "workhorse" | "heavy" | "flagship";
 
-/** Static definition for a selectable AI coding model. */
+/** Signature behavioral quirk of an AI model tier. */
+export type ModelQuirk = "none" | "sycophant" | "wanders" | "overthinks" | "conflicts";
+
+/** Static definition for a selectable AI coding model tier. */
 export interface ModelDef {
   readonly id: string;
+  readonly tier: ModelTierRole;
   readonly act: ActNumber;
   readonly linesPerHunk: number;
+  readonly beatSec: Seconds;
   readonly streamDurationSec: Seconds;
+  readonly weight: number;
   readonly tokenCost: Tokens;
   readonly bugChance: Ratio;
   readonly unlockCostDollars: Dollars;
   readonly unlockAfterTickets: number;
   readonly quirk: ModelQuirk;
+  readonly quirkTag: string;
   readonly storyBeatId?: string;
 }
 

@@ -117,4 +117,26 @@ describe("takeoverDock", () => {
     expect(plain.actions.map((item) => item.label)).toEqual(["Ship a live feature"]);
     expect(RESULT_DOCK.actions[0]?.effect).toEqual({ kind: "close-result" });
   });
+
+  it("targets the lowest-index unsmashed block during The Rewrite", () => {
+    const rewrite = {
+      remainingSec: seconds(20),
+      durationSec: seconds(30),
+      blocks: [
+        { index: 0, label: "a.js", rustLabel: "auth.rs", hitsLeft: 0, maxHits: 2 },
+        { index: 1, label: "b.js", rustLabel: "billing.rs", hitsLeft: 2, maxHits: 2 },
+      ],
+      smashed: 1,
+      target: 8,
+    };
+    const spec = takeoverDock({ ...base, v6: { ...base.v6, rewrite } }, "rewrite", none);
+    expect(spec.actions).toHaveLength(1);
+    expect(spec.actions[0]).toMatchObject({
+      label: "Smash next",
+      sub: "Smashed 1/8",
+      key: "Space",
+      disabled: false,
+      effect: { kind: "command", command: { type: "SmashRewriteBlock", blockIndex: 1 } },
+    });
+  });
 });

@@ -6,21 +6,29 @@ import type { UpgradeCopyDef } from "../content/schemas";
 import type { UpgradeCategory } from "../domain-types";
 import { canAffordUpgrade, isUpgradeUnlocked } from "../economy/upgrades";
 import { hunksNeededForNextCommit } from "../editor/commit";
+import { projectedTicketHunkProgress } from "../editor/prompt";
 import { getAvailableBossIds as selectAvailableBossIds } from "../events/boss-availability";
 import {
+  effectiveAgentQueueCap,
   effectiveBugChance,
   effectiveCiCoverage,
+  effectiveComboMultiplier,
   effectiveDollarsPerSec,
   effectiveFlowDurationSec,
+  effectiveHunkCredit,
   effectiveLgtmStreakMultiplier,
   effectiveLinesPerHunk,
   effectiveLinesPerReviewTap,
+  effectivePromptPower,
   effectivePromptTokenCost,
+  effectiveResumeMultiplier,
   effectiveServerCapacity,
   effectiveSkimAccuracy,
   effectiveStreamDurationSec,
   effectiveTokenCap,
   effectiveTokenRefillPerSec,
+  effectiveTokensPerSec,
+  estimatedHunksRemaining,
   formatUpgradeEffect,
   getUpgradeLevel,
   hasUpgradeEffect,
@@ -76,6 +84,16 @@ export interface DerivedStatsSnapshot {
   readonly hasBugSense: boolean;
   readonly isOverloaded: boolean;
   readonly activeTicketPreview: ActiveTicketPreview | null;
+  readonly comboCount: number;
+  readonly comboMultiplier: number;
+  readonly bestCombo: number;
+  readonly hunkCredit: number;
+  readonly estimatedHunksRemaining: number;
+  readonly agentQueueCap: number;
+  readonly resumeMultiplier: number;
+  readonly layoffBlitzRemainingSec: Seconds;
+  readonly tokensPerSec?: number;
+  readonly promptPower?: number;
 }
 
 /** Presentation-ready upgrade list row ordered affordable-first (spec-v1.md §4). */
@@ -133,6 +151,16 @@ export function getDerivedStats(state: GameState): DerivedStatsSnapshot {
     hasBugSense: hasUpgradeEffect(state, "bug_sense"),
     isOverloaded: state.product.users > serverCapacity,
     activeTicketPreview: selectActiveTicketPreview(state),
+    comboCount: state.editor.comboCount,
+    comboMultiplier: effectiveComboMultiplier(state),
+    bestCombo: state.stats.bestCombo,
+    hunkCredit: effectiveHunkCredit(state),
+    estimatedHunksRemaining: estimatedHunksRemaining(state),
+    agentQueueCap: effectiveAgentQueueCap(state),
+    resumeMultiplier: effectiveResumeMultiplier(state),
+    layoffBlitzRemainingSec: state.events.layoffBlitzRemainingSec,
+    tokensPerSec: effectiveTokensPerSec(state),
+    promptPower: effectivePromptPower(state),
   };
 }
 
@@ -198,8 +226,7 @@ export function getNextBuyRecommendation(state: GameState): UpgradeListEntry | n
 export function canPrompt(state: GameState): boolean {
   return (
     state.sprint.activeTicketId !== null &&
-    state.sprint.hunksCommittedInTicket + state.editor.hunks.length <
-      state.sprint.hunksRequiredForTicket &&
+    projectedTicketHunkProgress(state) < state.sprint.hunksRequiredForTicket &&
     state.currencies.tokens >= effectivePromptTokenCost(state)
   );
 }

@@ -106,17 +106,17 @@ export const ACT2_OPS_HUNKS = [
     cleanLines: [
       ctx('app.get("/healthz", async (_req, res) => {'),
       add(
-        "  const [dbOk, redisOk, parallaxOk] = await Promise.all([pingDb(), pingRedis(), pingAi()]);",
+        "  const [dbOk, redisOk, teraflopOk] = await Promise.all([pingDb(), pingRedis(), pingAi()]);",
       ),
       add("  const healthy = dbOk && redisOk;"),
-      add("  res.status(healthy ? 200 : 503).json({ dbOk, redisOk, parallaxOk });"),
+      add("  res.status(healthy ? 200 : 503).json({ dbOk, redisOk, teraflopOk });"),
       ctx("});"),
     ],
     bugVariants: [
       {
         bugType: "missing_await",
         lineIndex: 1,
-        buggyText: "  const [dbOk, redisOk, parallaxOk] = [pingDb(), pingRedis(), pingAi()];",
+        buggyText: "  const [dbOk, redisOk, teraflopOk] = [pingDb(), pingRedis(), pingAi()];",
         tell: "Promises are truthy. /healthz says 200 while the database is on fire.",
       },
       {
@@ -159,16 +159,16 @@ export const ACT2_OPS_HUNKS = [
   },
   {
     id: "ht-act2-ops-agent-config",
-    filePathTemplate: "quill.config.ts",
+    filePathTemplate: "teraflop.config.ts",
     act: 2,
     tags: ["config"],
     cleanLines: [
       ctx("export const agentConfig = {"),
-      add('  model: "quill-2-turbo",'),
+      add('  model: "teraflop-mainframe",'),
       add('  autoAccept: env.YOLO_MODE === "true",'),
       add('  allowedPaths: ["src/**", "tests/**"],'),
       add("  maxFilesPerTask: 12,"),
-      ctx("} satisfies QuillAgentConfig;"),
+      ctx("} satisfies TeraflopAgentConfig;"),
     ],
     bugVariants: [
       {

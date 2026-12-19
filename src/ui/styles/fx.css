@@ -1,9 +1,15 @@
 /* ───────────────────────── FX overlay canvas (particles & confetti) ───────────────────────── */
 .fx-canvas {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: var(--z-fx);
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+@media (max-width: 59.999rem) {
+  .layout:not([data-view="code"]) .fx-canvas {
+    visibility: hidden;
+  }
 }

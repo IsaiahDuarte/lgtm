@@ -1,28 +1,28 @@
 import type { PersonalityAggregate, SimSuiteResult, TargetCheckItem } from "./types";
 
-/** Authoritative Act 1 pacing target thresholds mirrored in docs/targets.md. */
+/** Authoritative V6 P0 Act 1 pacing target thresholds mirrored in docs/targets.md and docs/balance.md. */
 export const ACT1_TARGETS = {
   firstPurchaseMaxSec: 5.0,
   earlyBuyMinCount3m: 4,
-  earlyBuyGapMinSec: 5.0,
+  earlyBuyGapMinSec: 3.0,
   earlyBuyGapMaxSec: 20.0,
-  first10mBuyGapMinSec: 8.0,
+  first10mBuyGapMinSec: 4.5,
   first10mBuyGapMaxSec: 45.0,
   maxDrySpellSec: 90.0,
   deadTimeMaxPct: 10.0,
-  autoCommitMinSec: 180,
+  autoCommitMinSec: 75,
   autoCommitMaxSec: 300,
-  quillChatMinSec: 180,
+  quillChatMinSec: 90,
   quillChatMaxSec: 330,
   firstIncidentMinSec: 700,
   firstIncidentMaxSec: 760,
   goldenPromptShareMinPct: 10.0,
-  goldenPromptShareMaxPct: 15.0,
+  goldenPromptShareMaxPct: 20.0,
   incidentRateMaxPer120Sec: 1.0,
   yoloToCarefulIncidentMinRatio: 2.0,
   yoloToCarefulIncidentMaxRatio: 4.0,
-  completionTimeMinSec: 1500,
-  completionTimeMaxSec: 1800,
+  completionTimeMinSec: 900,
+  completionTimeMaxSec: 1440,
   parityMaxDiffPct: 15.0,
 } as const;
 

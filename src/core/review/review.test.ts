@@ -56,11 +56,9 @@ describe("review, Eagle Eye, skim, and free reviewQueue", () => {
 
     const caught = step(wrong.state, { type: "ReviewTapLine", hunkId: "hunk-test", lineIndex: 1 });
     expect(caught.events.some((e) => e.type === "BugCaught" && e.source === "review")).toBe(true);
-    expect(caught.events.some((e) => e.type === "HunkAccepted" && e.bountyDollars === 0)).toBe(
-      true,
-    );
-    // Review itself awards $0 cash (+XP only); the $12 comes from the first_bug_caught milestone
-    expect(caught.state.currencies.dollars).toBe(12);
+    expect(caught.events.some((e) => e.type === "HunkAccepted" && e.bountyDollars > 0)).toBe(true);
+    // Eagle Eye pays juicy cash bounty + $12 first_bug_caught milestone
+    expect(caught.state.currencies.dollars).toBeGreaterThan(12);
     expect(caught.state.editor.hunks[0]?.status).toBe("fixed");
     expect(caught.state.editor.hunks[0]?.bug).toBeNull();
     expect(caught.state.editor.hunks[0]?.lines[1]?.text).toBe("  return record?.status ?? null;");

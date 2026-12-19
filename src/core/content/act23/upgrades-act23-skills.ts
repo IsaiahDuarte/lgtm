@@ -49,7 +49,7 @@ export const ACT23_SKILL_UPGRADES = [
     changesPlay: true,
     prerequisiteId: "skim_accuracy",
     effectKind: "auto_scan_chance",
-    effectPerLevel: 0.2,
+    effectPerLevel: 0.1,
   }),
   act23Skill({
     id: "fast_mttr",

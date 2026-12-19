@@ -183,7 +183,7 @@ export const ACT1_INCIDENT_LINES = [
     act: 1,
     channelId: "incidents",
     sender: "priya",
-    maskedText: "it's up. now write the postmortem and don't let Quill write it for you.",
+    maskedText: "it's up. now write the postmortem and don't let Teraflop write it for you.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "incident_resolved", tier: "B" },

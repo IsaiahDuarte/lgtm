@@ -1,0 +1,211 @@
+/* Viral Surge Band (`section.surge-band`, `.app` grid row `surge`, spec §2.3): positive chaos
+   sitting directly under the header; editor shrinks, dock never moves. */
+.app > .surge-band {
+  grid-area: surge;
+  position: relative;
+  display: grid;
+  gap: var(--space-0-5);
+  min-height: var(--surge-band-h);
+  min-width: 0;
+  padding: var(--space-1-5) var(--page-gutter) var(--space-2);
+  border-top: 4px solid var(--band-surge);
+  border-bottom: var(--hairline) solid var(--border);
+  background: linear-gradient(var(--band-surge-bg), var(--band-surge-bg)), var(--bg-surface);
+  color: var(--fg);
+  overflow: hidden;
+  animation: surge-in var(--dur-slow) var(--ease-out) 1;
+}
+
+.surge-band[hidden],
+.surge-band [hidden] {
+  display: none;
+}
+
+.surge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-2);
+  min-width: 0;
+}
+
+.surge-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--band-surge-fg);
+}
+
+.surge-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--band-surge-fg);
+}
+
+.surge-title-long {
+  display: none;
+}
+
+.surge-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--fg-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.surge-timer {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--fg-strong);
+}
+
+.surge-summary {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--band-surge-fg);
+}
+
+.surge-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  flex: none;
+}
+
+.surge-key {
+  min-height: var(--touch-min);
+  margin-bottom: var(--press-drop-sm);
+  font-size: var(--fs-xs);
+}
+
+.surge-key-long {
+  display: none;
+}
+
+.surge-roast {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2xs);
+  color: var(--fg-muted);
+}
+
+.surge-roast[data-seq="a"] {
+  animation: surge-roast-a var(--dur-base) var(--ease-out) 1;
+}
+
+.surge-roast[data-seq="b"] {
+  animation: surge-roast-b var(--dur-base) var(--ease-out) 1;
+}
+
+.surge-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--band-surge);
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+  pointer-events: none;
+}
+
+/* Summary exit hold: replace live controls with the payout summary for 2.5 s. */
+.surge-band[data-phase="summary"] .surge-title,
+.surge-band[data-phase="summary"] .surge-detail,
+.surge-band[data-phase="summary"] .surge-timer,
+.surge-band[data-phase="summary"] .surge-acts,
+.surge-band[data-phase="summary"] .surge-roast,
+.surge-band[data-phase="summary"] .surge-bar {
+  display: none;
+}
+
+.surge-band[data-phase="summary"] .surge-summary {
+  display: inline-block;
+}
+
+/* Influencer choices stretch cleanly on narrow 360px phones. */
+.surge-band[data-kind="influencer_bug"] .surge-acts {
+  width: 100%;
+}
+
+.surge-band[data-kind="influencer_bug"] .surge-key {
+  flex: 1 1 8rem;
+}
+
+@container app (min-width: 34rem) {
+  .surge-title-short,
+  .surge-key-short {
+    display: none;
+  }
+  .surge-title-long,
+  .surge-key-long {
+    display: inline;
+  }
+  .surge-band[data-kind="influencer_bug"] .surge-acts {
+    width: auto;
+  }
+  .surge-band[data-kind="influencer_bug"] .surge-key {
+    flex: none;
+  }
+}
+
+@keyframes surge-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% * var(--motion-scale)));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes surge-roast-a {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes surge-roast-b {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .app > .surge-band {
+    border: 3px solid Mark;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .surge-bar {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

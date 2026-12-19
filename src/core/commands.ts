@@ -9,6 +9,7 @@ import type {
   UpgradeId,
 } from "./domain-types";
 import type { SquawkChannelId } from "./squawk-types";
+import type { PromptStance, RiskPolicy, SurgeChoice } from "./state-v6";
 import type { Seconds } from "./units";
 
 /** Type-safe patch for gameplay-affecting settings stored in GameState. */
@@ -16,6 +17,21 @@ export interface SettingPatch {
   readonly key: "easyMode";
   readonly value: boolean;
 }
+
+/** Typed rejection reasons emitted when a command cannot apply to the current state. */
+export type CommandRejectionReason =
+  | "not_implemented_in_phase_0"
+  | "invalid_dt"
+  | "insufficient_tokens"
+  | "insufficient_funds"
+  | "not_found"
+  | "invalid_stage"
+  | "invalid_state"
+  | "already_active"
+  | "locked"
+  | "v6_locked"
+  | "v6_busy"
+  | "v6_invalid_target";
 
 /** Discriminated union of every player and simulation input into core.step(). */
 export type Command =
@@ -35,6 +51,7 @@ export type Command =
   | { readonly type: "CommitHunks" }
   | { readonly type: "OpenPullRequest" }
   | { readonly type: "SelectModel"; readonly modelId: ModelId }
+  | { readonly type: "MarkDryCueShown" }
   | { readonly type: "ManualAdvancePr"; readonly prId: string }
   | { readonly type: "FixBouncedPr"; readonly prId: string }
   | {
@@ -69,4 +86,15 @@ export type Command =
   | { readonly type: "EnterEndlessMode" }
   | { readonly type: "TapThinkingBubble" }
   | { readonly type: "AdvanceToAct2" }
-  | { readonly type: "ResolveMergeConflict"; readonly choice: MergeConflictSide };
+  | { readonly type: "ResolveMergeConflict"; readonly choice: MergeConflictSide }
+  | { readonly type: "StartVibeCheck"; readonly prId: string }
+  | { readonly type: "SetPromptStance"; readonly stance: PromptStance }
+  | { readonly type: "AutoscaleSurge" }
+  | { readonly type: "ResolveInfluencerBug"; readonly choice: SurgeChoice }
+  | { readonly type: "StartRewrite" }
+  | { readonly type: "SmashRewriteBlock"; readonly blockIndex: number }
+  | { readonly type: "MarkStickersSeen" }
+  | { readonly type: "StartAutopilot" }
+  | { readonly type: "CancelAutopilot" }
+  | { readonly type: "SetRiskPolicy"; readonly policy: RiskPolicy }
+  | { readonly type: "YoloSweep" };

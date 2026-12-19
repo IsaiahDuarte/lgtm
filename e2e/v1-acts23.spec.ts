@@ -89,24 +89,26 @@ function withModel(state: GameState, activeModelId: string): GameState {
   const models = [...state.model.unlockedModelIds, activeModelId];
   return {
     ...state,
-    model: { activeModelId, availableModelIds: models, unlockedModelIds: models },
+    model: { ...state.model, activeModelId, availableModelIds: models, unlockedModelIds: models },
   };
 }
 
-test("Act 3 at Sprout: live Quill Swarm mini-lanes and zero first-run hints", async ({ page }) => {
+test("Act 3 at Sprout: Swarm Org Map tiles replace legacy mini-lanes", async ({ page }) => {
   const watch = await boot(page, { ...withModel(act3, "quill-swarm"), swarmLaneCount: 3 });
+  await expect(page.locator('.app[data-era="org"]')).toBeVisible();
   await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Sprout v1\.\d+/);
   await expect(page.locator(".first-hint")).toBeHidden();
-  const lanesList = page.locator('ul.swarm-lanes[aria-label="Swarm lanes"]');
-  await expect(lanesList).toBeVisible();
-  const lanes = lanesList.locator("li.swarm-lane[data-status]");
-  await expect(lanes.first()).toBeVisible();
-  expect(await lanes.count()).toBeGreaterThan(1);
+  const orgMap = page.locator(".org-map");
+  await expect(orgMap).toBeVisible();
+  const tiles = orgMap.locator(".lane-tile[data-tone]");
+  await expect(tiles.first()).toBeVisible();
+  expect(await tiles.count()).toBeGreaterThan(1);
+  await expect(page.locator('ul.swarm-lanes[aria-label="Swarm lanes"]')).toBeHidden();
   await expect(page.locator("button.think")).toBeHidden();
   await finish(page, watch, "v1-act3-swarm-390x844.png");
 });
 
-test("Quill 3 Reasoning: the Thinking bubble", async ({ page }) => {
+test("Teraflop Mainframe: the Thinking bubble", async ({ page }) => {
   const watch = await boot(page, {
     ...withModel(act3, "quill-3-reasoning"),
     currencies: { ...act3.currencies, tokens: tokens(0) },
@@ -131,7 +133,8 @@ for (const [width, height] of [
     const watch = await boot(
       page,
       {
-        ...act3,
+        ...withModel(act3, "quill-swarm"),
+        swarmLaneCount: 3,
         mergeConflict: {
           id: "mc-e2e",
           laneA: 0,
@@ -152,6 +155,9 @@ for (const [width, height] of [
       height,
     );
     const takeover = page.locator('section.takeover[data-kind="conflict"]');
+    const conflictTile = page.locator('.org-map .lane-tile[data-tone="conflict"]').first();
+    await expect(conflictTile).toBeVisible();
+    await conflictTile.locator("button.lane-btn").click();
     await expect(takeover).toBeVisible();
     await expect(page.locator('.app[data-takeover="conflict"]')).toBeVisible();
     await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
@@ -195,6 +201,7 @@ test("job hop takeover: offer letter, Stay reopen chip, perk radio, then Sprout"
 }) => {
   const watch = await boot(page, {
     ...act2,
+    defeatedBossIds: ["act2_3am_sev1"],
     jobHopOffer: {
       fromAct: 2,
       toAct: 3,

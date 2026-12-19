@@ -128,6 +128,7 @@ test("10. Takeover suppression, live auto-return, and Esc layering on job hop (3
   const hopWatch = await bootV2(hopPage, {
     state: {
       ...act2,
+      defeatedBossIds: ["act2_3am_sev1"],
       jobHopOffer: {
         fromAct: 2,
         toAct: 3,

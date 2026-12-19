@@ -18,6 +18,7 @@ import {
   isPlainObject,
   pickActNumber,
   pickLiteral,
+  readBool,
   readClampedInt,
   readNonNeg,
   readStr,
@@ -174,9 +175,12 @@ export function validateModel(
     "model.unlockedModelIds",
   );
   if (!unlocked.ok) return unlocked;
+  const dryCueShown = readBool(raw, "dryCueShown", defaults.dryCueShown, "model.dryCueShown");
+  if (!dryCueShown.ok) return dryCueShown;
   return ok({
     activeModelId: activeModelId.value,
     availableModelIds: available.value,
     unlockedModelIds: unlocked.value,
+    dryCueShown: dryCueShown.value,
   });
 }

@@ -1,7 +1,6 @@
 import { ok } from "../assert";
 import type { Result } from "../assert";
 import type {
-  EditorState,
   EventsState,
   PipelineState,
   ProdState,
@@ -9,7 +8,7 @@ import type {
   StoryState,
   TutorialState,
 } from "../state";
-import { hunkCount, ratio, seconds } from "../units";
+import { ratio, seconds } from "../units";
 import {
   readBool,
   readClampedInt,
@@ -20,7 +19,7 @@ import {
   validateArray,
 } from "./guard-utils";
 import type { SaveParseError } from "./guard-utils";
-import { validateActivePrBlock, validateEditorHunk, validateHunkBug } from "./validate-entities";
+export { validateEditor } from "./validate-editor-state";
 import {
   validateActiveChallenge,
   validateActiveEvent,
@@ -32,76 +31,6 @@ import {
   validatePullRequest,
   validateRolledBackTicket,
 } from "./validate-pipeline";
-
-type PendingPrSlice = Pick<
-  EditorState,
-  "pendingPrBugs" | "pendingPrCommitHashes" | "pendingPrBlocks"
->;
-
-function validatePendingPrSlice(
-  raw: Record<string, unknown>,
-  defaults: EditorState,
-): Result<PendingPrSlice, SaveParseError> {
-  const pendingPrBugs =
-    raw["pendingPrBugs"] === undefined
-      ? ok(defaults.pendingPrBugs)
-      : validateArray(raw["pendingPrBugs"], "editor.pendingPrBugs", validateHunkBug);
-  if (!pendingPrBugs.ok) return pendingPrBugs;
-  const pendingPrCommitHashes = readStrArray(
-    raw,
-    "pendingPrCommitHashes",
-    defaults.pendingPrCommitHashes,
-    "editor.pendingPrCommitHashes",
-  );
-  if (!pendingPrCommitHashes.ok) return pendingPrCommitHashes;
-  const pendingPrBlocks =
-    raw["pendingPrBlocks"] === undefined
-      ? ok(defaults.pendingPrBlocks)
-      : validateArray(raw["pendingPrBlocks"], "editor.pendingPrBlocks", validateActivePrBlock);
-  if (!pendingPrBlocks.ok) return pendingPrBlocks;
-  return ok({
-    pendingPrBugs: pendingPrBugs.value,
-    pendingPrCommitHashes: pendingPrCommitHashes.value,
-    pendingPrBlocks: pendingPrBlocks.value,
-  });
-}
-
-/** Validates EditorState. */
-export function validateEditor(
-  raw: Record<string, unknown> | undefined,
-  defaults: EditorState,
-): Result<EditorState, SaveParseError> {
-  if (raw === undefined) return ok(defaults);
-  const hunks =
-    raw["hunks"] === undefined
-      ? ok(defaults.hunks)
-      : validateArray(raw["hunks"], "editor.hunks", validateEditorHunk);
-  if (!hunks.ok) return hunks;
-  const accepted = readClampedInt(
-    raw,
-    "hunksAcceptedSinceLastCommit",
-    defaults.hunksAcceptedSinceLastCommit,
-    "editor.hunksAcceptedSinceLastCommit",
-    0,
-  );
-  if (!accepted.ok) return accepted;
-  const commits = readClampedInt(
-    raw,
-    "commitsSinceLastPr",
-    defaults.commitsSinceLastPr,
-    "editor.commitsSinceLastPr",
-    0,
-  );
-  if (!commits.ok) return commits;
-  const pending = validatePendingPrSlice(raw, defaults);
-  if (!pending.ok) return pending;
-  return ok({
-    hunks: hunks.value,
-    hunksAcceptedSinceLastCommit: hunkCount(accepted.value),
-    commitsSinceLastPr: commits.value,
-    ...pending.value,
-  });
-}
 
 /** Validates PipelineState. */
 export function validatePipeline(
@@ -147,7 +76,10 @@ export function validateProd(
   });
 }
 
-type EventScheduleSlice = Pick<EventsState, "nextGoldenPromptAtSec" | "lastIncidentAtSec">;
+type EventScheduleSlice = Pick<
+  EventsState,
+  "nextGoldenPromptAtSec" | "lastIncidentAtSec" | "layoffBlitzRemainingSec"
+>;
 
 function validateEventSchedules(
   raw: Record<string, unknown>,
@@ -167,9 +99,17 @@ function validateEventSchedules(
     "events.lastIncidentAtSec",
   );
   if (!lastIncident.ok) return lastIncident;
+  const blitz = readNonNeg(
+    raw,
+    "layoffBlitzRemainingSec",
+    defaults.layoffBlitzRemainingSec,
+    "events.layoffBlitzRemainingSec",
+  );
+  if (!blitz.ok) return blitz;
   return ok({
     nextGoldenPromptAtSec: seconds(nextGolden.value),
     lastIncidentAtSec: lastIncident.value === null ? null : seconds(lastIncident.value),
+    layoffBlitzRemainingSec: seconds(blitz.value),
   });
 }
 
@@ -224,7 +164,19 @@ export function validateStory(
     "story.layoffsOccurred",
   );
   if (!layoffsOccurred.ok) return layoffsOccurred;
-  return ok({ firedBeatIds: firedBeatIds.value, layoffsOccurred: layoffsOccurred.value });
+  const blitzShipped = readClampedInt(
+    raw,
+    "layoffBlitzTicketsShipped",
+    defaults.layoffBlitzTicketsShipped,
+    "story.layoffBlitzTicketsShipped",
+    0,
+  );
+  if (!blitzShipped.ok) return blitzShipped;
+  return ok({
+    firedBeatIds: firedBeatIds.value,
+    layoffsOccurred: layoffsOccurred.value,
+    layoffBlitzTicketsShipped: blitzShipped.value,
+  });
 }
 
 type TutorialIntroSlice = Pick<TutorialState, "introCompleted" | "dismissedStepIds">;

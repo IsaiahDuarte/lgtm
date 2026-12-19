@@ -3,6 +3,13 @@ import type { ProductFeatureMilestone } from "../content/product-features";
 import { CORE_TUNING } from "../content/events";
 import type { ActivePrBlock, PipelineStage, PullRequest, TicketId } from "../domain-types";
 import { classifyHunkBlockState } from "../editor/commit";
+import {
+  effectiveHunkCredit,
+  effectivePromptPower,
+  effectiveTokensPerSec,
+  estimatedHunksRemaining,
+  estimatedTotalHunksForTicket,
+} from "../formulas";
 import { effectiveShipRewards } from "../formulas-v1";
 import { getTicketDef } from "../progression/tickets";
 import type { GameState } from "../state";
@@ -10,6 +17,13 @@ import { dollars, users } from "../units";
 import type { Dollars, Users } from "../units";
 
 export type { ProductFeatureMilestone } from "../content/product-features";
+export {
+  effectiveHunkCredit,
+  effectivePromptPower,
+  effectiveTokensPerSec,
+  estimatedHunksRemaining,
+  estimatedTotalHunksForTicket,
+} from "../formulas";
 
 const SECONDS_PER_MINUTE = 60;
 
@@ -36,7 +50,14 @@ export interface ActivePrStageSnapshot {
   readonly ticketNumber: number | null;
   readonly title: string;
   readonly hunksTarget: number;
+  readonly hunksTargetRaw?: number;
   readonly hunksCompleted: number;
+  readonly hunkCredit?: number;
+  readonly creditPerHunk?: number;
+  readonly estimatedHunksRemaining?: number;
+  readonly estimatedTotalHunks?: number;
+  readonly tokensPerSec?: number;
+  readonly promptPower?: number;
   readonly payoutPreview: Dollars;
   readonly usersPreview: Users;
   readonly blocks: readonly ActivePrBlock[];
@@ -127,12 +148,20 @@ export function getActivePrStageSnapshot(state: GameState): ActivePrStageSnapsho
       ? dollars((rewards.arrGained / CORE_TUNING.economy.secondsPerGameYear) * SECONDS_PER_MINUTE)
       : dollars(0);
 
+  const credit = effectiveHunkCredit(state);
   return {
     ticketId: activeTicketId,
     ticketNumber: ticket?.number ?? null,
     title: ticket?.title ?? "",
     hunksTarget,
+    hunksTargetRaw: hunksTarget,
     hunksCompleted,
+    hunkCredit: credit,
+    creditPerHunk: credit,
+    estimatedHunksRemaining: estimatedHunksRemaining(state),
+    estimatedTotalHunks: ticket !== null ? estimatedTotalHunksForTicket(state) : 0,
+    tokensPerSec: effectiveTokensPerSec(state),
+    promptPower: effectivePromptPower(state),
     payoutPreview,
     usersPreview: rewards?.usersGained ?? users(0),
     blocks,

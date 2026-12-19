@@ -70,7 +70,7 @@ describe("badge-icons & career-model shelves", () => {
     expect(computeBadgeProgress(state, { kind: "zero_bug_sprint", ticketsInRow: 5 }).text).toBe(
       "3/5",
     );
-    expect(computeBadgeProgress(state, { kind: "all_models_unlocked" }).text).toBe("3/6");
+    expect(computeBadgeProgress(state, { kind: "all_models_unlocked" }).text).toBe("3/5");
     expect(computeBadgeProgress(state, { kind: "all_bosses_defeated" }).text).toBe("2/6");
     expect(computeBadgeProgress(state, { kind: "users_reached", count: users(50000) }).text).toBe(
       "12.5K/50.0K",

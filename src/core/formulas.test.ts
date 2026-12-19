@@ -114,7 +114,11 @@ describe("core formulas", () => {
     expect(effectiveLinesPerHunk(upgraded)).toBe(5 + 2 + 1);
     expect(effectivePromptTokenCost(upgraded)).toBe(1);
     expect(effectiveStreamDurationSec(upgraded)).toBeLessThan(effectiveStreamDurationSec(base));
-    expect(effectiveBugChance(upgraded)).toBeCloseTo(0.22 * (1 - 0.16));
+    const clearSpecPerLevel = getAct1Upgrade("clear_spec")?.effectPerLevel ?? 0;
+    const quillChatBugChance = ACT1_MODELS[1].bugChance;
+    expect(effectiveBugChance(upgraded)).toBeCloseTo(
+      quillChatBugChance * (1 - 2 * clearSpecPerLevel),
+    );
     expect(effectiveReviewXp(upgraded, "eagle_eye")).toBeGreaterThan(
       CORE_TUNING.review.eagleEyeBaseXp,
     );
@@ -124,7 +128,7 @@ describe("core formulas", () => {
       CORE_TUNING.review.cleanReviewBaseXp + 2 * CORE_TUNING.review.cleanReviewXpPerSkimLevel,
     );
     expect(effectiveSkimAccuracy(upgraded)).toBeCloseTo(0.6 + 0.16);
-    expect(effectiveCiCoverage(upgraded)).toBeCloseTo(0.25 + 0.24 - 0.15);
+    expect(effectiveCiCoverage(upgraded)).toBeCloseTo(0.25 + 0.32 - 0.15);
     expect(effectiveFlowDurationSec(upgraded)).toBe(EVENTS_TUNING.flow.baseDurationSec + 6);
     const coffeePerLevel = getAct1Upgrade("coffee_pot")?.effectPerLevel ?? 0;
     const focusFilterPerLevel = getAct1Upgrade("dnd_mode")?.effectPerLevel ?? 0;
@@ -136,7 +140,7 @@ describe("core formulas", () => {
     );
   });
 
-  it("drops bug chance to 0 and accelerates streaming 5x during active Golden Prompt", () => {
+  it("drops bug chance to 0 and converts Golden Prompt 5x speed into readable beat + Weight overflow", () => {
     const base = createInitialState(2);
     const activeGp = {
       ...base,
@@ -154,7 +158,7 @@ describe("core formulas", () => {
     };
     expect(effectiveBugChance(activeGp)).toBe(0);
     expect(effectiveAiReviewTokenCost(activeGp)).toBe(0);
-    expect(effectiveStreamDurationSec(activeGp)).toBeCloseTo(effectiveStreamDurationSec(base) / 5);
+    expect(effectiveStreamDurationSec(activeGp)).toBe(1.1);
   });
 
   it("accounts for rolled-back tickets, server overload, and threshold_incident minUsers", () => {
@@ -218,39 +222,32 @@ describe("core formulas", () => {
   });
 
   it("resolves all four MTTR tiers and formats every upgrade effect cleanly", () => {
-    expect(resolveMttrTier(seconds(10)).tier).toBe("S");
-    expect(resolveMttrTier(seconds(18)).tier).toBe("A");
-    expect(resolveMttrTier(seconds(30)).tier).toBe("B");
-    expect(resolveMttrTier(seconds(99)).tier).toBe("C");
-
+    expect([10, 18, 30, 99].map((s) => resolveMttrTier(seconds(s)).tier).join("")).toBe("SABC");
     for (const def of ACT1_UPGRADES) {
       const formatted = formatUpgradeEffect(def);
-      expect(formatted.length).toBeGreaterThan(0);
-      expect(Number.isNaN(Number(formatted))).toBe(false);
+      expect(formatted.length > 0 && !Number.isNaN(Number(formatted))).toBe(true);
     }
   });
 
   it("computes effectiveSkimDurationSec from base, Speed Reading levels, and minSkimDurationSec floor", () => {
     const base = createInitialState(4);
-    const speedUpgrade = ACT1_UPGRADES.find((u) => u.id === "review_speed");
-    expect(speedUpgrade).toBeDefined();
-    const perLevel = speedUpgrade?.effectPerLevel ?? 0;
-    const baseSec = CORE_TUNING.review.baseSkimDurationSec;
-    const minSec = CORE_TUNING.review.minSkimDurationSec;
+    const perLevel = ACT1_UPGRADES.find((u) => u.id === "review_speed")?.effectPerLevel ?? 0;
+    const { baseSkimDurationSec: baseSec, minSkimDurationSec: minSec } = CORE_TUNING.review;
+    expect(perLevel).toBeGreaterThan(0);
     expect(effectiveSkimDurationSec(base)).toBe(baseSec);
-
-    const lvl1 = { ...base, upgrades: { ...base.upgrades, skills: { review_speed: 1 } } };
-    expect(effectiveSkimDurationSec(lvl1)).toBeCloseTo(Math.max(minSec, baseSec / (1 + perLevel)));
-
-    const lvl2 = { ...base, upgrades: { ...base.upgrades, skills: { review_speed: 2 } } };
-    expect(effectiveSkimDurationSec(lvl2)).toBeCloseTo(
+    const atLv = (lv: number) => ({
+      ...base,
+      upgrades: { ...base.upgrades, skills: { review_speed: lv } },
+    });
+    expect(effectiveSkimDurationSec(atLv(1))).toBeCloseTo(
+      Math.max(minSec, baseSec / (1 + perLevel)),
+    );
+    expect(effectiveSkimDurationSec(atLv(2))).toBeCloseTo(
       Math.max(minSec, baseSec / (1 + 2 * perLevel)),
     );
-    expect(effectiveSkimDurationSec(lvl2)).toBeLessThan(effectiveSkimDurationSec(lvl1));
-
+    expect(effectiveSkimDurationSec(atLv(2))).toBeLessThan(effectiveSkimDurationSec(atLv(1)));
     const maxLevels = Math.ceil(baseSec / minSec / Math.max(perLevel, 0.01)) + 2;
-    const maxed = { ...base, upgrades: { ...base.upgrades, skills: { review_speed: maxLevels } } };
-    expect(effectiveSkimDurationSec(maxed)).toBe(minSec);
+    expect(effectiveSkimDurationSec(atLv(maxLevels))).toBe(minSec);
   });
 
   it("scales LGTM bounty with Context Boost/models and gives Tight Prompts Lv 1 immediate token savings", () => {
@@ -272,22 +269,27 @@ describe("core formulas", () => {
     expect(hunkAcceptBountyDollars(boosted, true)).toBeGreaterThan(
       hunkAcceptBountyDollars(base, true),
     );
-    expect(effectivePromptTokenCost(boosted)).toBe(3);
-    expect(
+    expect([
+      effectivePromptTokenCost(boosted),
       effectivePromptTokenCost({
         ...base,
         upgrades: { ...base.upgrades, skills: { prompt_efficiency: 1 } },
       }),
-    ).toBe(1);
-    expect(effectiveLinesPerReviewTap(boosted)).toBe(2);
-    const withMaxPlan = {
+      effectiveLinesPerReviewTap(boosted),
+    ]).toEqual([3, 1, 2]);
+    const fastReview = {
+      ...boosted,
+      upgrades: { ...boosted.upgrades, skills: { ...boosted.upgrades.skills, review_speed: 2 } },
+    };
+    expect(effectiveLinesPerReviewTap(fastReview)).toBeGreaterThanOrEqual(4);
+    const maxPlan = {
       ...base,
       upgrades: { ...base.upgrades, tools: { pro_plan: 10, max_plan: 4 } },
     };
-    expect(effectiveTokenCap(withMaxPlan)).toBe(CORE_TUNING.tokens.initialCap + 4 * 25);
-    expect(effectiveTokenRefillPerSec(withMaxPlan)).toBeCloseTo(
+    expect(effectiveTokenCap(maxPlan)).toBe(CORE_TUNING.tokens.initialCap + 100);
+    expect(effectiveTokenRefillPerSec(maxPlan)).toBeCloseTo(
       CORE_TUNING.tokens.initialRefillPerSec *
-        (1 + 10 * 0.3 + 4 * ACT23_TUNING.tokens.maxPlanRefillPctPerLevel),
+        (4 + 4 * ACT23_TUNING.tokens.maxPlanRefillPctPerLevel),
     );
   });
 });

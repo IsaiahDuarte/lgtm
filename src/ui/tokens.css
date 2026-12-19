@@ -136,6 +136,22 @@
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-stamp: cubic-bezier(0.3, 1.3, 0.6, 1); /* a hint of overshoot, accept-settle only */
   --shake-amp: 4px; /* incidents and bosses ONLY (spec §9) */
+  /* V6 juice (design-system §7a): rows, reels and one-shot motion */
+  --combo-rail-h: 3px; /* the combo meter on the dock's top edge */
+  --combo-rail-h-hot: 4px; /* at ×5.0 */
+  --ticker-h: 1.5rem; /* Squawk Ticker row (24px) */
+  --golden-pin-h: 3.25rem; /* 52px pinned Golden Prompt bar */
+  --surge-band-h: 3.5rem; /* 56px Viral Surge band */
+  --ops-strip-h: 2rem; /* Era 2+ ops strip (32px; children keep 44px hit areas via .hit) */
+  --feed-card-h: 2.75rem; /* Era 2 Foreman feed card (44px, the tap target) */
+  --lane-tile-h: 4rem; /* Era 3 org-map lane tile */
+  --spark-h: 1.75rem; /* ARR sparkline */
+  --dur-reveal: 1200ms; /* Vibe Check reel, Ship Jackpot reel */
+  --dur-crit: 520ms; /* crit ring sweep */
+  --dur-morph: 5000ms; /* Act 1→2 promotion morph */
+  --dur-converge: 2400ms; /* finale convergence */
+  --micro-shake-amp: 2px; /* crit only, dock row only, one cycle */
+  --z-fx-banner: 71; /* ONE-SHOT pill / jackpot dim: above --z-fx, below --z-incident-frame */
 }
 
 /* ───────────────────────── 2. Dark theme (default): graphite ─────────────────────────
@@ -324,6 +340,16 @@
     inset 0 1px 0 rgb(255 255 255 / 0.07), 0 16px 40px rgb(0 0 0 / 0.55),
     0 2px 6px rgb(0 0 0 / 0.35);
   --drop-shadow: drop-shadow(0 4px 8px rgb(0 0 0 / 0.5)); /* for non-box shapes: icons */
+  /* V6 juice: crit wash, hot combo glow, jackpot dim, Viral Surge band (positive chaos), stickers */
+  --crit-flash-bg: rgb(242 193 78 / 0.18); /* --gold-fg on it 7.55:1 */
+  --combo-hot-glow: 0 0 0 1px rgb(242 193 78 / 0.55), 0 0 18px rgb(242 193 78 / 0.28);
+  --jackpot-dim: rgb(5 5 7 / 0.45);
+  --band-surge: #ff7eb6; /* 8.19:1 vs --bg-app */
+  --band-surge-ink: #2b0718; /* 7.77:1 on the fill */
+  --band-surge-fg: #ff8fc0; /* 8.79:1 on --bg-surface, 7.06:1 on its wash */
+  --band-surge-bg: rgb(255 126 182 / 0.14);
+  --sticker-paper: #f4f1e8; /* 17.09:1 vs --bg-app */
+  --sticker-shadow: 0 2px 0 rgb(0 0 0 / 0.45);
 }
 
 /* ───────────────────────── 3. Light theme: neutral paper ───────────────────────── */
@@ -476,6 +502,15 @@
   --elev-3: 0 8px 24px rgb(16 22 35 / 0.12), 0 1px 2px rgb(16 22 35 / 0.06);
   --elev-4: 0 16px 40px rgb(16 22 35 / 0.16), 0 2px 6px rgb(16 22 35 / 0.08);
   --drop-shadow: drop-shadow(0 3px 6px rgb(16 22 35 / 0.25));
+  --crit-flash-bg: rgb(245 196 67 / 0.26); /* --gold-fg on it 5.30:1 */
+  --combo-hot-glow: 0 0 0 1px rgb(154 106 16 / 0.6), 0 0 14px rgb(245 196 67 / 0.45);
+  --jackpot-dim: rgb(20 22 28 / 0.22);
+  --band-surge: #ff94c4; /* the 2px --edge carries the boundary on paper */
+  --band-surge-ink: #2b0718; /* 8.97:1 on the fill */
+  --band-surge-fg: #a3195b; /* 7.38:1 white, 6.94:1 surface, 6.43:1 on its wash */
+  --band-surge-bg: rgb(255 126 182 / 0.16);
+  --sticker-paper: #ffffff; /* framed by --edge (13.60:1) */
+  --sticker-shadow: 0 2px 0 rgb(16 22 35 / 0.18);
 }
 
 /* ───────────────────────── 4. Semantic aliases ─────────────────────────
@@ -517,6 +552,29 @@
   --sq-reaction-mine-bg: var(--accent-bg);
   --sq-reaction-mine-border: var(--accent-border);
   --banner-fg: var(--fg);
+  /* V6 juice aliases: combo tiers, crits, The Rewrite (boss band), Vibe Check, Era 3 lanes, Tech Debt */
+  --combo-tier-0: var(--fg-muted);
+  --combo-tier-1: var(--approve-fg);
+  --combo-tier-3: var(--gold-fg);
+  --combo-tier-5: var(--gold-fg);
+  --combo-break: var(--danger);
+  --crit: var(--gold);
+  --crit-fg: var(--gold-fg);
+  --band-rewrite: var(--band-boss);
+  --band-rewrite-ink: var(--band-boss-ink);
+  --band-rewrite-fg: var(--band-boss-fg);
+  --band-rewrite-bg: var(--band-boss-bg);
+  --vibe-win: var(--ok);
+  --vibe-warn: var(--sense);
+  --vibe-fire: var(--band-incident-fg);
+  --lane-coding: var(--info);
+  --lane-reviewing: var(--stage-review);
+  --lane-conflict: var(--band-conflict-fg);
+  --lane-shipping: var(--ok);
+  --lane-idle: var(--fg-subtle);
+  --debt-calm: var(--fg-muted);
+  --debt-warn: var(--sense);
+  --debt-danger: var(--danger);
 
   --fs-2xs: calc(var(--fs-2xs-base) * var(--text-scale));
   --fs-xs: calc(var(--fs-xs-base) * var(--text-scale));
@@ -541,6 +599,7 @@
     --fg-subtle: #b4b7bf;
     --edge: #000000;
     --tactile-face: #2a2e38;
+    --combo-hot-glow: 0 0 0 2px var(--edge);
   }
   [data-theme="light"] {
     --border-subtle: rgb(16 22 35 / 0.3);
@@ -549,6 +608,7 @@
     --fg-muted: #33373f;
     --fg-subtle: #41454d;
     --edge: #000000;
+    --combo-hot-glow: 0 0 0 2px var(--edge);
   }
 }
 [data-contrast="more"]:not([data-theme="light"]) {
@@ -559,6 +619,7 @@
   --fg-subtle: #b4b7bf;
   --edge: #000000;
   --tactile-face: #2a2e38;
+  --combo-hot-glow: 0 0 0 2px var(--edge);
 }
 [data-contrast="more"][data-theme="light"] {
   --border-subtle: rgb(16 22 35 / 0.3);
@@ -567,6 +628,7 @@
   --fg-muted: #33373f;
   --fg-subtle: #41454d;
   --edge: #000000;
+  --combo-hot-glow: 0 0 0 2px var(--edge);
 }
 
 /* ───────────────────────── 5. Reduced motion (OS setting + in-game toggle) ───────────────────────── */
@@ -580,6 +642,11 @@
     --dur-stamp: 0ms;
     --dur-ambient: 0ms;
     --shake-amp: 0px;
+    --dur-reveal: 0ms;
+    --dur-crit: 0ms;
+    --dur-morph: 0ms;
+    --dur-converge: 0ms;
+    --micro-shake-amp: 0px;
   }
 }
 [data-reduced-motion="true"] {
@@ -591,6 +658,11 @@
   --dur-stamp: 0ms;
   --dur-ambient: 0ms;
   --shake-amp: 0px;
+  --dur-reveal: 0ms;
+  --dur-crit: 0ms;
+  --dur-morph: 0ms;
+  --dur-converge: 0ms;
+  --micro-shake-amp: 0px;
 }
 
 /* ───────────────────────── 6. Large text (in-game toggle) ───────────────────────── */
@@ -601,6 +673,11 @@
   --hunk-row-h: 2rem;
   --header-row2-h: 2rem;
   --dock-key-h: 4.875rem;
+  --ticker-h: 1.75rem;
+  --ops-strip-h: 2.25rem;
+  --feed-card-h: 3.125rem;
+  --lane-tile-h: 4.5rem;
+  --golden-pin-h: 3.625rem;
 }
 
 /* ───────────────────────── 7. Wide screens (≥ 960px: desktop, landscape tablets) ───────────────────────── */

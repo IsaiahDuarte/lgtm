@@ -7,17 +7,21 @@ import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { el } from "./dom";
 import { spawnClickSparks, spawnCommitSparks, spawnConfettiBurst } from "./fx-burst";
+import { fxPlansFor } from "./fx-routing";
+import type { FxOrigin, FxPlan } from "./fx-routing";
+import { spawnCritSparks, spawnJackpotFountain, spawnQuirkPuff, spawnWideBurst } from "./fx-tiers";
+import type { BurstAt } from "./fx-tiers";
+import { drawParticle, readPalette } from "./fx-paint";
 import {
   clearParticles,
   createParticlePool,
   createParticleSpawn,
-  lifeFraction,
   stepParticles,
 } from "./particle-pool";
-import type { ParticlePhysics, ParticlePool } from "./particle-pool";
+import type { ParticlePhysics } from "./particle-pool";
 import type { RenderContext, RenderView } from "./view";
 
-const POOL_CAPACITY = 160;
+const POOL_CAPACITY = 220;
 const MAX_DPR = 2;
 const MAX_FRAME_DT_SEC = 0.05;
 const MS_PER_SEC = 1000;
@@ -28,53 +32,18 @@ const SPARK_THROTTLE_MS = 85;
 const ANCHOR_SPREAD_FRACTION = 0.65;
 const ANCHOR_TOP_INSET_PX = 2;
 const PHYSICS: ParticlePhysics = { gravity: 560, dragPerSec: 0.72 };
-const PALETTE_TOKENS = [
-  "--accent",
-  "--ok",
-  "--sense",
-  "--info",
-  "--cur-xp",
-  "--fg-strong",
-] as const;
-
-/** Optional hooks: the `.app` container for the incident shake, the dock button for click sparks. */
+/** Optional hooks: the `.app` for the incident shake, the dock key for sparks, V6 burst origins. */
 export interface FxCanvasOptions {
   readonly shakeTarget?: () => HTMLElement | null;
   readonly sparkAnchor?: () => Element | null;
+  /** The Prod station (`conveyor`) and the PR card (`prcard`) for V6 tier bursts. */
+  readonly locate?: (origin: FxOrigin) => Element | null;
 }
 
 /** Palette picks for paid LGTM sparks: crisp `--fg-strong` + `--ok` green + occasional `--sense`. */
 const CLICK_SPARK_COLORS: readonly number[] = [5, 1, 5, 1, 2];
 /** Palette picks for CommitLanded sparks: `--accent`, `--ok`, `--fg-strong`, `--sense`. */
 const COMMIT_SPARK_COLORS: readonly number[] = [0, 1, 5, 2];
-
-function readPalette(): readonly string[] {
-  const styles = getComputedStyle(document.documentElement);
-  const colors = PALETTE_TOKENS.map((token) => styles.getPropertyValue(token).trim()).filter(
-    (value) => value !== "",
-  );
-  return colors.length > 0 ? colors : ["currentColor"];
-}
-
-function drawParticle(
-  context: CanvasRenderingContext2D,
-  pool: ParticlePool,
-  index: number,
-  color: string,
-): void {
-  const remaining = Math.max(0, Math.min(1, lifeFraction(pool, index)));
-  const alpha = Math.min(1, remaining * 1.35);
-  const x = pool.x[index] ?? 0;
-  const y = pool.y[index] ?? 0;
-  const size = pool.size[index] ?? 0;
-  context.save();
-  context.globalAlpha = alpha;
-  context.translate(x, y);
-  context.rotate(pool.rotation[index] ?? 0);
-  context.fillStyle = color;
-  context.fillRect(-size, -size * 0.45, size * 2, size * 0.9);
-  context.restore();
-}
 
 class FxCanvasController {
   readonly element = el("canvas", "fx-canvas");
@@ -109,7 +78,7 @@ class FxCanvasController {
       this.clearAll();
       return;
     }
-    for (const event of events) this.handleEvent(event);
+    this.handleEvents(events);
   }
 
   destroy(): void {
@@ -121,37 +90,42 @@ class FxCanvasController {
     this.element.remove();
   }
 
-  private handleEvent(event: DomainEvent): void {
-    if (event.type === "IncidentTriggered") {
-      this.triggerIncidentShake();
-      return;
+  private handleEvents(events: readonly DomainEvent[]): void {
+    for (const plan of fxPlansFor(events)) {
+      if (plan.kind === "shake") this.triggerIncidentShake();
+      else if (plan.kind === "click") this.sparkAtAnchor();
+      else this.burst(plan);
     }
-    if (event.type === "HunkAccepted" && event.bountyDollars > 0) {
-      this.sparkAtAnchor();
-      return;
-    }
-    if (event.type !== "TicketShipped" && event.type !== "CommitLanded") return;
+  }
+
+  private burst(plan: FxPlan): void {
     if (!this.prepare()) return;
-    if (event.type === "TicketShipped") {
-      spawnConfettiBurst(
-        this.pool,
-        this.spawn,
-        this.cssWidth * 0.5,
-        this.cssHeight * CONFETTI_ORIGIN_Y,
-        Math.random,
-        this.palette.length,
-      );
-    } else {
-      spawnCommitSparks(
-        this.pool,
-        this.spawn,
-        this.cssWidth * 0.5,
-        this.cssHeight * COMMIT_ORIGIN_Y,
-        Math.random,
-        COMMIT_SPARK_COLORS,
-      );
-    }
+    const at = this.burstAt(plan.origin, plan.kind);
+    if (at === null) return;
+    const { pool, spawn, x, y, random } = at;
+    const colors = this.palette.length;
+    if (plan.kind === "ship") spawnConfettiBurst(pool, spawn, x, y, random, colors);
+    if (plan.kind === "commit") spawnCommitSparks(pool, spawn, x, y, random, COMMIT_SPARK_COLORS);
+    if (plan.kind === "crit") spawnCritSparks(at);
+    if (plan.kind === "oneshot") spawnWideBurst(at);
+    if (plan.kind === "jackpot") spawnJackpotFountain(at);
+    if (plan.kind === "necromancer" || plan.kind === "wander") spawnQuirkPuff(at, plan.kind);
     this.startLoop();
+  }
+
+  /** Canvas-space origin for a burst (centre fallback; a click needs its laid-out anchor). */
+  private burstAt(origin: FxOrigin, kind: FxPlan["kind"]): BurstAt | null {
+    const base = { pool: this.pool, spawn: this.spawn, random: Math.random };
+    const centreY = kind === "ship" ? CONFETTI_ORIGIN_Y : COMMIT_ORIGIN_Y;
+    const centre = { ...base, x: this.cssWidth * 0.5, y: this.cssHeight * centreY, width: 0 };
+    const target =
+      origin === "anchor" ? this.options.sparkAnchor?.() : this.options.locate?.(origin);
+    const rect = target?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return kind === "click" ? null : centre;
+    const canvas = this.element.getBoundingClientRect();
+    const y = origin === "prcard" ? rect.bottom : rect.top + ANCHOR_TOP_INSET_PX;
+    const x = rect.left - canvas.left + rect.width * 0.5;
+    return { ...base, x, y: y - canvas.top, width: rect.width * ANCHOR_SPREAD_FRACTION };
   }
 
   /** Syncs size + palette; false when the canvas has no area to draw into. */
@@ -165,23 +139,12 @@ class FxCanvasController {
   /** Upward sparks from the top edge of the Clicker Dock's primary button on paid LGTM clicks. */
   private sparkAtAnchor(): void {
     const now = performance.now();
-    if (now - this.lastSparkAtMs < SPARK_THROTTLE_MS) return;
-    const anchorRect = this.options.sparkAnchor?.()?.getBoundingClientRect();
-    if (!anchorRect || anchorRect.width <= 0 || !this.prepare()) return;
-    const canvasRect = this.element.getBoundingClientRect();
-    const originX = anchorRect.left - canvasRect.left + anchorRect.width * 0.5;
-    const originY = anchorRect.top - canvasRect.top + ANCHOR_TOP_INSET_PX;
-    const spreadWidth = anchorRect.width * ANCHOR_SPREAD_FRACTION;
+    if (now - this.lastSparkAtMs < SPARK_THROTTLE_MS || !this.prepare()) return;
+    const at = this.burstAt("anchor", "click");
+    if (at === null) return;
     this.lastSparkAtMs = now;
-    spawnClickSparks(
-      this.pool,
-      this.spawn,
-      originX,
-      originY,
-      spreadWidth,
-      Math.random,
-      CLICK_SPARK_COLORS,
-    );
+    const { pool, spawn, x, y, width, random } = at;
+    spawnClickSparks(pool, spawn, x, y, width, random, CLICK_SPARK_COLORS);
     this.startLoop();
   }
 

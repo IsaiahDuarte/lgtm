@@ -24,6 +24,7 @@ function makeAct2ProgressedState(): GameState {
     product: { users: users(800), arr: arr(42000), dollarsPerSec: dollars(12) },
     prestige: { lifetimeArr: arr(100000), hops: 0, perks: [] },
     model: {
+      ...base.model,
       activeModelId: "quill-chat",
       availableModelIds: ["tab-complete", "quill-chat"],
       unlockedModelIds: ["tab-complete", "quill-chat"],
@@ -156,13 +157,11 @@ describe("progression initialization, Acts 1-3 story beats, and jobHop perks", (
     };
     const offered = checkActProgression(endAct2);
     expect(offered.state.squawk.roster.priya).toBe("ooo");
-    expect(offered.state.jobHopOffer?.fromAct).toBe(2);
-    expect(offered.state.jobHopOffer?.toAct).toBe(3);
-    expect(offered.state.jobHopOffer?.perkChoices).toEqual([
-      "signing_bonus",
-      "bring_your_dotfiles",
-      "senior_title",
-    ]);
+    expect(offered.state.jobHopOffer).toMatchObject({
+      fromAct: 2,
+      toAct: 3,
+      perkChoices: ["signing_bonus", "bring_your_dotfiles", "senior_title"],
+    });
     expect(offered.state.story.firedBeatIds).toContain("act2_priya_quits");
     expect(offered.state.story.firedBeatIds).toContain("act2_job_hop_offer");
   });
@@ -181,7 +180,7 @@ describe("progression initialization, Acts 1-3 story beats, and jobHop perks", (
       "CommandRejected",
     );
 
-    // Perk 1: signing_bonus -> $500 starting budget
+    // Perk 1: signing_bonus -> $25,000 budget + full carried-over pipeline + Quill Agent
     const bonusHop = step(progressed, { type: "JobHop", perkId: "signing_bonus" });
     expect(bonusHop.events.some((e) => e.type === "JobHopCompleted" && e.hopNumber === 1)).toBe(
       true,
@@ -191,37 +190,39 @@ describe("progression initialization, Acts 1-3 story beats, and jobHop perks", (
         (e) => e.type === "ActAdvanced" && e.from === 2 && e.to === 3 && e.careerLevel === "senior",
       ),
     ).toBe(true);
-    expect(bonusHop.state.clock.act).toBe(3);
-    expect(bonusHop.state.clock.careerLevel).toBe("senior");
-    expect(bonusHop.state.currencies.dollars).toBe(500);
-    expect(bonusHop.state.currencies.xp).toBe(350);
-    expect(bonusHop.state.currencies.lessons).toBe(14);
-    expect(bonusHop.state.upgrades.tools).toEqual({});
-    expect(bonusHop.state.upgrades.skills).toEqual({ review_speed: 2 });
-    expect(bonusHop.state.upgrades.practices).toEqual({ linter: 1 });
-    expect(bonusHop.state.product.users).toBe(0);
-    expect(bonusHop.state.product.arr).toBe(0);
-    expect(bonusHop.state.prestige.lifetimeArr).toBe(100000);
-    expect(bonusHop.state.prestige.hops).toBe(1);
-    expect(bonusHop.state.prestige.perks).toEqual(["signing_bonus"]);
-    expect(bonusHop.state.stats.ticketsShipped).toBe(0);
-    expect(bonusHop.state.sprint.activeTicketId).toBe(getStoryTicketsForAct(3)[0]?.id);
-    expect(bonusHop.state.story.firedBeatIds).toContain("act3_welcome");
-    expect(bonusHop.state.squawk.roster.priya).toBe("online");
-    expect(bonusHop.state.jobHopOffer).toBeNull();
+    const s = bonusHop.state;
+    expect(s.clock).toMatchObject({ act: 3, careerLevel: "senior" });
+    expect(s.currencies).toMatchObject({ dollars: 25000, xp: 350, lessons: 14 });
+    expect(s.upgrades.tools).toMatchObject({
+      auto_commit: 1,
+      ci_pipeline: 1,
+      auto_merge: 1,
+      auto_deploy: 1,
+    });
+    expect(s.model.activeModelId).toBe("quill-agent");
+    expect(s.upgrades.skills).toEqual({ review_speed: 2 });
+    expect(s.upgrades.practices).toEqual({ linter: 1 });
+    expect(s.product).toMatchObject({ users: 0, arr: 0 });
+    expect(s.stats.ticketsShipped).toBe(0);
+    expect(s.prestige).toEqual({ lifetimeArr: 100000, hops: 1, perks: ["signing_bonus"] });
+    expect(s.sprint.activeTicketId).toBe(getStoryTicketsForAct(3)[0]?.id);
+    expect(s.story.firedBeatIds).toContain("act3_welcome");
+    expect([s.squawk.roster.priya, s.jobHopOffer]).toEqual(["online", null]);
 
-    // Perk 2: bring_your_dotfiles -> Auto-commit level 1
+    // Perk 2: bring_your_dotfiles -> full pipeline + Quill Agent + Merge Queue + Fast Stream + Plus Plan
     const dotfilesHop = step(progressed, { type: "JobHop", perkId: "bring_your_dotfiles" });
     expect(dotfilesHop.state.upgrades.tools["auto_commit"]).toBe(1);
+    expect(dotfilesHop.state.upgrades.tools["merge_queue"]).toBeGreaterThanOrEqual(2);
+    expect(dotfilesHop.state.upgrades.tools["fast_stream"]).toBeGreaterThanOrEqual(5);
     expect(dotfilesHop.state.currencies.dollars).toBe(0);
 
-    // Perk 3: senior_title -> Quill Agent unlocked and active
+    // Perk 3: senior_title -> Quill Agent active + full pipeline + signing cash + speed/token boost
     const seniorHop = step(progressed, { type: "JobHop", perkId: "senior_title" });
     expect(seniorHop.state.model.activeModelId).toBe("quill-agent");
     expect(seniorHop.state.model.unlockedModelIds).toContain("quill-agent");
     expect(seniorHop.state.upgrades.tools["quill_agent"]).toBe(1);
+    expect(seniorHop.state.currencies.dollars).toBeGreaterThan(0);
 
-    // Picking an already-owned perk on a second hop does not duplicate it in perks[]
     const secondHopState: GameState = {
       ...bonusHop.state,
       jobHopOffer: {
@@ -279,20 +280,19 @@ describe("progression initialization, Acts 1-3 story beats, and jobHop perks", (
         ],
       },
     };
-
     const reviewed = step(almostPromoted, { type: "ReviewMarkClean", hunkId: "h-review-promo" });
-    expect(reviewed.state.clock.act).toBe(2);
-    expect(reviewed.state.clock.careerLevel).toBe("mid");
+    expect([reviewed.state.clock.act, reviewed.state.clock.careerLevel]).toEqual([2, "mid"]);
     expect(reviewed.events.some((e) => e.type === "ActAdvanced" && e.to === 2)).toBe(true);
-
-    // Act 3 Theo vibe-coding beat fires at 5 Act 3 story tickets shipped
-    const act3Ids = getStoryTicketsForAct(3).map((t) => t.id);
     const act3Mid: GameState = {
       ...initial,
       clock: { ...initial.clock, act: 3, careerLevel: "senior" },
-      sprint: { ...initial.sprint, shippedTicketIds: act3Ids.slice(0, 5) },
+      sprint: {
+        ...initial.sprint,
+        shippedTicketIds: getStoryTicketsForAct(3)
+          .map((t) => t.id)
+          .slice(0, 5),
+      },
     };
-    const afterTheo = checkActProgression(act3Mid);
-    expect(afterTheo.state.story.firedBeatIds).toContain("act3_theo_main");
+    expect(checkActProgression(act3Mid).state.story.firedBeatIds).toContain("act3_theo_main");
   });
 });

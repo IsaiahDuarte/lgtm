@@ -58,7 +58,7 @@ export const ENDINGS_SQUAWK_LINES = [
     "sq-boss-act3-the-pr-warn",
     "deploys",
     "deploy-bot",
-    "📦 PR #4096 opened by quill-swarm: 10,482 files changed (+418,902 −312,004).",
+    "📦 PR #4096 opened by teraflop-megacluster: 10,482 files changed (+418,902 −312,004).",
     { kind: "boss_start", bossId: "act3_the_pr" },
     {
       banner: true,

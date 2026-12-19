@@ -1,12 +1,11 @@
 import type { EditorHunk, HunkBug } from "../domain-types";
 import type { DomainEvent } from "../events";
 import { effectiveReviewXp, effectiveSkimAccuracy } from "../formulas";
-import { effectiveAutoScanChance } from "../formulas-v1";
+import { autoScanCleanBountyDollars, effectiveAutoScanChance } from "../formulas-v1";
 import { drawFrom } from "../rng";
 import type { GameState } from "../state";
 import type { StepResult } from "../step-result";
-import { addXp } from "../units";
-import { canPlayerSpotBug, fixHunkLine, replaceHunk } from "./review-finalize";
+import { canPlayerSpotBug, finalizeReviewedHunk, fixHunkLine } from "./review-finalize";
 
 function applyAutoScanBugFix(state: GameState, hunk: EditorHunk, bug: HunkBug): StepResult {
   const xpGained = effectiveReviewXp(state, "skim");
@@ -14,42 +13,35 @@ function applyAutoScanBugFix(state: GameState, hunk: EditorHunk, bug: HunkBug): 
     ...hunk,
     lines: fixHunkLine(hunk.lines, bug.lineIndex),
     bug: null,
+    status: "fixed",
     reviewedByPlayer: true,
     autoScannedBugFixed: true,
   };
-  const replaced = replaceHunk(state, fixedHunk);
-  const next: GameState = {
-    ...replaced,
-    currencies: { ...replaced.currencies, xp: addXp(replaced.currencies.xp, xpGained) },
-    stats: {
-      ...replaced.stats,
-      hunksReviewed: replaced.stats.hunksReviewed + 1,
-      bugsCaughtByReview: replaced.stats.bugsCaughtByReview + 1,
-      lifetimeXp: addXp(replaced.stats.lifetimeXp, xpGained),
+  const events: DomainEvent[] = [
+    {
+      type: "ReviewAutoScanned",
+      hunkId: hunk.id,
+      caughtBug: true,
+      bugKind: bug.bugType,
+      xpGained,
     },
-  };
-  return {
-    state: next,
-    events: [
-      {
-        type: "ReviewAutoScanned",
-        hunkId: hunk.id,
-        caughtBug: true,
-        bugKind: bug.bugType,
-        xpGained,
-      },
-      {
-        type: "BugCaught",
-        hunkId: hunk.id,
-        bugType: bug.bugType,
-        source: "skim",
-        xpEarned: xpGained,
-      },
-    ],
-  };
+    {
+      type: "BugCaught",
+      hunkId: hunk.id,
+      bugType: bug.bugType,
+      source: "skim",
+      xpEarned: xpGained,
+    },
+  ];
+  return finalizeReviewedHunk(state, fixedHunk, {
+    xpEarned: xpGained,
+    caughtBugType: bug.bugType,
+    events,
+    preserveLgtmStreak: true,
+  });
 }
 
-function scanBuggyHunkInPlace(state: GameState, hunk: EditorHunk): StepResult {
+function scanBuggyHunkAndAccept(state: GameState, hunk: EditorHunk): StepResult {
   const bug = hunk.bug;
   if (bug === null || !canPlayerSpotBug(state, bug.bugType)) {
     return { state, events: [] };
@@ -62,31 +54,31 @@ function scanBuggyHunkInPlace(state: GameState, hunk: EditorHunk): StepResult {
   return applyAutoScanBugFix(withRng, hunk, bug);
 }
 
-function scanCleanHunkInPlace(state: GameState, hunk: EditorHunk): StepResult {
+function scanCleanHunkAndAccept(state: GameState, hunk: EditorHunk): StepResult {
   const xpGained = effectiveReviewXp(state, "clean");
-  const cleanHunk: EditorHunk = { ...hunk, reviewedByPlayer: true };
-  const replaced = replaceHunk(state, cleanHunk);
-  const next: GameState = {
-    ...replaced,
-    currencies: { ...replaced.currencies, xp: addXp(replaced.currencies.xp, xpGained) },
-    stats: {
-      ...replaced.stats,
-      hunksReviewed: replaced.stats.hunksReviewed + 1,
-      lifetimeXp: addXp(replaced.stats.lifetimeXp, xpGained),
-    },
+  const cleanBounty = autoScanCleanBountyDollars(state);
+  const cleanHunk: EditorHunk = {
+    ...hunk,
+    status: "accepted",
+    reviewedByPlayer: true,
   };
-  return {
-    state: next,
-    events: [
-      { type: "ReviewAutoScanned", hunkId: hunk.id, caughtBug: false, bugKind: null, xpGained },
-      { type: "ReviewCompletedClean", hunkId: hunk.id, xpEarned: xpGained },
-    ],
-  };
+  const events: DomainEvent[] = [
+    { type: "ReviewAutoScanned", hunkId: hunk.id, caughtBug: false, bugKind: null, xpGained },
+    { type: "ReviewCompletedClean", hunkId: hunk.id, xpEarned: xpGained },
+  ];
+  return finalizeReviewedHunk(state, cleanHunk, {
+    xpEarned: xpGained,
+    caughtBugType: null,
+    events,
+    preserveLgtmStreak: true,
+    overrideBountyDollars: cleanBounty,
+  });
 }
 
 /**
- * Passive F3-A Auto-Scan upgrade hook: rolls `effectiveAutoScanChance(state)` for each newly
- * completed streaming hunk, pre-scanning it in place for bugs/XP while preserving LGTM cadence.
+ * Pair Agent (Auto-Scan) hook: rolls `effectiveAutoScanChance(state)` for each newly completed
+ * streaming hunk. Clean scans auto-approve with XP + bounty; caught bugs auto-fix and auto-approve
+ * with Eagle Eye catch bounty + XP, advancing commit/PR progress automatically.
  */
 export function tryAutoScanCompletedHunks(
   state: GameState,
@@ -108,7 +100,9 @@ export function tryAutoScanCompletedHunks(
     if (!roll.value) continue;
 
     const scanned =
-      hunk.bug !== null ? scanBuggyHunkInPlace(current, hunk) : scanCleanHunkInPlace(current, hunk);
+      hunk.bug !== null
+        ? scanBuggyHunkAndAccept(current, hunk)
+        : scanCleanHunkAndAccept(current, hunk);
     current = scanned.state;
     events.push(...scanned.events);
   }

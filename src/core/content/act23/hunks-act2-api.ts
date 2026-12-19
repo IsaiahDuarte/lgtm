@@ -69,9 +69,9 @@ export const ACT2_API_HUNKS = [
     act: 2,
     tags: ["api"],
     cleanLines: [
-      ctx('app.post("/webhooks/parallax", rawJson, async (req, res) => {'),
-      add('  const signature = req.header("x-parallax-signature") ?? "";'),
-      add("  if (!verifySignature(req.body, signature, env.PARALLAX_WEBHOOK_SECRET)) {"),
+      ctx('app.post("/webhooks/teraflop", rawJson, async (req, res) => {'),
+      add('  const signature = req.header("x-teraflop-signature") ?? "";'),
+      add("  if (!verifySignature(req.body, signature, env.TERAFLOP_WEBHOOK_SECRET)) {"),
       add("    return res.status(401).end();"),
       add("  }"),
       add('  await jobs.enqueue("{{entity}}.completed", JSON.parse(req.body.toString()));'),

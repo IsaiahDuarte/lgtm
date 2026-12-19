@@ -185,22 +185,20 @@ describe("pipeline conveyor, CI, Priya review, bouncing, and shipping", () => {
       },
     };
 
-    // Complete ticket #1 -> opens PR #1 and immediately advances to ticket #2
-    state = step(state, { type: "Prompt" }).state;
-    state = step(state, { type: "Tick", dt: seconds(1) }).state;
-    state = step(state, { type: "AcceptHunk", hunkId: state.editor.hunks[0]?.id ?? "" }).state;
+    const promptAndAccept = (s: GameState): GameState => {
+      const t = step(step(s, { type: "Prompt" }).state, { type: "Tick", dt: seconds(1.2) }).state;
+      const h = t.editor.hunks[0];
+      return h?.status === "pending" ? step(t, { type: "AcceptHunk", hunkId: h.id }).state : t;
+    };
+    state = promptAndAccept(state);
     expect(state.pipeline.pullRequests).toHaveLength(1);
     expect(state.sprint.activeTicketId).toBe("t-02-less-blue");
     expect(
       state.reviewQueue.every((item) => item.prId === state.pipeline.pullRequests[0]?.id),
     ).toBe(true);
-
-    // Finish ticket #2 while PR #1 is still in flight -> PR #2 waits, extra Prompt/Commit reject cleanly
     const t2Req = state.sprint.hunksRequiredForTicket;
-    for (let i = 0; i < t2Req; i += 1) {
-      state = step(state, { type: "Prompt" }).state;
-      state = step(state, { type: "Tick", dt: seconds(0.5) }).state;
-      state = step(state, { type: "AcceptHunk", hunkId: state.editor.hunks[0]?.id ?? "" }).state;
+    for (let i = 0; i < t2Req && state.sprint.hunksCommittedInTicket < t2Req; i += 1) {
+      state = promptAndAccept(state);
     }
     expect(state.sprint.hunksCommittedInTicket).toBe(t2Req);
     expect(step(state, { type: "Prompt" }).events[0]).toEqual({

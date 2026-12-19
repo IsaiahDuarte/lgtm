@@ -7,12 +7,15 @@
  */
 import type { DomainEvent } from "../core/events";
 import { getActivePrStageSnapshot } from "../core/selectors/stage-selectors";
+import { selectEraState } from "../core/selectors/v6-selectors";
 import type { GameState } from "../core/state";
 import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
 import { flowMugModel } from "./editor-flow";
 import { modelDisplayName } from "./hunk-meta";
 import { buildPrCard } from "./pr-card-model";
 import type { PrCardModel } from "./pr-card-model";
+import { createPrCreditChip } from "./pr-credit-view";
+import type { PrCreditChip } from "./pr-credit-view";
 import type { Dispatch } from "./view";
 
 /** How long the "PR #N → CI" stamp stays on the card. */
@@ -139,7 +142,6 @@ function syncTray(tray: HTMLSpanElement, model: PrCardModel): void {
 }
 
 function renderCard(parts: CardParts, model: PrCardModel): void {
-  writeAttr(parts.root, "aria-label", model.ariaLabel);
   writeAttr(parts.root, "data-ready", model.isReady ? "true" : null);
   writeHidden(parts.badge, !model.hasTicket);
   writeText(parts.badgeText, model.badge);
@@ -173,9 +175,21 @@ function openedTicketNumber(events: readonly DomainEvent[]): number | null {
   return opened;
 }
 
+/** Card + Bigger Hunks credit chip; Era 3 folds the card into the 44px mini PR bar. */
+function renderCardWithCredit(parts: CardParts, credit: PrCreditChip, state: GameState): void {
+  const snapshot = getActivePrStageSnapshot(state);
+  const model = buildPrCard(snapshot);
+  renderCard(parts, model);
+  const spokenCredit = credit.update(snapshot, parts.count);
+  writeAttr(parts.root, "aria-label", `${model.ariaLabel}${spokenCredit}`);
+  writeAttr(parts.root, "data-compact", selectEraState(state).era === "org" ? "true" : null);
+}
+
 /** Creates the PR Card; the Flow mug dispatches `TriggerFlowState` when ready. */
 export function createPrCard(dispatch: Dispatch, trailing: HTMLElement | null = null): PrCardView {
   const parts = buildParts(trailing);
+  const credit = createPrCreditChip();
+  parts.count.after(credit.element);
   let isMugReady = false;
   let stampTimer: ReturnType<typeof setTimeout> | undefined;
   parts.mug.addEventListener("click", () => {
@@ -196,13 +210,14 @@ export function createPrCard(dispatch: Dispatch, trailing: HTMLElement | null = 
   return {
     element: parts.root,
     update(state, events) {
-      renderCard(parts, buildPrCard(getActivePrStageSnapshot(state)));
+      renderCardWithCredit(parts, credit, state);
       isMugReady = renderExtras(parts, state);
       const opened = openedTicketNumber(events);
       if (opened !== null) stamp(opened);
     },
     destroy() {
       clearTimeout(stampTimer);
+      credit.destroy();
       parts.root.remove();
     },
   };

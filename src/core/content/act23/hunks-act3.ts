@@ -10,7 +10,7 @@ import { ACT3_UI_HUNKS } from "./hunks-act3-ui";
 
 /**
  * Complete Act 3 realistic-TypeScript hunk template library: Senior @ Sprout, a consumer plant-care
- * app with live users, push reminders, Quill Swarm lanes, and Launch Day (spec-v1.md §2, §6).
+ * app with live users, push reminders, Teraflop Megacluster lanes, and Launch Day (spec-v1.md §2, §6).
  */
 export const ACT3_HUNK_TEMPLATES = [
   ...ACT3_UI_HUNKS,

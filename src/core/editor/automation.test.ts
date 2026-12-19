@@ -138,6 +138,7 @@ describe("interactive merge conflicts, ambient keyboard cat, and sustained throu
       clock: { ...base.clock, act: 3, careerLevel: "senior" },
       currencies: { ...base.currencies, tokens: tokens(200), tokenCap: tokens(200) },
       model: {
+        ...base.model,
         activeModelId: "quill-swarm",
         availableModelIds: ["tab-complete", "quill-swarm"],
         unlockedModelIds: ["tab-complete", "quill-swarm"],
@@ -177,6 +178,7 @@ describe("interactive merge conflicts, ambient keyboard cat, and sustained throu
       clock: { ...base.clock, act: 3, careerLevel: "senior" },
       currencies: { ...base.currencies, tokens: tokens(200), tokenCap: tokens(200) },
       model: {
+        ...base.model,
         activeModelId: "quill-swarm",
         availableModelIds: ["tab-complete", "quill-swarm"],
         unlockedModelIds: ["tab-complete", "quill-swarm"],
@@ -234,6 +236,7 @@ describe("interactive merge conflicts, ambient keyboard cat, and sustained throu
       clock: { ...base.clock, act: 2, careerLevel: "mid" },
       currencies: { ...base.currencies, tokens: tokens(60), tokenCap: tokens(60) },
       model: {
+        ...base.model,
         activeModelId: "quill-agent",
         availableModelIds: ["tab-complete", "quill-agent"],
         unlockedModelIds: ["tab-complete", "quill-agent"],

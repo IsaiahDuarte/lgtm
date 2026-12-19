@@ -18,6 +18,7 @@ import {
 } from "./validate-sections";
 import { validateSquawkState } from "./validate-squawk";
 import { validateV1ExtrasSlice } from "./validate-v1-extras";
+import { validateV6Section } from "./validate-v6";
 import {
   validateEditor,
   validateEvents,
@@ -167,6 +168,7 @@ export function validateGameState(rawState: unknown): Result<GameState, SavePars
   if (!meta.ok) return meta;
   const extras = validateV1ExtrasSlice(rawState, defaults);
   if (!extras.ok) return extras;
+  const v6 = validateV6Section(rawState["v6"], defaults.v6);
 
   const backfilledStats = {
     ...meta.value.stats,
@@ -181,5 +183,6 @@ export function validateGameState(rawState: unknown): Result<GameState, SavePars
     ...meta.value,
     stats: backfilledStats,
     ...extras.value,
+    v6,
   });
 }

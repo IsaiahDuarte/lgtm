@@ -56,7 +56,7 @@ export const ACT1_SKILL_UPGRADES = [
     maxLevel: 5,
     costGrowth: 1.75,
     effectKind: "ci_coverage",
-    effectPerLevel: 0.12,
+    effectPerLevel: 0.16,
   }),
   skill({
     id: "prompt_efficiency",
@@ -92,7 +92,7 @@ export const ACT1_SKILL_UPGRADES = [
     maxLevel: 5,
     costGrowth: 1.55,
     effectKind: "bug_rate_reduction",
-    effectPerLevel: 0.19,
+    effectPerLevel: 0.1,
   }),
   skill({
     id: "eagle_eye",

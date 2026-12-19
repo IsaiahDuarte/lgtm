@@ -1,11 +1,13 @@
 /**
  * Editor view (`section.editor`), the game stage:
- *  - top slot (`.editor-top`): the PR Card (active PR, hunk blocks, payout) and the Act 2-3 agent
- *    strip (Swarm mini-lanes, Thinking bubble);
+ *  - top slot (`.editor-top`): the PR Card (active PR, hunk blocks, payout), the Act 2-3 agent
+ *    strip (Swarm mini-lanes, Thinking bubble), the V6 Ops Strip and the Squawk Ticker row;
  *  - the live hunk buffer — only the hunk under judgement plus streaming/queued heads, no history;
  *  - bottom slot (`.editor-conveyor`): the CI → Prod conveyor + Product Preview;
  *  - a feedback float overlaying the code for brief outcome notes (never pushes layout);
- *  - an optional takeover slot: event takeovers fill the editor region (CSS hides the rest).
+ *  - an optional takeover slot: event takeovers fill the editor region (CSS hides the rest);
+ *  - V6 era stages (Foreman Feed, Org Map) mounted beside the buffer; `.app[data-era]` picks one in
+ *    CSS, and in Era 2+ the buffer only shows as an inspector (`is-inspecting`) while a hunk is in review.
  * The dock below owns LGTM / Review; code lines are never tappable — each Review step moves the
  * active hunk's review cursor, which this view keeps scrolled into sight. Rows are pooled by key
  * and rebuilt only when their signature changes, so an idle update performs zero DOM mutations.
@@ -13,7 +15,7 @@
 import { assertNever } from "../core/assert";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
-import { el } from "./dom";
+import { el, writeClass } from "./dom";
 import type { AgentStripView } from "./editor-agents";
 import { createAgentStrip } from "./editor-agents";
 import { buildActiveHunkRow } from "./editor-active-hunk";
@@ -44,6 +46,19 @@ export interface EditorSlots {
   readonly conveyor?: HTMLElement;
   /** Event takeover layer that fills the editor region while an event is live. */
   readonly takeover?: HTMLElement;
+  /** Era 2+ Ops Strip, under the PR Card. */
+  readonly ops?: HTMLElement;
+  /** Squawk Ticker row (V6 overlays element), between the top chrome and the stage. */
+  readonly ticker?: HTMLElement;
+  /** Era stages sharing the buffer's grid cell (Foreman Feed, Org Map). */
+  readonly stages?: readonly HTMLElement[];
+  /** Opens the Upgrades Tools tab when the player taps the tier strip's next-model ghost tile. */
+  readonly onOpenModelsShop?: () => void;
+}
+
+/** True while the player has a hunk open in review (the Era 2+ inspector shows the buffer). */
+function isInspecting(state: GameState): boolean {
+  return state.editor.hunks.some((hunk) => hunk.status === "reviewing");
 }
 
 class EditorController {
@@ -69,13 +84,16 @@ class EditorController {
     this.host.setAttribute("aria-label", "Hunks");
     this.prCard = createPrCard(ctx.dispatch, slots.ticketTrailing ?? null);
     this.agents = createAgentStrip(ctx.dispatch);
-    this.promptStage = createPromptStage();
+    this.promptStage = createPromptStage(ctx.dispatch, slots.onOpenModelsShop);
     this.float = createFeedbackFloat();
     const top = el("div", "editor-top editor-chrome");
     top.append(this.prCard.element, this.agents.element);
+    if (slots.ops) top.append(slots.ops);
+    if (slots.ticker) top.append(slots.ticker);
     const conveyor = el("div", "editor-conveyor");
     if (slots.conveyor) conveyor.append(slots.conveyor);
-    this.element.append(top, this.host, this.promptStage.element, conveyor, this.float.element);
+    this.element.append(top, this.host, ...(slots.stages ?? []));
+    this.element.append(this.promptStage.element, conveyor, this.float.element);
     if (slots.takeover) this.element.append(slots.takeover);
     this.list = createKeyedList(this.host, (row) => this.buildRow(row));
   }
@@ -95,6 +113,7 @@ class EditorController {
   destroy(): void {
     clearTimeout(this.catchTimer);
     clearTimeout(this.statusTimer);
+    this.promptStage.destroy();
     this.prCard.destroy();
     this.list.clear();
     this.element.remove();
@@ -108,6 +127,7 @@ class EditorController {
       uncensored: prefs.uncensoredChat === true,
     };
     const rows = buildEditorRows(state, options);
+    writeClass(this.host, "is-inspecting", isInspecting(state));
     this.agents.update(state);
     this.promptStage.update(state, rows.length === 0, options);
     this.float.update(this.statusNote);

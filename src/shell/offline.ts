@@ -1,8 +1,11 @@
 import { applyOfflineCatchup } from "../core/events/offline";
+import type { OfflineAgentReport } from "../core/events/offline";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { seconds } from "../core/units";
 import type { Dollars } from "../core/units";
+
+export type { OfflineAgentReport } from "../core/events/offline";
 
 /** Minimum elapsed offline duration (seconds) required before catch-up runs. */
 export const MIN_OFFLINE_CATCHUP_SEC = 30;
@@ -21,6 +24,8 @@ export interface OfflineCatchUpSummary {
   /** Incidents nobody was paged for (no On-Call Bot): they cost users instead. */
   readonly incidentsUnhandled: number;
   readonly usersLost: number;
+  /** Optional structured offline autonomous agent shipping report (V6 P1-7). */
+  readonly agent?: OfflineAgentReport | null;
 }
 
 /** Result of applying offline catch-up to a loaded save. */
@@ -58,6 +63,7 @@ export function computeOfflineCatchUp(
       incidentsHandled: summary.autoRolledBack ? summary.incidentCount : 0,
       incidentsUnhandled: summary.autoRolledBack ? 0 : summary.incidentCount,
       usersLost: summary.usersLost,
+      ...(summary.agent !== undefined ? { agent: summary.agent } : {}),
     },
   };
 }

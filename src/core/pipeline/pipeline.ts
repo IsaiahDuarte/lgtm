@@ -188,15 +188,16 @@ export function openPullRequest(state: GameState): StepResult {
   };
 }
 
-/** Advances all active PR cards on the conveyor during Tick. */
+/** Advances all active PR cards on the conveyor during Tick (freezing any PR in a Vibe Check roll). */
 export function tickPipeline(state: GameState, dt: Seconds): StepResult {
   let current = state;
   const events: DomainEvent[] = [];
   const prIds = state.pipeline.pullRequests.map((pr) => pr.id);
+  const frozenPrId = state.v6.vibe.pending?.prId ?? null;
 
   for (const prId of prIds) {
     const pr = current.pipeline.pullRequests.find((item) => item.id === prId);
-    if (pr?.status !== "active") continue;
+    if (pr?.status !== "active" || pr.id === frozenPrId) continue;
 
     const remaining = seconds(Math.max(0, pr.stageRemainingSec - dt));
     if (remaining > 0) {

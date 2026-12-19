@@ -87,6 +87,38 @@ describe("pickTakeover", () => {
     expect(pickTakeover({ ...base, boss: { ...boss, secretLines } }, false)).toBe("audit");
     expect(pickTakeover({ ...base, jobHopOffer: offer }, true)).toBeNull();
   });
+
+  it("prioritizes The Rewrite above boss/incident and defers Era 3 conflicts for 6s unless opened", () => {
+    const rewrite = {
+      remainingSec: seconds(21),
+      durationSec: seconds(30),
+      blocks: [{ index: 0, label: "legacy.js", rustLabel: "auth.rs", hitsLeft: 2, maxHits: 2 }],
+      smashed: 0,
+      target: 8,
+    };
+    const withRewrite: GameState = {
+      ...withIncident(base),
+      boss,
+      v6: { ...base.v6, rewrite },
+    };
+    expect(pickTakeover(withRewrite, false)).toBe("rewrite");
+    expect(takeoverBand(withRewrite, "rewrite")).toMatchObject({
+      bandClass: "band-rewrite",
+      iconId: "rewrite",
+      timer: "0:21",
+    });
+
+    const freshConflict = { ...conflict, remainingSec: seconds(8), durationSec: seconds(10) };
+    const era3: GameState = {
+      ...base,
+      clock: { ...base.clock, act: 3 },
+      mergeConflict: freshConflict,
+    };
+    expect(pickTakeover(era3, false, null)).toBeNull();
+    expect(pickTakeover(era3, false, freshConflict.id)).toBe("conflict");
+    const staleConflict = { ...conflict, remainingSec: seconds(3), durationSec: seconds(10) };
+    expect(pickTakeover({ ...era3, mergeConflict: staleConflict }, false, null)).toBe("conflict");
+  });
 });
 
 describe("takeoverBand", () => {

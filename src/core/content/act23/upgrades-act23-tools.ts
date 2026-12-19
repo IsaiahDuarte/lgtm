@@ -47,9 +47,9 @@ function requireModelCost(modelId: string): number {
 }
 
 /**
- * Acts 2 and 3 Tools purchased with team budget ($) (spec-v1.md §4).
+ * Acts 2 and 3 Tools purchased with team budget ($) (spec-v1.md §4, V7 §1.1).
  * Covers Max/Enterprise plans, Merge Queue, YOLO & Friday Deploy toggles, Cloud Auto-scale,
- * late Auto-Flow, and the 4 Act 2-3 Quill model unlocks.
+ * late Auto-Flow, and the 3 Act 2-3 Teraflop tier unlocks.
  */
 export const ACT23_TOOL_UPGRADES = [
   act23Tool({
@@ -77,7 +77,7 @@ export const ACT23_TOOL_UPGRADES = [
     id: "yolo_mode_unlock",
     act: 2,
     branch: "safety",
-    baseCost: 78000,
+    baseCost: 18000,
     changesPlay: true,
     prerequisiteId: "quill_agent",
     unlocksToggleKey: "yoloMode",
@@ -106,13 +106,13 @@ export const ACT23_TOOL_UPGRADES = [
     effectPerLevel: 1,
   }),
   act23Tool({
-    id: "quill_2_turbo",
+    id: "quill_3_reasoning",
     act: 2,
     branch: "models",
-    baseCost: requireModelCost("quill-2-turbo"),
+    baseCost: requireModelCost("quill-3-reasoning"),
     changesPlay: true,
     prerequisiteId: "quill_agent",
-    unlocksModelId: "quill-2-turbo",
+    unlocksModelId: "quill-3-reasoning",
     effectKind: "unlock_model",
   }),
   act23Tool({
@@ -136,15 +136,6 @@ export const ACT23_TOOL_UPGRADES = [
     prerequisiteId: "max_plan",
     effectKind: "token_refill_pct",
     effectPerLevel: 0.1,
-  }),
-  act23Tool({
-    id: "quill_3_reasoning",
-    act: 3,
-    branch: "models",
-    baseCost: requireModelCost("quill-3-reasoning"),
-    changesPlay: true,
-    unlocksModelId: "quill-3-reasoning",
-    effectKind: "unlock_model",
   }),
   act23Tool({
     id: "auto_flow",

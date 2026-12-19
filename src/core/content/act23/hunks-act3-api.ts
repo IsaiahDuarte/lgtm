@@ -68,7 +68,7 @@ export const ACT3_API_HUNKS = [
     cleanLines: [
       ctx('app.post("{{route}}", requireUser, upload.single("photo"), async (req, res) => {'),
       add(
-        '  const result = await quill.vision({ model: "quill-3-reasoning", image: req.file.buffer });',
+        '  const result = await teraflop.vision({ model: "teraflop-mainframe", image: req.file.buffer });',
       ),
       add("  const match = SpeciesMatch.parse(result.json);"),
       add(
@@ -88,14 +88,14 @@ export const ACT3_API_HUNKS = [
         bugType: "type_escape",
         lineIndex: 2,
         buggyText: "  const match = result.json as SpeciesMatch;",
-        tell: "A cast instead of a parse. When Quill answers 'a cat', it ships as a species.",
+        tell: "A cast instead of a parse. When Teraflop answers 'a cat', it ships as a species.",
       },
       {
         bugType: "hardcoded_secret",
         lineIndex: 1,
         buggyText:
-          '  const result = await quill.vision({ apiKey: "sprout_dev_key_99", image: req.file.buffer });',
-        tell: "The Parallax key, inline. Theo will copy-paste it into three more files by Friday.",
+          '  const result = await teraflop.vision({ apiKey: "sprout_dev_key_99", image: req.file.buffer });',
+        tell: "The Teraflop key, inline. Theo will copy-paste it into three more files by Friday.",
       },
     ],
   },

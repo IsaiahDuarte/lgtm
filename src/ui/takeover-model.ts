@@ -1,19 +1,33 @@
 /**
  * Pure, DOM-free model of the editor-region event takeovers (incident, boss, The Audit, merge
- * conflict, job-hop offer, The PR finale): which one owns the editor right now, and its band
- * (title + icon + band colour + timer). Never reads hidden answers (`correctSide`, `isSecret`,
+ * conflict, The Rewrite, job-hop offer, The PR finale): which one owns the editor right now, and its
+ * band (title + icon + band colour + timer). Never reads hidden answers (`correctSide`, `isSecret`,
  * `isRootCause`) so nothing here can leak them. Runs in Vitest (node).
  */
 import { getActBoss } from "../core/content/act23/bosses-endings";
 import { EVENTS_TUNING } from "../core/content/events";
 import type { BossMinigameKind, BugSeverity, IncidentState } from "../core/domain-types";
+import { selectEraState, selectRewriteView } from "../core/selectors/v6-selectors";
 import type { GameState } from "../core/state";
 import { formatCountdown } from "./format";
 import { TAKEOVER_VISUALS } from "./icon-ids";
 import { activeIncident, mttrClock } from "./incident-model";
 
-/** Which takeover owns the editor; `audit` is The Audit boss with its Spot-the-Secret lines. */
+/** The editor takeovers the phone Back key knows by name; `audit` is The Audit boss. */
 export type TakeoverKind = "incident" | "boss" | "audit" | "conflict" | "jobhop" | "finale";
+
+/** Every takeover the host can show, including the V6 Rewrite minigame (spec §2.5). */
+export type HostTakeoverKind = TakeoverKind | "rewrite";
+
+/** The Rewrite's band visual (`--band-rewrite` aliases the boss band). */
+export const REWRITE_VISUAL = {
+  iconId: "rewrite",
+  bandClass: "band-rewrite",
+  label: "The Rewrite",
+} as const;
+
+/** Era 3: an untouched merge conflict waits on the org map this long before opening itself. */
+export const ERA3_CONFLICT_AUTO_OPEN_SEC = 6;
 
 export const THE_PR_ID = "act3_the_pr";
 
@@ -33,11 +47,29 @@ export const CARRY_OVER = ["Skills", "Practices", "XP", "Lessons", "Achievements
 export const RESETS = ["Tools", "$ budget", "Users", "Ticket backlog"];
 
 /**
- * Highest-priority takeover for this state: conflict > finale > boss > incident > job hop.
+ * Era 3 (Swarm Org): a conflict surfaces as a tappable org-map tile instead of seizing the editor,
+ * until the player opens it (`openedConflictId`) or it sits untouched for 6 s (spec §3.3.2).
+ */
+export function isConflictDeferred(state: GameState, openedConflictId: string | null): boolean {
+  const conflict = state.mergeConflict;
+  if (conflict === null || conflict.id === openedConflictId) return false;
+  if (selectEraState(state).era !== "org") return false;
+  return conflict.durationSec - conflict.remainingSec < ERA3_CONFLICT_AUTO_OPEN_SEC;
+}
+
+/**
+ * Highest-priority takeover for this state: conflict > rewrite > finale > boss > incident > job hop.
  * `isJobHopDismissed` is the player's local "Stay for now" (the offer stays open in core).
  */
-export function pickTakeover(state: GameState, isJobHopDismissed: boolean): TakeoverKind | null {
-  if (state.mergeConflict !== null) return "conflict";
+export function pickTakeover(
+  state: GameState,
+  isJobHopDismissed: boolean,
+  openedConflictId: string | null = null,
+): HostTakeoverKind | null {
+  if (state.mergeConflict !== null && !isConflictDeferred(state, openedConflictId)) {
+    return "conflict";
+  }
+  if (state.v6.rewrite !== null) return "rewrite";
   if (state.boss?.awaitFinaleChoice) return "finale";
   if (state.boss !== null) return state.boss.secretLines === undefined ? "boss" : "audit";
   if (activeIncident(state) !== null) return "incident";
@@ -46,16 +78,17 @@ export function pickTakeover(state: GameState, isJobHopDismissed: boolean): Take
 }
 
 /** Eyebrow pill per real minigame, so the player knows coding is paused; offers get none. */
-const MINIGAME_EYEBROWS: Readonly<Partial<Record<TakeoverKind, string>>> = {
+const MINIGAME_EYEBROWS: Readonly<Partial<Record<HostTakeoverKind, string>>> = {
   incident: "Work paused · Incident",
   boss: "Work paused · Boss",
   audit: "Work paused · Boss",
   conflict: "Work paused · Merge conflict",
+  rewrite: "Work paused · The Rewrite",
   finale: "Work paused · Finale",
 };
 
 /** The `Work paused · …` eyebrow for a minigame takeover, or null (job-hop offer, result card). */
-export function minigameEyebrow(kind: TakeoverKind | "result"): string | null {
+export function minigameEyebrow(kind: HostTakeoverKind | "result"): string | null {
   if (kind === "result") return null;
   return MINIGAME_EYEBROWS[kind] ?? null;
 }
@@ -128,11 +161,20 @@ function countdownBand(
 
 const NO_TIMER = { timer: "", timerCaption: "", ratio: null, spokenTimer: "" } as const;
 
+function rewriteBand(state: GameState): TakeoverBand | null {
+  const rewrite = selectRewriteView(state);
+  if (rewrite === null) return null;
+  const { iconId, bandClass, label } = REWRITE_VISUAL;
+  const base = { iconId, bandClass, title: `${label} · “in Rust”` };
+  return countdownBand(base, rewrite.remainingSec, rewrite.durationSec);
+}
+
 /** The band for `kind` (null only if core state no longer backs it). */
-export function takeoverBand(state: GameState, kind: TakeoverKind): TakeoverBand | null {
+export function takeoverBand(state: GameState, kind: HostTakeoverKind): TakeoverBand | null {
   const { boss, mergeConflict } = state;
   const incident = activeIncident(state);
   if (kind === "incident") return incident && incidentBand(incident);
+  if (kind === "rewrite") return rewriteBand(state);
   if (kind === "conflict") {
     if (mergeConflict === null) return null;
     const { iconId, bandClass } = TAKEOVER_VISUALS.conflict;

@@ -1,12 +1,14 @@
 import type { ActNumber } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
+import { mapDomainEventToPlaytest } from "./playtest-log-map";
+import type { PlaytestEntryPusher } from "./playtest-log-map";
 import type { StorageLike } from "./storage";
 
 /** Schema version for exported local playtest telemetry logs. */
 export const PLAYTEST_LOG_VERSION = 1;
 
-const PLAYTEST_EVENT_KINDS = [
+export const PLAYTEST_EVENT_KINDS = [
   "session_start",
   "session_end",
   "first_buy",
@@ -15,12 +17,28 @@ const PLAYTEST_EVENT_KINDS = [
   "ticket_shipped",
   "incident_triggered",
   "incident_resolved",
+  "golden_prompt_spawned",
   "golden_prompt_tapped",
+  "golden_prompt_missed",
   "flow_activated",
   "swipe_lgtm",
   "review_catch",
   "review_clean",
+  "review_steps",
   "act_advanced",
+  "boss_started",
+  "boss_result",
+  "layoffs_triggered",
+  "job_hop_offered",
+  "combo_peak",
+  "hunk_crit",
+  "one_shot",
+  "ship_jackpot",
+  "vibe_check_revealed",
+  "surge_started",
+  "rewrite_completed",
+  "sticker_dropped",
+  "autopilot_ended",
 ] as const;
 
 /** Canonical milestone and interaction events tracked for sim calibration (spec-v1.md Rule Zero). */
@@ -80,6 +98,7 @@ type MutableSummary = { -readonly [K in keyof PlaytestSummary]: PlaytestSummary[
 interface MutablePlaytestData {
   entries: PlaytestLogEntry[];
   summary: MutableSummary;
+  peakCombo: number;
 }
 
 const emptyData = (): MutablePlaytestData => ({
@@ -92,6 +111,7 @@ const emptyData = (): MutablePlaytestData => ({
     firstBuySec: null,
     firstShipSec: null,
   },
+  peakCombo: 0,
 });
 
 const clampNonNeg = (v: number): number => (Number.isFinite(v) ? Math.max(0, v) : 0);
@@ -140,8 +160,13 @@ function hydrateFromStorage(storage: StorageLike | null, maxEntries: number): Mu
     const num = (k: string): number => (typeof raw[k] === "number" ? clampNonNeg(raw[k]) : 0);
     const nullSec = (k: string): number | null =>
       typeof raw[k] === "number" && Number.isFinite(raw[k]) ? roundSec(raw[k]) : null;
+    const trimmed = entries.slice(-maxEntries);
+    const peakCombo = trimmed.reduce((peak, entry) => {
+      const count = entry.kind === "combo_peak" ? entry.detail?.["comboCount"] : undefined;
+      return typeof count === "number" && count > peak ? count : peak;
+    }, 0);
     return {
-      entries: entries.slice(-maxEntries),
+      entries: trimmed,
       summary: {
         swipeCount: Math.trunc(num("swipeCount")),
         reviewCount: Math.trunc(num("reviewCount")),
@@ -150,6 +175,7 @@ function hydrateFromStorage(storage: StorageLike | null, maxEntries: number): Mu
         firstBuySec: nullSec("firstBuySec"),
         firstShipSec: nullSec("firstShipSec"),
       },
+      peakCombo,
     };
   } catch {
     return emptyData();
@@ -179,47 +205,6 @@ function appendEntry(
   if (kind === "first_ship" && summary.firstShipSec === null) summary.firstShipSec = safeTSec;
 }
 
-type EntryAdder = (kind: PlaytestEventKind, detail?: PlaytestEntryDetail) => void;
-
-function mapProgression(ev: DomainEvent, push: EntryAdder, summary: MutableSummary): boolean {
-  if (ev.type === "UpgradePurchased") {
-    if (summary.firstBuySec === null) push("first_buy", { upgradeId: ev.upgradeId });
-    push("upgrade_bought", { category: ev.category, upgradeId: ev.upgradeId, level: ev.newLevel });
-    return true;
-  }
-  if (ev.type === "TicketShipped") {
-    if (summary.firstShipSec === null) push("first_ship", { ticketId: ev.ticketId });
-    push("ticket_shipped", { ticketId: ev.ticketId, escapedBugs: ev.escapedBugCount });
-    return true;
-  }
-  if (ev.type === "IncidentTriggered") {
-    const { incidentId, bugType, severity } = ev;
-    push("incident_triggered", { incidentId, bugType, severity });
-    return true;
-  }
-  if (ev.type === "IncidentResolved") {
-    const { incidentId, resolution, tier } = ev;
-    push("incident_resolved", { incidentId, resolution, tier });
-    return true;
-  }
-  return false;
-}
-
-function mapInteraction(ev: DomainEvent, push: EntryAdder): boolean {
-  if (ev.type === "GoldenPromptActivated") push("golden_prompt_tapped", { eventId: ev.eventId });
-  else if (ev.type === "FlowStateActivated")
-    push("flow_activated", { durationSec: ev.durationSec });
-  else if (ev.type === "HunkAccepted" && ev.viaLgtm) push("swipe_lgtm", { hadBug: ev.hadBug });
-  else if (ev.type === "BugCaught")
-    push("review_catch", { bugType: ev.bugType, source: ev.source });
-  else if (ev.type === "ReviewCompletedClean") push("review_clean");
-  else if (ev.type === "ActAdvanced") {
-    const { from, to, careerLevel } = ev;
-    push("act_advanced", { from, to, careerLevel });
-  } else return false;
-  return true;
-}
-
 function recordBatch(
   events: readonly DomainEvent[],
   state: GameState,
@@ -230,11 +215,25 @@ function recordBatch(
   data.summary.activeTimeSec = roundSec(state.stats.activeTimeSec);
   data.summary.deadTimeSec = roundSec(state.stats.deadTimeSec);
   let didAppend = false;
-  const push: EntryAdder = (kind, detail) => {
+  const push: PlaytestEntryPusher = (kind, detail) => {
     appendEntry(data, maxEntries, kind, state.clock.elapsedSec, wallMs, detail);
   };
+  const flags = {
+    get firstBuySec() {
+      return data.summary.firstBuySec;
+    },
+    get firstShipSec() {
+      return data.summary.firstShipSec;
+    },
+    get peakCombo() {
+      return data.peakCombo;
+    },
+    set peakCombo(value: number) {
+      data.peakCombo = value;
+    },
+  };
   for (const ev of events) {
-    if (mapProgression(ev, push, data.summary) || mapInteraction(ev, push)) didAppend = true;
+    if (mapDomainEventToPlaytest(ev, push, flags)) didAppend = true;
   }
   return didAppend;
 }

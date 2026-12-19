@@ -42,15 +42,13 @@ const STAT_INT_KEYS = [
   "mergeConflictsResolved",
   "offlineCatchupsClaimed",
   "catWalkedKeyboard",
+  "bestCombo",
 ] as const;
 
 type StatIntKey = (typeof STAT_INT_KEYS)[number];
 
-function validateStatCounts(
-  raw: Record<string, unknown>,
-  defaults: StatsState,
-): Result<Record<StatIntKey, number>, SaveParseError> {
-  const counts: Record<StatIntKey, number> = {
+function createDefaultStatCounts(defaults: StatsState): Record<StatIntKey, number> {
+  return {
     hunksAccepted: defaults.hunksAccepted,
     hunksReviewed: defaults.hunksReviewed,
     hunksLgtmed: defaults.hunksLgtmed,
@@ -78,7 +76,15 @@ function validateStatCounts(
     mergeConflictsResolved: defaults.mergeConflictsResolved,
     offlineCatchupsClaimed: defaults.offlineCatchupsClaimed,
     catWalkedKeyboard: defaults.catWalkedKeyboard,
+    bestCombo: defaults.bestCombo,
   };
+}
+
+function validateStatCounts(
+  raw: Record<string, unknown>,
+  defaults: StatsState,
+): Result<Record<StatIntKey, number>, SaveParseError> {
+  const counts = createDefaultStatCounts(defaults);
   for (const key of STAT_INT_KEYS) {
     const result = readClampedInt(raw, key, defaults[key], `stats.${key}`, 0);
     if (!result.ok) return result;

@@ -69,7 +69,7 @@ describe("squawk-model", () => {
     expect(originPillLabel("deploys")).toBe("#deploys");
     expect(originPillLabel("incidents")).toBe("#incidents");
     expect(originPillLabel(dmChannelId("priya"))).toBe("DM · Priya");
-    expect(originPillLabel(dmChannelId("quill"))).toBe("DM · Quill");
+    expect(originPillLabel(dmChannelId("quill"))).toBe("DM · Teraflop");
     expect(originPillTone("deploys")).toBe("deploys");
     expect(originPillTone("incidents")).toBe("incidents");
     expect(originPillTone(dmChannelId("dana"))).toBe("dm");

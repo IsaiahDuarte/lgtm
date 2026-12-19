@@ -1,9 +1,13 @@
+import { BRAND } from "../content/brand";
 import type { EditorHunk, PullRequest } from "../domain-types";
 import { getTicketDef } from "../progression/tickets";
 import type { GameState } from "../state";
 
 /** Operational status rendered inside a live Act 3 Quill Swarm mini-editor lane. */
 export type SwarmLaneStatus = "streaming" | "reviewing" | "shipping" | "idle";
+
+/** Extended Era 3 Org Map lane status including active merge conflicts. */
+export type OrgLaneStatus = SwarmLaneStatus | "conflict";
 
 /** Deterministic read-only view model for a single Act 3 Quill Swarm mini-editor lane. */
 export interface SwarmLaneSnapshot {
@@ -14,16 +18,34 @@ export interface SwarmLaneSnapshot {
   readonly snippetLines: readonly string[];
   readonly progress01: number;
   readonly status: SwarmLaneStatus;
+  readonly hasConflict?: boolean;
+}
+
+/** Era 3 Org Map lane snapshot supporting up to 8 lanes and `"conflict"` status. */
+export interface OrgLaneSnapshot {
+  readonly laneId: string;
+  readonly laneIndex: number;
+  readonly agentName: string;
+  readonly fileName: string;
+  readonly snippetLines: readonly string[];
+  readonly progress01: number;
+  readonly status: OrgLaneStatus;
+  readonly hasConflict: boolean;
 }
 
 const SWARM_AGENT_NAMES: readonly string[] = [
-  "Quill-Alpha",
-  "Quill-Beta",
-  "Quill-Gamma",
-  "Quill-Delta",
+  `${BRAND}-Alpha`,
+  `${BRAND}-Beta`,
+  `${BRAND}-Gamma`,
+  `${BRAND}-Delta`,
+  `${BRAND}-Epsilon`,
+  `${BRAND}-Zeta`,
+  `${BRAND}-Eta`,
+  `${BRAND}-Theta`,
 ];
 
 const MAX_VISIBLE_SWARM_LANES = 4;
+const MAX_ORG_LANES = 8;
 const MAX_SNIPPET_LINES = 4;
 
 function clamp01(value: number): number {
@@ -124,29 +146,74 @@ function buildIdleLaneSnapshot(
   };
 }
 
+function buildConflictLaneSnapshot(
+  state: GameState,
+  laneIndex: number,
+  agentName: string,
+): OrgLaneSnapshot | null {
+  const conflict = state.mergeConflict;
+  if (conflict === null || (conflict.laneA !== laneIndex && conflict.laneB !== laneIndex)) {
+    return null;
+  }
+  const progress01 = clamp01(conflict.remainingSec / Math.max(0.001, conflict.durationSec));
+  return {
+    laneId: `lane-${String(laneIndex + 1)}`,
+    laneIndex,
+    agentName,
+    fileName: basenameOf(conflict.filePath),
+    snippetLines: ["<<<<<<< ours", conflict.oursSnippet, "=======", conflict.theirsSnippet],
+    progress01,
+    status: "conflict",
+    hasConflict: true,
+  };
+}
+
+/**
+ * Returns 2-8 Era 3 Org Map lane snapshots when Quill Swarm is active (`swarmLaneCount >= 2`),
+ * including `"conflict"` status when `state.mergeConflict` targets a lane.
+ */
+export function getOrgLanesSnapshot(state: GameState): readonly OrgLaneSnapshot[] {
+  if (state.swarmLaneCount < 2) return [];
+  const laneCount = Math.min(MAX_ORG_LANES, state.swarmLaneCount);
+  const lanes: OrgLaneSnapshot[] = [];
+
+  for (let laneIndex = 0; laneIndex < laneCount; laneIndex += 1) {
+    const agentName = SWARM_AGENT_NAMES[laneIndex] ?? `${BRAND}-${String(laneIndex + 1)}`;
+    const conflictLane = buildConflictLaneSnapshot(state, laneIndex, agentName);
+    if (conflictLane !== null) {
+      lanes.push(conflictLane);
+      continue;
+    }
+    const hunk = findLaneHunk(state.editor.hunks, laneIndex);
+    if (hunk !== undefined) {
+      lanes.push({ ...buildHunkLaneSnapshot(laneIndex, agentName, hunk), hasConflict: false });
+      continue;
+    }
+    const pr = state.pipeline.pullRequests[laneIndex];
+    if (pr !== undefined) {
+      lanes.push({ ...buildShippingLaneSnapshot(laneIndex, agentName, pr), hasConflict: false });
+      continue;
+    }
+    lanes.push({ ...buildIdleLaneSnapshot(state, laneIndex, agentName), hasConflict: false });
+  }
+  return lanes;
+}
+
 /**
  * Returns 2-4 deterministic live mini-editor SwarmLaneSnapshot objects when Quill Swarm
  * is active (`swarmLaneCount >= 2`), or `[]` before Swarm unlocks.
  */
 export function getSwarmLanesSnapshot(state: GameState): readonly SwarmLaneSnapshot[] {
-  if (state.swarmLaneCount < 2) return [];
-  const laneCount = Math.min(MAX_VISIBLE_SWARM_LANES, state.swarmLaneCount);
-  const lanes: SwarmLaneSnapshot[] = [];
-
-  for (let laneIndex = 0; laneIndex < laneCount; laneIndex += 1) {
-    const agentName = SWARM_AGENT_NAMES[laneIndex] ?? `Quill-${String(laneIndex + 1)}`;
-    const hunk = findLaneHunk(state.editor.hunks, laneIndex);
-    if (hunk !== undefined) {
-      lanes.push(buildHunkLaneSnapshot(laneIndex, agentName, hunk));
-      continue;
-    }
-    const pr = state.pipeline.pullRequests[laneIndex];
-    if (pr !== undefined) {
-      lanes.push(buildShippingLaneSnapshot(laneIndex, agentName, pr));
-      continue;
-    }
-    lanes.push(buildIdleLaneSnapshot(state, laneIndex, agentName));
-  }
-
-  return lanes;
+  return getOrgLanesSnapshot(state)
+    .slice(0, MAX_VISIBLE_SWARM_LANES)
+    .map((lane) => ({
+      laneId: lane.laneId,
+      laneIndex: lane.laneIndex,
+      agentName: lane.agentName,
+      fileName: lane.fileName,
+      snippetLines: lane.snippetLines,
+      progress01: lane.progress01,
+      status: lane.status === "conflict" ? "reviewing" : lane.status,
+      ...(lane.hasConflict ? { hasConflict: true } : {}),
+    }));
 }

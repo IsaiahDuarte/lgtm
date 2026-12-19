@@ -9,7 +9,10 @@ import { ALL_UPGRADES } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
 import type { PullRequest } from "../core/domain-types";
 import { getDerivedStats } from "../core/selectors/selectors";
+import { selectAutopilotView, selectComboView } from "../core/selectors/v6-selectors";
 import type { GameState } from "../core/state";
+import { withComboChip } from "./combo-model";
+import { clockText } from "./count-up";
 import { buildFuel } from "./dock-fuel";
 import { buildDockOffer } from "./dock-offer";
 import { buildHunkVerbs } from "./dock-review";
@@ -160,8 +163,19 @@ function openPrPrimary(state: GameState): DockPrimary {
   return primary("shipping", label, "Open the next PR when it lands", WAIT);
 }
 
+/** During the 60s Autopilot the key hands back control (neutral face, never the approve fill). */
+function autopilotPrimary(state: GameState): DockPrimary | null {
+  const autopilot = selectAutopilotView(state);
+  if (!autopilot.isRunning) return null;
+  const sub = `${clockText(autopilot.remainingSec)} · tap to take back control`;
+  const cancel = run([{ type: "CancelAutopilot" }]);
+  return primary("autopilot", "Agents have the wheel", sub, cancel, { progress: autopilot.ratio });
+}
+
 /** The one action under the thumb: ship blockers, then judgement, then the PR, then prompting. */
 export function buildDockPrimary(state: GameState): DockPrimary {
+  const autopilot = autopilotPrimary(state);
+  if (autopilot) return autopilot;
   if (canOpenPullRequest(state)) return openPrPrimary(state);
   if (shouldOfferCommit(state)) return commitPrimary(state);
   const active = findActiveHunk(state.editor.hunks);
@@ -171,7 +185,7 @@ export function buildDockPrimary(state: GameState): DockPrimary {
 
 /** Full dock snapshot for the current state. */
 export function buildDockModel(state: GameState): DockModel {
-  const main = buildDockPrimary(state);
+  const main = withComboChip(buildDockPrimary(state), selectComboView(state));
   const active = findActiveHunk(state.editor.hunks);
   const secondary =
     main.focus === "lgtm" && active ? buildHunkVerbs(state, active).secondary : null;

@@ -5,6 +5,7 @@
  */
 import { createCareerSubsystem } from "./main-career";
 import { wireAppNavShortcuts } from "./main-nav";
+import { createV6Playfield, type V6Playfield, type V6ViewSoundAction } from "./main-v6-playfield";
 import type { Clock } from "./platform/clock";
 import type { StorageLike } from "./platform/storage";
 import { createClickerDock } from "./render/clicker-dock";
@@ -47,18 +48,15 @@ export interface AppViewsDeps {
     opener?: HTMLElement | null,
     tab?: "display" | "sound" | "play" | "saves",
   ) => void;
+  readonly playV6Action?: (name: V6ViewSoundAction) => void;
 }
 
-interface SidePanelHooks {
-  readonly careerEl: HTMLElement;
-  readonly onCareerShown: () => void;
-  readonly onCareerHidden: () => void;
-  readonly hasUnreadCareer: () => boolean;
-  readonly onCareerExpandedChange: (expanded: boolean) => void;
-  readonly announce: (text: string) => void;
-}
-
-function createSidePanels(uiCtx: UiContext, roots: AppRoots, hooks: SidePanelHooks) {
+function createSidePanels(
+  deps: AppViewsDeps,
+  career: ReturnType<typeof createCareerSubsystem>,
+  onCareerExpandedChange: (expanded: boolean) => void,
+) {
+  const { uiCtx, roots } = deps;
   const squawk = createSquawkPanel(uiCtx);
   const upgrades = createUpgradesPanel(uiCtx);
   const quickBuy = createQuickBuy(uiCtx.dispatch);
@@ -68,14 +66,20 @@ function createSidePanels(uiCtx: UiContext, roots: AppRoots, hooks: SidePanelHoo
     workspace: roots.appEl,
     upgrades: upgrades.element,
     squawk: squawk.element,
-    career: hooks.careerEl,
+    career: career.element,
     quickBuy: quickBuy.element,
     railQuickBuy: railQuickBuy.element,
-    onCareerShown: hooks.onCareerShown,
-    onCareerHidden: hooks.onCareerHidden,
-    hasUnreadCareer: hooks.hasUnreadCareer,
-    onCareerExpandedChange: hooks.onCareerExpandedChange,
-    announce: hooks.announce,
+    onCareerShown: () => {
+      career.onShown();
+    },
+    onCareerHidden: () => {
+      career.onHidden();
+    },
+    hasUnreadCareer: () => career.hasUnread(),
+    onCareerExpandedChange,
+    announce: (text) => {
+      deps.announcer.announce(text);
+    },
     onSquawkShown: (channelId) => {
       if (channelId !== undefined) squawk.selectChannel(channelId);
       uiCtx.dispatch({ type: "SquawkMarkAllRead" });
@@ -89,7 +93,13 @@ function renderTakeoverCode(text: string): HTMLElement {
   return buildSourceSpan(text);
 }
 
-function createPlayfieldViews(renderCtx: RenderContext, uiCtx: UiContext, appEl: HTMLElement) {
+function createPlayfieldViews(
+  renderCtx: RenderContext,
+  uiCtx: UiContext,
+  appEl: HTMLElement,
+  v6: V6Playfield,
+  onOpenModelsShop: () => void,
+) {
   const takeover = createTakeoverHost(uiCtx, { app: appEl, renderCode: renderTakeoverCode });
   const dock = createClickerDock(renderCtx, {
     takeover: () => takeover.dock(),
@@ -102,12 +112,16 @@ function createPlayfieldViews(renderCtx: RenderContext, uiCtx: UiContext, appEl:
     ticketTrailing: pipeline.queuePill,
     conveyor: pipeline.element,
     takeover: takeover.element,
+    onOpenModelsShop,
+    ...v6.editorSlots,
   });
   const fxCanvas = createFxCanvas(renderCtx, {
     shakeTarget: () => appEl,
     sparkAnchor: () => dock.anchor,
+    locate: v6.locateFx,
   });
-  return { takeover, dock, pipeline, editor, fxCanvas, endingCredits: createEndingCredits(uiCtx) };
+  const endingCredits = createEndingCredits(uiCtx);
+  return { takeover, dock, pipeline, editor, fxCanvas, endingCredits, v6 };
 }
 
 function createChromeViews(
@@ -151,14 +165,14 @@ function createChromeViews(
 
 function buildAppHeader(deps: AppViewsDeps, chrome: ReturnType<typeof createChromeViews>) {
   return createHeaderView({
-    onOpenSettings: (opener) => {
-      deps.onOpenSettings(opener);
+    onOpenSettings: (o) => {
+      deps.onOpenSettings(o);
     },
-    onOpenCareer: (opener) => {
-      chrome.career.toggle(opener);
+    onOpenCareer: (o) => {
+      chrome.career.toggle(o);
     },
-    onOpenHelp: (opener) => {
-      chrome.helpModal.open(opener);
+    onOpenHelp: (o) => {
+      chrome.helpModal.open(o);
     },
     hasUnreadTrophies: () => chrome.career.hasUnread(),
   });
@@ -166,28 +180,24 @@ function buildAppHeader(deps: AppViewsDeps, chrome: ReturnType<typeof createChro
 
 /** Instantiates all playfield, side-rail, header, career, help, shortcut, and tutorial views. */
 export function createAppViews(deps: AppViewsDeps) {
-  const playfield = createPlayfieldViews(deps.renderCtx, deps.uiCtx, deps.roots.appEl);
+  let openModelsShop: () => void = () => undefined;
   let setCareerExpanded: (expanded: boolean) => void = () => undefined;
-  const chrome = createChromeViews(deps, playfield, (channelId) => {
-    side.nav.openSquawk(channelId);
+  const v6 = createV6Playfield(deps.renderCtx, deps.uiCtx, deps.roots, deps.playV6Action);
+  const playfield = createPlayfieldViews(deps.renderCtx, deps.uiCtx, deps.roots.appEl, v6, () => {
+    openModelsShop();
   });
-  const side = createSidePanels(deps.uiCtx, deps.roots, {
-    careerEl: chrome.career.element,
-    onCareerShown: () => {
-      chrome.career.onShown();
-    },
-    onCareerHidden: () => {
-      chrome.career.onHidden();
-    },
-    hasUnreadCareer: () => chrome.career.hasUnread(),
-    onCareerExpandedChange: (expanded) => {
-      setCareerExpanded(expanded);
-    },
-    announce: (text) => {
-      deps.announcer.announce(text);
-    },
+  const chrome = createChromeViews(deps, playfield, (id) => {
+    side.nav.openSquawk(id);
+  });
+  const side = createSidePanels(deps, chrome.career, (expanded) => {
+    setCareerExpanded(expanded);
   });
   chrome.career.bindNav(side.nav);
+  openModelsShop = () => {
+    side.upgrades.selectCategory("tools");
+    side.nav.show("upgrades");
+  };
+  v6.link({ nav: side.nav, notices: chrome.notices }, playfield);
   const header = buildAppHeader(deps, chrome);
   setCareerExpanded = (expanded) => {
     header.setCareerExpanded(expanded);
@@ -198,6 +208,7 @@ export function createAppViews(deps: AppViewsDeps) {
     helpModal: chrome.helpModal,
     openSettings: deps.onOpenSettings,
     careerBack: () => chrome.career.backOut(side.nav.isDesktop()),
+    shell: deps.shell,
   });
   return { ...side, ...playfield, ...chrome, header, unbindShortcuts };
 }
@@ -220,6 +231,7 @@ export function collectFrameViews(views: AppViews, settingsModal: UiView): reado
     views.railQuickBuy,
     views.nav,
     views.fxCanvas,
+    ...views.v6.views,
     views.endingCredits,
     settingsModal,
     views.hints,
@@ -247,6 +259,7 @@ export function buildAppTree(roots: AppRoots, views: AppViews): void {
     flowScrim,
     incidentFrame,
     views.fxCanvas.element,
+    ...views.v6.layers,
   );
   roots.layoutEl.append(skipLink, views.header.element, roots.appEl);
   roots.layoutEl.append(views.nav.element, views.nav.bottomNav);

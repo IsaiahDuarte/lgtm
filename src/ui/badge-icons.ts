@@ -122,15 +122,15 @@ export const BADGE_META: Readonly<Record<V1AchievementId, BadgeVisualMeta>> = {
   },
   conflict_resolver: {
     iconId: "git-merge",
-    tip: "Pick the clean side on 15 Quill Swarm merge conflicts in Act 3.",
+    tip: "Pick the clean side on 15 Teraflop Megacluster merge conflicts in Act 3.",
   },
   model_collector: {
     iconId: "quill",
-    tip: "Unlock all 6 Parallax AI models from Tab-complete to Quill Swarm.",
+    tip: "Unlock all 5 Teraflop tiers from Tab-complete to Teraflop Megacluster.",
   },
   swarm_commander: {
     iconId: "layers",
-    tip: "Upgrade Quill Swarm lanes and run all 8 parallel lanes at once.",
+    tip: "Upgrade Teraflop Megacluster lanes and run all 8 parallel lanes at once.",
   },
   boss_slayer: {
     iconId: "trophy",

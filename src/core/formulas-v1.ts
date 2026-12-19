@@ -2,19 +2,41 @@ import { assertNever } from "./assert";
 import type { BossEventDef } from "./content/act23/schemas-act23";
 import { ACT23_TUNING } from "./content/act23/tuning-act23";
 import { getModelCapabilities } from "./content/catalog";
+import { BEAT_MAX, BEAT_MIN } from "./content/model-tiers";
+import { DOPAMINE_TUNING } from "./content/dopamine-tuning";
 import { CORE_TUNING, EVENTS_TUNING } from "./content/events";
 import type { TicketDef } from "./content/schemas";
 import type { BugSeverity } from "./domain-types";
 import {
   activeModelDef,
+  effectiveComboMultiplier,
+  effectiveDollarsPerSec,
+  effectiveHunkCodeValueMultiplier,
+  effectiveResumeMultiplier,
   effectiveServerCapacity,
+  effectiveSwarmLaneCount,
   hasUpgradeEffect,
   sumUpgradeEffect,
 } from "./formulas";
+import {
+  effectiveSurgeUsersMultiplier,
+  effectiveV6CashMultiplier,
+  effectiveV6IncidentLossMult,
+  effectiveV6XpMultiplier,
+} from "./formulas-v6";
 import { DAY_DURATION_SEC } from "./state";
 import type { GameState } from "./state";
-import { arr, ratio, seconds, tokens, users, xp } from "./units";
-import type { Arr, Ratio, Seconds, Tokens, Users, Xp } from "./units";
+import { arr, dollars, ratio, seconds, tokens, users, xp } from "./units";
+import type { Arr, Dollars, Ratio, Seconds, Tokens, Users, Xp } from "./units";
+
+export {
+  effectiveAutoPromptIntervalSec,
+  effectiveHunkCreditExact,
+  effectivePromptPower,
+  effectiveSwarmLaneCount,
+  effectiveTokensPerSec,
+  hunkCreditForAccept,
+} from "./formulas-dopamine";
 
 const SECONDS_PER_MINUTE = 60;
 
@@ -30,17 +52,6 @@ export interface EffectiveShipRewards {
 export function isGameFriday(state: GameState): boolean {
   const dayIndex = Math.floor(state.clock.elapsedSec / DAY_DURATION_SEC);
   return dayIndex % ACT23_TUNING.friday.dayCycleLength === ACT23_TUNING.friday.fridayDayIndex;
-}
-
-/** Returns active parallel editor lane count (1 normally, 2..8 for Quill Swarm + swarm_lanes). */
-export function effectiveSwarmLaneCount(state: GameState): number {
-  const caps = getModelCapabilities(state.model.activeModelId);
-  if (caps.maxSwarmLanes <= 1) return 1;
-  const bonusLanes = Math.trunc(sumUpgradeEffect(state, "swarm_lanes"));
-  return Math.min(
-    ACT23_TUNING.skills.maxSwarmLanesCap,
-    Math.min(caps.maxSwarmLanes, caps.baseSwarmLanes + bonusLanes),
-  );
 }
 
 /** Effective max concurrent PRs in flight (1 base + Merge Queue upgrades). */
@@ -86,19 +97,25 @@ export function effectiveIncidentUserLossPct(
   const flagsReduction = hasUpgradeEffect(state, "practice_feature_flags")
     ? sumUpgradeEffect(state, "practice_feature_flags")
     : 0;
-  return Math.max(0, base * (1 - retention) * (1 - flagsReduction));
+  return Math.max(
+    0,
+    base * (1 - retention) * (1 - flagsReduction) * effectiveV6IncidentLossMult(state),
+  );
 }
 
-/** Effective users, ARR, and XP awarded when shipping a ticket (Viral Loop, Pricing Tiers, Friday). */
+/** Effective users, ARR, and XP awarded when shipping a ticket (Product skills, Friday, Resume Multiplier). */
 export function effectiveShipRewards(state: GameState, ticket: TicketDef): EffectiveShipRewards {
   const isFridayDeploy = state.upgrades.toggles.fridayDeploys && isGameFriday(state);
   const fridayMult = isFridayDeploy ? ACT23_TUNING.friday.shipRewardMultiplier : 1;
-  const usersMult = 1 + sumUpgradeEffect(state, "growth_per_feature_pct");
-  const arrMult = 1 + sumUpgradeEffect(state, "arr_per_user_pct");
+  const usersMult =
+    (1 + sumUpgradeEffect(state, "growth_per_feature_pct")) * effectiveSurgeUsersMultiplier(state);
+  const arrMult =
+    (1 + sumUpgradeEffect(state, "arr_per_user_pct")) * effectiveResumeMultiplier(state);
+  const xpMult = fridayMult * effectiveV6XpMultiplier(state);
   return {
     usersGained: users(Math.round(ticket.baseUsersReward * usersMult * fridayMult)),
     arrGained: arr(Math.round(ticket.baseArrReward * arrMult * fridayMult)),
-    xpGained: xp(Math.round(CORE_TUNING.review.ticketShipBaseXp * fridayMult)),
+    xpGained: xp(Math.round(CORE_TUNING.review.ticketShipBaseXp * xpMult)),
     isFridayDeploy,
   };
 }
@@ -133,9 +150,13 @@ export function computeSustainedHunksPerSec(state: GameState): number {
   const speedMult = 1 + sumUpgradeEffect(state, "stream_speed_pct");
   const yoloMult = state.upgrades.toggles.yoloMode ? ACT23_TUNING.yolo.speedMultiplier : 1;
   const expectedStallSec = caps.overthinkStallSec * ACT23_TUNING.quirks.quill3StallChance;
+  const clampedBeat = Math.min(
+    BEAT_MAX,
+    Math.max(BEAT_MIN, model.beatSec / (speedMult * yoloMult)),
+  );
   const durationSec = Math.max(
     ACT23_TUNING.boss.minSustainedDurationSec,
-    model.streamDurationSec / (speedMult * yoloMult) + expectedStallSec,
+    clampedBeat + expectedStallSec,
   );
   const lanes = effectiveSwarmLaneCount(state);
   const autoFactor =
@@ -216,21 +237,42 @@ export function effectiveCareerXp(state: GameState): Xp {
   return xp(Math.max(state.stats.lifetimeXp, state.currencies.xp));
 }
 
-/**
- * Effective cooldown between Agent/Swarm auto-prompts, scaling with model stream speed,
- * Fast Stream, Flow State, Golden Prompt, and YOLO Mode.
- */
-export function effectiveAutoPromptIntervalSec(state: GameState): Seconds {
-  const tuning = ACT23_TUNING.autoPrompt;
-  const modelFactor = activeModelDef(state).streamDurationSec / tuning.referenceStreamDurationSec;
-  const speedMult = 1 + sumUpgradeEffect(state, "stream_speed_pct");
-  const flowMult = state.flow.activeRemainingSec > 0 ? EVENTS_TUNING.flow.speedMultiplier : 1;
-  const yoloMult = state.upgrades.toggles.yoloMode ? ACT23_TUNING.yolo.speedMultiplier : 1;
-  const goldenMult =
-    state.events.activeEvent?.kind === "golden_prompt" &&
-    state.events.activeEvent.phase === "active"
-      ? state.events.activeEvent.speedMultiplier
-      : 1;
-  const raw = (tuning.intervalSec * modelFactor) / (speedMult * flowMult * goldenMult * yoloMult);
-  return seconds(Math.max(tuning.minIntervalSec, raw));
+function baseBountyWithCombo(state: GameState): number {
+  const eco = CORE_TUNING.economy;
+  const baseScaled = effectiveDollarsPerSec(state) * eco.hunkAcceptIncomeSeconds;
+  const base = Math.max(eco.hunkAcceptMinDollars, Math.round(baseScaled));
+  return (
+    base *
+    eco.lgtmBountyMultiplier *
+    effectiveHunkCodeValueMultiplier(state) *
+    effectiveComboMultiplier(state) *
+    effectiveV6CashMultiplier(state)
+  );
+}
+
+/** Juicy Eagle Eye bug-catch cash bounty (2.5x LGTM base scaled by code size and combo). */
+export function eagleEyeCatchBountyDollars(state: GameState): Dollars {
+  const raw = baseBountyWithCombo(state) * DOPAMINE_TUNING.eagleEyeCashMultiplier;
+  return dollars(Math.max(CORE_TUNING.economy.hunkAcceptMinDollars, Math.round(raw)));
+}
+
+/** Cash bounty awarded when Pair Agent (Auto-Scan) auto-approves a clean hunk. */
+export function autoScanCleanBountyDollars(state: GameState): Dollars {
+  const raw = baseBountyWithCombo(state) * DOPAMINE_TUNING.autoScanCleanCashMultiplier;
+  return dollars(Math.max(CORE_TUNING.economy.hunkAcceptMinDollars, Math.round(raw)));
+}
+
+/** Base ship cash bonus before multiplying by a Clean Ship Jackpot tier (x2/x3/x5/x10). */
+export function cleanShipJackpotBaseDollars(state: GameState): Dollars {
+  const cfg = DOPAMINE_TUNING.shipJackpot;
+  const scaled = Math.round(effectiveDollarsPerSec(state) * cfg.baseBonusIncomeSec);
+  return dollars(Math.max(cfg.minBaseDollars, scaled));
+}
+
+/** x3 ticket cash bonus paid for shipping tickets during an active 60s Layoff Blitz. */
+export function layoffBlitzBonusDollars(state: GameState): Dollars {
+  const cfg = DOPAMINE_TUNING.layoffBlitz;
+  const scaled = Math.round(effectiveDollarsPerSec(state) * cfg.ticketBonusIncomeSec);
+  const base = Math.max(cfg.minTicketBonusDollars, scaled);
+  return dollars(Math.round(base * cfg.cashMultiplier));
 }

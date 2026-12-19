@@ -1,0 +1,110 @@
+/* ───────── Late-Act-2 "60s Autopilot" playfield mode (spec §3.2.4) ───────── */
+.ops-autopilot {
+  margin-left: auto;
+  padding-right: 0;
+}
+.ops-ap-key {
+  min-height: 1.75rem;
+  margin-bottom: 0;
+  font-size: var(--fs-xs);
+}
+
+/* Live countdown pill in the Ops Strip: draining approve bar + ticking PR & cash counters. */
+.ap-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.125rem var(--space-2) 0.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--approve-bg);
+  box-shadow: inset 0 0 0 1px var(--approve-edge);
+  color: var(--fg-strong);
+  white-space: nowrap;
+}
+.ap-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-weight: var(--fw-bold);
+  color: var(--approve-fg);
+}
+.ap-word {
+  letter-spacing: var(--tracking-caps);
+}
+.ap-clock {
+  color: var(--fg-strong);
+}
+.ap-counters {
+  font-family: var(--font-mono);
+  color: var(--fg);
+}
+.ap-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--approve);
+  transform: scaleX(var(--ap-ratio, 0));
+  transform-origin: left center;
+  transition: transform var(--dur-base) linear;
+}
+@container app (max-width: 24rem) {
+  .ap-word {
+    display: none;
+  }
+}
+
+/* Running Autopilot frame: static inset ring on the editor (no pulse). */
+.app[data-mode-v6="autopilot"] .editor {
+  box-shadow:
+    inset 0 0 0 2px var(--approve-bg),
+    inset 0 0 0 1px var(--approve-edge);
+}
+
+/* While agents hold the wheel, the dock primary drops the approve fill for the neutral face. */
+.dock-primary[data-focus="autopilot"] {
+  --tactile-edge: var(--edge);
+  --tactile-drop-pad: 0px;
+  --tactile-rest:
+    inset 0 1px 0 var(--tactile-highlight), 0 var(--tactile-drop) 0 var(--tactile-edge);
+  background: var(--tactile-face);
+  color: var(--tactile-fg);
+  box-shadow: var(--tactile-rest);
+}
+@media (hover: hover) {
+  .dock-primary[data-focus="autopilot"]:hover {
+    background: var(--tactile-face-hover);
+  }
+}
+.dock-primary[data-focus="autopilot"]:active,
+.dock-primary[data-focus="autopilot"][data-pressed="true"] {
+  background: var(--tactile-face-pressed);
+  box-shadow: var(--press-shadow-pressed);
+}
+
+[data-reduced-motion="true"] .ap-bar {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ap-bar {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ap-pill {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .ap-bar {
+    background: Highlight;
+  }
+  .app[data-mode-v6="autopilot"] .editor {
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+}

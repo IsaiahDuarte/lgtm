@@ -1,6 +1,6 @@
 import type { SquawkLineDef } from "./schemas";
 
-/** Act 1 story beats: onboarding, firsts, the Quill Chat drop, milestones, and the perf review. */
+/** Act 1 story beats: onboarding, firsts, the Teraflop Toaster drop, milestones, and the perf review. */
 export const ACT1_STORY_LINES = [
   {
     id: "sq-act1-welcome",
@@ -125,7 +125,8 @@ export const ACT1_STORY_LINES = [
     act: 1,
     channelId: "ai-adoption",
     sender: "quill-bot",
-    maskedText: "📣 Quill Chat is live. Bigger diffs. Faster hallucinations. Now argues back.",
+    maskedText:
+      "📣 Teraflop Toaster is live. Bigger diffs. Faster hallucinations. Now argues back.",
     isBannerWorthy: true,
     priority: "normal",
     trigger: { kind: "model_drop", modelId: "quill-chat" },
@@ -138,7 +139,8 @@ export const ACT1_STORY_LINES = [
     act: 1,
     channelId: "ai-adoption",
     sender: "quill-bot",
-    maskedText: "📊 Quill Chat scores 97.3% on ClaimsBench™. (We wrote ClaimsBench yesterday.)",
+    maskedText:
+      "📊 Teraflop Toaster scores 131% on TypeRace-Bench™. (We raced ourselves yesterday.)",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "model_drop", modelId: "quill-chat" },

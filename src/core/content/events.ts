@@ -37,7 +37,7 @@ export const CORE_TUNING = {
     ticketShipBaseXp: xp(12),
   },
   pipeline: {
-    ciStageDurationSec: seconds(8),
+    ciStageDurationSec: seconds(7),
     ciChecksCount: 4,
     priyaReviewDurationSec: seconds(7),
     priyaCatchRate: ratio(0.42),
@@ -122,8 +122,8 @@ export const EVENTS_TUNING = {
     activeDurationSec: seconds(10),
     speedMultiplier: 5,
     bugChanceMultiplier: 0,
-    bonusSecondsOfIncome: seconds(22),
-    minBonusDollars: dollars(12),
+    bonusSecondsOfIncome: seconds(50),
+    minBonusDollars: dollars(30),
     warningMessage: "Incoming Golden Prompt!",
   },
   incident: {

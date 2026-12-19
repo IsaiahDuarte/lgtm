@@ -169,22 +169,26 @@ export const JOB_HOP_PERKS = [
   {
     id: "signing_bonus",
     name: "Signing Bonus",
-    summary: "Start Act 3 at Sprout with $500 in team budget.",
-    flavorLine: "Seed money. Literally, it's a plant app.",
-    effect: { kind: "starting_dollars", amount: dollars(500) },
+    summary:
+      "Start Act 3 with $25,000 budget, full pipeline, Teraflop Workstation & Resume Multiplier.",
+    flavorLine: "Series A signing check plus your full automation rig from day one.",
+    effect: { kind: "starting_dollars", amount: dollars(25000) },
   },
   {
     id: "bring_your_dotfiles",
     name: "Bring Your Dotfiles",
-    summary: "Start Act 3 with Auto-commit already unlocked.",
-    flavorLine: "Same aliases, same git hooks, healthier company.",
-    effect: { kind: "starting_upgrade", upgradeId: "auto_commit" },
+    summary:
+      "Carry full pipeline, Teraflop Workstation, Merge Queue Lv2, Fast Stream Lv5 & Resume Multiplier.",
+    flavorLine: "Same aliases, faster streams, full CI/CD, much healthier company.",
+    effect: { kind: "starting_upgrade", upgradeId: "merge_queue" },
   },
   {
     id: "senior_title",
     name: "Senior Title",
-    summary: "Start Act 3 with Quill Agent already unlocked.",
-    flavorLine: "They gave you a bigger laptop and an enterprise API key on day one.",
+    summary:
+      "Start Act 3 with Teraflop Workstation, full pipeline, $15K, Fast Stream Lv4 & Resume Multiplier.",
+    flavorLine:
+      "They gave you a bigger laptop, an enterprise API key, and a signing check on day one.",
     effect: { kind: "starting_model", modelId: "quill-agent" },
   },
 ] as const satisfies readonly JobHopPerkDef[];
@@ -219,7 +223,7 @@ export const GAME_ENDINGS = [
     title: "Thanks for Reading It",
     tagline: "You caught every last bug. You're the Priya now.",
     summary:
-      "You scrolled through the monster diff, caught the Swarm's worst bugs live, and shipped a spotless launch. Theo finally reads his diffs, and even Quill is grateful.",
+      "You scrolled through the monster diff, caught the Megacluster's worst bugs live, and shipped a spotless launch. Theo finally reads his diffs, and even Teraflop is grateful.",
     epilogueLineIds: [
       "sq-end-true-01-open",
       "sq-end-true-02-gauntlet",

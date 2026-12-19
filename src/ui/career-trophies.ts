@@ -8,7 +8,10 @@ import type { AchievementCategory } from "../core/content/act23/schemas-act23";
 import type { GameState } from "../core/state";
 import { createMedallion, getCategoryMeta } from "./badge-icons";
 import type { MedallionState } from "./badge-icons";
-import { createBadgesHero, type BadgesHeroView } from "./career-badges-hero";
+import { createBadgesHero } from "./career-badges-hero";
+import type { BadgesHeroView } from "./career-badges-hero";
+import { createCareerStickersShelf } from "./career-stickers";
+import type { CareerStickersShelf } from "./career-stickers";
 import type { BadgeShelfModel, BadgeTileModel } from "./career-model";
 import { buildBadgesOverview } from "./career-model";
 import { button, el, icon, writeHidden, writeStyle, writeText } from "./dom";
@@ -16,7 +19,11 @@ import { button, el, icon, writeHidden, writeStyle, writeText } from "./dom";
 export { createCareerEndingsTab, type CareerEndingsTab } from "./career-endings";
 
 export interface CareerBadgesTab {
-  render(state: GameState, unseenIds: ReadonlySet<string>): void;
+  render(
+    state: GameState,
+    unseenIds: ReadonlySet<string>,
+    freshStickerIds?: ReadonlySet<string>,
+  ): void;
   /** Closes inline detail view first; returns true if detail was open. */
   back(): boolean;
   reset(): void;
@@ -153,6 +160,7 @@ function fillDetail(nodes: DetailNodes, tile: BadgeTileModel): void {
 }
 
 class BadgesTabController implements CareerBadgesTab {
+  private readonly stickers: CareerStickersShelf = createCareerStickersShelf();
   private readonly hero: BadgesHeroView;
   private readonly shelvesWrap = el("div", "badge-shelves");
   private readonly gridBody = el("div", "badge-grid-body");
@@ -170,14 +178,25 @@ class BadgesTabController implements CareerBadgesTab {
         this.openDetail(id, true);
       },
     );
-    this.gridBody.append(this.hero.hero, this.hero.spotlight, this.hero.nextUp, this.shelvesWrap);
+    this.gridBody.append(
+      this.stickers.element,
+      this.hero.hero,
+      this.hero.spotlight,
+      this.hero.nextUp,
+      this.shelvesWrap,
+    );
     this.detail = buildDetailNodes(() => {
       this.back();
     });
     panel.append(this.gridBody, this.detail.root);
   }
 
-  render(state: GameState, unseenIds: ReadonlySet<string>): void {
+  render(
+    state: GameState,
+    unseenIds: ReadonlySet<string>,
+    freshStickerIds?: ReadonlySet<string>,
+  ): void {
+    this.stickers.render(state, freshStickerIds);
     const overview = buildBadgesOverview(state, unseenIds);
     this.allTiles = overview.shelves.flatMap((shelf) => shelf.badges);
     this.hero.render(overview);
@@ -192,7 +211,7 @@ class BadgesTabController implements CareerBadgesTab {
   }
 
   back(): boolean {
-    if (this.detailId === null) return false;
+    if (this.detailId === null) return this.stickers.back();
     const prevId = this.detailId;
     this.detailId = null;
     writeHidden(this.detail.root, true);
@@ -202,6 +221,7 @@ class BadgesTabController implements CareerBadgesTab {
   }
 
   reset(): void {
+    this.stickers.reset();
     this.detailId = null;
     writeHidden(this.detail.root, true);
     writeHidden(this.gridBody, false);

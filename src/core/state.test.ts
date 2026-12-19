@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createInitialState, SAVE_VERSION } from "./state";
 
 describe("GameState initialization", () => {
-  it("exports SAVE_VERSION 2 and creates a deterministic Act 1 junior state", () => {
-    expect(SAVE_VERSION).toBe(2);
+  it("exports SAVE_VERSION 3 and creates a deterministic Act 1 junior state", () => {
+    expect(SAVE_VERSION).toBe(3);
 
     const a = createInitialState(12345);
     const b = createInitialState(12345);
@@ -22,7 +22,11 @@ describe("GameState initialization", () => {
     expect(a.events.lastIncidentAtSec).toBeNull();
     expect(a.squawk.lastCalmBannerAtSec).toBeNull();
     expect(a.squawk.roster.priya).toBe("online");
-    expect(a.story).toEqual({ firedBeatIds: [], layoffsOccurred: false });
+    expect(a.story).toEqual({
+      firedBeatIds: [],
+      layoffsOccurred: false,
+      layoffBlitzTicketsShipped: 0,
+    });
     expect(a.jobHopOffer).toBeNull();
     expect(a.settings).toEqual({ easyMode: false });
   });

@@ -1,8 +1,9 @@
 /**
  * The PR finale takeover pane: the monster diff stat (`10,482 files changed`, adds vs deletes as a
- * block bar), Quill Swarm's one-line pitch, and which endings you've already seen. The verdict is
- * the dock's own LGTM (approve) vs Review, so the whole game's verb is the final choice.
+ * block bar), Teraflop Megacluster's one-line pitch, and which endings you've already seen. The
+ * verdict is the dock's own LGTM (approve) vs Review, so the whole game's verb is the final choice.
  */
+import { brandedName } from "../core/content/brand";
 import type { GameState } from "../core/state";
 import { el, icon, writeHidden, writeText } from "./dom";
 import type { TakeoverPane } from "./takeover-types";
@@ -61,9 +62,9 @@ export function createFinalePane(): TakeoverPane {
   const pitch = el(
     "p",
     "tk-lede",
-    "Quill Swarm opened one pull request for the whole launch. Everyone is waiting on you.",
+    `${brandedName("flagship")} opened one pull request for the whole launch. Everyone is waiting on you.`,
   );
-  const branch = el("p", "fin-branch mono", "quill-swarm/launch → main");
+  const branch = el("p", "fin-branch mono", "teraflop-megacluster/launch → main");
   const seen = el("p", "fin-seen");
   element.append(stat, branch, pitch, fileTeaser(), seen);
   return {

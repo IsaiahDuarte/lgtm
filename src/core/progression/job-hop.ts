@@ -2,6 +2,7 @@ import { assertNever } from "../assert";
 import type { SettingPatch } from "../commands";
 import { getJobHopPerk } from "../content/act23/bosses-endings";
 import { ALL_UPGRADES, getStoryTicketsForAct, getUpgradeDef } from "../content/catalog";
+import { DOPAMINE_TUNING } from "../content/dopamine-tuning";
 import { EVENTS_TUNING } from "../content/events";
 import { ACT1_MODELS } from "../content/models";
 import type { ActNumber, CareerLevel, PerkId } from "../domain-types";
@@ -9,6 +10,7 @@ import { syncDerivedEconomy } from "../economy/income";
 import type { DomainEvent } from "../events";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState, SettingsState } from "../state";
+import { resetV6ForJobHop } from "../state-v6";
 import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { arr, dollars, hunkCount, ratio, seconds, users } from "../units";
@@ -44,6 +46,7 @@ function buildFreshEvents(elapsedSec: GameState["clock"]["elapsedSec"]): GameSta
     activeChallenge: null,
     nextGoldenPromptAtSec: seconds(elapsedSec + midpointDelay),
     lastIncidentAtSec: null,
+    layoffBlitzRemainingSec: seconds(0),
   };
 }
 
@@ -56,6 +59,7 @@ function buildFreshRunFields(state: GameState, targetAct: ActNumber) {
       activeModelId: starterModelId,
       availableModelIds: [starterModelId],
       unlockedModelIds: [starterModelId],
+      dryCueShown: state.model.dryCueShown,
     },
     sprint: buildFreshSprintForAct(targetAct),
     editor: {
@@ -65,6 +69,7 @@ function buildFreshRunFields(state: GameState, targetAct: ActNumber) {
       pendingPrBugs: [],
       pendingPrCommitHashes: [],
       pendingPrBlocks: [],
+      comboCount: 0,
     },
     reviewQueue: [],
     pipeline: { pullRequests: [], gitHistory: [] },
@@ -93,34 +98,93 @@ function applyStartingModelPerk(state: GameState, modelId: string): GameState {
     : [...state.model.unlockedModelIds, modelId];
   return {
     ...state,
-    model: { activeModelId: modelId, availableModelIds, unlockedModelIds },
+    model: { ...state.model, activeModelId: modelId, availableModelIds, unlockedModelIds },
     upgrades: { ...state.upgrades, tools: nextTools },
   };
 }
 
-function applyJobHopPerk(state: GameState, perkId: PerkId): GameState {
+function applyAct3BaselineCarryover(state: GameState): GameState {
+  const baselineTools: Readonly<Partial<Record<string, number>>> = {
+    ...state.upgrades.tools,
+    auto_commit: 1,
+    ci_pipeline: 1,
+    auto_merge: 1,
+    auto_deploy: 1,
+    quill_chat: 1,
+    quill_agent: 1,
+  };
+  const withTools: GameState = {
+    ...state,
+    upgrades: { ...state.upgrades, tools: baselineTools },
+  };
+  const withChat = applyStartingModelPerk(withTools, "quill-chat");
+  return applyStartingModelPerk(withChat, "quill-agent");
+}
+
+function applyDotfilesBundle(state: GameState): GameState {
+  const cfg = DOPAMINE_TUNING.jobHop;
+  return {
+    ...state,
+    upgrades: {
+      ...state.upgrades,
+      tools: {
+        ...state.upgrades.tools,
+        merge_queue: Math.max(
+          state.upgrades.tools["merge_queue"] ?? 0,
+          cfg.dotfilesMergeQueueLevels,
+        ),
+        fast_stream: Math.max(
+          state.upgrades.tools["fast_stream"] ?? 0,
+          cfg.dotfilesFastStreamLevels,
+        ),
+        plus_plan: Math.max(state.upgrades.tools["plus_plan"] ?? 0, cfg.dotfilesPlusPlanLevels),
+      },
+    },
+  };
+}
+
+function applySeniorTitleBundle(state: GameState, modelId: string): GameState {
+  const withModel = applyStartingModelPerk(state, modelId);
+  const cfg = DOPAMINE_TUNING.jobHop;
+  return {
+    ...withModel,
+    currencies: { ...withModel.currencies, dollars: cfg.seniorStartingDollars },
+    upgrades: {
+      ...withModel.upgrades,
+      tools: {
+        ...withModel.upgrades.tools,
+        plus_plan: Math.max(withModel.upgrades.tools["plus_plan"] ?? 0, cfg.seniorPlusPlanLevels),
+        fast_stream: Math.max(
+          withModel.upgrades.tools["fast_stream"] ?? 0,
+          cfg.seniorFastStreamLevels,
+        ),
+      },
+    },
+  };
+}
+
+function applyJobHopPerk(state: GameState, perkId: PerkId, targetAct: ActNumber): GameState {
+  const base = targetAct === 3 ? applyAct3BaselineCarryover(state) : state;
   const perk = getJobHopPerk(perkId);
-  if (perk === undefined) return state;
+  if (perk === undefined) return base;
   const { effect } = perk;
   switch (effect.kind) {
     case "starting_dollars":
-      return {
-        ...state,
-        currencies: { ...state.currencies, dollars: effect.amount },
-      };
+      return { ...base, currencies: { ...base.currencies, dollars: effect.amount } };
     case "starting_upgrade": {
+      if (perk.id === "bring_your_dotfiles") return applyDotfilesBundle(base);
       const def = getUpgradeDef(effect.upgradeId);
-      if (def === undefined) return state;
+      if (def === undefined) return base;
       return {
-        ...state,
+        ...base,
         upgrades: {
-          ...state.upgrades,
-          [def.category]: { ...state.upgrades[def.category], [def.id]: 1 },
+          ...base.upgrades,
+          [def.category]: { ...base.upgrades[def.category], [def.id]: 1 },
         },
       };
     }
     case "starting_model":
-      return applyStartingModelPerk(state, effect.modelId);
+      return applySeniorTitleBundle(base, effect.modelId);
     default:
       return assertNever(effect);
   }
@@ -182,12 +246,14 @@ export function jobHop(state: GameState, perkId: PerkId): StepResult {
       tools: {},
       toggles: { yoloMode: false, fridayDeploys: false },
     },
+    story: { ...state.story, layoffBlitzTicketsShipped: 0 },
     tutorial: state.tutorial.introCompleted
       ? state.tutorial
       : { ...state.tutorial, introCompleted: true },
     stats: { ...state.stats, ticketsShipped: 0, act2ClearSec },
+    v6: resetV6ForJobHop(state.v6),
   };
-  const synced = syncDerivedEconomy(applyJobHopPerk(reset, trimmedPerk));
+  const synced = syncDerivedEconomy(applyJobHopPerk(reset, trimmedPerk, offer.toAct));
   const fullTokens: GameState = {
     ...synced,
     currencies: { ...synced.currencies, tokens: synced.currencies.tokenCap },

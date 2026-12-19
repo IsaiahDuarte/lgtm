@@ -109,7 +109,7 @@ describe("ReviewStepLine line-by-line review contract", () => {
     ).toBe(true);
   });
 
-  it("auto-catches a spottable bug when stepping across its lineIndex (+15 XP, $0 cash, line fixed)", () => {
+  it("auto-catches a spottable bug when stepping across its lineIndex (+15 XP, Eagle Eye cash bounty, line fixed)", () => {
     const s1 = stepLine(withHunk(createInitialState(22), makeMultiLineHunk(4, 2)));
     const s2 = stepLine(s1.state);
     const s3 = stepLine(s2.state);
@@ -122,10 +122,9 @@ describe("ReviewStepLine line-by-line review contract", () => {
     expect(s3.state.editor.hunks[0]?.lines[2]?.text).toBe("  return record?.status ?? null;");
     expect(s3.state.currencies.xp).toBe(CORE_TUNING.review.eagleEyeBaseXp);
     expect(
-      s3.events.some(
-        (e) => e.type === "HunkAccepted" && !e.viaLgtm && e.bountyDollars === dollars(0),
-      ),
+      s3.events.some((e) => e.type === "HunkAccepted" && !e.viaLgtm && e.bountyDollars > 0),
     ).toBe(true);
+    expect(s3.state.editor.comboCount).toBe(1);
     expect(
       s3.events.some(
         (e) =>

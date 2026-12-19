@@ -2,15 +2,45 @@
  * Merge conflict takeover pane: the file, the ticket-spec hint (so the pick is a fair skill read,
  * not a coin flip), then the real diff: 2-3 context lines, the two competing blocks (`Ours` vs
  * `Theirs`, labelled by lane) and the trailing context, in syntax-highlighted mono. The dock holds
- * `Keep Ours` / `Keep Theirs`. Never reads `correctSide`.
+ * `Keep Ours` / `Keep Theirs`. Never reads `correctSide`. With Quill Swarm the Merge Lord chain
+ * shows as pips (`Merge Lord ●●○ 2/3`), or as the live `MERGE LORD ×2 · 0:24` badge.
  */
 import type { MergeConflictState } from "../core/domain-types";
+import { selectQuirkCuesView } from "../core/selectors/v6-selectors";
+import type { QuirkCuesView } from "../core/selectors/v6-selectors";
 import type { GameState } from "../core/state";
-import { el, icon, writeHidden, writeText } from "./dom";
+import { el, icon, writeAttr, writeHidden, writeText } from "./dom";
+import { formatCountdown } from "./format";
 import type { CodeLineRenderer, TakeoverPane } from "./takeover-types";
 
 /** Shown when an older save's conflict has no ticket hint. */
 const FALLBACK_HINT = "Keep the version that matches what the ticket asked for.";
+
+/** `Merge Lord 2/3` while chaining, `MERGE LORD ×2 · 0:24` while live, or null when idle. */
+export function mergeLordText(cues: QuirkCuesView): string | null {
+  if (cues.mergeLordActive) return `Merge Lord ×2 · ${formatCountdown(cues.mergeLordRemainingSec)}`;
+  if (cues.mergeLordChain <= 0) return null;
+  return `Merge Lord ${String(cues.mergeLordChain)}/${String(cues.mergeLordTarget)}`;
+}
+
+function buildLordRow(): { readonly row: HTMLElement; readonly text: HTMLSpanElement } {
+  const row = el("p", "mc-lord");
+  row.hidden = true;
+  const text = el("span", "mc-lord-txt num");
+  const pips = el("span", "mc-lord-pips");
+  pips.setAttribute("aria-hidden", "true");
+  row.append(icon("merge-lord", "icon-sm"), pips, text);
+  return { row, text };
+}
+
+function renderLord(row: HTMLElement, text: HTMLSpanElement, cues: QuirkCuesView): void {
+  const label = mergeLordText(cues);
+  writeHidden(row, label === null);
+  if (label === null) return;
+  writeText(text, label);
+  writeAttr(row, "data-active", cues.mergeLordActive ? "true" : null);
+  writeAttr(row, "data-chain", String(Math.min(cues.mergeLordChain, cues.mergeLordTarget)));
+}
 
 function codeLine(renderCode: CodeLineRenderer, text: string, className: string): HTMLLIElement {
   const item = el("li", `mc-line ${className}`);
@@ -61,13 +91,15 @@ export function createConflictPane(renderCode: CodeLineRenderer): TakeoverPane {
   const hintText = el("p", "mc-hint-text");
   hint.append(el("p", "mc-hint-lbl", "Ticket spec"), hintText);
   const diff = el("div", "mc-diff");
-  element.append(file, hint, diff);
+  const lord = buildLordRow();
+  element.append(lord.row, file, hint, diff);
   let shownId = "";
   return {
     element,
     update(state: GameState) {
       const conflict = state.mergeConflict;
       if (conflict === null) return;
+      renderLord(lord.row, lord.text, selectQuirkCuesView(state));
       writeText(fileName, conflict.filePath);
       writeText(hintText, conflict.hint ?? FALLBACK_HINT);
       writeHidden(hint, false);

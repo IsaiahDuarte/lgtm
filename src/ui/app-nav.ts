@@ -20,6 +20,7 @@ import {
   type SideTab,
 } from "./nav-model";
 import { buildBarTabs, buildRailTabs, writeNavBadges, type BarTabMap } from "./nav-tabs";
+import { claimableGolden } from "./notice-model";
 import { pendingDecisionCount } from "./squawk-model";
 import type { TablistView } from "./tablist";
 import type { UiView } from "./view";
@@ -161,7 +162,7 @@ class AppNavController implements AppNavView {
       this.panels.announce?.(autoReturnAnnouncement(nextTakeover ?? "incident"));
     }
     this.lastTakeover = nextTakeover;
-    this.barLead.update(nextTakeover);
+    this.barLead.update(nextTakeover, claimableGolden(state));
     const pending = pendingDecisionCount(state.squawk) > 0;
     if (pending !== this.hasPendingDecision) {
       this.hasPendingDecision = pending;

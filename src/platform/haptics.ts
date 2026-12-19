@@ -1,5 +1,7 @@
+/** Optional V6 juice haptics: crit ding, One-Shot, jackpot land, combo break, rewrite smash. */
+export type V6HapticPattern = "crit" | "oneShot" | "jackpot" | "comboBreak" | "rewriteSmash";
 /** Named tactile feedback intensities matching LGTM interaction beats. */
-export type HapticPattern = "tap" | "stamp" | "incident";
+export type HapticPattern = "tap" | "stamp" | "incident" | V6HapticPattern;
 
 /** Pluggable low-level haptics bridge (browser Vibration API or future Capacitor plugin). */
 export interface HapticsBackend {
@@ -11,6 +13,8 @@ export interface Haptics {
   tap(): void;
   stamp(): void;
   incident(): void;
+  /** Fires a V6 juice pattern (no-op while the haptics preference is off). */
+  pulse(pattern: V6HapticPattern): void;
   setEnabled(enabled: boolean): void;
   isEnabled(): boolean;
 }
@@ -25,6 +29,11 @@ const VIBRATION_PATTERNS: Readonly<Record<HapticPattern, number | readonly numbe
   tap: 10,
   stamp: [18, 24, 32],
   incident: [60, 40, 60, 40, 90],
+  crit: [12],
+  oneShot: [10, 40, 18],
+  jackpot: [8, 30, 8, 30, 20],
+  comboBreak: [30],
+  rewriteSmash: [6],
 };
 
 function createNavigatorVibrateBackend(): HapticsBackend {
@@ -65,6 +74,9 @@ export function createHaptics(options: HapticsOptions = {}): Haptics {
     },
     incident: () => {
       fire("incident");
+    },
+    pulse: (pattern) => {
+      fire(pattern);
     },
     setEnabled(nextEnabled: boolean): void {
       enabled = nextEnabled;

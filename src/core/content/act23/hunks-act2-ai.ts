@@ -1,7 +1,7 @@
 import { add, ctx } from "../hunks-lines";
 import type { HunkTemplateDef } from "../schemas";
 
-/** Act 2 Parallax/Quill prompt-wrapper, moderation, and model-output parsing hunk templates. */
+/** Act 2 Teraflop prompt-wrapper, moderation, and model-output parsing hunk templates. */
 export const ACT2_AI_HUNKS = [
   {
     id: "ht-act2-ai-prompt-wrapper",
@@ -9,11 +9,11 @@ export const ACT2_AI_HUNKS = [
     act: 2,
     tags: ["api"],
     cleanLines: [
-      add('import { parallax } from "@/lib/parallax";'),
+      add('import { teraflop } from "@/lib/teraflop";'),
       ctx(""),
       ctx("export async function {{fnName}}({{entity}}: {{entityType}}) {"),
-      add("  const completion = await parallax.complete({"),
-      add('    model: "quill-agent",'),
+      add("  const completion = await teraflop.complete({"),
+      add('    model: "teraflop-workstation",'),
       add("    system: SYSTEM_PROMPTS.{{entity}},"),
       add("    input: JSON.stringify({{entity}}),"),
       add("  });"),
@@ -24,32 +24,32 @@ export const ACT2_AI_HUNKS = [
       {
         bugType: "hallucinated_import",
         lineIndex: 0,
-        buggyText: 'import { parallax } from "@parallax/sdk-autopilot";',
-        tell: "@parallax/sdk-autopilot does not exist. Quill imported its own fan fiction.",
+        buggyText: 'import { teraflop } from "@teraflop/sdk-autopilot";',
+        tell: "@teraflop/sdk-autopilot does not exist. Teraflop imported its own fan fiction.",
       },
       {
         bugType: "missing_await",
         lineIndex: 3,
-        buggyText: "  const completion = parallax.complete({",
+        buggyText: "  const completion = teraflop.complete({",
         tell: "completion is a Promise. completion.text is undefined and .trim() throws.",
       },
       {
         bugType: "hardcoded_secret",
         lineIndex: 4,
-        buggyText: '    apiKey: "bluefin_ai_demo_7", model: "quill-agent",',
-        tell: "The Parallax API key, inline, in a file every contractor can read.",
+        buggyText: '    apiKey: "bluefin_ai_demo_7", model: "teraflop-workstation",',
+        tell: "The Teraflop API key, inline, in a file every contractor can read.",
       },
     ],
   },
   {
     id: "ht-act2-ai-client",
-    filePathTemplate: "src/lib/parallax.ts",
+    filePathTemplate: "src/lib/teraflop.ts",
     act: 2,
     tags: ["config", "api"],
     cleanLines: [
-      ctx("export const parallax = createParallaxClient({"),
-      add("  apiKey: env.PARALLAX_API_KEY,"),
-      add('  baseUrl: "https://api.parallax.dev/v1",'),
+      ctx("export const teraflop = createTeraflopClient({"),
+      add("  apiKey: env.TERAFLOP_API_KEY,"),
+      add('  baseUrl: "https://api.teraflop.dev/v1",'),
       add("  timeoutMs: 30_000,"),
       add("  maxRetries: 2,"),
       ctx("});"),
@@ -141,7 +141,7 @@ export const ACT2_AI_HUNKS = [
       add(
         "  const {{entityPlural}} = await db.{{entity}}.findMany({ where: { id: { in: ids } } });",
       ),
-      add("  const decisions = await parallax.batch({{entityPlural}}.map(toDecisionPrompt));"),
+      add("  const decisions = await teraflop.batch({{entityPlural}}.map(toDecisionPrompt));"),
       add("  return db.$transaction(decisions.map((d) => saveDecision(d.id, d.label)));"),
       ctx("}"),
     ],
@@ -157,7 +157,7 @@ export const ACT2_AI_HUNKS = [
         bugType: "n_plus_one",
         lineIndex: 2,
         buggyText:
-          "  const decisions = await Promise.all({{entityPlural}}.map((c) => parallax.complete(toDecisionPrompt(c))));",
+          "  const decisions = await Promise.all({{entityPlural}}.map((c) => teraflop.complete(toDecisionPrompt(c))));",
         tell: "One model call per row instead of one batch. 4,000 round trips, one invoice.",
       },
     ],
@@ -169,9 +169,9 @@ export const ACT2_AI_HUNKS = [
     tags: ["api"],
     cleanLines: [
       ctx("export async function {{fnName}}(input: string) {"),
-      add("  const moderation = await parallax.moderate(input);"),
+      add("  const moderation = await teraflop.moderate(input);"),
       add("  if (moderation.flagged) return { blocked: true, reason: moderation.category };"),
-      add("  const reply = await parallax.complete({ system: CHATBOT_RULES, input });"),
+      add("  const reply = await teraflop.complete({ system: CHATBOT_RULES, input });"),
       add("  return { blocked: false, text: withDisclaimer(reply.text) };"),
       ctx("}"),
     ],

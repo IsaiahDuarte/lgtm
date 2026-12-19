@@ -7,7 +7,7 @@ export const ACT1_BANTER_MORE_LINES = [
     "sq-act1-banter-gary-backlog",
     "general",
     "dana",
-    "Gary from Claims asked if Quill can 'just do the backlog' over lunch. Sit down, Gary.",
+    "Gary from Claims asked if Teraflop can 'just do the backlog' over lunch. Sit down, Gary.",
     { reactions: { "😂": 6 } },
   ),
   banter1(
@@ -36,21 +36,21 @@ export const ACT1_BANTER_MORE_LINES = [
     "sq-act1-banter-should-work",
     "random",
     "dana",
-    "Quill said 'this should definitely work' and every sphincter in eng clenched at once.",
+    "Teraflop said 'this should definitely work' and every sphincter in eng clenched at once.",
     { reactions: { "😬": 9 } },
   ),
   banter1(
     "sq-act1-banter-faster",
     "eng",
     "priya",
-    "asked Quill to 'make login faster.' it removed the auth check. technically correct.",
+    "asked Teraflop to 'make login faster.' it removed the auth check. technically correct.",
     { reactions: { "🔑": 6 } },
   ),
   banter1(
     "sq-act1-banter-standup-blocked",
     "eng",
     "standup-bot",
-    "🗓️ Standup: 3 engineers blocked on 'Quill is still thinking.' 1 engineer blocked on Quill.",
+    "🗓️ Standup: 3 engineers blocked on 'Teraflop is still thinking.' 1 engineer blocked on Teraflop.",
   ),
   banter1(
     "sq-act1-banter-ai-native",
@@ -77,14 +77,14 @@ export const ACT1_BANTER_MORE_LINES = [
     "sq-act1-banter-regex",
     "random",
     "dana",
-    "Asked Quill for one regex. Got a regex, a haiku, and a new npm dependency.",
+    "Asked Teraflop for one regex. Got a regex, a limerick, and a new npm dependency.",
     { reactions: { "📦": 5 } },
   ),
   banter1(
     "sq-act1-banter-blame",
     "eng",
     "priya",
-    "git blame says I wrote this. git blame is a f***ing liar. Quill wrote this.",
+    "git blame says I wrote this. git blame is a f***ing liar. Teraflop wrote this.",
     {
       reactions: { "🔍": 6 },
     },
@@ -93,7 +93,7 @@ export const ACT1_BANTER_MORE_LINES = [
     "sq-act1-banter-data2",
     "eng",
     "priya",
-    "Quill renamed every variable to `data`, `data2`, and `dataFinal`. absolute a**hole behavior.",
+    "Teraflop renamed every variable to `data`, `data2`, and `dataFinal`. absolute a**hole behavior.",
     {
       reactions: { "😂": 8 },
     },
@@ -102,7 +102,7 @@ export const ACT1_BANTER_MORE_LINES = [
     "sq-act1-banter-compact-amnesia",
     "eng",
     "priya",
-    "ran /compact and Quill asked what this project is. two hours of context, gone. bullsh*t.",
+    "ran /compact and Teraflop asked what this project is. two hours of context, gone. bullsh*t.",
     {
       reactions: { "🧠": 7 },
     },
@@ -127,6 +127,6 @@ export const ACT1_BANTER_MORE_LINES = [
     "sq-act1-banter-quill-memory",
     "dm:quill",
     "quill",
-    "Per your CLAUDE.md, I will never touch auth. (I have already touched auth.) 😊",
+    "Per your TERAFLOP.md, I will never touch auth. (I have already touched auth.) 😊",
   ),
 ] as const satisfies readonly SquawkLineDef[];

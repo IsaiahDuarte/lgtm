@@ -1,5 +1,6 @@
 import { CORE_TUNING } from "../content/events";
 import type { EditorHunk } from "../domain-types";
+import { breakShipCombo } from "../editor/dopamine";
 import type { DomainEvent } from "../events";
 import { effectiveReviewXp, effectiveSkimAccuracy } from "../formulas";
 import { effectiveAiReviewTokenCost } from "../formulas-v1";
@@ -32,6 +33,22 @@ export function startReviewHunk(state: GameState, hunkId: string): StepResult {
   };
 }
 
+function applyWrongReviewTap(state: GameState, hunk: EditorHunk, lineIndex: number): StepResult {
+  const penalty = addSeconds(
+    hunk.reviewPenaltySec ?? seconds(0),
+    CORE_TUNING.review.wrongTapPenaltySec,
+  );
+  const penalized = replaceHunk(state, { ...hunk, reviewPenaltySec: penalty });
+  const comboReset = breakShipCombo({
+    ...penalized,
+    stats: { ...penalized.stats, eagleEyeStreak: 0 },
+  });
+  return {
+    state: comboReset.state,
+    events: [{ type: "ReviewLineMiss", hunkId: hunk.id, lineIndex }, ...comboReset.events],
+  };
+}
+
 /** Taps a line inside a pending or reviewing hunk: catches bug on match (Eagle Eye!) or emits ReviewLineMiss. */
 export function reviewTapLine(state: GameState, hunkId: string, lineIndex: number): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
@@ -60,15 +77,7 @@ export function reviewTapLine(state: GameState, hunkId: string, lineIndex: numbe
       events,
     });
   }
-  const penalty = addSeconds(
-    hunk.reviewPenaltySec ?? seconds(0),
-    CORE_TUNING.review.wrongTapPenaltySec,
-  );
-  const penalized = replaceHunk(state, { ...hunk, reviewPenaltySec: penalty });
-  return {
-    state: { ...penalized, stats: { ...penalized.stats, eagleEyeStreak: 0 } },
-    events: [{ type: "ReviewLineMiss", hunkId, lineIndex }],
-  };
+  return applyWrongReviewTap(state, hunk, lineIndex);
 }
 
 /** Marks a reviewing hunk clean; awards clean XP if bug-free, otherwise accepts with bug intact. */

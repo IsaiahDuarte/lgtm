@@ -3,43 +3,47 @@ import { ACT23_TUNING } from "./content/act23/tuning-act23";
 import { BUG_TYPES } from "./content/bugs";
 import { ALL_UPGRADES, getModelDef } from "./content/catalog";
 import type { V1UpgradeDef, V1UpgradeEffectKind } from "./content/catalog";
+import { DOPAMINE_TUNING } from "./content/dopamine-tuning";
 import { CORE_TUNING, EVENTS_TUNING } from "./content/events";
 import { ACT1_MODELS } from "./content/models";
-import type { ModelDef, PracticeCatcherId } from "./content/schemas";
+import type { ModelDef } from "./content/schemas";
 import type { MttrTierDef } from "./content/tuning-schemas";
 import type { LatentBug } from "./domain-types";
+import {
+  effectiveComboMultiplier,
+  effectiveLgtmStreakMultiplier,
+  getUpgradeLevel,
+  sumUpgradeEffect,
+} from "./formulas-dopamine";
+import { effectivePromptTokenCostForModel } from "./formulas-tiers";
+import {
+  effectiveStanceBugMult,
+  effectiveV6CashMultiplier,
+  effectiveV6XpMultiplier,
+} from "./formulas-v6";
 import { getTicketDef } from "./progression/tickets";
 import { DAY_DURATION_SEC } from "./state";
 import type { GameState } from "./state";
-import { dollars, lessons, ratio, seconds, tokens, users, xp } from "./units";
-import type { Dollars, Lessons, Ratio, Seconds, Tokens, Users, Xp } from "./units";
-
-const MIN_STREAM_DURATION_SEC = 0.05;
+import { dollars, ratio, tokens, users, xp } from "./units";
+import type { Dollars, Ratio, Seconds, Tokens, Users, Xp } from "./units";
 
 export { formatUpgradeEffect } from "./formulas-format";
+export * from "./formulas-dopamine";
+export {
+  beatOverflow,
+  effectiveBeat,
+  effectiveLanesForModel,
+  tierPerHunkWeight,
+  tierSpeedTokPerSec,
+  tierWeight,
+} from "./formulas-tiers";
 
 /** Category of review XP payout evaluated by effectiveReviewXp(). */
 export type ReviewXpKind = "eagle_eye" | "clean" | "skim" | "queue";
 
-/** Resolves the active ModelDef across all 6 V1 models, falling back to Tab-complete. */
+/** Resolves the active ModelDef across all 5 V7 tiers, falling back to Tab-complete. */
 export function activeModelDef(state: GameState): ModelDef {
   return getModelDef(state.model.activeModelId) ?? ACT1_MODELS[0];
-}
-
-/** Returns the owned level (0 if unowned) of an upgrade in state. */
-export function getUpgradeLevel(state: GameState, def: V1UpgradeDef): number {
-  return state.upgrades[def.category][def.id] ?? 0;
-}
-
-/** Sums `ownedLevel * effectPerLevel` across all 54 V1 upgrades matching an effectKind. */
-export function sumUpgradeEffect(state: GameState, effectKind: V1UpgradeEffectKind): number {
-  let total = 0;
-  for (const def of ALL_UPGRADES) {
-    if (def.effectKind !== effectKind) continue;
-    const level = getUpgradeLevel(state, def);
-    if (level > 0) total += level * def.effectPerLevel;
-  }
-  return total;
 }
 
 /** Sums owned levels across all V1 upgrades matching an effectKind. */
@@ -100,11 +104,7 @@ export function effectiveTokenRefillPerSec(state: GameState): Tokens {
 
 /** Effective token cost of a single prompt after efficiency upgrades and Flow State (spec-v1.md §4, §5). */
 export function effectivePromptTokenCost(state: GameState): Tokens {
-  const model = activeModelDef(state);
-  const reduction = Math.min(1, sumUpgradeEffect(state, "token_cost_reduction"));
-  const flowMult = state.flow.activeRemainingSec > 0 ? EVENTS_TUNING.flow.tokenCostMultiplier : 1;
-  const raw = model.tokenCost * (1 - reduction) * flowMult;
-  return tokens(Math.max(CORE_TUNING.tokens.minPromptCost, Math.floor(raw)));
+  return effectivePromptTokenCostForModel(state, state.model.activeModelId);
 }
 
 /** Effective rendered lines per hunk (model base + Context Boost / Bigger Hunks). */
@@ -113,35 +113,26 @@ export function effectiveLinesPerHunk(state: GameState): number {
   return Math.max(1, Math.round(model.linesPerHunk + sumUpgradeEffect(state, "lines_per_hunk")));
 }
 
-/** Effective seconds to stream one hunk after Fast Stream, Flow, Golden Prompt, and YOLO. */
-export function effectiveStreamDurationSec(state: GameState): Seconds {
-  const model = activeModelDef(state);
-  const speedMult = 1 + sumUpgradeEffect(state, "stream_speed_pct");
-  const flowMult = state.flow.activeRemainingSec > 0 ? EVENTS_TUNING.flow.speedMultiplier : 1;
-  const yoloMult = state.upgrades.toggles.yoloMode ? ACT23_TUNING.yolo.speedMultiplier : 1;
-  const goldenMult =
-    state.events.activeEvent?.kind === "golden_prompt" &&
-    state.events.activeEvent.phase === "active"
-      ? state.events.activeEvent.speedMultiplier
-      : 1;
-  const streamSec = model.streamDurationSec / (speedMult * flowMult * goldenMult * yoloMult);
-  return seconds(Math.max(MIN_STREAM_DURATION_SEC, streamSec));
-}
-
 /** Effective probability a newly streamed hunk contains a bug (0 during active Golden Prompt; x2 in YOLO). */
 export function effectiveBugChance(state: GameState): Ratio {
   const activeEvent = state.events.activeEvent;
   if (activeEvent?.kind === "golden_prompt" && activeEvent.phase === "active") {
     return ratio(activeModelDef(state).bugChance * EVENTS_TUNING.goldenPrompt.bugChanceMultiplier);
   }
-  const reduction = Math.min(1, sumUpgradeEffect(state, "bug_rate_reduction"));
+  const reduction = Math.min(
+    DOPAMINE_TUNING.bugRateReductionCap,
+    sumUpgradeEffect(state, "bug_rate_reduction"),
+  );
   const yoloMult = state.upgrades.toggles.yoloMode ? ACT23_TUNING.yolo.bugChanceMultiplier : 1;
-  return ratio(activeModelDef(state).bugChance * (1 - reduction) * yoloMult);
+  return ratio(
+    activeModelDef(state).bugChance * (1 - reduction) * yoloMult * effectiveStanceBugMult(state),
+  );
 }
 
 /** Effective XP awarded for a review action (spec-v1.md §2, §4). */
 export function effectiveReviewXp(state: GameState, kind: ReviewXpKind): Xp {
-  const eagleMult = 1 + sumUpgradeEffect(state, "eagle_eye_xp_mult");
+  const eagleMult =
+    (1 + sumUpgradeEffect(state, "eagle_eye_xp_mult")) * effectiveV6XpMultiplier(state);
   if (kind === "eagle_eye") return xp(Math.round(CORE_TUNING.review.eagleEyeBaseXp * eagleMult));
   if (kind === "queue") {
     const base = CORE_TUNING.review.eagleEyeBaseXp * CORE_TUNING.review.queueCatchXpMultiplier;
@@ -150,7 +141,9 @@ export function effectiveReviewXp(state: GameState, kind: ReviewXpKind): Xp {
   if (kind === "skim") return xp(Math.round(CORE_TUNING.review.skimCatchBaseXp * eagleMult));
   const skimBonus =
     sumUpgradeLevels(state, "skim_accuracy") * CORE_TUNING.review.cleanReviewXpPerSkimLevel;
-  return xp(CORE_TUNING.review.cleanReviewBaseXp + skimBonus);
+  return xp(
+    Math.round((CORE_TUNING.review.cleanReviewBaseXp + skimBonus) * effectiveV6XpMultiplier(state)),
+  );
 }
 
 /** Effective probability that Skim catches a bug in a hunk (spec-v1.md §2). */
@@ -221,8 +214,11 @@ export function incidentHazardPerMin(state: GameState): number {
       ? CORE_TUNING.economy.overloadHazardMultiplier
       : 1;
   const canaryMult = Math.max(0, 1 - sumUpgradeEffect(state, "practice_canary_deploys"));
+  const yoloHazardMult = state.upgrades.toggles.yoloMode
+    ? ACT23_TUNING.yolo.incidentHazardMultiplier
+    : 1;
   const base = EVENTS_TUNING.incident.hazardBasePerMin * severitySum * scale * overloadMult;
-  return base * fridayIncidentMultiplier(state) * canaryMult;
+  return base * fridayIncidentMultiplier(state) * canaryMult * yoloHazardMult;
 }
 
 /** Resolves the MTTR tier entry from EVENTS_TUNING.incident.mttrTiers for an incident duration. */
@@ -242,9 +238,18 @@ export function goldenPromptBonusDollars(state: GameState): Dollars {
   return dollars(Math.max(EVENTS_TUNING.goldenPrompt.minBonusDollars, Math.round(scaled)));
 }
 
-/** Effective lines inspected per ReviewStepLine tap (base 1, +1 per Speed Reading level). */
+/** Effective lines inspected per ReviewStepLine tap; scales so upgraded Speed Reading stays <= 2-3 taps. */
 export function effectiveLinesPerReviewTap(state: GameState): number {
-  return Math.max(1, 1 + sumUpgradeLevels(state, "review_speed_pct"));
+  const speedLevels = sumUpgradeLevels(state, "review_speed_pct");
+  const baseLinesPerTap = 1 + speedLevels;
+  const cfg = DOPAMINE_TUNING.reviewTap;
+  if (speedLevels < cfg.minSpeedLevelForCap) return baseLinesPerTap;
+  const maxTaps = Math.max(
+    cfg.minMaxTaps,
+    cfg.baseMaxTaps - Math.floor(speedLevels / cfg.levelsPerTapReduction),
+  );
+  const renderedLines = Math.min(cfg.maxRenderedLines, effectiveLinesPerHunk(state));
+  return Math.max(baseLinesPerTap, Math.ceil(renderedLines / maxTaps));
 }
 
 /** Hunk cash value multiplier from effectiveLinesPerHunk (1.0x at 1 line, scaling with Context Boost / models). */
@@ -253,47 +258,20 @@ export function effectiveHunkCodeValueMultiplier(state: GameState): number {
   return 1 + extraLines * CORE_TUNING.economy.hunkValueBonusPerExtraLine;
 }
 
-/** Effective LGTM streak cash multiplier (1.0x base up to 1 + lgtmStreakBonusMax). */
-export function effectiveLgtmStreakMultiplier(state: GameState): number {
-  const eco = CORE_TUNING.economy;
-  const streakBonus = Math.min(
-    eco.lgtmStreakBonusMax,
-    state.stats.lgtmStreak * eco.lgtmStreakBonusPerStep,
-  );
-  return 1 + streakBonus;
-}
-
-/** Immediate clicker cash bounty awarded on accepting a hunk (chunky cash + code scale + streak on LGTM; $0 on Review). */
+/** Immediate clicker cash bounty awarded on accepting a hunk (combo replaces legacy streak bonus). */
 export function hunkAcceptBountyDollars(state: GameState, viaLgtm = false): Dollars {
   if (!viaLgtm) return dollars(0);
   const eco = CORE_TUNING.economy;
   const baseScaled = effectiveDollarsPerSec(state) * eco.hunkAcceptIncomeSeconds;
   const base = Math.max(eco.hunkAcceptMinDollars, Math.round(baseScaled));
+  const streakOrCombo = Math.max(
+    effectiveLgtmStreakMultiplier(state),
+    effectiveComboMultiplier(state),
+  );
   const mult =
     eco.lgtmBountyMultiplier *
     effectiveHunkCodeValueMultiplier(state) *
-    effectiveLgtmStreakMultiplier(state);
+    streakOrCombo *
+    effectiveV6CashMultiplier(state);
   return dollars(Math.max(eco.hunkAcceptMinDollars, Math.round(base * mult)));
-}
-
-/** Effective Flow State duration including Deep Focus upgrades. */
-export function effectiveFlowDurationSec(state: GameState): Seconds {
-  return seconds(EVENTS_TUNING.flow.baseDurationSec + sumUpgradeEffect(state, "flow_duration_sec"));
-}
-
-/** Effective Flow meter gain per commit including Coffee Pot and Focus Filter upgrades. */
-export function effectiveFlowMeterPerCommit(state: GameState): Ratio {
-  const mult = 1 + sumUpgradeEffect(state, "flow_fill_pct");
-  return ratio(CORE_TUNING.commit.flowMeterPerCommit * mult);
-}
-
-/** Effective Postmortem Lessons payout scaled by Postmortem Doc upgrades. */
-export function effectiveIncidentLessons(state: GameState, tier: MttrTierDef): Lessons {
-  const mult = 1 + sumUpgradeEffect(state, "postmortem_lessons_mult");
-  return lessons(Math.max(1, Math.round(tier.lessonsReward * mult)));
-}
-
-/** Returns true if the player owns the Practice upgrade matching a PracticeCatcherId. */
-export function ownsPracticeCatcher(state: GameState, catcherId: PracticeCatcherId): boolean {
-  return (state.upgrades.practices[catcherId] ?? 0) > 0;
 }

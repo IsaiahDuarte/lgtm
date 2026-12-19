@@ -9,6 +9,7 @@ import type {
   StorageAdapter,
 } from "./platform/storage";
 import type { GameShell } from "./shell/game-loop";
+import type { OfflineCatchUpSummary } from "./shell/offline";
 import {
   buildMusicCallbacks,
   createPrefApplier,
@@ -16,11 +17,14 @@ import {
   readHighContrast,
 } from "./main-prefs";
 import type { Announcer } from "./ui/announcer";
+import { prefersReducedMotion } from "./ui/document-prefs";
 import { button, el, icon, writeText } from "./ui/dom";
 import { formatDollars, formatNumber } from "./ui/format";
 import { CAREER_LABELS } from "./ui/labels";
 import { offlineToast } from "./ui/notice-model";
 import type { NoticeSlotView } from "./ui/notice-slot";
+import { openOfflineSummaryOnce } from "./ui/offline-summary";
+import { buildOfflineSummaryModel, legacyOfflineToastText } from "./ui/offline-summary-model";
 import type {
   SaveSlotIndex,
   SaveSlotSummary,
@@ -245,6 +249,28 @@ export function updateDebugPill(pill: HTMLDivElement | null, shell: GameShell): 
 export interface BootNoticeTargets {
   readonly stack: HTMLElement;
   readonly slot: Pick<NoticeSlotView, "pushToast">;
+  readonly showOfflineSummary?: (summary: OfflineCatchUpSummary) => boolean;
+}
+
+function surfaceOfflineNotice(
+  shell: GameShell,
+  targets: BootNoticeTargets,
+  announcer: Announcer,
+): void {
+  const offline = shell.getOfflineSummary();
+  if (offline === null) return;
+  const onShown = (hero: string): void => {
+    announcer.announce(`While you were gone: ${hero}`);
+  };
+  if (targets.showOfflineSummary?.(offline) === true) {
+    if (offline.agent != null) onShown(buildOfflineSummaryModel(offline, offline.agent).heroSpoken);
+    return;
+  }
+  const isReducedMotion = () => shell.getPreferences().reducedMotion || prefersReducedMotion();
+  if (openOfflineSummaryOnce(offline, { isReducedMotion, onShown })) return;
+  const summary = legacyOfflineToastText(offline);
+  targets.slot.pushToast(offlineToast(summary));
+  announcer.announce(`While you were away: ${summary}`);
 }
 
 /** Surfaces non-destructive corrupt-save recovery and offline catch-up notices on boot. */
@@ -266,15 +292,5 @@ export function surfaceBootNotices(
     );
     announcer.announce(`Save slot ${String(corrupt.slot)} could not be read. ${body}`, "assertive");
   }
-  const offline = shell.getOfflineSummary();
-  if (offline === null) return;
-  const parts = [`+${formatDollars(offline.dollarsEarned)}`];
-  if (offline.unreadMessages > 0) parts.push(`${String(offline.unreadMessages)} unread`);
-  if (offline.incidentsHandled > 0) {
-    parts.push(`On-Call Bot fixed ${formatNumber(offline.incidentsHandled)} incidents`);
-  }
-  if (offline.usersLost > 0) parts.push(`-${formatNumber(offline.usersLost)} users`);
-  const summary = parts.join(" · ");
-  targets.slot.pushToast(offlineToast(summary));
-  announcer.announce(`While you were away: ${summary}`);
+  surfaceOfflineNotice(shell, targets, announcer);
 }

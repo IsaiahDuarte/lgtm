@@ -186,24 +186,27 @@ async function assertGoldenGeometry(
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     width,
   );
-  const [slotBox, hdrBox, prBox, dockBox] = await Promise.all([
-    readBox(page, "section.notice-slot"),
+  const [pinBox, hdrBox, prBox, dockBox] = await Promise.all([
+    readBox(page, "section.golden-pin"),
     readBox(page, "header.hdr"),
     readBox(page, ".pr-card"),
     readBox(page, "section.thumb"),
   ]);
-  expect(slotBox.y, "notice-slot below pr-card").toBeGreaterThanOrEqual(prBox.y + prBox.height - 1);
-  expect(slotBox.y + slotBox.height, "notice-slot above dock").toBeLessThanOrEqual(dockBox.y + 1);
-  const parts = [
-    ".notice.is-golden",
-    ".notice.is-golden .notice-msg",
-    ".notice.is-golden .notice-timer",
-    ...(hasClaimBtn ? [".notice.is-golden .notice-cta"] : []),
-  ];
+  expect(pinBox.y, "golden-pin below pr-card").toBeGreaterThanOrEqual(prBox.y + prBox.height - 1);
+  expect(pinBox.y + pinBox.height, "golden-pin above dock").toBeLessThanOrEqual(dockBox.y + 1);
+  const parts = hasClaimBtn
+    ? [
+        "section.golden-pin",
+        "button.golden-pin-claim",
+        ".golden-pin-payoff",
+        ".golden-pin-timer",
+        ".golden-pin-cta",
+      ]
+    : ["section.golden-pin", ".golden-pin-status", ".golden-pin-status-txt"];
   for (const selector of parts) {
     const box = await readBox(page, selector);
     expectInside(box, viewport, `${selector} vs viewport`);
-    expectInside(box, slotBox, `${selector} vs notice-slot`);
+    expectInside(box, pinBox, `${selector} vs golden-pin`);
     expectDisjoint(box, hdrBox, `${selector} vs header`);
     expectDisjoint(box, prBox, `${selector} vs pr-card`);
     expectDisjoint(box, dockBox, `${selector} vs dock`);
@@ -219,26 +222,24 @@ const GOLDEN_CASES = [
 
 for (const entry of GOLDEN_CASES) {
   test(`Golden Prompt docks unclipped with zero overlap: ${entry.file}`, async ({ page }) => {
-    const errors = await boot(page, {
-      state: goldenState(),
-      width: entry.width,
-      height: entry.height,
-      largeText: entry.largeText,
-    });
-    const slot = page.locator("section.notice-slot");
-    const bar = slot.locator(".notice.is-golden");
-    await expect(bar).toBeVisible();
-    await expect(bar.locator(".notice-msg")).toHaveText("Golden Prompt · 5× speed");
-    await expect(bar.locator(".notice-timer")).toHaveText(/^Expires \d+:\d\d$/);
-    await expect(slot.locator(".notice")).toHaveCount(1);
-    await expect(page.locator(".golden-note")).toHaveCount(0);
-    await expectNoOverflow(page, "section.notice-slot");
+    const errors = await boot(page, { ...entry, state: goldenState() });
+    const pin = page.locator("section.golden-pin");
+    const claim = pin.locator("button.golden-pin-claim");
+    await expect(pin).toHaveAttribute("data-phase", "drifting");
+    await expect(claim.locator(".golden-pin-eyebrow")).toHaveText("Golden Prompt");
+    await expect(claim.locator(".golden-pin-payoff")).toHaveText("5× speed · 10s burst");
+    await expect(claim.locator(".golden-pin-timer")).toHaveText(/^\d+:\d\d$/);
+    await expect(page.locator("section.notice-slot .notice.is-golden, .golden-note")).toHaveCount(
+      0,
+    );
+    await expectNoOverflow(page, "section.golden-pin");
     await assertGoldenGeometry(page, entry.width, entry.height, true);
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, entry.file) });
 
-    await bar.locator(".notice-cta").click();
-    await expect(bar.locator(".notice-msg")).toHaveText("Golden Prompt · 5× speed");
-    await expect(bar.locator(".notice-timer")).toHaveText(/\d:\d\d left/);
+    await claim.click();
+    await expect(pin).toHaveAttribute("data-phase", "active");
+    await expect(claim).toBeHidden();
+    await expect(pin.locator(".golden-pin-status-txt")).toHaveText(/5× speed · \d:\d\d left/i);
     await assertGoldenGeometry(page, entry.width, entry.height, false);
     expect(errors).toEqual([]);
   });

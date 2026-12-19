@@ -42,18 +42,15 @@ function extractPlaceholders(text: string): readonly string[] {
 }
 
 describe("Act 1 content tables and §5 validation", () => {
-  it("resolves Act 1 models by id with an exact 3x Quill Chat stream speed jump", () => {
+  it("resolves Act 1 models by id with Starter -> Fast readable beat and lines jump", () => {
     const tabComplete = getAct1Model("tab-complete");
     const quillChat = getAct1Model("quill-chat");
 
     expect(ACT1_MODELS).toHaveLength(2);
     expect(tabComplete?.linesPerHunk).toBe(1);
     expect(quillChat?.linesPerHunk).toBe(5);
-    expect(
-      tabComplete !== undefined && quillChat !== undefined
-        ? tabComplete.streamDurationSec / quillChat.streamDurationSec
-        : 0,
-    ).toBe(3);
+    expect(quillChat?.beatSec).toBeLessThan(tabComplete?.beatSec ?? 0);
+    expect(quillChat?.weight).toBeGreaterThan(tabComplete?.weight ?? 0);
     expect(getAct1Model("nonexistent-model")).toBeUndefined();
   });
 

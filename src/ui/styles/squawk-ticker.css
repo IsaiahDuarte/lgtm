@@ -1,0 +1,151 @@
+/* Main-screen 1-line Squawk Comedy Ticker (`button.sq-ticker.hit`, editor slot `ticker`, spec §1.6). */
+.sq-ticker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  height: var(--ticker-h);
+  min-width: 0;
+  padding: 0 var(--page-gutter);
+  border-bottom: var(--hairline) solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--fg-subtle);
+  text-align: left;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-base) var(--ease-out);
+}
+
+.sq-ticker[hidden] {
+  display: none;
+}
+
+/* Full-width 44px touch target without expanding the visual 24px row. */
+.sq-ticker.hit::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  min-height: var(--touch-min);
+  transform: translateY(-50%);
+}
+
+@media (hover: hover) {
+  .sq-ticker:hover {
+    background: var(--bg-hover);
+    color: var(--fg);
+  }
+}
+
+.sq-ticker-dot {
+  flex: none;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: var(--radius-pill);
+  background: var(--sq-brand);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.sq-ticker[data-state="fresh"] {
+  color: var(--fg);
+}
+
+.sq-ticker[data-state="fresh"] .sq-ticker-dot {
+  opacity: 1;
+}
+
+.sq-ticker-av {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.sq-ticker-av .av {
+  width: 1rem;
+  height: 1rem;
+  font-size: var(--fs-2xs);
+}
+
+.sq-ticker-body {
+  display: flex;
+  align-items: baseline;
+  flex: 1 1 auto;
+  gap: var(--space-1-5);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.sq-ticker-body[data-seq="a"] {
+  animation: sq-ticker-in-a var(--dur-base) var(--ease-out) 1;
+}
+
+.sq-ticker-body[data-seq="b"] {
+  animation: sq-ticker-in-b var(--dur-base) var(--ease-out) 1;
+}
+
+.sq-ticker-who {
+  flex: none;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  color: var(--fg-muted);
+}
+
+.sq-ticker[data-state="fresh"] .sq-ticker-who {
+  color: var(--fg-strong);
+}
+
+.sq-ticker-ch {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--fg-subtle);
+}
+
+.sq-ticker-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+}
+
+.sq-ticker-chev {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-subtle);
+}
+
+@keyframes sq-ticker-in-a {
+  from {
+    opacity: 0;
+    transform: translateY(calc(4px * var(--motion-scale)));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sq-ticker-in-b {
+  from {
+    opacity: 0;
+    transform: translateY(calc(4px * var(--motion-scale)));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (forced-colors: active) {
+  .sq-ticker {
+    border-bottom: 1px solid CanvasText;
+  }
+  .sq-ticker[data-state="fresh"] .sq-ticker-dot {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

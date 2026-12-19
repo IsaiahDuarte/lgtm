@@ -154,7 +154,7 @@ export const ACT2_DATA_HUNKS = [
         bugType: "hallucinated_import",
         lineIndex: 0,
         buggyText: 'import { jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core-ai";',
-        tell: "pg-core-ai is not a Drizzle entry point. It's a Quill entry point.",
+        tell: "pg-core-ai is not a Drizzle entry point. It's a Teraflop entry point.",
       },
       {
         bugType: "type_escape",

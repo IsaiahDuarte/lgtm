@@ -183,4 +183,28 @@ describe("computeOfflineCatchUp", () => {
     expect(result.summary?.cappedSec).toBe(MIN_OFFLINE_CATCHUP_SEC);
     expect(result.summary?.dollarsEarned).toBeGreaterThan(0);
   });
+
+  it("passes through the structured offline agent shipping report for Act 2+ agent automation only", () => {
+    const base = createRevenueState(99, false);
+    // Act 1 + auto_merge must NOT emit an offline agent report.
+    const act1Only: GameState = {
+      ...base,
+      upgrades: { ...base.upgrades, tools: { ...base.upgrades.tools, auto_merge: 1 } },
+    };
+    expect(computeOfflineCatchUp(act1Only, 1800).summary?.agent).toBeUndefined();
+
+    const automated: GameState = {
+      ...base,
+      clock: { ...base.clock, act: 2, careerLevel: "mid" },
+      model: { ...base.model, activeModelId: "quill-agent" },
+      upgrades: {
+        ...base.upgrades,
+        tools: { ...base.upgrades.tools, auto_merge: 1, auto_deploy: 1 },
+      },
+    };
+    const result = computeOfflineCatchUp(automated, 1800);
+    expect(result.summary?.agent).toBeDefined();
+    expect(result.summary?.agent?.ticketsShipped).toBeGreaterThan(0);
+    expect(result.summary?.agent?.headline).toContain("Teraflop Workstation shipped");
+  });
 });

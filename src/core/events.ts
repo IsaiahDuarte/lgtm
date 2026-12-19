@@ -1,4 +1,4 @@
-import type { Command, SettingPatch } from "./commands";
+import type { Command, CommandRejectionReason, SettingPatch } from "./commands";
 import type {
   ActNumber,
   BugCatcher,
@@ -19,26 +19,20 @@ import type {
   UpgradeCategory,
   UpgradeId,
 } from "./domain-types";
+import type { V6DomainEvent } from "./events-v6";
 import type { SquawkChannelId } from "./squawk-types";
 import type { Arr, Dollars, Lessons, Seconds, Tokens, Users, Xp } from "./units";
 
+export type { V6DomainEvent } from "./events-v6";
+
 /** Typed rejection reasons emitted when a command cannot apply to the current state. */
-export type CommandRejectionReason =
-  | "not_implemented_in_phase_0"
-  | "invalid_dt"
-  | "insufficient_tokens"
-  | "insufficient_funds"
-  | "not_found"
-  | "invalid_stage"
-  | "invalid_state"
-  | "already_active"
-  | "locked";
+export type { CommandRejectionReason };
 
 /** MTTR performance tier awarded after resolving an incident. */
 export type { IncidentTier };
 
-/** Discriminated union of all domain events emitted by core.step(). */
-export type DomainEvent =
+/** Core (V1-V5 + V6 P0) domain events emitted by core.step(). */
+export type CoreDomainEvent =
   | {
       readonly type: "CommandRejected";
       readonly commandType: Command["type"];
@@ -58,6 +52,9 @@ export type DomainEvent =
       readonly hadBug: boolean;
       readonly bountyDollars: Dollars;
       readonly tokensSpent?: Tokens;
+      readonly comboMult?: number;
+      readonly comboStep?: number;
+      readonly creditGranted?: number;
     }
   | { readonly type: "ReviewStarted"; readonly hunkId: string }
   | {
@@ -159,6 +156,7 @@ export type DomainEvent =
       readonly xpEarned: Xp;
     }
   | { readonly type: "GoldenPromptSpawned"; readonly eventId: string }
+  | { readonly type: "GoldenPromptMissed"; readonly eventId: string }
   | {
       readonly type: "GoldenPromptActivated";
       readonly eventId: string;
@@ -171,6 +169,7 @@ export type DomainEvent =
       readonly type: "SquawkMessagePosted";
       readonly channelId: SquawkChannelId;
       readonly messageId: string;
+      readonly reactive?: true;
     }
   | {
       readonly type: "SquawkBannerShown";
@@ -250,8 +249,45 @@ export type DomainEvent =
   | { readonly type: "EndingReached"; readonly endingId: GameEndingId }
   | { readonly type: "LayoffsTriggered" }
   | {
+      readonly type: "LayoffBlitzStarted";
+      readonly durationSec: Seconds;
+      readonly cashMultiplier: number;
+    }
+  | { readonly type: "JobHopOffered"; readonly fromAct: ActNumber; readonly toAct: ActNumber }
+  | {
+      readonly type: "ComboChanged";
+      readonly comboCount: number;
+      readonly multiplier: number;
+      readonly broken: boolean;
+    }
+  | {
+      readonly type: "HunkCritted";
+      readonly hunkId: string;
+      readonly bonusDollars: Dollars;
+      readonly creditGranted: number;
+      readonly comboCount: number;
+      readonly primed?: boolean;
+    }
+  | {
+      readonly type: "OneShotLanded";
+      readonly hunkId: string;
+      readonly creditGranted: number;
+      readonly bonusDollars: Dollars;
+      readonly caption?: string;
+    }
+  | {
+      readonly type: "ShipJackpot";
+      readonly ticketId: TicketId;
+      readonly multiplier: number;
+      readonly bonusDollars: Dollars;
+      readonly prId?: string;
+    }
+  | {
       readonly type: "MergeConflictTriggered";
       readonly laneA: number;
       readonly laneB: number;
       readonly resolved: boolean;
     };
+
+/** Discriminated union of all domain events emitted by core.step(). */
+export type DomainEvent = CoreDomainEvent | V6DomainEvent;

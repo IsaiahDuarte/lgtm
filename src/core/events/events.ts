@@ -64,10 +64,7 @@ function tickFlowState(state: GameState, dt: Seconds): StepResult {
     return { state, events: [] };
   }
   const remaining = seconds(Math.max(0, state.flow.activeRemainingSec - dt));
-  const next: GameState = {
-    ...state,
-    flow: { ...state.flow, activeRemainingSec: remaining },
-  };
+  const next: GameState = { ...state, flow: { ...state.flow, activeRemainingSec: remaining } };
   return remaining <= 0
     ? { state: next, events: [{ type: "FlowStateEnded" }] }
     : { state: next, events: [] };
@@ -110,14 +107,15 @@ function tickActiveEvent(state: GameState, dt: Seconds): StepResult {
     };
   }
 
-  const cleared: GameState = {
-    ...state,
-    events: { ...state.events, activeEvent: null },
-  };
-  return {
-    state: scheduleNextGoldenPrompt(cleared),
-    events: [{ type: "GoldenPromptEnded", eventId: active.id }],
-  };
+  const cleared: GameState = { ...state, events: { ...state.events, activeEvent: null } };
+  const endEvents: DomainEvent[] =
+    active.phase === "drifting"
+      ? [
+          { type: "GoldenPromptMissed", eventId: active.id },
+          { type: "GoldenPromptEnded", eventId: active.id },
+        ]
+      : [{ type: "GoldenPromptEnded", eventId: active.id }];
+  return { state: scheduleNextGoldenPrompt(cleared), events: endEvents };
 }
 
 function tickPendingWarning(state: GameState, dt: Seconds): StepResult {
@@ -189,8 +187,10 @@ function maybeIssueGoldenPrompt(state: GameState): StepResult | null {
 function maybeIssueHazardIncident(state: GameState, dt: Seconds): StepResult {
   const lastAt = state.events.lastIncidentAtSec;
   const blocked = state.clock.act === 1 && !state.tutorial.firstIncidentScripted;
-  const onCooldown =
-    lastAt !== null && state.clock.elapsedSec - lastAt < EVENTS_TUNING.incident.minCooldownSec;
+  const cooldownSec = state.upgrades.toggles.yoloMode
+    ? EVENTS_TUNING.incident.minCooldownSec / ACT23_TUNING.yolo.incidentCooldownDivisor
+    : EVENTS_TUNING.incident.minCooldownSec;
+  const onCooldown = lastAt !== null && state.clock.elapsedSec - lastAt < cooldownSec;
   if (blocked || onCooldown) return { state, events: [] };
   const hazardPerMin = incidentHazardPerMin(state);
   if (hazardPerMin <= 0) return { state, events: [] };
@@ -235,12 +235,17 @@ function maybeIssueWarning(state: GameState, dt: Seconds): StepResult {
   );
 }
 
-/** Advances Flow State, active events, 3 s warnings, and non-overlapping event scheduling on Tick. */
+function tickLayoffBlitz(state: GameState, dt: Seconds): GameState {
+  if (state.events.layoffBlitzRemainingSec <= 0) return state;
+  const remaining = seconds(Math.max(0, state.events.layoffBlitzRemainingSec - dt));
+  return { ...state, events: { ...state.events, layoffBlitzRemainingSec: remaining } };
+}
+
+/** Advances Flow State, Layoff Blitz, active events, 3 s warnings, and non-overlapping scheduling on Tick. */
 export function tickEvents(state: GameState, dt: Seconds): StepResult {
-  const flowRes = tickFlowState(state, dt);
-  if (flowRes.state.boss !== null || flowRes.state.mergeConflict !== null) {
-    return flowRes;
-  }
+  const blitzed = tickLayoffBlitz(state, dt);
+  const flowRes = tickFlowState(blitzed, dt);
+  if (flowRes.state.boss !== null || flowRes.state.mergeConflict !== null) return flowRes;
   if (flowRes.state.events.activeEvent !== null) {
     return mergeResult(flowRes.events, tickActiveEvent(flowRes.state, dt));
   }
@@ -252,32 +257,26 @@ export function tickEvents(state: GameState, dt: Seconds): StepResult {
 
 /** Activates Flow State when the coffee-mug meter is full (spec-v1.md §5). */
 export function triggerFlowState(state: GameState): StepResult {
-  if (state.flow.activeRemainingSec > 0) {
-    return reject(state, "TriggerFlowState", "already_active");
-  }
-  if (state.flow.meter < 1) {
-    return reject(state, "TriggerFlowState", "invalid_state");
-  }
+  if (state.flow.activeRemainingSec > 0) return reject(state, "TriggerFlowState", "already_active");
+  if (state.flow.meter < 1) return reject(state, "TriggerFlowState", "invalid_state");
   const durationSec = effectiveFlowDurationSec(state);
   const next: GameState = {
     ...state,
     flow: { meter: ratio(0), activeRemainingSec: durationSec, durationSec },
     stats: { ...state.stats, flowStatesTriggered: state.stats.flowStatesTriggered + 1 },
   };
-  const events: DomainEvent[] = [{ type: "FlowStateActivated", durationSec }];
-  const afterSq = mergeResult(events, triggerSquawk(next, { kind: "flow_activated" }));
+  const afterSq = mergeResult(
+    [{ type: "FlowStateActivated", durationSec }],
+    triggerSquawk(next, { kind: "flow_activated" }),
+  );
   return mergeResult(afterSq.events, checkMilestones(afterSq.state));
 }
 
 /** Activates a drifting Golden Prompt for 10 s of perfect vibes (0% bugs, x5 speed, cash burst). */
 export function tapGoldenPrompt(state: GameState): StepResult {
   const active = state.events.activeEvent;
-  if (active?.kind !== "golden_prompt") {
-    return reject(state, "TapGoldenPrompt", "not_found");
-  }
-  if (active.phase !== "drifting") {
-    return reject(state, "TapGoldenPrompt", "already_active");
-  }
+  if (active?.kind !== "golden_prompt") return reject(state, "TapGoldenPrompt", "not_found");
+  if (active.phase !== "drifting") return reject(state, "TapGoldenPrompt", "already_active");
 
   const durationSec = EVENTS_TUNING.goldenPrompt.activeDurationSec;
   const bonus = goldenPromptBonusDollars(state);
@@ -293,8 +292,8 @@ export function tapGoldenPrompt(state: GameState): StepResult {
     events: { ...state.events, activeEvent: activated },
     stats: { ...state.stats, goldenPromptsTapped: state.stats.goldenPromptsTapped + 1 },
   };
-  const events: DomainEvent[] = [
-    { type: "GoldenPromptActivated", eventId: active.id, durationSec },
-  ];
-  return mergeResult(events, checkMilestones(next));
+  return mergeResult(
+    [{ type: "GoldenPromptActivated", eventId: active.id, durationSec }],
+    checkMilestones(next),
+  );
 }

@@ -58,6 +58,7 @@ describe("nav-model", () => {
         iconId: "merge-conflict",
         sub: "Back to merge conflict",
       },
+      { kind: "rewrite", band: "boss", iconId: "rewrite", sub: "Back to rewrite" },
       { kind: "jobhop", band: null, iconId: "job-hop-offer", sub: "Back to offer" },
       { kind: "finale", band: "finale", iconId: "finale-rocket", sub: "Back to finale" },
     ];
@@ -76,6 +77,7 @@ describe("nav-model", () => {
   it("auto-returns only on null->kind transition on phone when away from code", () => {
     expect(shouldAutoReturn(null, "incident", false, "squawk")).toBe(true);
     expect(shouldAutoReturn(null, "boss", false, "career")).toBe(true);
+    expect(shouldAutoReturn(null, "rewrite", false, "upgrades")).toBe(true);
     expect(shouldAutoReturn(null, "incident", false, "code")).toBe(false);
     expect(shouldAutoReturn(null, "incident", true, "squawk")).toBe(false);
     expect(shouldAutoReturn("incident", "incident", false, "upgrades")).toBe(false);

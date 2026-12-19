@@ -3,7 +3,7 @@
  *  1. Upgrades header (3 currency tabs + Buy max + explainer) fits cleanly on 360/390/412 phones.
  *  2. Large PRs (> 16 hunks, e.g. 52/62) render a crisp stacked progress bar instead of 1px lines.
  *  3. Incident Rollback / Hotfix dock choices never truncate copy on mobile (normal or Large Text).
- *  4. Model-drop upgrades (Quill Turbo) stay locked in UI until the model drop is available.
+ *  4. Model-drop upgrades (Teraflop Mainframe) stay locked in UI until the model drop is available.
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -186,13 +186,13 @@ test("Incident Rollback / Hotfix buttons never truncate text on mobile", async (
   }
 });
 
-test("Model-drop upgrades (Quill Turbo) stay locked in Quick-Buy until dropped", async ({
+test("Model-drop upgrades (Teraflop Mainframe) stay locked in Quick-Buy until dropped", async ({
   page,
 }) => {
   const base = buildThreeCurrencyAct2State();
   const maxedTools = Object.fromEntries(
     ALL_UPGRADES.filter(
-      (u) => u.category === "tools" && u.act <= 2 && u.id !== "quill_2_turbo",
+      (u) => u.category === "tools" && u.act <= 2 && u.id !== "quill_3_reasoning",
     ).map((u) => [u.id, u.maxLevel]),
   );
   const state: GameState = {
@@ -201,11 +201,13 @@ test("Model-drop upgrades (Quill Turbo) stay locked in Quick-Buy until dropped",
     upgrades: { ...base.upgrades, tools: maxedTools },
     model: {
       ...base.model,
-      availableModelIds: base.model.availableModelIds.filter((id) => id !== "quill-2-turbo"),
+      availableModelIds: base.model.availableModelIds.filter((id) => id !== "quill-3-reasoning"),
     },
   };
   const watch = await bootV2(page, { state, width: 390, height: 844 });
-  await expect(page.locator("nav.tabs.app-bar button.quick-buy")).not.toContainText("Quill Turbo");
+  await expect(page.locator("nav.tabs.app-bar button.quick-buy")).not.toContainText(
+    "Teraflop Mainframe",
+  );
   await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
   await expect(page.locator(".pane-upgrades button.buy-all")).toBeDisabled();
   expect(watch.errors).toEqual([]);

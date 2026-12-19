@@ -10,7 +10,7 @@ export const TOKENS_CSS_PATH = "src/ui/tokens.css";
  * Missing files are ignored cleanly so future cleanups (e.g. removing career.css) do not break.
  */
 export const MAX_LINES_ALLOWLIST: Readonly<Record<string, number>> = {
-  "src/ui/tokens.css": 613,
+  "src/ui/tokens.css": 690,
   "src/ui/styles/takeover.css": 421,
   "src/ui/styles/takeover-events.css": 513,
 };

@@ -27,7 +27,8 @@ export type DockFocus =
   | "fix-pr"
   | "limited"
   | "shipping"
-  | "done";
+  | "done"
+  | "autopilot";
 
 export interface DockPrimary {
   readonly focus: DockFocus;

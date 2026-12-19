@@ -1,13 +1,15 @@
 import type { BugType, QueuedReviewItem } from "../domain-types";
 import { checkMilestones } from "../economy/milestones";
+import { breakShipCombo, incrementShipCombo } from "../editor/dopamine";
 import { advanceChallengeOnReview } from "../events/challenges";
 import type { DomainEvent } from "../events";
 import { effectiveReviewXp } from "../formulas";
+import { eagleEyeCatchBountyDollars } from "../formulas-v1";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
-import { addXp, xp } from "../units";
+import { addDollars, addXp, xp } from "../units";
 import type { Xp } from "../units";
 
 function maybeTriggerFirstBugCaught(state: GameState, bugType: BugType, xpEarned: Xp): StepResult {
@@ -52,13 +54,38 @@ function consumeMissedQueueItem(
   state: GameState,
   remainingQueue: readonly QueuedReviewItem[],
 ): StepResult {
+  const broken = breakShipCombo({
+    ...state,
+    reviewQueue: remainingQueue,
+    stats: { ...state.stats, hunksReviewed: state.stats.hunksReviewed + 1, lgtmStreak: 0 },
+  });
+  return { state: broken.state, events: broken.events };
+}
+
+function buildQueueCatchState(
+  state: GameState,
+  remainingQueue: readonly QueuedReviewItem[],
+  xpEarned: Xp,
+): GameState {
+  const catchBounty = eagleEyeCatchBountyDollars(state);
+  const eagleEyeStreak = state.stats.eagleEyeStreak + 1;
   return {
-    state: {
-      ...state,
-      reviewQueue: remainingQueue,
-      stats: { ...state.stats, hunksReviewed: state.stats.hunksReviewed + 1, lgtmStreak: 0 },
+    ...state,
+    currencies: {
+      ...state.currencies,
+      dollars: addDollars(state.currencies.dollars, catchBounty),
+      xp: addXp(state.currencies.xp, xpEarned),
     },
-    events: [],
+    reviewQueue: remainingQueue,
+    stats: {
+      ...state.stats,
+      hunksReviewed: state.stats.hunksReviewed + 1,
+      lgtmStreak: 0,
+      eagleEyeStreak,
+      maxEagleEyeStreak: Math.max(state.stats.maxEagleEyeStreak, eagleEyeStreak),
+      bugsCaughtByReview: state.stats.bugsCaughtByReview + 1,
+      lifetimeXp: addXp(state.stats.lifetimeXp, xpEarned),
+    },
   };
 }
 
@@ -76,24 +103,11 @@ function handleQueuedLineTap(
   }
   const bugType = item.bug.bugType;
   const xpEarned = effectiveReviewXp(state, "queue");
-  const cleaned = purgeBugFromPipelineAndEditor(state, item);
-  const eagleEyeStreak = cleaned.stats.eagleEyeStreak + 1;
-  const next: GameState = {
-    ...cleaned,
-    currencies: { ...cleaned.currencies, xp: addXp(cleaned.currencies.xp, xpEarned) },
-    reviewQueue: remainingQueue,
-    stats: {
-      ...cleaned.stats,
-      hunksReviewed: cleaned.stats.hunksReviewed + 1,
-      lgtmStreak: 0,
-      eagleEyeStreak,
-      maxEagleEyeStreak: Math.max(cleaned.stats.maxEagleEyeStreak, eagleEyeStreak),
-      bugsCaughtByReview: cleaned.stats.bugsCaughtByReview + 1,
-      lifetimeXp: addXp(cleaned.stats.lifetimeXp, xpEarned),
-    },
-  };
+  const comboRes = incrementShipCombo(purgeBugFromPipelineAndEditor(state, item));
+  const next = buildQueueCatchState(comboRes.state, remainingQueue, xpEarned);
   const events: DomainEvent[] = [
     { type: "BugCaught", hunkId: item.hunkId, bugType, source: "queue", xpEarned },
+    ...comboRes.events,
   ];
   const afterSq = mergeResult(events, maybeTriggerFirstBugCaught(next, bugType, xpEarned));
   const afterChal = mergeResult(

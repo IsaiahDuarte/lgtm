@@ -1,7 +1,7 @@
 import { add, ctx } from "../hunks-lines";
 import type { HunkTemplateDef } from "../schemas";
 
-/** Act 3 WebSocket presence, SSE, web-push, sensor ingest, and Quill 3 streaming hunk templates. */
+/** Act 3 WebSocket presence, SSE, web-push, sensor ingest, and Teraflop Mainframe streaming hunk templates. */
 export const ACT3_REALTIME_HUNKS = [
   {
     id: "ht-act3-rt-presence",
@@ -199,10 +199,10 @@ export const ACT3_REALTIME_HUNKS = [
     act: 3,
     tags: ["api"],
     cleanLines: [
-      add('import { quill } from "@parallax/quill";'),
+      add('import { teraflop } from "@teraflop/sdk";'),
       ctx(""),
       ctx("export async function* {{fnName}}(prompt: string) {"),
-      add('  const stream = await quill.stream({ model: "quill-3-reasoning", prompt });'),
+      add('  const stream = await teraflop.stream({ model: "teraflop-mainframe", prompt });'),
       add("  for await (const chunk of stream) {"),
       add('    if (chunk.type === "thinking") continue;'),
       add("    yield chunk.text;"),
@@ -213,13 +213,13 @@ export const ACT3_REALTIME_HUNKS = [
       {
         bugType: "hallucinated_import",
         lineIndex: 0,
-        buggyText: 'import { quill } from "@parallax/quill-telepathy";',
-        tell: "quill-telepathy is not a package. Quill 3 thought about it for 40 s, though.",
+        buggyText: 'import { teraflop } from "@teraflop/telepathy";',
+        tell: "@teraflop/telepathy is not a package. Mainframe thought about it for 40 s, though.",
       },
       {
         bugType: "missing_await",
         lineIndex: 3,
-        buggyText: '  const stream = quill.stream({ model: "quill-3-reasoning", prompt });',
+        buggyText: '  const stream = teraflop.stream({ model: "teraflop-mainframe", prompt });',
         tell: "stream is a Promise. for await throws 'not async iterable' on the first tap.",
       },
       {

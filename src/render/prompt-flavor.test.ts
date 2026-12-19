@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { checkBrandText } from "../core/content/brand-guard";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import { hunkCount, seconds, tokens } from "../core/units";
@@ -6,8 +7,14 @@ import { buildPromptStageModel } from "./editor-prompt-stage";
 import { buildPromptFlavorContext, modelDisplayName, resolveHunkFlavor } from "./prompt-flavor";
 import type { PromptFlavorContext } from "./prompt-flavor";
 import { ACT1_PROMPTS, ACT2_PROMPTS, ACT3_PROMPTS } from "./prompt-flavor-acts";
-import { FIRST_TICKET_PROMPT, MODEL_POOLS, promptLineText } from "./prompt-flavor-pools";
-import type { PromptLine } from "./prompt-flavor-pools";
+import {
+  DEFAULT_MODEL_POOL,
+  FIRST_TICKET_PROMPT,
+  MODEL_DISPLAY_NAMES,
+  MODEL_POOLS,
+  promptLineText,
+} from "./prompt-flavor-pools";
+import type { ModelBeatPool, PromptLine } from "./prompt-flavor-pools";
 import {
   FLOW_PROMPTS,
   GOLDEN_PROMPTS,
@@ -160,6 +167,39 @@ describe("resolveHunkFlavor: deterministic Claude-style prompt echo & agent beat
     expect(POST_CATCH_REPLIES.map((reply) => promptLineText(reply, false))).toContain(
       caught.aiReply,
     );
+  });
+
+  it("keeps all exported prompt, display-name, and model reply pools free of Quill, Parallax, and real AI names", () => {
+    const errors: string[] = [];
+    const checkLine = (label: string, line: PromptLine): void => {
+      checkBrandText(label, promptLineText(line, false), errors);
+      checkBrandText(`${label}.uncensored`, promptLineText(line, true), errors);
+    };
+    const checkBeatPool = (label: string, pool: ModelBeatPool): void => {
+      pool.verbs.forEach((v, i) => {
+        checkBrandText(`${label}.verbs[${String(i)}]`, v, errors);
+      });
+      pool.toolBeats.forEach((b, i) => {
+        checkBrandText(`${label}.toolBeats[${String(i)}]`, b, errors);
+      });
+      pool.replies.forEach((r, i) => {
+        checkLine(`${label}.replies[${String(i)}]`, r);
+      });
+    };
+    for (const [id, displayName] of Object.entries(MODEL_DISPLAY_NAMES)) {
+      checkBrandText(`MODEL_DISPLAY_NAMES.${id}`, displayName, errors);
+    }
+    checkLine("FIRST_TICKET_PROMPT", FIRST_TICKET_PROMPT);
+    checkBeatPool("DEFAULT_MODEL_POOL", DEFAULT_MODEL_POOL);
+    for (const [id, pool] of Object.entries(MODEL_POOLS)) {
+      checkBeatPool(`MODEL_POOLS.${id}`, pool);
+    }
+    for (const [name, pool] of Object.entries({ ...ALL_PROMPT_POOLS, POST_CATCH_REPLIES })) {
+      pool.forEach((line, i) => {
+        checkLine(`${name}[${String(i)}]`, line);
+      });
+    }
+    expect(errors).toEqual([]);
   });
 });
 

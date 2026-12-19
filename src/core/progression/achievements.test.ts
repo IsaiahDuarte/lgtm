@@ -21,6 +21,7 @@ function makeMaxedAchievementState(): GameState {
     product: { ...base.product, users: users(60000) },
     prestige: { lifetimeArr: arr(2_000_000), hops: 1, perks: ["signing_bonus"] },
     model: {
+      ...base.model,
       activeModelId: "quill-swarm",
       availableModelIds: ALL_MODELS.map((m) => m.id),
       unlockedModelIds: ALL_MODELS.map((m) => m.id),

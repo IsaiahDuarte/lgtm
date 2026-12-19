@@ -1,5 +1,6 @@
 import { err, ok } from "../assert";
 import type { Result } from "../assert";
+import { resolveModelId } from "../content/model-tiers";
 import { SAVE_VERSION } from "../state";
 import { isFiniteNumber, isPlainObject } from "./guard-utils";
 import type { SaveEnvelope, SaveParseError } from "./guard-utils";
@@ -60,12 +61,88 @@ function migrateV1ToV2(
   });
 }
 
+function remapModelList(raw: unknown): unknown {
+  if (!Array.isArray(raw)) return raw;
+  const seen = new Set<string>();
+  const out: unknown[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") {
+      out.push(item);
+      continue;
+    }
+    const resolved = resolveModelId(item);
+    if (!seen.has(resolved)) {
+      seen.add(resolved);
+      out.push(resolved);
+    }
+  }
+  return out;
+}
+
+function migrateV2Model(raw: unknown): Record<string, unknown> {
+  if (!isPlainObject(raw)) return { dryCueShown: false };
+  const active =
+    typeof raw["activeModelId"] === "string"
+      ? resolveModelId(raw["activeModelId"])
+      : raw["activeModelId"];
+  const dryCueShown = typeof raw["dryCueShown"] === "boolean" ? raw["dryCueShown"] : false;
+  return {
+    ...raw,
+    ...(active !== undefined ? { activeModelId: active } : {}),
+    ...(raw["availableModelIds"] !== undefined
+      ? { availableModelIds: remapModelList(raw["availableModelIds"]) }
+      : {}),
+    ...(raw["unlockedModelIds"] !== undefined
+      ? { unlockedModelIds: remapModelList(raw["unlockedModelIds"]) }
+      : {}),
+    dryCueShown,
+  };
+}
+
+function migrateV2Upgrades(raw: unknown): Record<string, unknown> | undefined {
+  if (!isPlainObject(raw) || !isPlainObject(raw["tools"])) return undefined;
+  const tools = raw["tools"];
+  if (!Object.hasOwn(tools, "quill_2_turbo")) return raw;
+  const nextTools: Record<string, unknown> = { ...tools };
+  const turboLevel = nextTools["quill_2_turbo"];
+  const reasoningLevel = nextTools["quill_3_reasoning"];
+  const ownsTurbo = isFiniteNumber(turboLevel) && turboLevel >= 1;
+  const ownsReasoning = isFiniteNumber(reasoningLevel) && reasoningLevel >= 1;
+  if (ownsTurbo && !ownsReasoning) {
+    nextTools["quill_3_reasoning"] = 1;
+  }
+  delete nextTools["quill_2_turbo"];
+  return { ...raw, tools: nextTools };
+}
+
+/**
+ * Pure, 100% silent v2 -> v3 migration (V7 §5.7):
+ * maps retired `quill-2-turbo` -> `quill-3-reasoning` (deduped), transfers `quill_2_turbo`
+ * ownership into `quill_3_reasoning` with zero refund/currency/UI changes, and adds `dryCueShown`.
+ */
+function migrateV2ToV3(
+  state: Record<string, unknown>,
+): Result<Record<string, unknown>, SaveParseError> {
+  const nextModel = migrateV2Model(state["model"]);
+  const nextUpgrades = migrateV2Upgrades(state["upgrades"]);
+  return ok({
+    ...state,
+    model: nextModel,
+    ...(nextUpgrades !== undefined ? { upgrades: nextUpgrades } : {}),
+  });
+}
+
 /** Ordered registry of shipped vN -> vN+1 migrations. Append new steps when SAVE_VERSION bumps. */
 export const SAVE_MIGRATIONS: readonly SaveMigrationStep[] = [
   {
     fromVersion: 1,
     toVersion: 2,
     migrate: migrateV1ToV2,
+  },
+  {
+    fromVersion: 2,
+    toVersion: 3,
+    migrate: migrateV2ToV3,
   },
 ];
 

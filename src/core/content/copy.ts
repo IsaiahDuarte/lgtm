@@ -44,9 +44,9 @@ export const ACT1_UPGRADE_COPY = {
     flavorLine: "Status: 🎧 heads down. Bots muted. (Dana will DM anyway.)",
   },
   quill_chat: {
-    name: "Quill Chat",
-    effectText: "Bigger hunks, way faster streaming",
-    flavorLine: "Parallax's newest model. Agrees with everything you say.",
+    name: "Teraflop Toaster",
+    effectText: "Bigger hunks, faster streaming",
+    flavorLine: "Teraflop Labs' entry-level model. Agrees with everything you say.",
   },
   ci_pipeline: {
     name: "CI Pipeline",
@@ -162,7 +162,7 @@ export const ACT1_MILESTONE_COPY = {
   },
   m_first_ci_catch: { title: "Saved by CI", toastText: "A test caught it before prod did." },
   m_quill_chat_unlocked: {
-    title: "Quill Chat",
+    title: "Teraflop Toaster",
     toastText: "Bigger hunks, faster. What could go wrong?",
   },
   m_five_tickets: {

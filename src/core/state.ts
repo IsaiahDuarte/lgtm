@@ -27,15 +27,24 @@ import { createRngState } from "./rng";
 import type { RngState } from "./rng";
 import { createInitialSquawkState } from "./squawk-types";
 import type { SquawkState } from "./squawk-types";
-import { createInitialStats, createInitialV1Extras } from "./state-stats";
+import {
+  createInitialStats,
+  createInitialTutorialState,
+  createInitialUpgradesState,
+  createInitialV1Extras,
+} from "./state-stats";
 import type { StatsState } from "./state-stats";
+import { createInitialV6State } from "./state-v6";
+import type { V6State } from "./state-v6";
 import { arr, dollars, hunkCount, lessons, ratio, seconds, users, xp } from "./units";
 import type { Arr, Dollars, HunkCount, Lessons, Ratio, Seconds, Tokens, Users, Xp } from "./units";
 
 export type { StatsState } from "./state-stats";
+export { createInitialV6State } from "./state-v6";
+export type * from "./state-v6";
 
 /** Monotonic schema version incremented on every breaking GameState change. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** In-game day length in seconds (~6 minutes per spec-v1.md §6a). */
 export const DAY_DURATION_SEC = seconds(360);
@@ -76,6 +85,7 @@ export interface ModelState {
   readonly activeModelId: ModelId;
   readonly availableModelIds: readonly ModelId[];
   readonly unlockedModelIds: readonly ModelId[];
+  readonly dryCueShown: boolean;
 }
 
 export interface SprintState {
@@ -95,6 +105,7 @@ export interface EditorState {
   readonly pendingPrBugs: readonly HunkBug[];
   readonly pendingPrCommitHashes: readonly string[];
   readonly pendingPrBlocks: readonly ActivePrBlock[];
+  readonly comboCount: number;
 }
 
 export interface PipelineState {
@@ -114,6 +125,7 @@ export interface EventsState {
   readonly activeChallenge: ActiveChallengeState | null;
   readonly nextGoldenPromptAtSec: Seconds;
   readonly lastIncidentAtSec: Seconds | null;
+  readonly layoffBlitzRemainingSec: Seconds;
 }
 
 export interface FlowState {
@@ -137,6 +149,7 @@ export interface UpgradesState {
 export interface StoryState {
   readonly firedBeatIds: readonly string[];
   readonly layoffsOccurred: boolean;
+  readonly layoffBlitzTicketsShipped: number;
 }
 
 export interface TutorialState {
@@ -184,6 +197,7 @@ export interface GameState {
   readonly agentAutoPromptCooldownSec: Seconds;
   readonly swarmLaneCount: number;
   readonly thinkingBubbleText: string | null;
+  readonly v6: V6State;
 }
 
 function createInitialClock(): ClockState {
@@ -231,25 +245,7 @@ function createInitialEvents(): EventsState {
     activeChallenge: null,
     nextGoldenPromptAtSec: midpointSec,
     lastIncidentAtSec: null,
-  };
-}
-
-function createInitialUpgrades(): UpgradesState {
-  return {
-    tools: {},
-    skills: {},
-    practices: {},
-    toggles: { yoloMode: false, fridayDeploys: false },
-  };
-}
-
-function createInitialTutorial(): TutorialState {
-  return {
-    dismissedTips: [],
-    ghostSwipeShown: false,
-    firstIncidentScripted: false,
-    introCompleted: false,
-    dismissedStepIds: [],
+    layoffBlitzRemainingSec: seconds(0),
   };
 }
 
@@ -266,6 +262,7 @@ export function createInitialState(seed: number): GameState {
       activeModelId: INITIAL_MODEL_ID,
       availableModelIds: [INITIAL_MODEL_ID],
       unlockedModelIds: [INITIAL_MODEL_ID],
+      dryCueShown: false,
     },
     sprint: createInitialSprint(),
     editor: {
@@ -275,19 +272,21 @@ export function createInitialState(seed: number): GameState {
       pendingPrBugs: [],
       pendingPrCommitHashes: [],
       pendingPrBlocks: [],
+      comboCount: 0,
     },
     reviewQueue: [],
     pipeline: { pullRequests: [], gitHistory: [] },
     prod: { latentBugs: [], rolledBack: [], coverageDebt: ratio(0) },
     events: createInitialEvents(),
     flow: { meter: ratio(0), activeRemainingSec: seconds(0), durationSec: seconds(0) },
-    upgrades: createInitialUpgrades(),
+    upgrades: createInitialUpgradesState(),
     squawk: createInitialSquawkState(),
-    story: { firedBeatIds: [], layoffsOccurred: false },
+    story: { firedBeatIds: [], layoffsOccurred: false, layoffBlitzTicketsShipped: 0 },
     jobHopOffer: null,
-    tutorial: createInitialTutorial(),
+    tutorial: createInitialTutorialState(),
     settings: { easyMode: false },
     stats: createInitialStats(),
     ...createInitialV1Extras(),
+    v6: createInitialV6State(),
   };
 }

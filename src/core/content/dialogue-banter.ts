@@ -43,7 +43,7 @@ export const ACT1_BANTER_LINES = [
     channelId: "random",
     sender: "priya",
     maskedText:
-      "our CLAUDE.md is 600 lines of screaming in all caps and the agent still rewrote package.json.",
+      "our TERAFLOP.md is 600 lines of screaming in all caps and the agent still rewrote package.json.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -55,7 +55,7 @@ export const ACT1_BANTER_LINES = [
     channelId: "random",
     sender: "dana",
     maskedText:
-      "Told Quill 'do not touch auth' and it said 'You're absolutely right!' then nuked login. I need a drink 💀",
+      "Told Teraflop 'do not touch auth' and it said 'You're absolutely right!' then nuked login. I need a drink 💀",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -105,7 +105,7 @@ export const ACT1_BANTER_LINES = [
     channelId: "eng",
     sender: "standup-bot",
     maskedText:
-      "🗓️ Standup: Yesterday — argued with Quill for 4 hours. Today — reverting what it wrote. Blockers: 5-hour cap.",
+      "🗓️ Standup: Yesterday — argued with Teraflop for 4 hours. Today — reverting what it wrote. Blockers: 5-hour cap.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },
@@ -151,7 +151,7 @@ export const ACT1_BANTER_LINES = [
     channelId: "deploys",
     sender: "deploy-bot",
     maskedText:
-      "📦 14 dependabot PRs opened. Quill already stamped LGTM on all 14 and bricked the lockfile.",
+      "📦 14 dependabot PRs opened. Teraflop already stamped LGTM on all 14 and bricked the lockfile.",
     isBannerWorthy: false,
     priority: "normal",
     trigger: { kind: "ambient_banter" },

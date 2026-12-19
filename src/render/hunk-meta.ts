@@ -2,8 +2,10 @@
  * Pure, DOM-free presentation helpers for editor hunks: file paths, diffstats, pseudo commit hashes,
  * ticket/model labels and the manual-commit rule. Kept separate from the views so they run in Vitest (node).
  */
-import { ALL_HUNK_TEMPLATES, ALL_TICKETS } from "../core/content/catalog";
+import { brandedName } from "../core/content/brand";
+import { ALL_HUNK_TEMPLATES, ALL_TICKETS, getModelDef } from "../core/content/catalog";
 import { CORE_TUNING } from "../core/content/events";
+import { resolveModelId, tierOf } from "../core/content/model-tiers";
 import type {
   HunkBugVariant,
   HunkTemplateDef,
@@ -47,11 +49,6 @@ const SLOT_KEYS = [
   "component",
   "fnName",
 ] as const satisfies readonly (keyof TicketDomainSlots)[];
-
-const MODEL_DISPLAY_NAMES: Readonly<Record<string, string>> = {
-  "tab-complete": "Tab-complete",
-  "quill-chat": "Quill Chat",
-};
 
 const BUG_TYPE_LABELS: Readonly<Record<BugType, string>> = {
   hallucinated_import: "Hallucinated import",
@@ -207,10 +204,10 @@ export function ticketLabel(ticket: TicketDef | undefined): {
   return { tid: `#${String(ticket.number)}`, title: ticket.title };
 }
 
-/** Human display name for a model id (known names, else Title Case). */
+/** Human display name for a model id (canonical Teraflop brand, else Title Case fallback). */
 export function modelDisplayName(modelId: string): string {
-  const known = MODEL_DISPLAY_NAMES[modelId];
-  if (known !== undefined) return known;
+  const canonicalId = resolveModelId(modelId);
+  if (getModelDef(canonicalId) !== undefined) return brandedName(tierOf(canonicalId));
   return modelId
     .split(/[-_\s]+/)
     .filter((word) => word !== "")

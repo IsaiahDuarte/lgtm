@@ -3,6 +3,8 @@
  * replies (Quill's quote) for the terminal composer and editor hunks. Zero save-schema bloat;
  * keyed deterministically by `hunkId` + `ticketTitle` + active context flags.
  */
+import { brandedName } from "../core/content/brand";
+import { resolveModelId, tierOf } from "../core/content/model-tiers";
 import type { ActNumber, ModelId } from "../core/domain-types";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
@@ -11,7 +13,6 @@ import { ACT1_PROMPTS, ACT2_PROMPTS, ACT3_PROMPTS } from "./prompt-flavor-acts";
 import {
   DEFAULT_MODEL_POOL,
   FIRST_TICKET_PROMPT,
-  MODEL_DISPLAY_NAMES,
   MODEL_POOLS,
   promptLineText,
 } from "./prompt-flavor-pools";
@@ -64,9 +65,9 @@ export interface HunkFlavor {
   readonly aiReply: string;
 }
 
-/** Friendly label for the active AI model (`Tab-complete`, `Quill Chat`, `Quill Swarm`, …). */
+/** Branded label for the active AI model from brand.ts + model-tiers.ts (single source of truth). */
 export function modelDisplayName(modelId: ModelId): string {
-  return MODEL_DISPLAY_NAMES[modelId] ?? "Quill";
+  return brandedName(tierOf(modelId));
 }
 
 function fnvHash(seed: string): number {
@@ -173,7 +174,8 @@ export function resolveHunkFlavor(ctx: PromptFlavorContext): HunkFlavor {
   const hash = fnvHash(`${ctx.hunkId}|${ctx.ticketTitle}|${ctx.modelId}`);
   const fileName = splitFilePath(ctx.filePath).name || "index.ts";
   const shortTitle = shortenTitle(ctx.ticketTitle);
-  const pool = MODEL_POOLS[ctx.modelId] ?? DEFAULT_MODEL_POOL;
+  const pool =
+    MODEL_POOLS[ctx.modelId] ?? MODEL_POOLS[resolveModelId(ctx.modelId)] ?? DEFAULT_MODEL_POOL;
 
   const uncensored = ctx.uncensored === true;
   const userPrompt = fillTemplate(

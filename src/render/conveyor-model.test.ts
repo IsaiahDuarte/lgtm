@@ -57,13 +57,26 @@ describe("buildConveyor", () => {
     const bounce = { bugType: "off_by_one", caughtBy: "ci", isFlaky: false } as const;
     const bounced = buildConveyor(withPrs([pr({ status: "bounced", bounce })], rich), null);
     expect(bounced.stub?.state).toBe("bounced");
-    expect(bounced.cta).toEqual({ label: "Fix", command: { type: "FixBouncedPr", prId: "pr-3" } });
+    expect(bounced.cta).toEqual({
+      label: "Fix",
+      command: { type: "FixBouncedPr", prId: "pr-3" },
+      disabled: false,
+    });
     expect(bounced.status).not.toContain("tap");
     const flaky = { ...bounce, isFlaky: true };
     expect(
       buildConveyor(withPrs([pr({ status: "bounced", bounce: flaky })], rich), null).cta?.label,
     ).toBe("Retry");
+  });
+
+  it("keeps the Fix CTA mounted but disabled while tokens dip below the fix cost", () => {
+    const bounce = { bugType: "off_by_one", caughtBy: "ci", isFlaky: false } as const;
+    const bouncedPr = pr({ status: "bounced", bounce });
     const broke = { ...base, currencies: { ...base.currencies, tokens: tokens(0) } };
-    expect(buildConveyor(withPrs([pr({ status: "bounced", bounce })], broke), null).cta).toBeNull();
+    const rich = { ...base, currencies: { ...base.currencies, tokens: tokens(50) } };
+    const dipped = buildConveyor(withPrs([bouncedPr], broke), null).cta;
+    const refilled = buildConveyor(withPrs([bouncedPr], rich), null).cta;
+    expect(dipped).toMatchObject({ label: "Fix", disabled: true });
+    expect(refilled).toMatchObject({ label: "Fix", disabled: false });
   });
 });

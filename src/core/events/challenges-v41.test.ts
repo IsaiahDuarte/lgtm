@@ -151,6 +151,7 @@ describe("V4.1 DM mini-challenges (clean_ship & prompt_sprint)", () => {
       ...withPendingDm(init, "prompt_sprint"),
       clock: { ...init.clock, act: 2, careerLevel: "mid" },
       model: {
+        ...init.model,
         activeModelId: "quill-agent",
         availableModelIds: ["tab-complete", "quill-agent"],
         unlockedModelIds: ["tab-complete", "quill-agent"],

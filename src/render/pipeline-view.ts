@@ -50,7 +50,11 @@ class PipelineController {
   private shippedTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(ctx: RenderContext, options: PipelineViewOptions) {
-    this.conveyor = createConveyor(ctx.dispatch, options.rateTarget ?? (() => null));
+    this.conveyor = createConveyor(
+      ctx.dispatch,
+      options.rateTarget ?? (() => null),
+      () => ctx.prefs().reducedMotion,
+    );
     this.sheet = createReviewQueueSheet(ctx);
     this.queue.pill.addEventListener("click", () => {
       this.sheet.open(this.queue.pill);

@@ -1,18 +1,21 @@
 /**
  * Pure, DOM-free upgrade selectors for the Upgrades panel and the Quick-Buy strip, over the unified
- * V1 catalog (all 54 upgrades across Acts 1-3; later-act rows show as Locked until reached).
+ * V1 catalog (all upgrades across Acts 1-3; later-act rows show as Locked until reached).
  */
+import { brandedName } from "../core/content/brand";
 import { ALL_UPGRADES, getModelDef, getUpgradeCopy, getUpgradeDef } from "../core/content/catalog";
 import type { V1UpgradeDef as UpgradeDef } from "../core/content/catalog";
+import { tierOf } from "../core/content/model-tiers";
 import type { UpgradeCopyDef, UpgradeCurrency } from "../core/content/schemas";
 import type { CareerLevel, UpgradeCategory } from "../core/domain-types";
 import type { GameState } from "../core/state";
 import { formatUpgradeEffectText } from "./format";
+import { buildModelTierMeta } from "./labels";
+import type { ModelTierRowMeta } from "./labels";
 
-/** Buy-state bucket of a row; also the `data-afford` value (`maxed` rows sort last). */
+export type { ModelTierRowMeta } from "./labels";
 export type UpgradeRowStatus = "yes" | "no" | "locked" | "maxed";
 
-/** One fully-derived upgrade row (everything the panel needs to render it). */
 export interface UpgradeRow {
   readonly def: UpgradeDef;
   readonly copy: UpgradeCopyDef;
@@ -25,21 +28,17 @@ export interface UpgradeRow {
   readonly locked: boolean;
   readonly maxed: boolean;
   readonly status: UpgradeRowStatus;
-  /** Saved fraction of the price, 0..1 (1 when affordable or maxed, 0 when locked). */
   readonly progress: number;
-  /** Seconds until affordable at the current passive income; 0 when affordable, null when unknown. */
   readonly etaSec: number | null;
-  /** Short reason shown next to a lock (`Act 2`, `Mid level`, `Needs Plus Plan`); empty when unlocked. */
   readonly lockReason: string;
+  readonly tierMeta?: ModelTierRowMeta;
 }
 
-/** Result of simulating Buy All: how many purchases and their summed price. */
 export interface BuyAllPlan {
   readonly count: number;
   readonly total: number;
 }
 
-/** Category order used by tabs, Next Buy tie-breaks and the Quick-Buy strip. */
 export const UPGRADE_CATEGORIES = [
   "tools",
   "skills",
@@ -62,10 +61,7 @@ const MAX_PLAN_STEPS = 1000;
 
 type LevelOf = (category: UpgradeCategory, upgradeId: string) => number;
 
-/**
- * Price of the next level when `level` levels are owned:
- * `base = max(1, round(baseCost))`, then each level is at least 1 more than the previous one.
- */
+/** Price of the next level when `level` levels are owned (strictly increasing per level). */
 export function upgradeCost(
   def: Pick<UpgradeDef, "baseCost" | "costGrowth">,
   level: number,
@@ -81,12 +77,8 @@ export function upgradeCost(
 
 /** Current balance of an upgrade currency. */
 export function currencyBalance(state: GameState, currency: UpgradeCurrency): number {
-  const balances: Readonly<Record<UpgradeCurrency, number>> = {
-    dollars: state.currencies.dollars,
-    xp: state.currencies.xp,
-    lessons: state.currencies.lessons,
-  };
-  return balances[currency];
+  if (currency === "dollars") return state.currencies.dollars;
+  return currency === "xp" ? state.currencies.xp : state.currencies.lessons;
 }
 
 /** Passive income per second for a currency (only dollars accrue passively). */
@@ -140,7 +132,7 @@ export function isMaxed(state: GameState, def: UpgradeDef): boolean {
   return upgradeLevel(state, def) >= def.maxLevel;
 }
 
-/** Seconds until `balance` reaches `cost` at `ratePerSec`; 0 when already affordable, null without income. */
+/** Seconds until `balance` reaches `cost` at `ratePerSec`; 0 when affordable, null without income. */
 export function etaSec(cost: number, balance: number, ratePerSec: number): number | null {
   if (balance >= cost) return 0;
   if (!(ratePerSec > 0)) return null;
@@ -159,13 +151,14 @@ function savedFraction(status: UpgradeRowStatus, balance: number, cost: number):
   return Math.min(1, Math.max(0, balance / cost));
 }
 
-function copyFor(def: UpgradeDef): UpgradeCopyDef {
-  return getUpgradeCopy(def.id) ?? { name: def.id, effectText: "", flavorLine: "" };
+function rowEffectText(def: UpgradeDef, copy: UpgradeCopyDef, tierMeta?: ModelTierRowMeta): string {
+  if (tierMeta !== undefined) return tierMeta.summaryText;
+  return copy.effectText ? formatUpgradeEffectText(def, copy) : "";
 }
 
 /** Derives one row for an upgrade definition. */
 export function buildUpgradeRow(state: GameState, def: UpgradeDef): UpgradeRow {
-  const copy = copyFor(def);
+  const copy = getUpgradeCopy(def.id) ?? { name: def.id, effectText: "", flavorLine: "" };
   const level = upgradeLevel(state, def);
   const maxed = level >= def.maxLevel;
   const lockReason = maxed ? "" : lockReasonWith(state, def, stateLevels(state));
@@ -175,11 +168,15 @@ export function buildUpgradeRow(state: GameState, def: UpgradeDef): UpgradeRow {
   const affordable = !locked && !maxed && balance >= cost;
   const status = rowStatus(maxed, locked, affordable);
   const waiting = status === "no" || status === "yes";
+  const tierMeta =
+    def.unlocksModelId !== undefined ? buildModelTierMeta(state, def.unlocksModelId) : undefined;
+  const name =
+    def.unlocksModelId !== undefined ? brandedName(tierOf(def.unlocksModelId)) : copy.name;
   return {
     def,
     copy,
-    name: copy.name,
-    effectText: copy.effectText ? formatUpgradeEffectText(def, copy) : "",
+    name,
+    effectText: rowEffectText(def, copy, tierMeta),
     flavor: copy.flavorLine,
     level,
     cost,
@@ -190,6 +187,7 @@ export function buildUpgradeRow(state: GameState, def: UpgradeDef): UpgradeRow {
     progress: savedFraction(status, balance, cost),
     etaSec: waiting ? etaSec(cost, balance, incomeRate(state, def.currency)) : null,
     lockReason,
+    ...(tierMeta !== undefined ? { tierMeta } : {}),
   };
 }
 
@@ -198,7 +196,7 @@ function compareRows(a: UpgradeRow, b: UpgradeRow): number {
   return byStatus === 0 ? a.cost - b.cost : byStatus;
 }
 
-/** Catalog for a category up to `maxAct` (later acts stay out of sight until reached), in authored order. */
+/** Catalog for a category up to `maxAct` (later acts stay out of sight until reached). */
 export function categoryDefs(category: UpgradeCategory, maxAct = 3): readonly UpgradeDef[] {
   return ALL_UPGRADES.filter((def) => def.category === category && def.act <= maxAct);
 }
@@ -272,10 +270,7 @@ export function buyAllPlan(state: GameState, category: UpgradeCategory): BuyAllP
   const levelOf: LevelOf = (cat, id) =>
     base(cat, id) + (cat === category ? (bought.get(id) ?? 0) : 0);
   const budget = new Map<UpgradeCurrency, number>(
-    (["dollars", "xp", "lessons"] as const).map((currency) => [
-      currency,
-      currencyBalance(state, currency),
-    ]),
+    (["dollars", "xp", "lessons"] as const).map((c) => [c, currencyBalance(state, c)]),
   );
   let count = 0;
   let total = 0;

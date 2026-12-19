@@ -39,6 +39,38 @@ export function createInitialV1Extras(): V1ExtrasState {
   };
 }
 
+/** Creates initial tutorial flags for a fresh session. */
+export function createInitialTutorialState(): {
+  readonly dismissedTips: readonly string[];
+  readonly ghostSwipeShown: boolean;
+  readonly firstIncidentScripted: boolean;
+  readonly introCompleted: boolean;
+  readonly dismissedStepIds: readonly string[];
+} {
+  return {
+    dismissedTips: [],
+    ghostSwipeShown: false,
+    firstIncidentScripted: false,
+    introCompleted: false,
+    dismissedStepIds: [],
+  };
+}
+
+/** Creates initial empty upgrades map and disabled toggles. */
+export function createInitialUpgradesState(): {
+  readonly tools: Readonly<Partial<Record<string, number>>>;
+  readonly skills: Readonly<Partial<Record<string, number>>>;
+  readonly practices: Readonly<Partial<Record<string, number>>>;
+  readonly toggles: { readonly yoloMode: boolean; readonly fridayDeploys: boolean };
+} {
+  return {
+    tools: {},
+    skills: {},
+    practices: {},
+    toggles: { yoloMode: false, fridayDeploys: false },
+  };
+}
+
 /** Cumulative and streak simulation statistics tracked for perf reviews, sim metrics, and achievements. */
 export interface StatsState {
   readonly hunksAccepted: number;
@@ -84,6 +116,7 @@ export interface StatsState {
   readonly bestMttrSec: Seconds | null;
   readonly debugUsed: boolean;
   readonly lifetimeXp: Xp;
+  readonly bestCombo: number;
 }
 
 function createInitialCareerStats(): Pick<
@@ -98,6 +131,7 @@ function createInitialCareerStats(): Pick<
   | "bestMttrSec"
   | "debugUsed"
   | "lifetimeXp"
+  | "bestCombo"
 > {
   return {
     act1ClearSec: null,
@@ -110,6 +144,7 @@ function createInitialCareerStats(): Pick<
     bestMttrSec: null,
     debugUsed: false,
     lifetimeXp: xp(0),
+    bestCombo: 0,
   };
 }
 

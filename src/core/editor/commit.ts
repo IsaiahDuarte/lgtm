@@ -105,6 +105,12 @@ function buildCommitEditorState(
   };
 }
 
+function nextFlowMeterOnCommit(state: GameState) {
+  return state.flow.activeRemainingSec > 0
+    ? state.flow.meter
+    : ratio(state.flow.meter + effectiveFlowMeterPerCommit(state));
+}
+
 function buildCommitState(
   state: GameState,
   activeTicketId: string,
@@ -121,13 +127,12 @@ function buildCommitState(
     createdAtSec: state.clock.elapsedSec,
     reviewed: committed.some((hunk) => hunk.reviewedByPlayer),
   };
-  const flowMeter =
-    state.flow.activeRemainingSec > 0
-      ? state.flow.meter
-      : ratio(state.flow.meter + effectiveFlowMeterPerCommit(state));
-  const hunksCommittedInTicket = addHunkCount(
+  const rawCommitted = addHunkCount(
     state.sprint.hunksCommittedInTicket,
     state.editor.hunksAcceptedSinceLastCommit,
+  );
+  const hunksCommittedInTicket = hunkCount(
+    Math.min(state.sprint.hunksRequiredForTicket, rawCommitted),
   );
   return {
     ...state,
@@ -141,7 +146,7 @@ function buildCommitState(
       ...state.pipeline,
       gitHistory: [...state.pipeline.gitHistory, commit].slice(-MAX_GIT_HISTORY),
     },
-    flow: { ...state.flow, meter: flowMeter },
+    flow: { ...state.flow, meter: nextFlowMeterOnCommit(state) },
     stats: { ...state.stats, commitsLanded: state.stats.commitsLanded + 1 },
   };
 }
@@ -180,7 +185,11 @@ export function commitHunks(state: GameState): StepResult {
 
 /** Triggers commitHunks automatically when Auto Commit is owned and threshold is reached. */
 export function maybeAutoCommit(state: GameState): StepResult {
-  if (!hasUpgradeEffect(state, "auto_commit")) {
+  if (
+    !hasUpgradeEffect(state, "auto_commit") ||
+    state.sprint.activeTicketId === null ||
+    state.sprint.hunksCommittedInTicket >= state.sprint.hunksRequiredForTicket
+  ) {
     return { state, events: [] };
   }
   if (state.editor.hunksAcceptedSinceLastCommit < hunksNeededForNextCommit(state)) {

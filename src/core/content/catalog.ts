@@ -20,6 +20,7 @@ import { ACT1_UPGRADE_COPY } from "./copy";
 import { ACT1_SQUAWK_LINES } from "./dialogue";
 import { ACT1_HUNK_TEMPLATES } from "./hunks";
 import { ACT1_MODELS } from "./models";
+import { resolveModelId } from "./model-tiers";
 import type {
   HunkTemplateDef,
   ModelDef,
@@ -53,13 +54,13 @@ const DEFAULT_MODEL_CAPABILITIES: Act23ModelCapabilityDef = {
   overthinkStallSec: seconds(0),
 };
 
-/** All 6 V1 AI coding models from Tab-complete through Quill Swarm. */
+/** All 5 V7 Teraflop model tiers from Tab-complete through Megacluster. */
 export const ALL_MODELS: readonly ModelDef[] = [...ACT1_MODELS, ...ACT23_MODELS];
 
-/** All 55 V1 upgrades (29 Act 1 + 26 Acts 2-3). */
+/** All 54 V1 upgrades (29 Act 1 + 25 Acts 2-3). */
 export const ALL_UPGRADES: readonly V1UpgradeDef[] = [...ACT1_UPGRADES, ...ACT23_UPGRADES];
 
-/** Unified V1 upgrade copy lookup covering all 55 upgrades. */
+/** Unified V1 upgrade copy lookup covering all 54 upgrades. */
 export const ALL_UPGRADE_COPY: Readonly<Record<string, UpgradeCopyDef | undefined>> = {
   ...ACT1_UPGRADE_COPY,
   ...ACT23_UPGRADE_COPY,
@@ -113,14 +114,14 @@ const HUNKS_BY_ACT: Readonly<Record<ActNumber, readonly HunkTemplateDef[]>> = {
   3: ACT3_HUNK_TEMPLATES,
 };
 
-/** Returns the ModelDef for any V1 model ID, or undefined if unknown. */
+/** Returns the ModelDef for any model ID (resolving legacy aliases), or undefined if unknown. */
 export function getModelDef(id: string): ModelDef | undefined {
-  return MODEL_MAP.get(id);
+  return MODEL_MAP.get(resolveModelId(id));
 }
 
-/** Returns runtime capability flags for any V1 model ID (defaults to manual 1-lane for Act 1). */
+/** Returns runtime capability flags for any model ID (resolving legacy aliases). */
 export function getModelCapabilities(id: string): Act23ModelCapabilityDef {
-  return MODEL_CAPABILITY_MAP.get(id) ?? DEFAULT_MODEL_CAPABILITIES;
+  return MODEL_CAPABILITY_MAP.get(resolveModelId(id)) ?? DEFAULT_MODEL_CAPABILITIES;
 }
 
 /** Returns the UpgradeDef for any V1 upgrade ID, or undefined if unknown. */

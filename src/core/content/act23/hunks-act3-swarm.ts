@@ -1,7 +1,7 @@
 import { add, ctx } from "../hunks-lines";
 import type { HunkTemplateDef } from "../schemas";
 
-/** Act 3 Quill Swarm lane, file-lock, merge-resolution, review-bot, and PR hunk templates. */
+/** Act 3 Teraflop Megacluster lane, file-lock, merge-resolution, review-bot, and PR hunk templates. */
 export const ACT3_SWARM_HUNKS = [
   {
     id: "ht-act3-swarm-assign-lanes",
@@ -103,10 +103,10 @@ export const ACT3_SWARM_HUNKS = [
     act: 3,
     tags: ["config", "api"],
     cleanLines: [
-      add('import { Swarm } from "@parallax/swarm";'),
+      add('import { Swarm } from "@teraflop/swarm";'),
       ctx(""),
       add(
-        'const swarm = new Swarm({ model: "quill-swarm", lanes: env.SWARM_LANES, apiKey: env.PARALLAX_KEY });',
+        'const swarm = new Swarm({ model: "teraflop-megacluster", lanes: env.SWARM_LANES, apiKey: env.TERAFLOP_KEY });',
       ),
       ctx(""),
       ctx("export async function runSprint(tickets: readonly Ticket[]) {"),
@@ -118,15 +118,15 @@ export const ACT3_SWARM_HUNKS = [
       {
         bugType: "hallucinated_import",
         lineIndex: 0,
-        buggyText: 'import { Swarm } from "@parallax/swarm-infinite";',
+        buggyText: 'import { Swarm } from "@teraflop/swarm-infinite";',
         tell: "swarm-infinite is not a package. It is the Series B pitch.",
       },
       {
         bugType: "hardcoded_secret",
         lineIndex: 2,
         buggyText:
-          'const swarm = new Swarm({ model: "quill-swarm", lanes: 8, apiKey: "sprout_swarm_demo_1" });',
-        tell: "The Parallax key, inline, in a file all eight lanes copy into their branches.",
+          'const swarm = new Swarm({ model: "teraflop-megacluster", lanes: 8, apiKey: "sprout_swarm_demo_1" });',
+        tell: "The Teraflop key, inline, in a file all eight lanes copy into their branches.",
       },
       {
         bugType: "agent_wandered",
@@ -149,7 +149,7 @@ export const ACT3_SWARM_HUNKS = [
       add("  const files = await git.diffStat(pr.base, pr.head);"),
       add("  const risky = files.filter((f) => RISKY_PATHS.some((p) => f.path.startsWith(p)));"),
       add(
-        "  return quill.complete({ system: PR_SUMMARY_PROMPT, input: { files: files.length, risky } });",
+        "  return teraflop.complete({ system: PR_SUMMARY_PROMPT, input: { files: files.length, risky } });",
       ),
       ctx("}"),
     ],
@@ -176,7 +176,7 @@ export const ACT3_SWARM_HUNKS = [
     tags: ["config", "api"],
     cleanLines: [
       ctx("export async function runReviewBot(pr: PullRequest): Promise<Verdict> {"),
-      add("  const findings = await quill.reviewBatch(pr.hunks, REVIEW_RUBRIC);"),
+      add("  const findings = await teraflop.reviewBatch(pr.hunks, REVIEW_RUBRIC);"),
       add('  const blocking = findings.filter((f) => f.severity === "blocking");'),
       add('  if (blocking.length > 0) return { verdict: "changes_requested", blocking };'),
       add('  return { verdict: "approved", blocking: [] };'),

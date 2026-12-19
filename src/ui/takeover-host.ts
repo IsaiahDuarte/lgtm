@@ -1,6 +1,6 @@
 /**
  * Event takeover host (`section.takeover`, mounted in the editor): while an incident, boss, The
- * Audit, a merge conflict, the job-hop offer or The PR finale is live, it fills the editor region
+ * Audit, a merge conflict, The Rewrite, the job-hop offer or The PR finale is live, it fills the editor region
  * (the header stays) with that event's `.band-*` top bar (TAKEOVER_VISUALS icon + title + timer),
  * a big timer bar and the event's pane, and hands the Clicker Dock its action buttons through
  * `dock()`. Owns the small local state the panes need (picked perk, "Stay" on the offer, the
@@ -15,7 +15,7 @@ import type { ResolutionSummary } from "./incident-model";
 import { RESULT_DOCK, takeoverDock } from "./takeover-actions";
 import type { TakeoverDockSpec, TakeoverEffect } from "./takeover-actions";
 import { minigameEyebrow, pickTakeover, takeoverBand } from "./takeover-model";
-import type { TakeoverBand, TakeoverKind } from "./takeover-model";
+import type { HostTakeoverKind, TakeoverBand } from "./takeover-model";
 import { createTakeoverPanes } from "./takeover-panes";
 import type { TakeoverPanes } from "./takeover-panes";
 import type { CodeLineRenderer, TakeoverDock, TakeoverOffer } from "./takeover-types";
@@ -24,7 +24,7 @@ import type { UiContext, UiView } from "./view";
 /** How long the MTTR result card stays before the editor comes back on its own. */
 const RESULT_MS = 4000;
 
-type HostKind = TakeoverKind | "result";
+type HostKind = HostTakeoverKind | "result";
 
 export interface TakeoverHostOptions {
   /** The `.app` playfield: receives `data-takeover` so CSS hides the normal stage. */
@@ -35,6 +35,8 @@ export interface TakeoverHostOptions {
 export interface TakeoverHostView extends UiView {
   dock(): TakeoverDock | null;
   offer(): TakeoverOffer | null;
+  /** Era 3: the org map's conflict tile opens the deferred merge conflict now. */
+  openConflict(): void;
 }
 
 const RESULT_BAND: TakeoverBand = {
@@ -105,6 +107,7 @@ class TakeoverHost {
   private dismissedOfferAt: number | null = null;
   private result: ResolutionSummary | null = null;
   private resultTimer: number | undefined;
+  private openedConflictId: string | null = null;
 
   constructor(
     private readonly ctx: UiContext,
@@ -128,7 +131,8 @@ class TakeoverHost {
     if (offer !== null && !offer.perkChoices.some((id) => id === this.selectedPerkId)) {
       this.selectedPerkId = offer.perkChoices[0] ?? null;
     }
-    const next = pickTakeover(state, isDismissed) ?? (this.result ? "result" : null);
+    const picked = pickTakeover(state, isDismissed, this.openedConflictId);
+    const next = picked ?? (this.result ? "result" : null);
     this.render(state, events, next);
   }
 
@@ -149,6 +153,10 @@ class TakeoverHost {
         },
       })),
     };
+  }
+
+  openConflict(): void {
+    this.openedConflictId = this.state?.mergeConflict?.id ?? null;
   }
 
   offer(): TakeoverOffer | null {
@@ -249,6 +257,9 @@ export function createTakeoverHost(ctx: UiContext, options: TakeoverHostOptions)
     },
     dock: () => host.dock(),
     offer: () => host.offer(),
+    openConflict: () => {
+      host.openConflict();
+    },
     destroy: () => {
       host.destroy();
     },

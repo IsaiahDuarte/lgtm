@@ -266,7 +266,7 @@ export async function mockLeaderboardApi(page: Page): Promise<void> {
         rows: [
           { rank: 1, name: "priya_ship", v: 1_250_000, v2: 48, ending: "ending_review_true" },
           { rank: 2, name: "vibe-coder", v: 640_000, v2: 34, ending: "ending_lgtm_chaos" },
-          { rank: 3, name: "quill-ops", v: 320_000, v2: 22, ending: null },
+          { rank: 3, name: "teraflop-ops", v: 320_000, v2: 22, ending: null },
           { rank: 4, name: "ci-green", v: 150_000, v2: 15, ending: null },
         ],
         me: null,

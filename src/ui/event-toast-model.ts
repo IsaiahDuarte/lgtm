@@ -9,9 +9,17 @@ import { careerLabel, milestoneCopy, perfReviewText } from "./announcements";
 import { formatDollars, formatNumber } from "./format";
 
 export type ToastKind =
-  "milestone" | "perf_review" | "achievement" | "offline" | "challenge_ok" | "challenge_fail";
+  | "milestone"
+  | "perf_review"
+  | "achievement"
+  | "offline"
+  | "challenge_ok"
+  | "challenge_fail"
+  | "v6_win"
+  | "v6_warn"
+  | "sticker";
 
-/** Sprite icon per toast kind. */
+/** Sprite icon per toast kind (a toast's own `iconId` wins). */
 export const TOAST_ICONS: Readonly<Record<ToastKind, string>> = {
   milestone: "flag",
   perf_review: "brief",
@@ -19,6 +27,9 @@ export const TOAST_ICONS: Readonly<Record<ToastKind, string>> = {
   offline: "mug",
   challenge_ok: "check",
   challenge_fail: "alert",
+  v6_win: "surge",
+  v6_warn: "alert",
+  sticker: "stk-friday",
 };
 
 export interface ToastItem {
@@ -27,6 +38,10 @@ export interface ToastItem {
   readonly title: string;
   readonly body: string;
   readonly reward: string | null;
+  /** Overrides the kind's sprite icon (V6 surge / quirk / autopilot toasts). */
+  readonly iconId?: string;
+  /** Sticker drops render the die-cut sticker art instead of an icon. */
+  readonly stickerId?: string;
 }
 
 /** Maximum toasts waiting behind the visible one; older extras are dropped so nothing piles up. */

@@ -1,16 +1,12 @@
 /**
  * DOM builders for the single Notification Slot's cards (`div.notice`): DM decision, timed
- * challenge, Golden Prompt bar, incoming-event warning, urgent Squawk alert, celebration toast and
- * calm peek. The slot stamps each card's lane (`data-lane`); opportunity CTAs are `.tactile-gold`.
+ * challenge, incoming-event warning, urgent Squawk alert and celebration toast (sticker drops show
+ * their die-cut art). The slot stamps each card's lane (`data-lane`); opportunity CTAs are `.tactile-gold`.
  * Buttons keep ≥ 44px hit areas.
  */
-import type {
-  ActiveChallengeState,
-  GoldenPromptState,
-  PendingEventWarning,
-} from "../core/domain-types";
+import type { ActiveChallengeState, PendingEventWarning } from "../core/domain-types";
 import type { SquawkBanner, SquawkDmDecision } from "../core/squawk-types";
-import { button, el, icon, writeAttr, writeHidden, writeStyle, writeText } from "./dom";
+import { button, el, icon, writeHidden, writeStyle, writeText } from "./dom";
 import type { ToastItem } from "./event-toast-model";
 import { TOAST_ICONS } from "./event-toast-model";
 import {
@@ -18,21 +14,11 @@ import {
   challengeProgressRatio,
   challengeRewardText,
   challengeTimerText,
-  goldenClaimLabel,
-  goldenTimer,
-  goldenTitle,
 } from "./notice-model";
 import { appendEmojiText } from "./reaction-icons";
-import { createAvatar, createSquawkLogo } from "./squawk-feed";
+import { createAvatar } from "./squawk-feed";
 import { bannerChannelText, bannerLabel, displayName, lineText } from "./squawk-model";
-
-/** Golden bar nodes that tick every frame (title, countdown, Claim label). */
-export interface GoldenCard {
-  readonly element: HTMLDivElement;
-  readonly title: HTMLSpanElement;
-  readonly timer: HTMLSpanElement;
-  readonly claim: HTMLButtonElement;
-}
+import { createStickerArt } from "./sticker-art";
 
 /** Active timed DM challenge bar nodes updated every frame via guarded writes. */
 export interface ChallengeCard {
@@ -90,29 +76,6 @@ export function buildDmCard(
   acts.append(decline, accept);
   node.append(createAvatar(decision.sender), textBlock(`${sender} · DM`, text), acts);
   return node;
-}
-
-/** The docked Golden Prompt bar: sparkle · title · countdown · Claim. */
-export function buildGoldenCard(onClaim: () => void): GoldenCard {
-  const element = card("golden");
-  const title = el("span", "notice-msg golden-title");
-  const timer = el("span", "notice-timer num");
-  const txt = el("span", "notice-txt");
-  txt.append(title, timer);
-  const claim = button("tactile-btn tactile-gold notice-cta", "Claim");
-  claim.addEventListener("click", onClaim);
-  element.append(icon("golden-prompt", "notice-icon"), txt, claim);
-  return { element, title, timer, claim };
-}
-
-/** Per-frame Golden Prompt writes (guarded). */
-export function updateGoldenCard(nodes: GoldenCard, golden: GoldenPromptState): void {
-  const isActive = golden.phase === "active";
-  writeText(nodes.title, goldenTitle(golden));
-  writeText(nodes.timer, goldenTimer(golden));
-  writeAttr(nodes.element, "data-phase", golden.phase);
-  writeAttr(nodes.claim, "aria-label", isActive ? null : goldenClaimLabel(golden));
-  writeHidden(nodes.claim, isActive);
 }
 
 /** One-line heads-up before an incident (red) or a Golden Prompt (gold). */
@@ -183,43 +146,11 @@ export function buildUrgentCard(
   return buildSquawkBannerCard("urgent", "Dismiss alert", banner, uncensored, onOpen, onDismiss);
 }
 
-/**
- * Calm Squawk peek: a lively full-width chat card (big avatar, "Squawk · Name · #channel", the
- * witty line clamped to two lines, an "Open" cue) — tap opens Squawk, ✕ dismisses. A hairline
- * along the bottom drains over `visibleMs` so the player can see how long it stays.
- */
-export function buildPeekCard(
-  banner: SquawkBanner,
-  uncensored: boolean,
-  handlers: { readonly onOpen: () => void; readonly onDismiss: () => void },
-  visibleMs: number,
-): HTMLDivElement {
-  const text = lineText(banner.lineId, banner.vars, uncensored);
-  const node = card("peek");
-  writeStyle(node, "--peek-ms", `${String(visibleMs)}ms`);
-  const main = button("notice-main peek-main");
-  main.setAttribute("aria-label", `${bannerLabel(banner, text)}. Open Squawk.`);
-  const meta = el("span", "notice-meta peek-meta");
-  const more = banner.count > 1 ? ` · +${String(banner.count - 1)} more` : "";
-  meta.append(
-    createSquawkLogo(14, "peek-logo"),
-    el("b", "", displayName(banner.sender)),
-    document.createTextNode(` · ${bannerChannelText(banner.channelId)}${more}`),
-  );
-  const open = el("span", "peek-open", "Open");
-  open.append(icon("chev", "icon-sm"));
-  main.append(createAvatar(banner.sender), textBlock(meta, text), open);
-  main.addEventListener("click", handlers.onOpen);
-  const life = el("span", "peek-life");
-  life.setAttribute("aria-hidden", "true");
-  node.append(main, closeButton("Dismiss message peek", handlers.onDismiss), life);
-  return node;
-}
-
 function toastCardKind(kind: ToastItem["kind"]): string {
   if (kind === "perf_review") return "perf";
   if (kind === "challenge_ok") return "toast-ok";
-  if (kind === "challenge_fail") return "toast-warn";
+  if (kind === "challenge_fail" || kind === "v6_warn") return "toast-warn";
+  if (kind === "v6_win") return "toast-ok";
   return "toast";
 }
 
@@ -230,7 +161,11 @@ export function buildToastCard(toast: ToastItem, onDismiss: () => void): HTMLDiv
   const txt = el("span", "notice-txt");
   txt.append(el("span", "notice-msg notice-title", toast.title));
   if (toast.body !== "") txt.append(el("span", "notice-meta", toast.body));
-  node.append(icon(TOAST_ICONS[toast.kind], "notice-icon"), txt);
+  const art =
+    toast.stickerId === undefined
+      ? icon(toast.iconId ?? TOAST_ICONS[toast.kind], "notice-icon")
+      : createStickerArt(toast.stickerId, "sticker-toast");
+  node.append(art, txt);
   if (toast.reward !== null) node.append(el("span", "chip chip-ok num", toast.reward));
   node.append(closeButton("Dismiss notification", onDismiss));
   return node;

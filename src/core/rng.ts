@@ -17,6 +17,8 @@ export const RNG_STREAM_NAMES = [
   "golden_prompt",
   "squawk",
   "tickets",
+  "dopamine",
+  "v6",
 ] as const;
 
 /** Typed union of valid RNG sub-stream names (prevents arbitrary or prototype-polluting keys). */

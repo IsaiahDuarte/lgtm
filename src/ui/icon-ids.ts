@@ -1,10 +1,8 @@
 /**
  * Typed ids for every `<symbol id="i-…">` in icons.svg (without the `i-` prefix), grouped by family.
- * icon-sprite.test.ts keeps this list and the sprite in lockstep, so a typo is a type error, not a blank box.
- *
- * One icon = one meaning: `trophy`, `star` and `medal` mean *achievements* and nothing else. Events use the
- * takeover glyphs, opportunities use `golden-prompt` / `next-buy`, and "new" uses `new-mechanic`.
+ * icon-sprite.test.ts keeps this list and the sprite in lockstep. One icon = one meaning.
  */
+import type { ModelTierRole } from "../core/content/schemas";
 
 /** Original v1/v2 glyphs (chrome, currencies, pipeline, badges). */
 const CORE_ICON_IDS = [
@@ -189,6 +187,57 @@ const REACTION_ICON_IDS = [
   "r-cat",
 ] as const;
 
+/** v6 juice glyphs (combo, crits, reels, stances, eras, P1 systems): one meaning each. */
+export const V6_ICON_IDS = [
+  "combo",
+  "crit",
+  "one-shot",
+  "jackpot",
+  "dice",
+  "debt",
+  "rewrite",
+  "surge",
+  "stance-careful",
+  "stance-ultra",
+  "stance-yolo",
+  "autopilot",
+  "org-map",
+  "sparkline",
+  "benchmark",
+  "necromancer",
+  "wander",
+  "merge-lord",
+] as const;
+
+/** v6 collectible laptop stickers (`ui/sticker-art.ts`): monochrome, tinted from palette tokens. */
+export const STICKER_ICON_IDS = [
+  "stk-friday",
+  "stk-10k-pr",
+  "stk-rm-rf",
+  "stk-wfm",
+  "stk-10x",
+  "stk-necro",
+  "stk-oneshot",
+  "stk-merge-lord",
+  "stk-rust",
+  "stk-front-page",
+  "stk-combo",
+  "stk-jackpot",
+  "stk-thinking",
+  "stk-blind",
+  "stk-autopilot",
+  "stk-apology",
+] as const;
+
+/** v7 role-based tier emblems (spec §3): ink mass scales with tier. */
+export const TIER_ICON_IDS = [
+  "tier-starter",
+  "tier-fast",
+  "tier-workhorse",
+  "tier-heavy",
+  "tier-flagship",
+] as const;
+
 /** Brand marks (full-colour, last in the sprite). */
 const BRAND_ICON_IDS = ["lgtm-mark"] as const;
 
@@ -198,11 +247,23 @@ export const SPRITE_ICON_IDS = [
   ...EVENT_ICON_IDS,
   ...UPGRADE_ICON_IDS,
   ...REACTION_ICON_IDS,
+  ...V6_ICON_IDS,
+  ...STICKER_ICON_IDS,
+  ...TIER_ICON_IDS,
   ...BRAND_ICON_IDS,
 ] as const;
 
 /** A sprite symbol id: pass to `icon(id)` from dom.ts, which renders `<use href="#i-{id}">`. */
 export type SpriteIconId = (typeof SPRITE_ICON_IDS)[number];
+
+/** Role emblem glyph per V7 model tier (pill, strip, shop model rows & Benchmark card only). */
+export const TIER_ICON: Readonly<Record<ModelTierRole, SpriteIconId>> = {
+  starter: "tier-starter",
+  fast: "tier-fast",
+  workhorse: "tier-workhorse",
+  heavy: "tier-heavy",
+  flagship: "tier-flagship",
+};
 
 /** Glyphs reserved for achievements (trophies, badges, the Career screen). Never reuse them elsewhere. */
 export const ACHIEVEMENT_ICON_IDS = [

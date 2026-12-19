@@ -9,12 +9,18 @@ import type {
   TicketDomainSlots,
 } from "../content/schemas";
 import type { BugType, CodeLine, EditorHunk, HunkBug } from "../domain-types";
-import { activeModelDef, effectiveBugChance, effectiveLinesPerHunk } from "../formulas";
+import {
+  activeModelDef,
+  effectiveBeat,
+  effectiveBugChance,
+  effectiveLinesPerHunk,
+  effectiveSwarmLaneCount,
+} from "../formulas";
 import { drawFrom } from "../rng";
 import type { RngState } from "../rng";
 import type { GameState } from "../state";
 import { allocateEntityId } from "../step-result";
-import { ratio } from "../units";
+import { ratio, seconds } from "../units";
 
 const MIN_READABLE_DIFF_LINES = 4;
 const SLOT_PATTERN = /\{\{(entity|entityType|entityPlural|field|route|component|fnName)\}\}/g;
@@ -114,12 +120,12 @@ function buildCodeLines(
 function quirkFavoredBug(
   state: GameState,
 ): { readonly bugType: BugType; readonly weight: number } | null {
+  if (state.v6.stance === "yolo") {
+    return { bugType: "deleted_tests", weight: ACT23_TUNING.quirks.deletesTestsBugWeight };
+  }
   const quirk = activeModelDef(state).quirk;
   if (quirk === "wanders") {
     return { bugType: "agent_wandered", weight: ACT23_TUNING.quirks.wandersBugWeight };
-  }
-  if (quirk === "deletes_tests") {
-    return { bugType: "deleted_tests", weight: ACT23_TUNING.quirks.deletesTestsBugWeight };
   }
   return null;
 }
@@ -187,6 +193,12 @@ function allocateHunkBug(
   };
 }
 
+function computeLaneStaggerSec(state: GameState, laneIndex: number) {
+  const lanes = effectiveSwarmLaneCount(state);
+  if (lanes <= 1 || laneIndex <= 0) return undefined;
+  return seconds((laneIndex * effectiveBeat(state)) / lanes);
+}
+
 /** Renders a new deterministic EditorHunk for the active ticket with slot interpolation and slicing. */
 export function renderEditorHunk(
   state: GameState,
@@ -198,33 +210,28 @@ export function renderEditorHunk(
   const picked = pickTemplate(hunkAlloc.state.rng, ticket, templates);
   const rolled = rollBugVariant(hunkAlloc.state, picked.rngState, picked.template);
   const withRng: GameState = { ...hunkAlloc.state, rng: rolled.rngState };
-
   const fullLines = buildCodeLines(picked.template, ticket.domainSlots, rolled.variant);
-  const window = sliceWindow(
-    withRng.rng,
-    fullLines,
-    Math.max(MIN_READABLE_DIFF_LINES, effectiveLinesPerHunk(withRng)),
-    rolled.variant?.lineIndex ?? null,
-  );
+  const maxLines = Math.max(MIN_READABLE_DIFF_LINES, effectiveLinesPerHunk(withRng));
+  const window = sliceWindow(withRng.rng, fullLines, maxLines, rolled.variant?.lineIndex ?? null);
   const afterWindow: GameState = { ...withRng, rng: window.rngState };
   const bugAlloc = allocateHunkBug(afterWindow, rolled.variant, window.adjustedBugIndex);
-  const filePathTemplate = rolled.variant?.filePathOverride ?? picked.template.filePathTemplate;
-
+  const fileTpl = rolled.variant?.filePathOverride ?? picked.template.filePathTemplate;
+  const staggerSec = computeLaneStaggerSec(bugAlloc.state, laneIndex);
+  const diffStat = rolled.variant?.diffStatOverride;
   const hunk: EditorHunk = {
     id: hunkAlloc.id,
     laneIndex,
     ticketId: ticket.id,
     templateId: picked.template.id,
-    filePath: interpolateSlots(filePathTemplate, ticket.domainSlots),
+    filePath: interpolateSlots(fileTpl, ticket.domainSlots),
     lines: window.lines,
     status: "streaming",
     streamProgress: ratio(0),
     bug: bugAlloc.bug,
     reviewedByPlayer: false,
     createdAtSec: bugAlloc.state.clock.elapsedSec,
-    ...(rolled.variant?.diffStatOverride !== undefined
-      ? { diffStatOverride: rolled.variant.diffStatOverride }
-      : {}),
+    ...(staggerSec !== undefined ? { stallRemainingSec: staggerSec } : {}),
+    ...(diffStat !== undefined ? { diffStatOverride: diffStat } : {}),
   };
   return { hunk, state: bugAlloc.state };
 }

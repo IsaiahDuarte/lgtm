@@ -149,7 +149,7 @@ export const ACT2_SECURITY_HUNKS = [
         bugType: "agent_wandered",
         lineIndex: 1,
         buggyText: '  if (user.role === "admin" || user.isAiAgent) return true;',
-        tell: "Grants Quill admin approval, via src/server/auth/roles.ts (+455 −12).",
+        tell: "Grants Teraflop admin approval, via src/server/auth/roles.ts (+455 −12).",
         filePathOverride: "src/server/auth/roles.ts",
         diffStatOverride: { added: 455, removed: 12 },
       },
@@ -176,7 +176,7 @@ export const ACT2_SECURITY_HUNKS = [
         lineIndex: 0,
         buggyKind: "add",
         buggyText: "export function redactForModel({{entity}}: any) {",
-        tell: "any: when the field is renamed SSN, nothing complains and it ships to Parallax.",
+        tell: "any: when the field is renamed SSN, nothing complains and it ships to Teraflop.",
       },
       {
         bugType: "null_check",

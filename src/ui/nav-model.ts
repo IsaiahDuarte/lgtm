@@ -4,12 +4,12 @@
  * tab labels. DOM-free so Vitest covers every branch in Node.
  */
 import type { SpriteIconId } from "./icon-ids";
-import type { TakeoverKind } from "./takeover-model";
+import type { HostTakeoverKind } from "./takeover-model";
 
 export type SideTab = "upgrades" | "squawk" | "career";
 export type AppView = "code" | SideTab;
 export type NavShortcutTarget = AppView | "help" | "settings";
-export type BackTakeoverKind = TakeoverKind | "result";
+export type BackTakeoverKind = HostTakeoverKind | "result";
 export type BackTakeoverBand = "incident" | "boss" | "conflict" | "finale";
 
 export interface SideTabSpec {
@@ -49,6 +49,7 @@ export function parseTakeoverKind(raw: string | undefined): BackTakeoverKind | n
     case "boss":
     case "audit":
     case "conflict":
+    case "rewrite":
     case "jobhop":
     case "finale":
     case "result":
@@ -121,6 +122,12 @@ const TAKEOVER_BACK_KEYS: Readonly<Record<BackTakeoverKind, BackKeyModel>> = {
     sub: "Back to merge conflict",
     iconId: "merge-conflict",
     band: "conflict",
+  },
+  rewrite: {
+    label: "Rewrite",
+    sub: "Back to rewrite",
+    iconId: "rewrite",
+    band: "boss",
   },
   jobhop: {
     label: "Offer",

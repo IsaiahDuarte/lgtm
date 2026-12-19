@@ -73,15 +73,19 @@ class CareerPanelController implements CareerPanelView {
   private readonly leadersTab: CareerLeadersTab | null;
   private activeTab: CareerTabId = "badges";
   private visible = false;
+  private destroyed = false;
   private lastState: GameState | null = null;
   private readonly unseenBadges = new Set<string>();
   private shownNewBadges = new Set<string>();
+  private shownNewStickers = new Set<string>();
   private shownNewPbs = new Set<PersonalBestKey>();
+  private readonly dispatch: UiContext["dispatch"];
 
   constructor(
     ctx: UiContext,
     private readonly options: CareerPanelOptions,
   ) {
+    this.dispatch = ctx.dispatch;
     this.tablist = buildTablist<CareerTabId>({
       label: "Career sections",
       idPrefix: "career-tab",
@@ -125,6 +129,7 @@ class CareerPanelController implements CareerPanelView {
     this.leadersTab?.hide();
     this.leadersTab?.reset();
     this.shownNewBadges.clear();
+    this.shownNewStickers.clear();
     this.shownNewPbs.clear();
   }
 
@@ -138,13 +143,18 @@ class CareerPanelController implements CareerPanelView {
   }
 
   unseenCount(): number {
-    return this.unseenBadges.size + this.readRecords().unseenPbKeys.length;
+    const unseenStickers = this.lastState?.v6.stickers.unseen.length ?? 0;
+    return this.unseenBadges.size + unseenStickers + this.readRecords().unseenPbKeys.length;
   }
 
   update(state: GameState, events: readonly DomainEvent[]): void {
     this.lastState = state;
     for (const ev of events) {
       if (ev.type === "AchievementUnlocked") this.unseenBadges.add(ev.achievementId);
+      if (ev.type === "StickerDropped" && this.visible && this.activeTab === "badges") {
+        this.shownNewStickers.add(ev.stickerId);
+        this.markStickersSeenAsync();
+      }
     }
     if (!this.visible) return;
     this.paintTabChrome(state);
@@ -152,6 +162,7 @@ class CareerPanelController implements CareerPanelView {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.tablist.destroy();
     this.leadersTab?.destroy();
     this.element.remove();
@@ -179,7 +190,9 @@ class CareerPanelController implements CareerPanelView {
     const records = this.readRecords();
     const total = V1_ACHIEVEMENTS.length;
     this.tablist.setCount("badges", `${String(count)}/${String(total)}`);
-    const badgesNew = this.activeTab !== "badges" && this.unseenBadges.size > 0;
+    const unseenStickers = state ? state.v6.stickers.unseen.length : 0;
+    const badgesNew =
+      this.activeTab !== "badges" && (this.unseenBadges.size > 0 || unseenStickers > 0);
     const statsNew = this.activeTab !== "stats" && records.unseenPbKeys.length > 0;
     this.tablist.setBadge("badges", badgesNew ? "dot" : "none");
     this.tablist.setBadge("stats", statsNew ? "dot" : "none");
@@ -193,8 +206,9 @@ class CareerPanelController implements CareerPanelView {
 
   private renderActiveTab(): void {
     if (!this.lastState) return;
-    if (this.activeTab === "badges") this.badgesTab?.render(this.lastState, this.shownNewBadges);
-    else if (this.activeTab === "stats") {
+    if (this.activeTab === "badges") {
+      this.badgesTab?.render(this.lastState, this.shownNewBadges, this.shownNewStickers);
+    } else if (this.activeTab === "stats") {
       this.statsTab?.render(this.readRecords(), this.lastState, this.shownNewPbs);
     } else if (this.activeTab === "endings") this.endingsTab?.render(this.lastState);
     else this.leadersTab?.update();
@@ -207,6 +221,11 @@ class CareerPanelController implements CareerPanelView {
       if (id === "badges") {
         this.shownNewBadges = new Set(this.unseenBadges);
         this.unseenBadges.clear();
+        const unseenStickers = this.lastState?.v6.stickers.unseen ?? [];
+        if (unseenStickers.length > 0) {
+          this.shownNewStickers = new Set(unseenStickers);
+          this.markStickersSeenAsync();
+        }
       } else if (id === "stats") {
         this.shownNewPbs = new Set(this.readRecords().unseenPbKeys);
         this.options.onMarkPbsSeen?.();
@@ -216,6 +235,12 @@ class CareerPanelController implements CareerPanelView {
     if (!this.visible) return;
     this.renderActiveTab();
     if (id === "leaders") this.leadersTab?.show();
+  }
+
+  private markStickersSeenAsync(): void {
+    queueMicrotask(() => {
+      if (!this.destroyed) this.dispatch({ type: "MarkStickersSeen" });
+    });
   }
 }
 

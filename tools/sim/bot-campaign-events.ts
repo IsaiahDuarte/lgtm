@@ -17,7 +17,6 @@ const ACT2_REQUIRED_BOSS_IDS: readonly string[] = ["act2_the_audit", "act2_3am_s
 const MODEL_TIER_PRIORITY: readonly string[] = [
   "quill-swarm",
   "quill-3-reasoning",
-  "quill-2-turbo",
   "quill-agent",
   "quill-chat",
   "tab-complete",

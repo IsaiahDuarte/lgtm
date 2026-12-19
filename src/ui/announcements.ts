@@ -11,6 +11,7 @@ import type { MilestoneCopyDef } from "../core/content/schemas";
 import type { BugCatcher, BugType, CareerLevel } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import type { GameState, StatsState } from "../core/state";
+import { V6_ANNOUNCEMENTS } from "./announcements-v6";
 import { formatDollars, formatNumber } from "./format";
 
 export type Politeness = "polite" | "assertive";
@@ -192,6 +193,7 @@ const ANNOUNCEMENTS: AnnouncementTable = {
         : `PR bounced by ${CATCHER_LABELS[event.caughtBy]}: ${bugLabel(event.bugType)}`,
     ),
   ...V1_ANNOUNCEMENTS,
+  ...V6_ANNOUNCEMENTS,
 };
 
 function announceTyped<K extends EventType>(

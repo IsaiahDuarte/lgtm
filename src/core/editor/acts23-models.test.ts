@@ -31,6 +31,7 @@ describe("Act 2-3 models, quirks, Swarm lanes, YOLO, and Friday deploys", () => 
     const withAgent: GameState = {
       ...act2,
       model: {
+        ...act2.model,
         activeModelId: "quill-agent",
         availableModelIds: ["tab-complete", "quill-chat", "quill-agent"],
         unlockedModelIds: ["tab-complete", "quill-chat", "quill-agent"],
@@ -68,14 +69,14 @@ describe("Act 2-3 models, quirks, Swarm lanes, YOLO, and Friday deploys", () => 
       expect(sawWandered).toBe(true);
     }
     if (deletedTestsTemplate !== undefined) {
-      const turboState: GameState = {
+      const yoloStanceState: GameState = {
         ...withAgent,
-        model: { ...withAgent.model, activeModelId: "quill-2-turbo" },
+        v6: { ...withAgent.v6, stance: "yolo" },
       };
       let sawDeletedTests = false;
       for (let seed = 1; seed <= 40; seed += 1) {
         const rendered = renderEditorHunk(
-          { ...turboState, rng: createInitialState(seed).rng },
+          { ...yoloStanceState, rng: createInitialState(seed).rng },
           ticket,
           0,
           [deletedTestsTemplate],
@@ -99,6 +100,7 @@ describe("Act 2-3 models, quirks, Swarm lanes, YOLO, and Friday deploys", () => 
       clock: { ...base.clock, act: 3, careerLevel: "senior" },
       currencies: { ...base.currencies, tokens: tokens(400), tokenCap: tokens(400) },
       model: {
+        ...base.model,
         activeModelId: "quill-3-reasoning",
         availableModelIds: ["tab-complete", "quill-3-reasoning"],
         unlockedModelIds: ["tab-complete", "quill-3-reasoning"],
@@ -110,7 +112,7 @@ describe("Act 2-3 models, quirks, Swarm lanes, YOLO, and Friday deploys", () => 
       },
     };
 
-    expect(effectiveStreamDurationSec(act3)).toBeCloseTo(0.8, 2);
+    expect(effectiveStreamDurationSec(act3)).toBeCloseTo(1.8, 2);
 
     let stalledState: GameState | null = null;
     let sawStall = false;
@@ -162,7 +164,7 @@ describe("Act 2-3 models, quirks, Swarm lanes, YOLO, and Friday deploys", () => 
     expect(effectiveBugChance(yoloOn.state)).toBeGreaterThan(effectiveBugChance(unlocked));
 
     const prompted = step(yoloOn.state, { type: "Prompt" });
-    const streamed = step(prompted.state, { type: "Tick", dt: seconds(1) });
+    const streamed = step(prompted.state, { type: "Tick", dt: seconds(1.5) });
     expect(streamed.state.stats.yoloHunksAccepted).toBeGreaterThanOrEqual(1);
 
     // Rare rm -rf recovery triggers across YOLO auto-accept batches

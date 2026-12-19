@@ -3,14 +3,20 @@ import { syncDerivedEconomy } from "../economy/income";
 import { effectiveDollarsPerSec, hasUpgradeEffect, incidentHazardPerMin } from "../formulas";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
+import { mergeResult } from "../step-result";
 import type { StepResult } from "../step-result";
 import { addDollars, dollars, seconds, users } from "../units";
 import type { Dollars, Seconds } from "../units";
+import { computeOfflineAgentReport } from "../v6/offline-agent";
+import type { OfflineAgentReport } from "../v6/offline-agent";
+import { maybeGrantOfflineApologySticker } from "../v6/stickers";
+
+export type { OfflineAgentReport } from "../v6/offline-agent";
 
 const SECONDS_PER_MINUTE = 60;
 const MAX_OFFLINE_INCIDENTS = 10;
 
-/** Summary of offline revenue, incident outcomes, and Squawk catch-up digest. */
+/** Summary of offline revenue, incident outcomes, agent shipping, and Squawk catch-up digest. */
 export interface OfflineCatchupSummary {
   readonly clampedSec: Seconds;
   readonly dollarsEarned: Dollars;
@@ -18,6 +24,7 @@ export interface OfflineCatchupSummary {
   readonly autoRolledBack: boolean;
   readonly usersLost: number;
   readonly unreadCount: number;
+  readonly agent?: OfflineAgentReport | null;
 }
 
 /** Result of applying an offline catch-up window to GameState. */
@@ -47,13 +54,16 @@ function computeOfflineSummary(state: GameState, offlineSec: Seconds): OfflineCa
     1,
     Math.round((clampedSec / SECONDS_PER_MINUTE) * ACT23_TUNING.offline.baseUnreadPerMinute),
   );
+  const autoRolledBack = incidentCount > 0 && hasOnCallBot;
+  const agent = computeOfflineAgentReport(state, clampedSec, incidentCount, autoRolledBack);
   return {
     clampedSec,
     dollarsEarned,
     incidentCount,
-    autoRolledBack: incidentCount > 0 && hasOnCallBot,
+    autoRolledBack,
     usersLost,
     unreadCount,
+    ...(agent !== null ? { agent } : {}),
   };
 }
 
@@ -71,11 +81,13 @@ function offlineSquawkVariant(
  */
 export function applyOfflineCatchup(state: GameState, offlineSec: Seconds): OfflineCatchupResult {
   const summary = computeOfflineSummary(state, offlineSec);
+  const agentBonus = summary.agent?.cashEarned ?? dollars(0);
+  const totalEarned = addDollars(summary.dollarsEarned, agentBonus);
   const updated = syncDerivedEconomy({
     ...state,
     currencies: {
       ...state.currencies,
-      dollars: addDollars(state.currencies.dollars, summary.dollarsEarned),
+      dollars: addDollars(state.currencies.dollars, totalEarned),
     },
     product: {
       ...state.product,
@@ -93,8 +105,12 @@ export function applyOfflineCatchup(state: GameState, offlineSec: Seconds): Offl
       unread: summary.unreadCount,
       incidents: summary.incidentCount,
       usersLost: summary.usersLost,
-      arr: `$${String(Math.round(summary.dollarsEarned))}`,
+      arr: `$${String(Math.round(totalEarned))}`,
     },
   );
-  return { ...sq, summary };
+  const withSticker =
+    summary.agent !== undefined && summary.agent !== null
+      ? mergeResult(sq.events, maybeGrantOfflineApologySticker(sq.state, summary.agent.apologies))
+      : sq;
+  return { ...withSticker, summary };
 }

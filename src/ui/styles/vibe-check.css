@@ -1,0 +1,155 @@
+/* ───────── V6 Vibe Check (spec §2.1): the "Ship it blind" conveyor CTA + its 1.2 s reveal reel ───────── */
+.vibe-cta {
+  display: inline-grid;
+  gap: 0.1875rem;
+  justify-items: stretch;
+  min-height: var(--touch-min);
+  padding-block: var(--space-1);
+}
+.vibe-cta[hidden] {
+  display: none;
+}
+.vibe-cta-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.vibe-cta-long {
+  display: none;
+}
+/* Mini odds bar: win / works-on-my-machine / incident, widths from the live odds. */
+.vibe-odds {
+  display: flex;
+  gap: 1px;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--bg-sunken);
+}
+.vibe-seg {
+  flex: 0 0 var(--w, 0%);
+  min-width: 0;
+}
+.vibe-seg[data-outcome="win"] {
+  background: var(--vibe-win);
+}
+.vibe-seg[data-outcome="warn"] {
+  background: var(--vibe-warn);
+}
+.vibe-seg[data-outcome="fire"] {
+  background: var(--vibe-fire);
+}
+@container app (min-width: 40rem) {
+  .conveyor:has(.vibe-cta:not([hidden])) {
+    --cv-actions-w: calc(19rem * var(--text-scale));
+  }
+  .vibe-cta {
+    font-size: var(--fs-xs);
+  }
+  .vibe-cta-short {
+    display: none;
+  }
+  .vibe-cta-long {
+    display: inline;
+  }
+}
+
+/* Reveal reel: covers the conveyor row (same box, so nothing below moves). */
+.vibe-reel {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding-inline: var(--page-gutter);
+  background: var(--bg-sunken);
+  border-top: 1px solid var(--border-strong);
+}
+.vibe-reel[hidden] {
+  display: none;
+}
+.vibe-face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 9.5rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-caps);
+  color: var(--fg-strong);
+  white-space: nowrap;
+}
+.vibe-face-mult {
+  color: var(--crit-fg);
+}
+.vibe-caption {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-reel[data-phase="landed"] .vibe-face {
+  animation: vibe-land var(--dur-stamp) var(--ease-stamp) 1;
+}
+.vibe-reel[data-outcome="win"] .vibe-face {
+  color: var(--vibe-win);
+}
+.vibe-reel[data-outcome="warn"] .vibe-face {
+  color: var(--vibe-warn);
+}
+.vibe-reel[data-outcome="fire"] .vibe-face {
+  color: var(--vibe-fire);
+}
+@keyframes vibe-land {
+  50% {
+    transform: scale(calc(1 + 0.15 * var(--motion-scale)));
+  }
+}
+/* Narrow conveyors stack the caption under the face. */
+@container app (max-width: 25rem) {
+  .vibe-reel {
+    flex-direction: column;
+    gap: 0;
+  }
+  .vibe-face {
+    min-width: 0;
+    font-size: var(--fs-md);
+  }
+}
+
+/* Phone side views (Upgrades / Squawk / Career) cover the playfield: no reel peeks through. */
+@media (max-width: 59.999rem) {
+  .layout:not([data-view="code"]) .vibe-reel {
+    visibility: hidden;
+  }
+}
+
+[data-reduced-motion="true"] .vibe-face {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vibe-face {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .vibe-odds {
+    border: 1px solid CanvasText;
+  }
+  .vibe-seg {
+    background: Highlight;
+  }
+  .vibe-seg + .vibe-seg {
+    border-left: 1px solid Canvas;
+  }
+  .vibe-reel {
+    border-top: 3px solid Mark;
+  }
+}

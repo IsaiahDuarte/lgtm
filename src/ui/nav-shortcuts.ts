@@ -19,6 +19,7 @@ export interface NavShortcutsDeps {
   readonly toggleHelp: () => void;
   readonly openSettings: () => void;
   readonly careerBack: () => boolean;
+  readonly cycleModel?: () => boolean;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -50,6 +51,11 @@ function handleEscapeCapture(event: KeyboardEvent, deps: NavShortcutsDeps): void
 
 function handleNavKey(event: KeyboardEvent, deps: NavShortcutsDeps): void {
   if (event.defaultPrevented || shouldSkipNavKey(event)) return;
+  if (event.key.toLowerCase() === "m") {
+    if (document.querySelector("dialog[open]") !== null || deps.isTakeover()) return;
+    if (deps.cycleModel?.() === true) event.preventDefault();
+    return;
+  }
   const target = navShortcut(event.key);
   if (target === null) return;
   if (target === "help") {

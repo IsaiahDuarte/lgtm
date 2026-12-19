@@ -1,0 +1,31 @@
+/* Phone side-view gold Back key (`nav-back.ts`, spec §1.5): lights up while a claimable Golden
+   Prompt waits back in Code. Uses the existing `.tactile-gold` fill; Quick-Buy is hidden here. */
+.bar-back[data-golden="true"] {
+  font-family: var(--font-display);
+}
+
+.bar-back[data-golden="true"] .bar-back-lbl {
+  font-variant-numeric: var(--font-num-variant);
+}
+
+.bar-back[data-golden="true"] .bar-back-glyph {
+  background: var(--gold-edge);
+  color: var(--gold-ink);
+}
+
+.bar-back[data-golden="true"] .bar-back-sub {
+  opacity: 0.92;
+}
+
+@media (forced-colors: active) {
+  .bar-back[data-golden="true"] {
+    forced-color-adjust: none;
+    border: 2px solid ButtonText;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .bar-back[data-golden="true"] .bar-back-glyph {
+    background: Canvas;
+    color: CanvasText;
+  }
+}

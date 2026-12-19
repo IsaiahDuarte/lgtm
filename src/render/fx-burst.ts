@@ -44,7 +44,8 @@ const COMMIT_SIZE_MIN = 2.2;
 const COMMIT_SIZE_RANGE = 1.4;
 const COMMIT_WEIGHT = 0.72;
 
-interface SparkSpec {
+/** Shape of an upward spark fan (shared with the V6 juice tiers in `fx-tiers.ts`). */
+export interface SparkSpec {
   readonly count: number;
   readonly spreadRad: number;
   readonly speedMin: number;
@@ -148,7 +149,8 @@ function fillUpwardSpark(
   spawn.shape = SHAPE_CONFETTI;
 }
 
-function spawnSparkFan(
+/** Spawns `spec.count` upward sparks; returns how many fit in the pool. */
+export function spawnSparkFan(
   pool: ParticlePool,
   spawn: ParticleSpawn,
   originX: number,

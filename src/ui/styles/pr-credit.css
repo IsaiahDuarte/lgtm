@@ -1,0 +1,90 @@
+/* ───────── V6 Bigger Hunks readout (spec §1.4): the quiet Context Boost chip on the PR card ───────── */
+.pr-card {
+  container: prcard / inline-size;
+}
+.pr-credit {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-1);
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  color: var(--fg-muted);
+  background: var(--bg-raised);
+  white-space: nowrap;
+}
+.pr-credit[hidden],
+.pr-credit [hidden] {
+  display: none;
+}
+.pr-credit .icon {
+  color: var(--fg-subtle);
+}
+.pr-credit-long {
+  display: none;
+}
+/* Optional prompt throughput badge (`420 tok/s`), separated by a hairline. */
+.pr-credit-rate {
+  padding-left: var(--space-1);
+  border-left: 1px solid var(--border-subtle);
+  color: var(--cur-tokens);
+}
+@container prcard (min-width: 34rem) {
+  .pr-credit-short {
+    display: none;
+  }
+  .pr-credit-long {
+    display: inline;
+  }
+}
+
+/* "Feel it": an upgrade lowered the target on the same ticket. */
+.pr-credit[data-bumped="true"],
+.pr-card-count[data-bumped="true"] {
+  animation: pr-credit-bump 900ms var(--ease-out) 1;
+}
+@keyframes pr-credit-bump {
+  0% {
+    color: var(--fg-subtle);
+    text-decoration: line-through;
+    transform: translateY(0);
+  }
+  49% {
+    color: var(--fg-subtle);
+    text-decoration: line-through;
+    transform: translateY(0);
+  }
+  50% {
+    color: var(--approve-fg);
+    text-decoration: none;
+    transform: translateY(calc(6px * var(--motion-scale)));
+  }
+  100% {
+    color: var(--approve-fg);
+    transform: translateY(0);
+  }
+}
+
+[data-reduced-motion="true"] :is(.pr-credit, .pr-card-count)[data-bumped="true"] {
+  animation: none;
+  color: var(--approve-fg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-credit[data-bumped="true"],
+  .pr-card-count[data-bumped="true"] {
+    animation: none;
+    color: var(--approve-fg);
+  }
+}
+
+@media (forced-colors: active) {
+  .pr-credit {
+    border: 1px solid CanvasText;
+  }
+  .pr-credit-rate {
+    border-left-color: CanvasText;
+  }
+}

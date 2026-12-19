@@ -23,7 +23,7 @@ export const ACT2_CONFIG_HUNKS = [
         bugType: "type_escape",
         lineIndex: 2,
         buggyText: '    "strict": false,',
-        tell: "strict: false. Turbo fixed 312 type errors at once by turning types off.",
+        tell: "strict: false. YOLO stance fixed 312 type errors at once by turning types off.",
       },
       {
         bugType: "type_escape",
@@ -50,7 +50,7 @@ export const ACT2_CONFIG_HUNKS = [
       {
         bugType: "hardcoded_secret",
         lineIndex: 3,
-        buggyText: "ENV NODE_ENV=production PARALLAX_API_KEY=bluefin_ai_demo_7",
+        buggyText: "ENV NODE_ENV=production TERAFLOP_API_KEY=bluefin_ai_demo_7",
         tell: "A key baked into an image layer. docker history will remember it forever.",
       },
       {
@@ -89,8 +89,8 @@ export const ACT2_CONFIG_HUNKS = [
       {
         bugType: "hallucinated_import",
         lineIndex: 7,
-        buggyText: "      - run: npx secret-scan-gpt --fail-on-findings",
-        tell: "secret-scan-gpt does not exist. CI fails with 'command not found'.",
+        buggyText: "      - run: npx secret-scan-tflop --fail-on-findings",
+        tell: "secret-scan-tflop does not exist. CI fails with 'command not found'.",
       },
     ],
   },
@@ -101,7 +101,7 @@ export const ACT2_CONFIG_HUNKS = [
     tags: ["config", "schema"],
     cleanLines: [
       ctx("const Env = z.object({"),
-      add("  PARALLAX_API_KEY: z.string().min(1),"),
+      add("  TERAFLOP_API_KEY: z.string().min(1),"),
       add("  PAGERBELL_TOKEN: z.string().min(1),"),
       add("  AI_DAILY_TOKEN_BUDGET: z.coerce.number().int().positive(),"),
       ctx("});"),
@@ -214,7 +214,7 @@ export const ACT2_CONFIG_HUNKS = [
         bugType: "type_escape",
         lineIndex: 3,
         buggyText: '    "@typescript-eslint/no-explicit-any": "off",',
-        tell: "no-explicit-any: off. Turbo celebrates with 140 new anys by lunch.",
+        tell: "no-explicit-any: off. YOLO stance celebrates with 140 new anys by lunch.",
       },
     ],
   },

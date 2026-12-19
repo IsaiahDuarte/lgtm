@@ -10,18 +10,18 @@ import type { Act23UpgradeId } from "./upgrades-act23";
  */
 export const ACT23_UPGRADE_COPY = {
   quill_agent: {
-    name: "Quill Agent",
+    name: "Teraflop Workstation",
     effectText: "Auto-prompts straight from the ticket",
     flavorLine: "Sometimes fixes a file you didn't know existed. You're welcome.",
   },
   max_plan: {
     name: "Max Plan",
     effectText: "+{{effect}} fuel cap, +10% refill",
-    flavorLine: "Finance asked what Parallax is. Marcus said 'synergy.'",
+    flavorLine: "Finance asked what Teraflop Labs is. Marcus said 'synergy.'",
   },
   yolo_mode_unlock: {
     name: "YOLO Mode",
-    effectText: "Auto-LGTM hunks, 1.5x speed, 2x bugs",
+    effectText: "Auto-LGTM hunks, 2x speed, 2.5x bugs",
     flavorLine: "Eyes closed, thumb resting, prod praying.",
   },
   friday_deploys_unlock: {
@@ -34,11 +34,6 @@ export const ACT23_UPGRADE_COPY = {
     effectText: "+{{effect}} PRs in flight",
     flavorLine: "Traffic jam on the highway to production.",
   },
-  quill_2_turbo: {
-    name: "Quill Turbo",
-    effectText: "2x stream speed, bigger 8-line diffs",
-    flavorLine: "CI is green! Do not look at the test count.",
-  },
   cloud_autoscale: {
     name: "Cloud Auto-scale",
     effectText: "Holds +{{effect}}% more live users",
@@ -47,11 +42,11 @@ export const ACT23_UPGRADE_COPY = {
   enterprise_plan: {
     name: "Enterprise Plan",
     effectText: "+{{effect}}% faster prompt fuel refill",
-    flavorLine: "Includes a dedicated rep who also uses Quill to reply.",
+    flavorLine: "Includes a dedicated rep who also uses Teraflop to reply.",
   },
   quill_3_reasoning: {
-    name: "Quill Reasoning",
-    effectText: "Far fewer bugs, slower pricey prompts",
+    name: "Teraflop Mainframe",
+    effectText: "Clean heavy diffs, deliberate beats",
     flavorLine: "Pauses to contemplate the meaning of a boolean.",
   },
   auto_flow: {
@@ -60,14 +55,14 @@ export const ACT23_UPGRADE_COPY = {
     flavorLine: "Your mug refills itself. HR has stopped asking how.",
   },
   quill_swarm: {
-    name: "Quill Swarm",
+    name: "Teraflop Megacluster",
     effectText: "Parallel agent lanes in one editor",
     flavorLine: "Eight agents, one repo, zero communication.",
   },
   auto_scan: {
-    name: "Auto-Scan",
-    effectText: "Auto-scans {{effect}}% of new hunks",
-    flavorLine: "A passive diff scanner with an eye for bugs and an XP bar.",
+    name: "Pair Agent",
+    effectText: "Auto-scans & approves {{effect}}% of hunks",
+    flavorLine: "Reviews incoming diffs, fixes bugs, and auto-approves while you direct traffic.",
   },
   fast_mttr: {
     name: "Fast MTTR",
@@ -147,8 +142,8 @@ export const ACT23_UPGRADE_COPY = {
 } as const satisfies Readonly<Record<Act23UpgradeId, UpgradeCopyDef>>;
 
 /**
- * Funny inner-monologue lines displayed when the player taps Quill 3 Reasoning's
- * "Thinking..." bubble (spec-v1.md §4).
+ * Funny inner-monologue lines displayed when the player taps Teraflop Mainframe's
+ * "Thinking..." bubble (spec-v1.md §4, V7 §1.1).
  */
 export const QUILL_REASONING_MONOLOGUES = [
   {
@@ -173,7 +168,7 @@ export const QUILL_REASONING_MONOLOGUES = [
   },
   {
     id: "qm-05-tests",
-    text: "Thinking... Turbo suggested deleting the test suite. Turbo is not invited to this PR.",
+    text: "Thinking... YOLO stance suggested deleting the test suite. YOLO is not invited to this PR.",
     stallSec: seconds(0.5),
   },
   {

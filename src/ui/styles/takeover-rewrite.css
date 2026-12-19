@@ -1,0 +1,229 @@
+/* The Rewrite 30s takeover pane (`takeover-rewrite.ts`, spec §2.5) + Merge Lord pips inside
+   the Merge Conflict takeover (`takeover-conflict.ts`, spec §2.2). */
+.band-rewrite {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-bottom: var(--edge-w) solid var(--edge);
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  background: var(--band-rewrite);
+  color: var(--band-rewrite-ink);
+}
+
+.takeover[data-kind="rewrite"] {
+  --takeover-tint: var(--band-rewrite);
+  --takeover-wash: var(--band-rewrite-bg);
+}
+
+.rw-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container app (min-width: 36rem) {
+  .rw-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+[data-text-scale="large"] .rw-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rw-cell {
+  min-width: 0;
+}
+
+.rw-block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 3.75rem;
+  padding: var(--space-2) var(--space-1-5);
+  overflow: hidden;
+  text-align: center;
+}
+
+/* 120 ms crack flash on each hit, keyed by remaining hits so repeated hits retrigger it. */
+.rw-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--band-rewrite-fg);
+  opacity: 0;
+  pointer-events: none;
+  clip-path: polygon(46% 0, 56% 0, 48% 38%, 62% 52%, 44% 100%, 34% 100%, 48% 58%, 36% 42%);
+}
+
+.rw-block[data-damaged="true"][data-hits="2"]::after {
+  animation: rw-crack-a 120ms steps(2) 1;
+}
+
+.rw-block[data-damaged="true"][data-hits="1"]::after {
+  animation: rw-crack-b 120ms steps(2) 1;
+}
+
+.rw-file {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2xs);
+  color: var(--tactile-fg);
+}
+
+.rw-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.rw-pip {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+
+.rw-pip[data-on="true"] {
+  background: var(--band-rewrite-fg);
+}
+
+.rw-rust {
+  display: none;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  color: var(--ok);
+}
+
+/* Smashed legacy file flips to a flat --ok-bg Rust chip. */
+.rw-block[data-smashed="true"] {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok);
+  box-shadow: none;
+  transform: none;
+}
+
+.rw-block[data-smashed="true"] .rw-file,
+.rw-block[data-smashed="true"] .rw-pips {
+  display: none;
+}
+
+.rw-block[data-smashed="true"] .rw-rust {
+  display: inline-flex;
+}
+
+/* Merge Lord chain badge inside the Merge Conflict takeover (`takeover-conflict.ts`). */
+.mc-lord {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  justify-self: start;
+  margin: 0;
+  padding: var(--space-1) var(--space-2-5);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--band-conflict-fg);
+  background: var(--band-conflict-bg);
+  box-shadow: inset 0 0 0 1px var(--band-conflict);
+}
+
+.mc-lord[data-active="true"] {
+  color: var(--gold-fg);
+  background: var(--gold-bg);
+  box-shadow: inset 0 0 0 1px var(--gold-edge);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-caps);
+}
+
+.mc-lord-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.mc-lord-pips::before {
+  content: "○○○";
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.1em;
+}
+
+.mc-lord[data-chain="1"] .mc-lord-pips::before {
+  content: "●○○";
+}
+
+.mc-lord[data-chain="2"] .mc-lord-pips::before {
+  content: "●●○";
+}
+
+.mc-lord[data-chain="3"] .mc-lord-pips::before,
+.mc-lord[data-active="true"] .mc-lord-pips::before {
+  content: "●●●";
+}
+
+@keyframes rw-crack-a {
+  0% {
+    opacity: calc(0.65 * var(--motion-scale));
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rw-crack-b {
+  0% {
+    opacity: calc(0.75 * var(--motion-scale));
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rw-block::after {
+    animation: none;
+  }
+}
+
+[data-reduced-motion="true"] .rw-block::after {
+  animation: none;
+}
+
+@media (forced-colors: active) {
+  .band-rewrite {
+    forced-color-adjust: none;
+    border: 3px solid Mark;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .rw-block[data-smashed="true"],
+  .mc-lord {
+    border: 1px solid CanvasText;
+  }
+  .rw-pip[data-on="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

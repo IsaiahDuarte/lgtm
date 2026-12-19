@@ -198,8 +198,8 @@ export const V1_ACHIEVEMENTS = [
     "model_collector",
     3,
     "career",
-    "Parallax Power User",
-    "Unlock all 6 AI coding models from Tab-complete to Quill Swarm.",
+    "Teraflop Power User",
+    "Unlock all 5 AI coding tiers from Tab-complete to Teraflop Megacluster.",
     { kind: "all_models_unlocked" },
   ),
   ach(
@@ -207,7 +207,7 @@ export const V1_ACHIEVEMENTS = [
     3,
     "career",
     "Eight Lanes, Zero Brakes",
-    "Run all 8 parallel Quill Swarm editor lanes simultaneously.",
+    "Run all 8 parallel Teraflop Megacluster editor lanes simultaneously.",
     { kind: "swarm_max_lanes_active", lanes: 8 },
   ),
   ach(

@@ -1,0 +1,242 @@
+{
+  "version": 2,
+  "savedAt": 1734465600000,
+  "state": {
+    "rng": {
+      "seed": 202602,
+      "counter": 44,
+      "streams": {
+        "editor": 18,
+        "bugs": 9,
+        "review": 6,
+        "ci": 4,
+        "incidents": 2,
+        "events": 5,
+        "golden_prompt": 3,
+        "squawk": 12,
+        "tickets": 7
+      }
+    },
+    "nextEntitySeq": 81,
+    "clock": {
+      "elapsedSec": 1820.4,
+      "dayTimeSec": 20.4,
+      "act": 2,
+      "careerLevel": "mid",
+      "tickCount": 18204
+    },
+    "currencies": {
+      "dollars": 12345.5,
+      "tokens": 42,
+      "tokenCap": 80,
+      "tokenRefillPerSec": 3.5,
+      "xp": 810,
+      "lessons": 24
+    },
+    "product": {
+      "users": 1420,
+      "arr": 68400,
+      "dollarsPerSec": 19
+    },
+    "prestige": {
+      "lifetimeArr": 68400,
+      "hops": 0,
+      "perks": []
+    },
+    "model": {
+      "activeModelId": "quill-2-turbo",
+      "availableModelIds": ["tab-complete", "quill-chat", "quill-agent", "quill-2-turbo"],
+      "unlockedModelIds": ["tab-complete", "quill-chat", "quill-agent", "quill-2-turbo"]
+    },
+    "sprint": {
+      "activeTicketId": "t2-11-payout-webhook",
+      "ticketsCompleted": 31,
+      "hunksCommittedInTicket": 4,
+      "hunksRequiredForTicket": 28,
+      "backlogOrder": ["t2-11-payout-webhook", "t2-12-claims-export"],
+      "backlogIndex": 0,
+      "shippedTicketIds": []
+    },
+    "editor": {
+      "hunks": [],
+      "hunksAcceptedSinceLastCommit": 0,
+      "commitsSinceLastPr": 0,
+      "pendingPrBugs": [],
+      "pendingPrCommitHashes": [],
+      "pendingPrBlocks": [],
+      "comboCount": 3
+    },
+    "reviewQueue": [],
+    "pipeline": {
+      "pullRequests": [],
+      "gitHistory": []
+    },
+    "prod": {
+      "latentBugs": [],
+      "rolledBack": [],
+      "coverageDebt": 0
+    },
+    "events": {
+      "activeEvent": null,
+      "pendingWarning": null,
+      "activeChallenge": null,
+      "nextGoldenPromptAtSec": 2100,
+      "lastIncidentAtSec": 1750,
+      "layoffBlitzRemainingSec": 0
+    },
+    "flow": {
+      "meter": 0.4,
+      "activeRemainingSec": 0,
+      "durationSec": 12
+    },
+    "upgrades": {
+      "tools": {
+        "quill_chat": 1,
+        "quill_agent": 1,
+        "quill_2_turbo": 1,
+        "auto_commit": 1,
+        "ci_pipeline": 1
+      },
+      "skills": {
+        "review_speed": 2
+      },
+      "practices": {
+        "linter": 1
+      },
+      "toggles": {
+        "yoloMode": false,
+        "fridayDeploys": false
+      }
+    },
+    "squawk": {
+      "channels": {
+        "general": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "eng": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "incidents": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "deploys": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "random": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "ai-adoption": { "unreadCount": 0, "mentionCount": 0, "messages": [] },
+        "dm:priya": { "unreadCount": 0, "mentionCount": 0, "messages": [] }
+      },
+      "roster": {
+        "dana": "online",
+        "priya": "online",
+        "marcus": "online",
+        "theo": "ooo",
+        "quill": "online",
+        "deploy-bot": "online",
+        "pagerbell": "online",
+        "quill-bot": "online",
+        "standup-bot": "online",
+        "player": "online"
+      },
+      "activeBanners": [],
+      "pendingDmDecision": null,
+      "lastCalmBannerAtSec": 1815,
+      "lastRateLimitChatterAtSec": 1800,
+      "lastAmbientBanterAtSec": 1815,
+      "lastDmDecisionAtSec": 1810,
+      "recentLineIds": []
+    },
+    "story": {
+      "firedBeatIds": [
+        "game_start",
+        "game_start_emitted",
+        "first_ship",
+        "model_drop_quill_chat",
+        "model_drop_quill_agent",
+        "model_drop_quill_2_turbo",
+        "perf_review_act1_triggered"
+      ],
+      "layoffsOccurred": true,
+      "layoffBlitzTicketsShipped": 0
+    },
+    "jobHopOffer": null,
+    "tutorial": {
+      "dismissedTips": ["ghost_swipe", "review_tip"],
+      "ghostSwipeShown": true,
+      "firstIncidentScripted": true,
+      "introCompleted": true,
+      "dismissedStepIds": ["intro_prompt", "intro_judge"]
+    },
+    "settings": {
+      "easyMode": false
+    },
+    "stats": {
+      "hunksAccepted": 140,
+      "hunksReviewed": 42,
+      "hunksLgtmed": 98,
+      "bugsCaughtByReview": 14,
+      "bugsCaughtByCi": 8,
+      "bugsShipped": 3,
+      "incidentsSurvived": 2,
+      "commitsLanded": 28,
+      "prsMerged": 31,
+      "ticketsShipped": 31,
+      "careerTicketsShipped": 31,
+      "goldenPromptsTapped": 4,
+      "flowStatesTriggered": 3,
+      "lgtmStreak": 2,
+      "maxLgtmStreak": 18,
+      "eagleEyeStreak": 0,
+      "maxEagleEyeStreak": 5,
+      "cleanShipStreak": 2,
+      "maxCleanShipStreak": 7,
+      "buggyPrsShippedUnreviewed": 1,
+      "fridayDeploysShipped": 0,
+      "yoloHunksAccepted": 0,
+      "rmRfSurvived": 0,
+      "leakedKeysRotated": 0,
+      "mergeConflictsResolved": 0,
+      "offlineCatchupsClaimed": 0,
+      "catWalkedKeyboard": 0,
+      "deadTimeSec": 25,
+      "activeTimeSec": 1795,
+      "achievedMilestones": [
+        "m_first_commit",
+        "m_first_ship",
+        "m_first_upgrade",
+        "m_first_eagle_eye",
+        "m_ten_commits",
+        "m_first_ci_catch",
+        "m_quill_chat_unlocked",
+        "m_five_tickets",
+        "m_first_flow",
+        "m_first_golden_prompt",
+        "m_hundred_users",
+        "m_first_incident",
+        "m_ten_tickets",
+        "m_five_hundred_users",
+        "m_fifteen_tickets",
+        "m_twenty_tickets"
+      ],
+      "achievedIncidentTiers": ["A"],
+      "sustainedHunksPerSec": 1.2,
+      "thePrOpened": false,
+      "act1ClearSec": 1120,
+      "act2ClearSec": null,
+      "v1ClearSec": null,
+      "v1Incidents": null,
+      "v1BugsShipped": null,
+      "v1EndingId": null,
+      "peakDollarsPerSec": 19,
+      "bestMttrSec": 14,
+      "debugUsed": false
+    },
+    "achievements": [
+      "button_is_blue",
+      "works_on_my_machine",
+      "read_the_diff",
+      "zero_bug_sprint",
+      "first_postmortem"
+    ],
+    "boss": null,
+    "defeatedBossIds": [],
+    "ending": null,
+    "bossRetryCooldownSec": 0,
+    "mergeConflict": null,
+    "agentAutoPromptCooldownSec": 5,
+    "swarmLaneCount": 1,
+    "thinkingBubbleText": null
+  }
+}

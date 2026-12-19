@@ -1,5 +1,7 @@
 import { ACT_BOSSES, GAME_ENDINGS } from "../content/act23/bosses-endings";
 import type { BossEventDef } from "../content/act23/schemas-act23";
+import { DOPAMINE_TUNING } from "../content/dopamine-tuning";
+import { countAct2GateTicketsShipped } from "../progression/acts";
 import type { GameState } from "../state";
 
 /** Canonical boss ID for the Act 3 finale ("The PR — 10,482 files changed"). */
@@ -11,10 +13,18 @@ export function hasLockedEnding(state: GameState): boolean {
   return GAME_ENDINGS.some((ending) => !unlocked.includes(ending.id));
 }
 
-/** Returns true when the boss's trigger ticket is active, already shipped, or from an earlier act. */
+/** Returns true when the boss's trigger ticket is active, already shipped, or reached via blitz gate. */
 export function isBossTicketReached(state: GameState, boss: BossEventDef): boolean {
   if (boss.act < state.clock.act) return true;
   if (boss.act > state.clock.act) return false;
+  if (
+    boss.act === 2 &&
+    boss.positionInAct === "climax" &&
+    (state.jobHopOffer !== null ||
+      countAct2GateTicketsShipped(state) >= DOPAMINE_TUNING.layoffBlitz.act2ClimaxBossGateTickets)
+  ) {
+    return true;
+  }
   return (
     state.sprint.activeTicketId === boss.triggerTicketId ||
     state.sprint.shippedTicketIds.includes(boss.triggerTicketId)

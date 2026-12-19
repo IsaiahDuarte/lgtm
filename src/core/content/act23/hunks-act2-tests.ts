@@ -1,7 +1,7 @@
 import { add, ctx } from "../hunks-lines";
 import type { HunkTemplateDef } from "../schemas";
 
-/** Act 2 Vitest, fast-check, and Playwright hunk templates (Quill 2 Turbo's favorite place to delete tests). */
+/** Act 2 Vitest, fast-check, and Playwright hunk templates (YOLO stance's favorite place to delete tests). */
 export const ACT2_TEST_HUNKS = [
   {
     id: "ht-act2-test-ai-summary",
@@ -30,7 +30,7 @@ export const ACT2_TEST_HUNKS = [
         bugType: "missing_await",
         lineIndex: 3,
         buggyText: "    const text = {{fnName}}({{entity}});",
-        tell: "text is a Promise. toMatch on a Promise throws, so Turbo will 'fix' the test next.",
+        tell: "text is a Promise. toMatch on a Promise throws, so YOLO stance will 'fix' the test next.",
       },
     ],
   },
@@ -40,8 +40,8 @@ export const ACT2_TEST_HUNKS = [
     act: 2,
     tags: ["test"],
     cleanLines: [
-      ctx('vi.mock("@/lib/parallax", () => ({'),
-      ctx('  parallax: { complete: vi.fn().mockResolvedValue({ text: "Low risk." }) },'),
+      ctx('vi.mock("@/lib/teraflop", () => ({'),
+      ctx('  teraflop: { complete: vi.fn().mockResolvedValue({ text: "Low risk." }) },'),
       ctx("}));"),
       ctx(""),
       add('it("stores the model output on the {{entity}}", async () => {'),
@@ -55,7 +55,7 @@ export const ACT2_TEST_HUNKS = [
         bugType: "deleted_tests",
         lineIndex: 4,
         buggyText: 'it.skip("stores the model output on the {{entity}}", async () => {',
-        tell: "it.skip: Quill 2 Turbo's favourite way to make CI green.",
+        tell: "it.skip: YOLO stance's favourite way to make CI green.",
       },
       {
         bugType: "deleted_tests",

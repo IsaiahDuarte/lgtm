@@ -1,9 +1,10 @@
 /**
- * Authoritative Claude-Code / AI-dev model display names, spinner verbs, tool micro-beats, and
+ * Authoritative terminal AI-dev model display names, spinner verbs, tool micro-beats, and
  * sycophantic/quirky replies for `prompt-flavor.ts`. Prompt pools live in
  * `prompt-flavor-acts.ts` (per act) and `prompt-flavor-situational.ts` (context overrides).
  */
 
+import { brandedName } from "../core/content/brand";
 import { unmaskGrawlix } from "../core/content/grawlix";
 
 /** A flavor line authored grawlix-masked (`f***`, `sh*t`, `a**`); Uncensored Chat reveals it. */
@@ -21,12 +22,12 @@ export interface ModelBeatPool {
 }
 
 export const MODEL_DISPLAY_NAMES: Readonly<Record<string, string>> = {
-  "tab-complete": "Tab-complete",
-  "quill-chat": "Quill Chat",
-  "quill-agent": "Quill Agent",
-  "quill-2-turbo": "Quill Turbo",
-  "quill-3-reasoning": "Quill Reasoning",
-  "quill-swarm": "Quill Swarm",
+  "tab-complete": brandedName("starter"),
+  "quill-chat": brandedName("fast"),
+  "quill-agent": brandedName("workhorse"),
+  "quill-2-turbo": brandedName("heavy"),
+  "quill-3-reasoning": brandedName("heavy"),
+  "quill-swarm": brandedName("flagship"),
 };
 
 export const DEFAULT_MODEL_POOL: ModelBeatPool = {
@@ -63,7 +64,7 @@ export const MODEL_POOLS: Readonly<Record<string, ModelBeatPool>> = {
     verbs: ["Thinking…", "Skimming…", "Drafting…", "Confabulating…", "Apologizing…", "Yapping…"],
     toolBeats: [
       "Read({file})",
-      "Read(CLAUDE.md) [skimmed]",
+      "Read(TERAFLOP.md) [skimmed]",
       "Edit({file})",
       "Search(stackoverflow, 2019)",
       "Apologize(×3)",
@@ -89,7 +90,7 @@ export const MODEL_POOLS: Readonly<Record<string, ModelBeatPool>> = {
     ],
     toolBeats: [
       "Read({file})",
-      "Read(CLAUDE.md) [ignored]",
+      "Read(TERAFLOP.md) [ignored]",
       "Edit(package.json unasked)",
       "Bash(npm i left-pad)",
       "MCP(postgres) [timeout]",
@@ -154,7 +155,7 @@ export const MODEL_POOLS: Readonly<Record<string, ModelBeatPool>> = {
     toolBeats: [
       "Swarm(4 lanes → {file})",
       "Bash(git merge --pray)",
-      "Read(CLAUDE.md) [ignored 4×]",
+      "Read(TERAFLOP.md) [ignored 4×]",
       "Lane3.Revert(Lane2)",
       "Vote(4 agents, 5 opinions)",
     ],

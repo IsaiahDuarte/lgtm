@@ -6,6 +6,8 @@ import type { EditorHunk, QueuedReviewItem } from "../domain-types";
 import { checkMilestones } from "../economy/milestones";
 import type { DomainEvent } from "../events";
 import {
+  effectiveComboMultiplier,
+  effectiveHunkCredit,
   effectivePromptTokenCost,
   effectiveStreamDurationSec,
   hunkAcceptBountyDollars,
@@ -17,11 +19,13 @@ import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { allocateEntityId, mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
-import { addDollars, addHunkCount, addXp, hunkCount, ratio, seconds, tokens } from "../units";
+import { addDollars, addHunkCount, addXp, ratio, seconds, tokens } from "../units";
 import type { Seconds } from "../units";
 import { maybeAutoCommit } from "./commit";
+import { resolveAcceptDopamine } from "./dopamine";
 import { renderEditorHunk } from "./hunk-render";
 import { tryAutoScanCompletedHunks } from "../review/auto-scan";
+import { primeCritFromThinkingBubble } from "../v6/quirks";
 
 function canEmitRateLimitChatter(state: GameState): boolean {
   if (state.currencies.tokens >= effectivePromptTokenCost(state)) return false;
@@ -63,19 +67,37 @@ function maybeApplyOverthinkStall(
   }
   const idx = withRng.nextEntitySeq % QUILL_REASONING_MONOLOGUES.length;
   const bubble = caps.showsThinkingBubble ? (QUILL_REASONING_MONOLOGUES[idx]?.text ?? null) : null;
+  const resetState: GameState =
+    bubble !== null
+      ? {
+          ...withRng,
+          v6: { ...withRng.v6, quirks: { ...withRng.v6.quirks, bubbleTappedForStall: false } },
+        }
+      : withRng;
   return {
-    state: withRng,
+    state: resetState,
     hunk: { ...hunk, stallRemainingSec: caps.overthinkStallSec },
     thinkingBubbleText: bubble,
   };
+}
+
+/** Returns projected ticket hunk progress including accepted and in-flight editor hunks. */
+export function projectedTicketHunkProgress(state: GameState): number {
+  const acceptedInEditor = state.editor.hunks.filter(
+    (h) => h.status === "accepted" || h.status === "fixed",
+  ).length;
+  const inFlight = state.editor.hunks.length - acceptedInEditor;
+  const acceptedCredit = acceptedInEditor > 0 ? state.editor.hunksAcceptedSinceLastCommit : 0;
+  return (
+    state.sprint.hunksCommittedInTicket + acceptedCredit + inFlight * effectiveHunkCredit(state)
+  );
 }
 
 /** Spends tokens to prompt the active AI model and stream a new EditorHunk. */
 export function promptCode(state: GameState, laneIndex = 0): StepResult {
   if (
     state.sprint.activeTicketId === null ||
-    state.sprint.hunksCommittedInTicket + state.editor.hunks.length >=
-      state.sprint.hunksRequiredForTicket
+    projectedTicketHunkProgress(state) >= state.sprint.hunksRequiredForTicket
   ) {
     return reject(state, "Prompt", "invalid_state");
   }
@@ -99,7 +121,7 @@ export function promptCode(state: GameState, laneIndex = 0): StepResult {
     editor: { ...stalled.state.editor, hunks: [...stalled.state.editor.hunks, stalled.hunk] },
     thinkingBubbleText: stalled.thinkingBubbleText,
   };
-  const events: DomainEvent[] = [
+  return maybeEmitRateLimitChatter(next, [
     {
       type: "HunkStreamed",
       hunkId: stalled.hunk.id,
@@ -107,8 +129,7 @@ export function promptCode(state: GameState, laneIndex = 0): StepResult {
       lineCount: stalled.hunk.lines.length,
       tokensSpent: cost,
     },
-  ];
-  return maybeEmitRateLimitChatter(next, events);
+  ]);
 }
 
 /** Awards small flavor XP and cycles Quill 3 Reasoning's "Thinking..." inner monologue. */
@@ -122,21 +143,19 @@ export function tapThinkingBubble(state: GameState): StepResult {
   const nextIdx = (currentIdx + 1) % QUILL_REASONING_MONOLOGUES.length;
   const showsBubble = getModelCapabilities(state.model.activeModelId).showsThinkingBubble;
   const nextText = showsBubble ? (QUILL_REASONING_MONOLOGUES[nextIdx]?.text ?? null) : null;
-  return {
-    state: {
-      ...state,
-      currencies: {
-        ...state.currencies,
-        xp: addXp(state.currencies.xp, ACT23_TUNING.quirks.reasoningMonologueXp),
-      },
-      stats: {
-        ...state.stats,
-        lifetimeXp: addXp(state.stats.lifetimeXp, ACT23_TUNING.quirks.reasoningMonologueXp),
-      },
-      thinkingBubbleText: nextText,
+  const nextState: GameState = {
+    ...state,
+    currencies: {
+      ...state.currencies,
+      xp: addXp(state.currencies.xp, ACT23_TUNING.quirks.reasoningMonologueXp),
     },
-    events: [],
+    stats: {
+      ...state.stats,
+      lifetimeXp: addXp(state.stats.lifetimeXp, ACT23_TUNING.quirks.reasoningMonologueXp),
+    },
+    thinkingBubbleText: nextText,
   };
+  return primeCritFromThinkingBubble(nextState);
 }
 
 function advanceStreamingHunk(hunk: EditorHunk, dt: Seconds, duration: Seconds): EditorHunk {
@@ -218,43 +237,63 @@ function canAcceptHunk(hunk: EditorHunk): boolean {
   return hunk.status === "reviewing" && !hunk.reviewedByPlayer;
 }
 
-/** Accepts (LGTMs) a pending or reviewing hunk, queueing unreviewed hunks and auto-committing if owned. */
+function buildAcceptedHunkState(
+  dopamine: ReturnType<typeof resolveAcceptDopamine>,
+  hunkId: string,
+): GameState {
+  const s = dopamine.state;
+  const nextStreak = s.stats.lgtmStreak + 1;
+  return {
+    ...s,
+    currencies: {
+      ...s.currencies,
+      dollars: addDollars(s.currencies.dollars, dopamine.totalBountyDollars),
+      xp: addXp(s.currencies.xp, dopamine.bonusXp),
+    },
+    editor: {
+      ...s.editor,
+      hunks: s.editor.hunks.map((item) =>
+        item.id === hunkId ? { ...item, status: "accepted" as const } : item,
+      ),
+      hunksAcceptedSinceLastCommit: addHunkCount(
+        s.editor.hunksAcceptedSinceLastCommit,
+        dopamine.creditGranted,
+      ),
+    },
+    stats: {
+      ...s.stats,
+      hunksAccepted: s.stats.hunksAccepted + 1,
+      hunksLgtmed: s.stats.hunksLgtmed + 1,
+      lgtmStreak: nextStreak,
+      maxLgtmStreak: Math.max(s.stats.maxLgtmStreak, nextStreak),
+      sustainedHunksPerSec: updatedSustainedThroughput(s),
+      lifetimeXp: addXp(s.stats.lifetimeXp, dopamine.bonusXp),
+    },
+  };
+}
+
+/** Accepts (LGTMs) a pending or reviewing hunk, applying combo/crit/credit and auto-committing. */
 export function acceptHunk(state: GameState, hunkId: string): StepResult {
   const hunk = state.editor.hunks.find((item) => item.id === hunkId);
   if (hunk === undefined) return reject(state, "AcceptHunk", "not_found");
   if (!canAcceptHunk(hunk)) return reject(state, "AcceptHunk", "invalid_stage");
 
-  const bountyDollars = hunkAcceptBountyDollars(state, true);
+  const baseBounty = hunkAcceptBountyDollars(state, true);
   const queued = enqueueUnreviewedHunk(state, hunk);
-  const nextStreak = queued.stats.lgtmStreak + 1;
-  const acceptedState: GameState = {
-    ...queued,
-    currencies: {
-      ...queued.currencies,
-      dollars: addDollars(queued.currencies.dollars, bountyDollars),
-    },
-    editor: {
-      ...queued.editor,
-      hunks: queued.editor.hunks.map((item) =>
-        item.id === hunkId ? { ...item, status: "accepted" as const } : item,
-      ),
-      hunksAcceptedSinceLastCommit: addHunkCount(
-        queued.editor.hunksAcceptedSinceLastCommit,
-        hunkCount(1),
-      ),
-    },
-    stats: {
-      ...queued.stats,
-      hunksAccepted: queued.stats.hunksAccepted + 1,
-      hunksLgtmed: queued.stats.hunksLgtmed + 1,
-      lgtmStreak: nextStreak,
-      maxLgtmStreak: Math.max(queued.stats.maxLgtmStreak, nextStreak),
-      sustainedHunksPerSec: updatedSustainedThroughput(queued),
-    },
-  };
-
+  const dopamine = resolveAcceptDopamine(queued, hunkId, baseBounty, true);
+  const acceptedState = buildAcceptedHunkState(dopamine, hunkId);
   const events: DomainEvent[] = [
-    { type: "HunkAccepted", hunkId, viaLgtm: true, hadBug: hunk.bug !== null, bountyDollars },
+    ...dopamine.events,
+    {
+      type: "HunkAccepted",
+      hunkId,
+      viaLgtm: true,
+      hadBug: hunk.bug !== null,
+      bountyDollars: dopamine.totalBountyDollars,
+      comboMult: effectiveComboMultiplier(acceptedState),
+      comboStep: acceptedState.editor.comboCount,
+      creditGranted: dopamine.creditGranted,
+    },
   ];
   const afterMilestones = mergeResult(events, checkMilestones(acceptedState));
   return mergeResult(afterMilestones.events, maybeAutoCommit(afterMilestones.state));

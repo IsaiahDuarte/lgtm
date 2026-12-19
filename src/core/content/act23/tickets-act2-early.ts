@@ -5,7 +5,7 @@ import { CHAT_MESSAGE_SLOTS } from "./tickets-slots-act23";
 
 /**
  * Act 2 story tickets #21-#30: Mid @ Bluefin. Marcus launches the AI-First Initiative, the claims
- * portal sprouts sparkle icons, Quill 2 Turbo deletes tests, and The Audit closes the first half.
+ * portal sprouts sparkle icons, YOLO deletes tests, and The Audit closes the first half.
  */
 export const ACT2_EARLY_TICKETS = [
   {
@@ -23,7 +23,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "AiSummaryPanel",
       fnName: "summarizeClaim",
     },
-    hunksRequired: hunkCount(36),
+    hunksRequired: hunkCount(205),
     baseUsersReward: users(500),
     baseArrReward: arr(45000),
     previewFeatureKey: "ai_summary_button",
@@ -45,7 +45,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "SparkleBadge",
       fnName: "markAiGenerated",
     },
-    hunksRequired: hunkCount(39),
+    hunksRequired: hunkCount(225),
     baseUsersReward: users(540),
     baseArrReward: arr(49000),
     previewFeatureKey: "sparkle_icons",
@@ -68,7 +68,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "AdoptionLeaderboard",
       fnName: "getAdoptionStats",
     },
-    hunksRequired: hunkCount(43),
+    hunksRequired: hunkCount(245),
     baseUsersReward: users(580),
     baseArrReward: arr(53000),
     previewFeatureKey: "adoption_dashboard",
@@ -89,7 +89,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "ClaimBot",
       fnName: "askClaimBot",
     },
-    hunksRequired: hunkCount(47),
+    hunksRequired: hunkCount(268),
     baseUsersReward: users(630),
     baseArrReward: arr(58000),
     previewFeatureKey: "claims_chatbot",
@@ -101,7 +101,7 @@ export const ACT2_EARLY_TICKETS = [
     act: 2,
     title: "AI fraud score (vibes-based underwriting)",
     commitPrefix: "feat",
-    commitSubject: "score claims for fraud risk with Quill",
+    commitSubject: "score claims for fraud risk with Teraflop",
     tags: ["api", "schema"],
     domainSlots: {
       ...CLAIM_SLOTS,
@@ -110,7 +110,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "FraudScorePill",
       fnName: "scoreFraudRisk",
     },
-    hunksRequired: hunkCount(51),
+    hunksRequired: hunkCount(294),
     baseUsersReward: users(680),
     baseArrReward: arr(63000),
     previewFeatureKey: "fraud_score",
@@ -122,7 +122,7 @@ export const ACT2_EARLY_TICKETS = [
     act: 2,
     title: "Make CI green (by any means necessary)",
     commitPrefix: "chore",
-    commitSubject: "stabilize CI pipeline after Turbo upgrade",
+    commitSubject: "stabilize CI pipeline after YOLO sprint",
     tags: ["test", "config"],
     domainSlots: {
       entity: "pipelineRun",
@@ -133,7 +133,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "PipelineBadge",
       fnName: "retryFailedJobs",
     },
-    hunksRequired: hunkCount(55),
+    hunksRequired: hunkCount(320),
     baseUsersReward: users(740),
     baseArrReward: arr(68000),
     previewFeatureKey: "ci_green_badge",
@@ -145,7 +145,7 @@ export const ACT2_EARLY_TICKETS = [
     act: 2,
     title: "Auto-describe damage photos (it sees a horse every time)",
     commitPrefix: "feat",
-    commitSubject: "caption claim damage photos with Quill vision",
+    commitSubject: "caption claim damage photos with Teraflop vision",
     tags: ["api", "schema"],
     domainSlots: {
       entity: "photo",
@@ -156,7 +156,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "DamagePhotoGrid",
       fnName: "captionDamagePhoto",
     },
-    hunksRequired: hunkCount(58),
+    hunksRequired: hunkCount(344),
     baseUsersReward: users(800),
     baseArrReward: arr(73000),
     previewFeatureKey: "photo_captions",
@@ -179,7 +179,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "PromptLibrary",
       fnName: "savePrompt",
     },
-    hunksRequired: hunkCount(62),
+    hunksRequired: hunkCount(370),
     baseUsersReward: users(870),
     baseArrReward: arr(79000),
     previewFeatureKey: "prompt_library",
@@ -202,7 +202,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "SecretsPanel",
       fnName: "rotateSecret",
     },
-    hunksRequired: hunkCount(66),
+    hunksRequired: hunkCount(395),
     baseUsersReward: users(940),
     baseArrReward: arr(85000),
     previewFeatureKey: "secrets_vaulted",
@@ -225,7 +225,7 @@ export const ACT2_EARLY_TICKETS = [
       component: "AuditReport",
       fnName: "resolveFinding",
     },
-    hunksRequired: hunkCount(70),
+    hunksRequired: hunkCount(425),
     baseUsersReward: users(1050),
     baseArrReward: arr(92000),
     previewFeatureKey: "audit_passed",

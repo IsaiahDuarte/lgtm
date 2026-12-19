@@ -39,6 +39,8 @@ export interface ConveyorStub {
 export interface ConveyorCta {
   readonly label: string;
   readonly command: Command;
+  /** Shown but not pressable (a bounced PR while tokens dip below the fix cost). */
+  readonly disabled: boolean;
 }
 
 export interface ConveyorModel {
@@ -58,12 +60,16 @@ function stubState(pr: PullRequest, stub: ConveyorPrStub): ConveyorStubState {
   return pr.status === "waiting_manual" ? "waiting" : "moving";
 }
 
-/** The 1-tap fix on a bounced stub (shown even when the dock offers it too: it is the stub's own CTA). */
+/**
+ * The 1-tap fix on a bounced stub (shown even when the dock offers it too: it is the stub's own CTA).
+ * It stays mounted for the whole bounce and only greys out while tokens dip below the fix cost, so an
+ * agent auto-prompt burning tokens never blinks it in and out.
+ */
 function fixCta(state: GameState, pr: PullRequest): ConveyorCta | null {
   if (pr.status !== "bounced") return null;
-  if (state.currencies.tokens < CORE_TUNING.pipeline.bouncedPrFixTokenCost) return null;
   const label = pr.bounce?.isFlaky === true ? "Retry" : "Fix";
-  return { label, command: { type: "FixBouncedPr", prId: pr.id } };
+  const disabled = state.currencies.tokens < CORE_TUNING.pipeline.bouncedPrFixTokenCost;
+  return { label, command: { type: "FixBouncedPr", prId: pr.id }, disabled };
 }
 
 function focusedPair(state: GameState): { pr: PullRequest; stub: ConveyorPrStub } | null {
@@ -100,7 +106,8 @@ export function buildConveyor(state: GameState, shipped: ShippedPr | null): Conv
   }
   const strip = buildPrStrip(state, null);
   const kind = stubState(pair.pr, pair.stub);
-  const cta = fixCta(state, pair.pr) ?? strip?.action ?? null;
+  const stripCta = strip?.action ? { ...strip.action, disabled: false } : null;
+  const cta = fixCta(state, pair.pr) ?? stripCta;
   return {
     stub: {
       prId: pair.pr.id,

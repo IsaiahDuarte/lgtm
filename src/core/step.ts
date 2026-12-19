@@ -19,6 +19,8 @@ import { mergeResult, reject } from "./step-result";
 import type { StepResult } from "./step-result";
 import { addSeconds, seconds } from "./units";
 import type { Seconds } from "./units";
+import { reactV6 } from "./v6/react-v6";
+import { tickV6 } from "./v6/tick-v6";
 
 export type { StepResult } from "./step-result";
 
@@ -62,6 +64,10 @@ function applyTick(state: GameState, dt: Seconds): StepResult {
   events.push(...startRes.events);
 
   const tickedClock = advanceClockAndStats(startRes.state, dt);
+  if (tickedClock.v6.rewrite !== null) {
+    const rwRes = tickV6(tickedClock, dt);
+    return { state: rwRes.state, events: [...events, ...rwRes.events] };
+  }
   const econRes = tickEconomy(tickedClock, dt);
   events.push(...econRes.events);
 
@@ -81,7 +87,9 @@ function applyTick(state: GameState, dt: Seconds): StepResult {
   events.push(...bossRes.events);
   const squawkRes = tickSquawkAmbient(bossRes.state);
   events.push(...squawkRes.events);
-  return { state: squawkRes.state, events };
+  const v6Res = tickV6(squawkRes.state, dt);
+  events.push(...v6Res.events);
+  return { state: v6Res.state, events };
 }
 
 /**
@@ -94,9 +102,10 @@ export function step(state: GameState, command: Command): StepResult {
   if (result.events.length === 1 && result.events[0]?.type === "CommandRejected") {
     return result;
   }
+  const reacted = reactV6(state, result);
   const afterPromo =
-    result.state.clock.act === 1 && effectiveCareerXp(result.state) > effectiveCareerXp(state)
-      ? mergeResult(result.events, maybePromoteAct1ToAct2(result.state))
-      : result;
+    reacted.state.clock.act === 1 && effectiveCareerXp(reacted.state) > effectiveCareerXp(state)
+      ? mergeResult(reacted.events, maybePromoteAct1ToAct2(reacted.state))
+      : reacted;
   return mergeResult(afterPromo.events, evaluateAchievements(afterPromo.state));
 }

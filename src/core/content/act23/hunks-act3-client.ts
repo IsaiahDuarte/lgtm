@@ -24,7 +24,7 @@ export const ACT3_CLIENT_HUNKS = [
         bugType: "hallucinated_import",
         lineIndex: 0,
         buggyText: 'import { useQuery } from "@tanstack/react-query/swarm";',
-        tell: "There is no react-query/swarm entry point. Quill Swarm assumed there would be.",
+        tell: "There is no react-query/swarm entry point. Teraflop Megacluster assumed there would be.",
       },
       {
         bugType: "type_escape",

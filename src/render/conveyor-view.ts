@@ -12,6 +12,9 @@ import { CONVEYOR_STATIONS, PROD_STATION, buildConveyor } from "./conveyor-model
 import type { ConveyorModel } from "./conveyor-model";
 import type { ShippedPr } from "./pr-strip-model";
 import { compactCount } from "./objective-model";
+import { ConveyorGhosts } from "./conveyor-multi";
+import { ShipJackpot } from "./ship-jackpot";
+import { VibeCheckView } from "./vibe-check-view";
 
 /** How long the ship flash and burst last. */
 const SHIP_FLASH_MS = 1200;
@@ -25,6 +28,8 @@ export interface ConveyorParts {
   readonly stubLabel: HTMLSpanElement;
   readonly more: HTMLSpanElement;
   readonly status: HTMLSpanElement;
+  /** Out-of-flow action slot (Fix / Retry / Vibe): never shares the track's flex row. */
+  readonly actions: HTMLDivElement;
   readonly cta: HTMLButtonElement;
 }
 
@@ -57,8 +62,10 @@ export function buildConveyorParts(onCta: () => void): ConveyorParts {
   status.setAttribute("aria-hidden", "true");
   const cta = button("tactile-btn tactile-sm tactile-danger cv-cta");
   cta.addEventListener("click", onCta);
-  root.append(track, more, status, cta);
-  return { root, track, stations, fill, stub, stubLabel, more, status, cta };
+  const actions = el("div", "cv-actions");
+  actions.append(cta);
+  root.append(track, more, status, actions);
+  return { root, track, stations, fill, stub, stubLabel, more, status, actions, cta };
 }
 
 function stationState(index: number, model: ConveyorModel): string {
@@ -85,10 +92,17 @@ export function renderConveyor(parts: ConveyorParts, model: ConveyorModel): void
   writeHidden(parts.more, model.extraCount === 0);
   writeText(parts.more, `+${String(model.extraCount)}`);
   writeText(parts.status, model.status);
-  writeHidden(parts.cta, model.cta === null);
-  writeText(parts.cta, model.cta?.label ?? "");
-  const n = stub?.label ?? "";
-  writeAttr(parts.cta, "aria-label", model.cta ? `${model.cta.label} PR ${n}` : null);
+  renderCta(parts.cta, model, stub?.label ?? "");
+}
+
+function renderCta(cta: HTMLButtonElement, model: ConveyorModel, prLabel: string): void {
+  writeHidden(cta, model.cta === null);
+  writeText(cta, model.cta?.label ?? "");
+  const isDisabled = model.cta?.disabled === true;
+  writeAttr(cta, "aria-disabled", isDisabled ? "true" : null);
+  const suffix = isDisabled ? " (needs tokens)" : "";
+  const label = model.cta ? `${model.cta.label} PR ${prLabel}${suffix}` : null;
+  writeAttr(cta, "aria-label", label);
 }
 
 /** Floats `+N users` from the Prod station toward `target` (fades in place under reduced motion). */
@@ -134,41 +148,79 @@ function shippedUsers(events: readonly DomainEvent[]): number | null {
   return total;
 }
 
-/** Creates the conveyor; `rateTarget` is the header `$/min` the user burst flies toward. */
-export function createConveyor(
+/** V6 juice riding the conveyor: Vibe Check CTA + reel, Ship Jackpot reel, Era 2+ ghost stubs. */
+function mountJuice(
+  parts: ConveyorParts,
   dispatch: (command: Command) => void,
-  rateTarget: () => Element | null,
-): ConveyorView {
-  let model: ConveyorModel | null = null;
+  reduced: () => boolean,
+) {
+  const vibe = new VibeCheckView(dispatch, reduced);
+  const jackpot = new ShipJackpot(reduced);
+  const ghosts = new ConveyorGhosts(parts.track);
+  parts.actions.append(vibe.cta);
+  parts.root.append(vibe.reel, jackpot.element);
+  return {
+    update(state: GameState, events: readonly DomainEvent[], hasFixCta: boolean): void {
+      vibe.update(state, events, hasFixCta);
+      jackpot.update(events);
+      ghosts.update(state);
+    },
+    destroy(): void {
+      vibe.destroy();
+      jackpot.destroy();
+    },
+  };
+}
+
+/** The ship moment: a one-shot flash on the Prod station plus the `+N users` burst. */
+function createShipFlash(parts: ConveyorParts, rateTarget: () => Element | null) {
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
   const bursts = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
-  const parts = buildConveyorParts(() => {
-    if (model?.cta) dispatch(model.cta.command);
-  });
-  const flash = (usersGained: number): void => {
-    writeClass(parts.root, "is-shipping", true);
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => {
-      writeClass(parts.root, "is-shipping", false);
-    }, SHIP_FLASH_MS);
-    const prod = parts.stations[PROD_STATION];
-    if (prod && usersGained > 0) spawnUserBurst(prod, rateTarget(), usersGained, bursts);
-  };
   return {
-    element: parts.root,
-    update(state, events, shipped) {
-      model = buildConveyor(state, shipped);
-      renderConveyor(parts, model);
-      const users = shippedUsers(events);
-      if (users !== null) flash(users);
+    flash(usersGained: number): void {
+      writeClass(parts.root, "is-shipping", true);
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => {
+        writeClass(parts.root, "is-shipping", false);
+      }, SHIP_FLASH_MS);
+      const prod = parts.stations[PROD_STATION];
+      if (prod && usersGained > 0) spawnUserBurst(prod, rateTarget(), usersGained, bursts);
     },
-    destroy() {
+    destroy(): void {
       clearTimeout(flashTimer);
       for (const [node, timer] of bursts) {
         clearTimeout(timer);
         node.remove();
       }
       bursts.clear();
+    },
+  };
+}
+
+/** Creates the conveyor; `rateTarget` is the header `$/min` the user burst flies toward. */
+export function createConveyor(
+  dispatch: (command: Command) => void,
+  rateTarget: () => Element | null,
+  reducedMotion: () => boolean = () => false,
+): ConveyorView {
+  let model: ConveyorModel | null = null;
+  const parts = buildConveyorParts(() => {
+    if (model?.cta && !model.cta.disabled) dispatch(model.cta.command);
+  });
+  const juice = mountJuice(parts, dispatch, reducedMotion);
+  const ship = createShipFlash(parts, rateTarget);
+  return {
+    element: parts.root,
+    update(state, events, shipped) {
+      model = buildConveyor(state, shipped);
+      renderConveyor(parts, model);
+      juice.update(state, events, model.cta !== null);
+      const users = shippedUsers(events);
+      if (users !== null) ship.flash(users);
+    },
+    destroy() {
+      juice.destroy();
+      ship.destroy();
       parts.root.remove();
     },
   };

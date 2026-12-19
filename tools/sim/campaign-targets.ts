@@ -1,16 +1,16 @@
 import type { CampaignPersonalityAggregate, CampaignSuiteResult } from "./campaign-types";
 import type { TargetCheckItem } from "./types";
 
-/** Authoritative Full V1 3-act pacing & stability targets (spec-v1.md §8 & docs/targets.md). */
+/** Authoritative V6 P0 Full V1 3-act pacing & stability targets (docs/targets.md & docs/balance.md). */
 export const V1_CAMPAIGN_TARGETS = {
-  act1DurationMinSec: 1500,
-  act1DurationMaxSec: 1860,
-  act2DurationMinSec: 2100,
-  act2DurationMaxSec: 3100,
-  act3DurationMinSec: 3600,
-  act3DurationMaxSec: 4500,
-  totalCampaignMinSec: 7200,
-  totalCampaignMaxSec: 10800,
+  act1DurationMinSec: 900,
+  act1DurationMaxSec: 1440,
+  act2DurationMinSec: 600,
+  act2DurationMaxSec: 1500,
+  act3DurationMinSec: 1200,
+  act3DurationMaxSec: 2280,
+  totalCampaignMinSec: 2880,
+  totalCampaignMaxSec: 5100,
   totalParityMaxDiffPct: 15.0,
   yoloToCarefulIncidentMinRatio: 2.0,
   yoloToCarefulIncidentMaxRatio: 4.5,
@@ -119,7 +119,7 @@ function checkPacingDurations(agg: CampaignPersonalityAggregate): readonly Targe
   return [
     durationItem(
       `v1_${p}_act1_duration`,
-      "Act 1 duration to promotion (25-31 min)",
+      "Act 1 duration to promotion (15-24 min)",
       p,
       agg.act1DurationSec.mean,
       t.act1DurationMinSec,
@@ -127,7 +127,7 @@ function checkPacingDurations(agg: CampaignPersonalityAggregate): readonly Targe
     ),
     durationItem(
       `v1_${p}_act2_duration`,
-      "Act 2 duration (35-52 min)",
+      "Act 2 duration (10-25 min)",
       p,
       agg.act2DurationSec.mean,
       t.act2DurationMinSec,
@@ -135,7 +135,7 @@ function checkPacingDurations(agg: CampaignPersonalityAggregate): readonly Targe
     ),
     durationItem(
       `v1_${p}_act3_duration`,
-      "Act 3 duration (60-75 min)",
+      "Act 3 duration (20-38 min)",
       p,
       agg.act3DurationSec.mean,
       t.act3DurationMinSec,
@@ -143,7 +143,7 @@ function checkPacingDurations(agg: CampaignPersonalityAggregate): readonly Targe
     ),
     durationItem(
       `v1_${p}_total_duration`,
-      "Total V1 campaign time (2.0-3.0 h)",
+      "Total V1 campaign time (48-85 min)",
       p,
       agg.totalCampaignSec.mean,
       t.totalCampaignMinSec,

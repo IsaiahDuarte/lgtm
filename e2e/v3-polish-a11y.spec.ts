@@ -183,35 +183,34 @@ test("Timed DM challenge banner lifecycle and calm Squawk peek auto-dismiss", as
   expect(watch.errors).toEqual([]);
 });
 
-test("Calm rate-capped Squawk peek renders at lowest priority and auto-dismisses cleanly", async ({
+test("Calm 1-line Squawk Comedy Ticker renders incoming message and opens Squawk", async ({
   page,
 }) => {
   const base = createInitialState(2026);
-  const withPeek: GameState = withTipsDismissed({
+  const msg = {
+    id: "msg-ticker-1",
+    sender: "dana" as const,
+    lineId: "sq-act1-welcome-general",
+    createdAtSec: seconds(50),
+    reactions: {},
+  };
+  const general = { unreadCount: 1, mentionCount: 0, messages: [msg] };
+  const withTicker: GameState = withTipsDismissed({
     ...base,
-    squawk: {
-      ...base.squawk,
-      activeBanners: [
-        {
-          id: "banner-peek-1",
-          messageId: "msg-1",
-          channelId: "general",
-          sender: "dana",
-          lineId: "sq-act1-welcome-general",
-          count: 1,
-          createdAtSec: seconds(50),
-          priority: "normal",
-        },
-      ],
-    },
+    stats: { ...base.stats, ticketsShipped: 1, careerTicketsShipped: 1 },
+    squawk: { ...base.squawk, channels: { ...base.squawk.channels, general } },
   });
-  const watch = await bootV2(page, { state: withPeek, width: 390, height: 844 });
-  const peek = page.locator("section.notice-slot .notice.is-peek");
-  await expect(peek).toBeVisible();
-  await expect(peek.locator(".peek-main")).toBeVisible();
-  await expect(peek.locator(".peek-open")).toBeVisible();
-  await expect(peek.locator(".peek-life")).toBeVisible();
-  await expect(peek).toBeHidden({ timeout: 8_000 });
+  const watch = await bootV2(page, { state: withTicker, width: 390, height: 844 });
+  const ticker = page.locator("button.sq-ticker");
+  await expect(ticker).toBeVisible();
+  await expect(ticker.locator(".sq-ticker-who")).toHaveText("Dana Okafor");
+  await expect(ticker.locator(".sq-ticker-ch")).toHaveText("#general");
+  await expect(ticker.locator(".sq-ticker-msg")).not.toHaveText("");
+  await expect(page.locator("section.notice-slot .notice.is-peek")).toHaveCount(0);
+  await assertZeroOverflow(page, 390, 844);
+  await ticker.click();
+  await expect(page.locator('.layout[data-view="squawk"]')).toBeVisible();
+  await expect(page.locator(".pane-squawk .sq-pane")).toBeVisible();
   expect(watch.errors).toEqual([]);
 });
 

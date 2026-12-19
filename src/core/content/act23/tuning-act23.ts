@@ -8,14 +8,23 @@ export const ACT23_TUNING = {
   tokens: {
     maxPlanRefillPctPerLevel: 0.1,
   },
+  /**
+   * Agent/Swarm auto-prompt cadence: `intervalSec` (0.45s) is the pre-floor scaling anchor
+   * paired with `referenceStreamDurationSec` (0.45s), intentionally lower than `minIntervalSec`
+   * (0.95s) so normal play holds a readable 0.95s steady-state beat while energized bursts
+   * (Flow/Golden/Autopilot) accelerate down to `burstMinIntervalSec` (0.45s) without strobing.
+   */
   autoPrompt: {
     intervalSec: seconds(0.45),
-    minIntervalSec: seconds(0.22),
+    minIntervalSec: seconds(0.95),
+    burstMinIntervalSec: seconds(0.45),
     referenceStreamDurationSec: seconds(0.45),
   },
   yolo: {
-    speedMultiplier: 1.5,
-    bugChanceMultiplier: 2,
+    speedMultiplier: 1.4,
+    bugChanceMultiplier: 2.2,
+    incidentHazardMultiplier: 3.0,
+    incidentCooldownDivisor: 2.5,
     rmRfChancePerHunk: ratio(0.002),
     rmRfRecoveryXp: xp(50),
   },

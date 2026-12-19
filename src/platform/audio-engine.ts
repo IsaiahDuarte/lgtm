@@ -62,7 +62,7 @@ export interface AudioVolumeLevels {
   readonly sfxVolume: number;
 }
 
-/** Generic WebAudio engine interface supporting injectable context implementations. */
+/** Injectable WebAudio engine; `play`'s optional `gainScale` (default 1) attenuates one cue. */
 export interface AudioEngineLike<
   TGain extends AudioGainLike,
   TCtx extends AudioContextLike<TGain>,
@@ -72,7 +72,12 @@ export interface AudioEngineLike<
   getVolumes(): AudioVolumeLevels;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
-  play(channel: SoundChannel, patch: SoundPatchFor<TCtx, TGain>, variationSeed?: number): boolean;
+  play(
+    channel: SoundChannel,
+    patch: SoundPatchFor<TCtx, TGain>,
+    variationSeed?: number,
+    gainScale?: number,
+  ): boolean;
   dispose(): void;
 }
 
@@ -217,9 +222,15 @@ function runPatchSafely<TCtx extends AudioContextLike<TGain>, TGain extends Audi
   channel: SoundChannel,
   patch: SoundPatchFor<TCtx, TGain>,
   variationSeed: number,
+  gainScale: number,
 ): boolean {
-  const destination = channel === "keyboard" ? nodes.keyboardGain : nodes.sfxGain;
+  const bus = channel === "keyboard" ? nodes.keyboardGain : nodes.sfxGain;
   try {
+    const destination = gainScale < 1 ? nodes.ctx.createGain() : bus;
+    if (destination !== bus) {
+      destination.gain.value = gainScale;
+      destination.connect(bus);
+    }
     patch(nodes.ctx, destination, nodes.ctx.currentTime, variationSeed);
     return true;
   } catch {
@@ -254,11 +265,12 @@ export function createAudioEngineWithFactory<
       applyChannelGains(nodes, volumes, muted);
     },
     isMuted: () => muted,
-    play(channel, patch, variationSeed = 0): boolean {
+    play(channel, patch, variationSeed = 0, gainScale = 1): boolean {
       const level = channel === "keyboard" ? volumes.keyboardVolume : volumes.sfxVolume;
-      if (muted || level <= 0) return false;
+      const scale = Number.isFinite(gainScale) ? Math.min(1, gainScale) : 1;
+      if (muted || level <= 0 || scale <= 0) return false;
       const active = ensureNodes();
-      return active === null ? false : runPatchSafely(active, channel, patch, variationSeed);
+      return active === null ? false : runPatchSafely(active, channel, patch, variationSeed, scale);
     },
     dispose(): void {
       if (nodes === null) return;

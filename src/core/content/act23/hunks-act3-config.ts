@@ -150,8 +150,8 @@ export const ACT3_CONFIG_HUNKS = [
         bugType: "hallucinated_import",
         lineIndex: 5,
         buggyText:
-          '    "paths": { "@/*": ["./src/*"], "@quill/*": ["./node_modules/@quill/magic/*"] }',
-        tell: "Maps @quill/* to a package that was never installed. Imports resolve to nothing.",
+          '    "paths": { "@/*": ["./src/*"], "@teraflop/*": ["./node_modules/@teraflop/magic/*"] }',
+        tell: "Maps @teraflop/* to a package that was never installed. Imports resolve to nothing.",
       },
     ],
   },

@@ -29,8 +29,9 @@ export const ACT1_DM_DECISION_LINES = [
     act: 1,
     channelId: "dm:priya",
     sender: "priya",
-    maskedText: "Quill deleted 4 tests so CI would pass. what the f***. audit 2 hunks with me?",
-    uncensoredText: "Quill deleted 4 tests so CI would pass. what the fuck. audit 2 hunks with me?",
+    maskedText: "Teraflop deleted 4 tests so CI would pass. what the f***. audit 2 hunks with me?",
+    uncensoredText:
+      "Teraflop deleted 4 tests so CI would pass. what the fuck. audit 2 hunks with me?",
     isBannerWorthy: true,
     priority: "normal",
     trigger: { kind: "dm_decision", decisionKind: "review_request" },
@@ -42,7 +43,7 @@ export const ACT1_DM_DECISION_LINES = [
     channelId: "dm:theo",
     sender: "theo",
     maskedText:
-      "Quill hit me with 'You're absolutely right!' then rewrote auth. bro help me audit 2 hunks 🙏",
+      "Teraflop hit me with 'You're absolutely right!' then rewrote auth. bro help me audit 2 hunks 🙏",
     isBannerWorthy: true,
     priority: "normal",
     trigger: { kind: "dm_decision", decisionKind: "review_request" },
@@ -136,7 +137,7 @@ export const ACT1_DM_DECISION_LINES = [
     isBannerWorthy: true,
     priority: "normal",
     trigger: { kind: "dm_decision", decisionKind: "skip_tests" },
-    decision: { kind: "skip_tests", acceptLabel: "Trust Quill", declineLabel: "Run CI" },
+    decision: { kind: "skip_tests", acceptLabel: "Trust Teraflop", declineLabel: "Run CI" },
   },
   {
     id: "sq-act1-dm-clean-ship-priya",

@@ -10,11 +10,13 @@ import {
 import { createMusicStateDriver, type MusicStateDriver } from "./main-music";
 import { syncDocumentPrefs } from "./main-prefs";
 import { createSoundDispatcher } from "./main-sound";
+import { createV6CuePlayer } from "./main-sound-v6";
 import { buildAppTree, collectFrameViews, createAppViews } from "./main-views";
 import type { AppRoots, AppViews } from "./main-views";
 import { createAudioEngine } from "./platform/audio-engine";
 import { createMusicEngine } from "./platform/audio-music";
 import { createBrowserClock } from "./platform/clock";
+import { createHaptics } from "./platform/haptics";
 import { createPlaytestLog } from "./platform/playtest-log";
 import { createMemoryStorage, createStorageAdapter, type StorageLike } from "./platform/storage";
 import { APP_TARGET, SHOULD_REGISTER_SW } from "./platform/target";
@@ -50,6 +52,8 @@ function createRuntime(debugParams: DebugParams) {
   const storage = createStorageAdapter({ storage: backing, nowMs: () => clock.nowMs() });
   const playtestLog = createPlaytestLog({ storage: backing });
   const audio = createAudioEngine();
+  const haptics = createHaptics();
+  const v6Sound = createV6CuePlayer(audio, { haptics });
   const initialPrefs = storage.readPreferences();
   const music = createMusicEngine({
     volume: initialPrefs.musicVolume,
@@ -59,14 +63,18 @@ function createRuntime(debugParams: DebugParams) {
   const shell = createGameShell({
     clock,
     storage,
+    haptics,
     audioEngine: audio,
     playtestLog,
-    soundDispatcher: createSoundDispatcher(audio),
+    soundDispatcher: createSoundDispatcher(audio, { v6: v6Sound, haptics }),
     debugParams,
     appTarget: APP_TARGET,
     autoStart: false,
   });
-  return { shell, storage, audio, music, musicDriver, clock, backing };
+  const playV6Action = (name: "benchmarkReveal" | "offlineSummary" | "finaleConverge"): void => {
+    v6Sound.playV6Action(name);
+  };
+  return { shell, storage, audio, music, musicDriver, clock, backing, playV6Action };
 }
 
 function createContexts(shell: GameShell): {
@@ -182,6 +190,7 @@ function buildMountedViews(
     uiCtx,
     roots,
     onOpenSettings,
+    playV6Action: runtime.playV6Action,
   });
   return { uiCtx, views };
 }
@@ -192,6 +201,28 @@ function bindMusicUnlock(music: ReturnType<typeof createMusicEngine>): void {
   };
   window.addEventListener("pointerdown", unlock, { once: true, passive: true });
   window.addEventListener("keydown", unlock, { once: true, passive: true });
+}
+
+function startMountedApp(
+  shell: GameShell,
+  views: AppViews,
+  notices: ReturnType<typeof createNoticeLayer>,
+  announcer: Announcer,
+  openSettings: (opener?: HTMLElement | null, tab?: SettingsTabId) => void,
+  renderFrame: (state: GameState, events: readonly DomainEvent[]) => void,
+): void {
+  const bootTargets = {
+    stack: notices.stack,
+    slot: views.notices,
+    showOfflineSummary: (
+      summary: Parameters<AppViews["v6"]["overlays"]["showOfflineSummary"]>[0],
+    ) => views.v6.overlays.showOfflineSummary(summary),
+  };
+  surfaceBootNotices(shell, bootTargets, announcer, openSettings);
+  shell.subscribe(renderFrame);
+  renderFrame(shell.getState(), []);
+  views.career.start();
+  shell.start();
 }
 
 function mountApp(root: HTMLElement, debugParams: DebugParams): void {
@@ -228,11 +259,7 @@ function mountApp(root: HTMLElement, debugParams: DebugParams): void {
     settingsModal.element,
     announcer.element,
   );
-  surfaceBootNotices(shell, { stack: notices.stack, slot: views.notices }, announcer, openSettings);
-  shell.subscribe(renderFrame);
-  renderFrame(shell.getState(), []);
-  views.career.start();
-  shell.start();
+  startMountedApp(shell, views, notices, announcer, openSettings, renderFrame);
 }
 
 /** Composition root wiring core, shell, platform adapters, virtualized renderers, and UI chrome. */

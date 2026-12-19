@@ -7,12 +7,16 @@ export const CHARACTERS = {
   priya: { displayName: "Priya Nair", role: "Senior Engineer", defaultStatusEmoji: "🔍" },
   marcus: { displayName: "Marcus Vance", role: "VP of Engineering", defaultStatusEmoji: "🚀" },
   theo: { displayName: "Theo Park", role: "Junior Engineer", defaultStatusEmoji: "🎧" },
-  quill: { displayName: "Quill", role: "AI Coding Assistant · Parallax", defaultStatusEmoji: "✨" },
+  quill: {
+    displayName: "Teraflop",
+    role: "AI Coding Assistant · Teraflop Labs",
+    defaultStatusEmoji: "✨",
+  },
   "deploy-bot": { displayName: "deploy-bot", role: "Release Bot", defaultStatusEmoji: "🚢" },
   pagerbell: { displayName: "pagerbell", role: "Alerting Bot", defaultStatusEmoji: "🔔" },
   "quill-bot": {
-    displayName: "quill-bot",
-    role: "Parallax Release Feed",
+    displayName: "teraflop-bot",
+    role: "Teraflop Release Feed",
     defaultStatusEmoji: "🤖",
   },
   "standup-bot": {

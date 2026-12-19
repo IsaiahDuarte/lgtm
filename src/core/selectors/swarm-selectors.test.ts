@@ -75,10 +75,10 @@ describe("Phase 4 Act 3 Quill Swarm per-lane snapshots", () => {
     expect(lanes).toHaveLength(4);
     expect(lanes.map((l) => l.laneId)).toEqual(["lane-1", "lane-2", "lane-3", "lane-4"]);
     expect(lanes.map((l) => l.agentName)).toEqual([
-      "Quill-Alpha",
-      "Quill-Beta",
-      "Quill-Gamma",
-      "Quill-Delta",
+      "Teraflop-Alpha",
+      "Teraflop-Beta",
+      "Teraflop-Gamma",
+      "Teraflop-Delta",
     ]);
 
     expect(lanes[0]?.status).toBe("streaming");

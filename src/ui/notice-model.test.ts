@@ -6,14 +6,15 @@ import type { SquawkBanner, SquawkDmDecision } from "../core/squawk-types";
 import { dollars, seconds, xp } from "../core/units";
 import type { ToastItem } from "./event-toast-model";
 import {
-  calmPeekBanner,
   challengeGoalText,
   challengeProgressRatio,
   challengeRewardText,
   challengeTimerText,
+  claimableGolden,
   goldenClaimLabel,
   goldenTimer,
   goldenTitle,
+  liveGolden,
   noticeLane,
   offlineToast,
   pickNotice,
@@ -95,36 +96,35 @@ function withAll(): GameState {
 }
 
 describe("pickNotice: one notification at a time, by strict priority", () => {
-  it("walks DM → Challenge → Golden → warning → urgent → toast → calm peek", () => {
+  it("walks DM → Challenge → warning → urgent → toast, skipping Golden Prompt and calm chatter", () => {
     let state = withAll();
     expect(pickNotice(state, toast)?.kind).toBe("dm");
     state = { ...state, squawk: { ...state.squawk, pendingDmDecision: null } };
     expect(pickNotice(state, toast)).toMatchObject({ kind: "challenge", key: "challenge:chal-1" });
     state = { ...state, events: { ...state.events, activeChallenge: null } };
-    expect(pickNotice(state, toast)?.kind).toBe("golden");
-    state = { ...state, events: { ...state.events, activeEvent: null } };
     expect(pickNotice(state, toast)?.kind).toBe("warning");
     state = { ...state, events: { ...state.events, pendingWarning: null } };
     expect(pickNotice(state, toast)).toMatchObject({ kind: "urgent", key: "urgent:loud:1" });
     state = { ...state, squawk: { ...state.squawk, activeBanners: [banner("calm", "normal")] } };
     expect(pickNotice(state, toast)).toMatchObject({ kind: "toast", key: "toast:t-1" });
-    expect(pickNotice(state, null)).toMatchObject({ kind: "peek", key: "peek:calm" });
-    state = { ...state, squawk: { ...state.squawk, activeBanners: [] } };
     expect(pickNotice(state, null)).toBeNull();
   });
 
-  it("gives a waiting calm peek its turn ahead of the next queued toast", () => {
-    const calm: GameState = {
+  it("leaves the Golden Prompt to its pinned row in both phases", () => {
+    const drifting: GameState = {
       ...base,
-      squawk: { ...base.squawk, activeBanners: [banner("calm", "normal")] },
+      events: { ...base.events, activeEvent: golden("drifting") },
     };
-    expect(pickNotice(calm, toast, false, true)).toMatchObject({ kind: "peek", key: "peek:calm" });
-    expect(pickNotice(base, toast, false, true)?.kind).toBe("toast");
-    const urgent: GameState = {
-      ...calm,
-      squawk: { ...calm.squawk, activeBanners: [banner("calm", "normal"), banner("x", "urgent")] },
+    const active: GameState = {
+      ...base,
+      events: { ...base.events, activeEvent: golden("active") },
     };
-    expect(pickNotice(urgent, toast, false, true)?.kind).toBe("urgent");
+    expect(pickNotice(drifting, null)).toBeNull();
+    expect(pickNotice(active, toast)?.kind).toBe("toast");
+    expect(claimableGolden(drifting)?.id).toBe("gp-1");
+    expect(claimableGolden(active)).toBeNull();
+    expect(liveGolden(active)?.phase).toBe("active");
+    expect(liveGolden(base)).toBeNull();
   });
 
   it("routes each item to one lane: gold opportunity, red alarm, or a quiet float", () => {
@@ -133,7 +133,6 @@ describe("pickNotice: one notification at a time, by strict priority", () => {
     const clears: ((s: GameState) => GameState)[] = [
       (s) => ({ ...s, squawk: { ...s.squawk, pendingDmDecision: null } }),
       (s) => ({ ...s, events: { ...s.events, activeChallenge: null } }),
-      (s) => ({ ...s, events: { ...s.events, activeEvent: null } }),
       (s) => ({ ...s, events: { ...s.events, pendingWarning: null } }),
       (s) => ({ ...s, squawk: { ...s.squawk, activeBanners: [] } }),
     ];
@@ -144,23 +143,18 @@ describe("pickNotice: one notification at a time, by strict priority", () => {
     }
     const last = pickNotice(state, toast);
     if (last) lanes.push(noticeLane(last));
-    expect(lanes).toEqual(["opportunity", "opportunity", "opportunity", "alarm", "alarm", "float"]);
+    expect(lanes).toEqual(["opportunity", "opportunity", "alarm", "alarm", "float"]);
   });
 
-  it("separates urgent alerts from calm peeks and mutes peeks during Flow State", () => {
+  it("separates urgent alerts and leaves calm banter to the Squawk Ticker", () => {
     expect(urgentBanner([banner("a", "normal")])).toBeNull();
     expect(urgentBanner([banner("a", "urgent"), banner("b", "urgent")])?.id).toBe("b");
-    const withPeek: GameState = {
+    const calm: GameState = {
       ...base,
       squawk: { ...base.squawk, activeBanners: [banner("calm", "normal")] },
     };
-    expect(calmPeekBanner(withPeek)?.id).toBe("calm");
-    const inFlow: GameState = {
-      ...withPeek,
-      flow: { ...withPeek.flow, activeRemainingSec: seconds(10) },
-    };
-    expect(calmPeekBanner(inFlow)).toBeNull();
-    expect(pickNotice(inFlow, null)).toBeNull();
+    expect(pickNotice(calm, null)).toBeNull();
+    expect(pickNotice(calm, toast, true)).toBeNull();
   });
 
   it("never repeats the incident takeover with its own urgent #incidents page", () => {

@@ -23,6 +23,8 @@ export interface DockNodes {
   readonly label: HTMLSpanElement;
   readonly reward: HTMLSpanElement;
   readonly streak: HTMLSpanElement;
+  /** `CRIT PRIMED` chip after a Reasoning thinking-bubble tap, until the next crit. */
+  readonly primed: HTMLSpanElement;
   readonly sub: HTMLSpanElement;
   readonly fuel: FuelGaugeView;
   readonly secondary: HTMLButtonElement;
@@ -38,7 +40,10 @@ function hiddenKbd(text: string): HTMLElement {
   return kbd;
 }
 
-type PrimaryNodes = Pick<DockNodes, "primary" | "label" | "reward" | "streak" | "sub" | "fuel">;
+type PrimaryNodes = Pick<
+  DockNodes,
+  "primary" | "label" | "reward" | "streak" | "primed" | "sub" | "fuel"
+>;
 
 function buildPrimary(): PrimaryNodes {
   const primary = button("tactile-btn tactile-approve dock-primary");
@@ -52,12 +57,14 @@ function buildPrimary(): PrimaryNodes {
   reward.hidden = true;
   const streak = el("span", "dock-streak num");
   streak.hidden = true;
-  labelRow.append(label, reward, streak);
+  const primed = el("span", "dock-primed", "CRIT PRIMED");
+  primed.hidden = true;
+  labelRow.append(label, reward, streak, primed);
   const sub = el("span", "dock-sub");
   const fuel = createFuelGauge();
   text.append(labelRow, sub, fuel.element);
   primary.append(fill, text, hiddenKbd("Space"));
-  return { primary, label, reward, streak, sub, fuel };
+  return { primary, label, reward, streak, primed, sub, fuel };
 }
 
 type SecondaryNodes = Pick<

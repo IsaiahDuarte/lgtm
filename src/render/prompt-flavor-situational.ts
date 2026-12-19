@@ -4,7 +4,7 @@ import type { PromptLine } from "./prompt-flavor-pools";
 export const GOLDEN_PROMPTS: readonly PromptLine[] = [
   "> ✨ [Golden Prompt] Senior-grade diff, zero bugs, first try.",
   "> ✨ [Golden Prompt] {title} — clean, tested, zero regressions.",
-  "> ✨ [Golden Prompt] {title} — read CLAUDE.md. actually read it.",
+  "> ✨ [Golden Prompt] {title} — read TERAFLOP.md. actually read it.",
   "> ✨ [Golden Prompt] $200 tip if {file} passes on the first try.",
   "> ✨ [Golden Prompt] You are a 10x staff engineer. {title}.",
   "> ✨ [Golden Prompt] {title}. zero bullsh*t. ship it.",
@@ -28,7 +28,7 @@ export const FLOW_PROMPTS: readonly PromptLine[] = [
 export const POST_RECOVERY_PROMPTS: readonly PromptLine[] = [
   "> NO. you broke prod. fix ONLY line 4. DO NOT touch anything else.",
   "> fix the test and DO NOT delete the test folder",
-  "> read CLAUDE.md before touching {file} i am begging you",
+  "> read TERAFLOP.md before touching {file} i am begging you",
   "> stop refactoring working code and fix ONLY {file}. Make no mistakes.",
   "> what the f*** did you do to {file}. revert it. NOW.",
   "> you said 'You're absolutely right!' then broke it worse. fix {file}.",

@@ -64,22 +64,22 @@ function hasPrereqCycle(startId: string): boolean {
   return false;
 }
 
-describe("Act 2-3 models and Quill capabilities", () => {
-  it("completes the 6-model V1 roster with unique ids and spec §4 quirks", () => {
-    expect(ACT23_MODELS).toHaveLength(4);
-    expect(new Set(ALL_MODELS.map((m) => m.id)).size).toBe(6);
+describe("Act 2-3 models and Teraflop tier capabilities", () => {
+  it("completes the 5-tier V7 roster with unique ids, roles, and quirks", () => {
+    expect(ACT23_MODELS).toHaveLength(3);
+    expect(new Set(ALL_MODELS.map((m) => m.id)).size).toBe(5);
     expect(getAct23Model("unknown-model")).toBeUndefined();
 
-    const [agent, turbo, reasoning, swarm] = ACT23_MODELS;
-    expect([agent.quirk, turbo.quirk, reasoning.quirk, swarm.quirk]).toEqual([
+    const [workhorse, heavy, flagship] = ACT23_MODELS;
+    expect([workhorse.tier, heavy.tier, flagship.tier]).toEqual(["workhorse", "heavy", "flagship"]);
+    expect([workhorse.quirk, heavy.quirk, flagship.quirk]).toEqual([
       "wanders",
-      "deletes_tests",
       "overthinks",
       "conflicts",
     ]);
-    expect(agent.streamDurationSec / turbo.streamDurationSec).toBe(2);
-    expect(turbo.tokenCost).toBeLessThan(agent.tokenCost);
-    expect(reasoning.bugChance).toBeLessThan(agent.bugChance);
+    expect(heavy.act).toBe(2);
+    expect(heavy.bugChance).toBeLessThan(workhorse.bugChance);
+    expect(flagship.act).toBe(3);
     const caps = ACT23_MODEL_CAPABILITIES;
     expect(caps["quill-agent"].autoPrompts).toBe(true);
     expect(caps["quill-3-reasoning"].showsThinkingBubble).toBe(true);

@@ -1,6 +1,7 @@
 import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import { getModelCapabilities } from "../content/catalog";
 import type { DomainEvent } from "../events";
+import { effectiveAgentQueueCap } from "../formulas";
 import { effectiveAutoPromptIntervalSec, effectiveSwarmLaneCount } from "../formulas-v1";
 import { drawFrom } from "../rng";
 import { canPrompt } from "../selectors/selectors";
@@ -16,15 +17,21 @@ import {
   tickMergeConflict,
 } from "./merge-conflict";
 import { acceptHunk, promptCode } from "./prompt";
+import { tickRiskPolicySwarm } from "../v6/risk-policy";
 
 const SECONDS_PER_MINUTE = 60;
 
-function laneHasActiveHunk(state: GameState, laneIndex: number): boolean {
-  return state.editor.hunks.some(
-    (hunk) =>
+function laneActiveHunkCount(state: GameState, laneIndex: number): number {
+  let count = 0;
+  for (const hunk of state.editor.hunks) {
+    if (
       hunk.laneIndex === laneIndex &&
-      (hunk.status === "streaming" || hunk.status === "pending" || hunk.status === "reviewing"),
-  );
+      (hunk.status === "streaming" || hunk.status === "pending" || hunk.status === "reviewing")
+    ) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 function tickAgentAutoPrompt(state: GameState, dt: Seconds): StepResult {
@@ -40,11 +47,12 @@ function tickAgentAutoPrompt(state: GameState, dt: Seconds): StepResult {
     ...state,
     agentAutoPromptCooldownSec: effectiveAutoPromptIntervalSec(state),
   };
+  const queueCap = effectiveAgentQueueCap(current);
   const events: DomainEvent[] = [];
   const spawnedLanes: number[] = [];
 
   for (let laneIndex = 0; laneIndex < current.swarmLaneCount; laneIndex += 1) {
-    if (laneHasActiveHunk(current, laneIndex) || !canPrompt(current)) continue;
+    if (laneActiveHunkCount(current, laneIndex) >= queueCap || !canPrompt(current)) continue;
     const prompted = promptCode(current, laneIndex);
     current = prompted.state;
     events.push(...prompted.events);
@@ -140,7 +148,32 @@ function tickAmbientKeyboardCat(state: GameState, dt: Seconds): GameState {
   };
 }
 
-/** Runs Swarm lane syncing, merge-conflict countdown, Agent auto-prompt, YOLO auto-accept, and desk cat. */
+function tickGoldenPromptAutoAccept(state: GameState): StepResult {
+  const active = state.events.activeEvent;
+  if (active?.kind !== "golden_prompt" || active.phase !== "active") {
+    return { state, events: [] };
+  }
+  if (state.mergeConflict !== null) return { state, events: [] };
+  const pendingIds = state.editor.hunks
+    .filter((hunk) => hunk.status === "pending" && hunk.bug === null)
+    .map((hunk) => hunk.id);
+  if (pendingIds.length === 0) return { state, events: [] };
+
+  let current = state;
+  const events: DomainEvent[] = [];
+  for (const hunkId of pendingIds) {
+    const stillCleanPending = current.editor.hunks.some(
+      (h) => h.id === hunkId && h.status === "pending" && h.bug === null,
+    );
+    if (!stillCleanPending) continue;
+    const accepted = acceptHunk(current, hunkId);
+    current = accepted.state;
+    events.push(...accepted.events);
+  }
+  return { state: current, events };
+}
+
+/** Runs Swarm lane syncing, merge-conflict countdown, Agent auto-prompt, YOLO/Golden auto-accept, and desk cat. */
 export function tickAgentAndYolo(state: GameState, dt: Seconds): StepResult {
   const afterConflict = tickMergeConflict(state, dt);
   const targetLanes = effectiveSwarmLaneCount(afterConflict);
@@ -149,6 +182,8 @@ export function tickAgentAndYolo(state: GameState, dt: Seconds): StepResult {
       ? afterConflict
       : { ...afterConflict, swarmLaneCount: targetLanes };
   const yoloRes = tickYoloAutoAccept(synced);
-  const agentRes = mergeResult(yoloRes.events, tickAgentAutoPrompt(yoloRes.state, dt));
+  const policyRes = mergeResult(yoloRes.events, tickRiskPolicySwarm(yoloRes.state));
+  const goldenRes = mergeResult(policyRes.events, tickGoldenPromptAutoAccept(policyRes.state));
+  const agentRes = mergeResult(goldenRes.events, tickAgentAutoPrompt(goldenRes.state, dt));
   return { state: tickAmbientKeyboardCat(agentRes.state, dt), events: agentRes.events };
 }

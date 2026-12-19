@@ -133,15 +133,15 @@ describe("unlock and max state", () => {
   });
 
   it("locks model upgrades until the model drop is available", () => {
-    const turbo = getUpgradeDef("quill_2_turbo");
-    expect(turbo).toBeDefined();
-    if (!turbo) return;
+    const heavy = getUpgradeDef("quill_3_reasoning");
+    expect(heavy).toBeDefined();
+    if (!heavy) return;
     const base = makeState({ dollars: 50_000, tools: { quill_agent: 1 } });
     const act2: GameState = { ...base, clock: { ...base.clock, act: 2, careerLevel: "mid" } };
-    expect(buildUpgradeRow(act2, turbo)).toMatchObject({ locked: true, lockReason: "Ship 30 PRs" });
-    const avail = [...act2.model.availableModelIds, "quill-2-turbo"] as const;
+    expect(buildUpgradeRow(act2, heavy)).toMatchObject({ locked: true, lockReason: "Ship 30 PRs" });
+    const avail = [...act2.model.availableModelIds, "quill-3-reasoning"] as const;
     const dropped: GameState = { ...act2, model: { ...act2.model, availableModelIds: avail } };
-    expect(buildUpgradeRow(dropped, turbo)).toMatchObject({ locked: false, affordable: true });
+    expect(buildUpgradeRow(dropped, heavy)).toMatchObject({ locked: false, affordable: true });
   });
 
   it("names the missing prerequisite", () => {

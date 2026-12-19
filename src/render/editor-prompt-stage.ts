@@ -14,6 +14,9 @@ import { prNumberOf } from "./pipeline-model";
 import { canOpenPullRequest } from "./pipeline-status-model";
 import { buildPromptFlavorContext, modelDisplayName, resolveHunkFlavor } from "./prompt-flavor";
 import type { PromptFlavorOptions } from "./prompt-flavor";
+import { createTierPill } from "./tier-pill";
+import type { TierPillView } from "./tier-pill";
+import type { Dispatch } from "./view";
 
 export type PromptStageTone = "ready" | "limited" | "commit" | "shipping" | "done";
 
@@ -132,10 +135,12 @@ export interface PromptStageView {
       readonly uncensored?: boolean;
     },
   ): void;
+  destroy(): void;
 }
 
 interface PromptStageDom {
   readonly root: HTMLDivElement;
+  readonly modelPill: HTMLSpanElement;
   readonly modelName: HTMLSpanElement;
   readonly cost: HTMLSpanElement;
   readonly counter: HTMLSpanElement;
@@ -145,7 +150,7 @@ interface PromptStageDom {
   readonly meta: HTMLParagraphElement;
 }
 
-function buildPromptStageDom(): PromptStageDom {
+function buildPromptStageDom(tierPill: TierPillView | null): PromptStageDom {
   const root = el("div", "prompt-stage");
   root.hidden = true;
   const card = el("div", "prompt-stage-card");
@@ -155,7 +160,8 @@ function buildPromptStageDom(): PromptStageDom {
   modelPill.append(icon("quill", "icon-sm"), modelName);
   const cost = el("span", "prompt-stage-cost num");
   const counter = el("span", "prompt-stage-counter num");
-  head.append(modelPill, cost, counter);
+  if (tierPill) head.append(modelPill, tierPill.element, cost, counter);
+  else head.append(modelPill, cost, counter);
 
   const line = el("p", "prompt-stage-line");
   const caret = el("span", "prompt-caret", ">");
@@ -168,19 +174,27 @@ function buildPromptStageDom(): PromptStageDom {
   const meta = el("p", "prompt-stage-meta");
   card.append(head, line, meta);
   root.append(card);
-  return { root, modelName, cost, counter, caret, text, cursor, meta };
+  return { root, modelPill, modelName, cost, counter, caret, text, cursor, meta };
 }
 
 /** Creates the guarded-write terminal prompt composer shown when the editor has no live hunks. */
-export function createPromptStage(): PromptStageView {
-  const dom = buildPromptStageDom();
+export function createPromptStage(dispatch?: Dispatch, onJumpToShop?: () => void): PromptStageView {
+  const tierPill = dispatch ? createTierPill(dispatch, onJumpToShop ? { onJumpToShop } : {}) : null;
+  const dom = buildPromptStageDom(tierPill);
   return {
     element: dom.root,
     update(state, visible, options) {
       writeHidden(dom.root, !visible);
-      if (!visible) return;
+      if (!visible) {
+        tierPill?.reset();
+        return;
+      }
       const model = buildPromptStageModel(state, options);
       writeAttr(dom.root, "data-tone", model.tone);
+      if (tierPill) {
+        tierPill.update(state, options.reducedMotion);
+        writeHidden(dom.modelPill, !tierPill.element.hidden);
+      }
       writeText(dom.modelName, model.modelName);
       writeText(dom.cost, model.costText);
       writeText(dom.counter, model.counterText);
@@ -189,6 +203,9 @@ export function createPromptStage(): PromptStageView {
       writeText(dom.text, model.promptText);
       writeHidden(dom.cursor, !model.showCaret);
       writeText(dom.meta, model.metaText);
+    },
+    destroy() {
+      tierPill?.destroy();
     },
   };
 }

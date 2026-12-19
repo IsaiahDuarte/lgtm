@@ -2,6 +2,7 @@
  * Copy for the `?` How to play Guide (`help-modal.ts` + `guide-panels.ts`):
  * 4 tabs (Basics · Bugs · Economy · Keys) backed by scannable items without raw status colours.
  */
+import { BRAND } from "../core/content/brand";
 import type { SpriteIconId } from "./icon-ids";
 
 export type GuideTabId = "basics" | "bugs" | "economy" | "keys";
@@ -26,7 +27,7 @@ export interface ShortcutItem {
 export const CORE_LOOP: GuideSection = {
   heading: "The loop",
   items: [
-    { glyph: "1", text: "Prompt your AI — spend ◆ tokens and Quill streams a code change." },
+    { glyph: "1", text: `Prompt your AI — spend ◆ tokens and ${BRAND} streams a code change.` },
     {
       glyph: "2",
       text: "LGTM or Review — LGTM pays cash (+$, up to 1.5× streak) but skips checks.",

@@ -40,7 +40,7 @@ export const ACT1_BANTER_EXTRA_LINES = [
     "sq-act1-banter-quill-down",
     "eng",
     "priya",
-    "f***, Quill is down — I literally don't know how to code anymore.",
+    "f***, Teraflop is down — I literally don't know how to code anymore.",
     {
       reactions: { "💀": 12, "😭": 6 },
     },
@@ -58,7 +58,7 @@ export const ACT1_BANTER_EXTRA_LINES = [
     "sq-act1-banter-gaslit",
     "eng",
     "priya",
-    "Quill deleted my working function, then said 'You're absolutely right!' f*** right off.",
+    "Teraflop deleted my working function, then said 'You're absolutely right!' f*** right off.",
     {
       reactions: { "🔥": 7 },
     },
@@ -116,14 +116,14 @@ export const ACT1_BANTER_EXTRA_LINES = [
     "sq-act1-banter-status-theater",
     "general",
     "dana",
-    "My Squawk status says 'deep work.' I've been watching Quill think for 11 minutes.",
+    "My Squawk status says 'deep work.' I've been watching Teraflop think for 11 minutes.",
     { reactions: { "😅": 5 } },
   ),
   banter1(
     "sq-act1-banter-mcp",
     "eng",
     "priya",
-    "MCP server sh*t the bed again. Quill can't reach the DB — safest week we've had.",
+    "MCP server sh*t the bed again. Teraflop can't reach the DB — safest week we've had.",
     {
       reactions: { "💀": 4 },
     },
@@ -146,7 +146,7 @@ export const ACT1_BANTER_EXTRA_LINES = [
     "sq-act1-banter-cursorrules",
     "eng",
     "priya",
-    "rule #1 in .cursorrules: don't touch .env. Quill's first f***ing tool call: Read(.env).",
+    "rule #1 in .terafloprules: don't touch .env. Teraflop's first f***ing tool call: Read(.env).",
     {
       reactions: { "📜": 6 },
     },
