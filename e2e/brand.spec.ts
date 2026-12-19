@@ -144,3 +144,44 @@ test("meta[name=theme-color] tracks live Settings theme toggles", async ({ page 
 
   expect(watch.errors).toEqual([]);
 });
+
+test("header Career/Endless button is a crisp 36px tactile face with trophy pip", async ({
+  page,
+}) => {
+  const base = withTipsDismissed(createInitialState(2026));
+  const endless: typeof base = {
+    ...base,
+    achievements: ["first_ship"],
+    ending: {
+      chosenEndingId: "ending_review_true",
+      unlockedEndingIds: ["ending_review_true"],
+      endlessUnlocked: true,
+      endlessActive: true,
+      reachedAtSec: base.clock.elapsedSec,
+    },
+  };
+  const watch = await bootV2(page, { state: endless, width: 390, height: 844 });
+  const goal = page.locator("button.hdr-goal.is-endless");
+  const face = goal.locator(".hdr-goal-face");
+  const dot = goal.locator(".hdr-goal-glyph > .hdr-goal-dot");
+  await expect(face.locator(".hdr-goal-short")).toBeVisible();
+  await expect(face.locator(".hdr-goal-short")).toHaveText("∞ Endless");
+  await expect(goal.locator(".hdr-goal-meter")).toBeHidden();
+  await expect(dot).toBeVisible();
+  const m = await face.evaluate((n) => {
+    const s = getComputedStyle(n);
+    const r = n.getBoundingClientRect();
+    return { bw: s.borderTopWidth, br: s.borderRadius, sh: s.boxShadow, h: r.height, w: r.width };
+  });
+  expect([m.bw, m.br]).toEqual(["2px", "5px"]);
+  expect(m.sh).toContain("0px 2px 0px");
+  expect(m.h).toBeGreaterThanOrEqual(34);
+  expect(m.h).toBeLessThanOrEqual(38);
+  expect(m.w).toBeGreaterThanOrEqual(120);
+  await goal.click();
+  await expect(goal).toHaveAttribute("aria-expanded", "true");
+  await expect(dot).toBeHidden();
+  expect(await goal.evaluate((n) => getComputedStyle(n).boxShadow)).toBe("none");
+  expect(await face.evaluate((n) => getComputedStyle(n).boxShadow)).toBe("none");
+  expect(watch.errors).toEqual([]);
+});

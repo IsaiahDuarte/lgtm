@@ -62,6 +62,13 @@ function buildGoal(onOpen: (opener: HTMLElement) => void) {
   const goal = button("hdr-goal");
   goal.setAttribute("aria-controls", "pane-career");
   goal.setAttribute("aria-expanded", "false");
+  const face = el("span", "hdr-goal-face");
+  const glyph = el("span", "hdr-goal-glyph");
+  const glyphIcon = icon("trophy", "icon-xs");
+  const dot = el("span", "hdr-goal-dot badge badge-accent badge-dot");
+  dot.hidden = true;
+  dot.setAttribute("aria-hidden", "true");
+  glyph.append(glyphIcon, dot);
   const label = el("span", "hdr-goal-lbl");
   label.setAttribute("aria-hidden", "true");
   const labelFull = el("span", "hdr-goal-full");
@@ -70,15 +77,13 @@ function buildGoal(onOpen: (opener: HTMLElement) => void) {
   const meter = el("span", "meter meter-accent hdr-goal-meter");
   meter.setAttribute("aria-hidden", "true");
   const stack = el("span", "hdr-goal-stack");
-  stack.append(label, meter);
-  const dot = el("span", "hdr-goal-dot badge badge-accent badge-dot");
-  dot.hidden = true;
-  dot.setAttribute("aria-hidden", "true");
-  goal.append(stack, dot);
+  stack.append(label);
+  face.append(glyph, stack, meter);
+  goal.append(face);
   goal.addEventListener("click", () => {
     onOpen(goal);
   });
-  return { goal, label, labelFull, labelShort, meter, dot };
+  return { goal, glyphIcon, label, labelFull, labelShort, meter, dot };
 }
 
 function buildUsers() {
@@ -164,14 +169,18 @@ export function compactUsersText(users: number, serverCap: number, tone: "warn" 
 function updateGoal(nodes: HeaderNodes, state: GameState, unread: boolean): void {
   const progress = careerProgress(state);
   const isEndless = state.ending !== null;
+  const isReady = progress.isReady && !isEndless;
   const label = versionLabel(state);
   const pct = Math.round(progress.ratio * PERCENT);
+  const expanded = nodes.goal.getAttribute("aria-expanded") === "true";
+  const use = nodes.glyphIcon.querySelector("use");
+  if (use) writeAttr(use, "href", isReady ? "#i-crown" : "#i-trophy");
   writeText(nodes.labelFull, goalText(state));
   writeText(nodes.labelShort, shortGoalText(state));
   writeStyle(nodes.meter, "--p", progress.ratio.toFixed(3));
-  writeClass(nodes.goal, "is-ready", progress.isReady && !isEndless);
+  writeClass(nodes.goal, "is-ready", isReady);
   writeClass(nodes.goal, "is-endless", isEndless);
-  writeHidden(nodes.dot, !unread);
+  writeHidden(nodes.dot, !unread || expanded);
   writeAttr(nodes.goal, "title", `${label.company} ${label.version} · ${progress.detail}`);
   const suffix = unread ? ", new badges" : "";
   const spoken = progress.isReady
@@ -229,6 +238,7 @@ function buildHeaderNodes(
 export function createHeaderView(callbacks: HeaderCallbacks): HeaderView {
   let seenAchievements = -1;
   let localUnread = false;
+  let lastUnread = false;
   const nodes = buildHeaderNodes(callbacks, (opener) => {
     localUnread = false;
     callbacks.onOpenCareer(opener);
@@ -240,6 +250,7 @@ export function createHeaderView(callbacks: HeaderCallbacks): HeaderView {
     element: nodes.header,
     setCareerExpanded: (expanded) => {
       writeAttr(nodes.goal, "aria-expanded", String(expanded));
+      writeHidden(nodes.dot, !lastUnread || expanded);
     },
     setUtilityOpen: (utility, open) => {
       writeClass(utilityButtons[utility], "is-open", open);
@@ -252,8 +263,8 @@ export function createHeaderView(callbacks: HeaderCallbacks): HeaderView {
       }
       if (seenAchievements >= 0 && state.achievements.length > seenAchievements) localUnread = true;
       seenAchievements = state.achievements.length;
-      const unread = callbacks.hasUnreadTrophies ? callbacks.hasUnreadTrophies(state) : localUnread;
-      updateGoal(nodes, state, unread);
+      lastUnread = callbacks.hasUnreadTrophies ? callbacks.hasUnreadTrophies(state) : localUnread;
+      updateGoal(nodes, state, lastUnread);
     },
     destroy: () => {
       nodes.header.remove();

@@ -43,7 +43,8 @@
   .think,
   .swarm-lane,
   .role-pill,
-  .qb-glyph {
+  .qb-glyph,
+  .hdr-goal-face {
     border: 1px solid ButtonText;
   }
   .bar-back {
@@ -69,8 +70,12 @@
   .cur-tab[aria-selected="true"],
   .tab[aria-current="page"],
   .tl-tab[aria-selected="true"],
-  .side-tab[aria-selected="true"],
-  .hdr-goal[aria-expanded="true"] {
+  .side-tab[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .hdr-goal[aria-expanded="true"] .hdr-goal-face {
+    border-color: Highlight;
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
