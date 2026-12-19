@@ -146,8 +146,27 @@ interface PromptStageDom {
   readonly counter: HTMLSpanElement;
   readonly caret: HTMLSpanElement;
   readonly text: HTMLSpanElement;
+  readonly copy: HTMLSpanElement;
   readonly cursor: HTMLSpanElement;
   readonly meta: HTMLParagraphElement;
+}
+
+const KEYCAP_TOKEN = / \((Space|R)\)/g;
+
+/** Writes meta copy with any ` (Space)` / ` (R)` wrapped in `.kbd-inline` (keyboard-gated). */
+function writeMetaWithKeycaps(meta: HTMLParagraphElement, text: string): void {
+  if (meta.dataset["raw"] === text) return;
+  meta.dataset["raw"] = text;
+  const parts: (string | HTMLElement)[] = [];
+  let lastIndex = 0;
+  for (const match of text.matchAll(KEYCAP_TOKEN)) {
+    const start = match.index;
+    if (start > lastIndex) parts.push(text.slice(lastIndex, start));
+    parts.push(el("span", "kbd-inline", match[0]));
+    lastIndex = start + match[0].length;
+  }
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex));
+  meta.replaceChildren(...parts);
 }
 
 function buildPromptStageDom(tierPill: TierPillView | null): PromptStageDom {
@@ -167,14 +186,16 @@ function buildPromptStageDom(tierPill: TierPillView | null): PromptStageDom {
   const caret = el("span", "prompt-caret", ">");
   caret.setAttribute("aria-hidden", "true");
   const text = el("span", "prompt-stage-text");
+  const copy = el("span", "prompt-stage-copy");
   const cursor = el("span", "prompt-cursor");
   cursor.setAttribute("aria-hidden", "true");
-  line.append(caret, text, cursor);
+  text.append(copy, cursor);
+  line.append(caret, text);
 
   const meta = el("p", "prompt-stage-meta");
   card.append(head, line, meta);
   root.append(card);
-  return { root, modelPill, modelName, cost, counter, caret, text, cursor, meta };
+  return { root, modelPill, modelName, cost, counter, caret, text, copy, cursor, meta };
 }
 
 /** Creates the guarded-write terminal prompt composer shown when the editor has no live hunks. */
@@ -200,9 +221,9 @@ export function createPromptStage(dispatch?: Dispatch, onJumpToShop?: () => void
       writeText(dom.counter, model.counterText);
       writeHidden(dom.counter, model.counterText === "");
       writeText(dom.caret, model.tone === "commit" ? "✓" : ">");
-      writeText(dom.text, model.promptText);
+      writeText(dom.copy, model.promptText);
       writeHidden(dom.cursor, !model.showCaret);
-      writeText(dom.meta, model.metaText);
+      writeMetaWithKeycaps(dom.meta, model.metaText);
     },
     destroy() {
       tierPill?.destroy();

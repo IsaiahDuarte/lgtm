@@ -1,10 +1,25 @@
 /* Review queue: compact pill in the ticket bar, shortened to `Queue N` at <= 26rem. */
 .queue-pill {
   flex: none;
+  gap: 0;
   white-space: nowrap;
 }
 .queue-pill[hidden] {
   display: none;
+}
+.queue-pill > .icon {
+  margin-right: 0.3rem;
+}
+.queue-paren {
+  display: none;
+}
+.queue-pill .num {
+  margin-left: var(--space-1-5);
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-pill);
+  background: var(--bg-selected);
+  color: var(--fg-strong);
+  font-weight: var(--fw-semibold);
 }
 .queue-lbl-short {
   display: none;
@@ -14,9 +29,12 @@
   background: var(--accent-bg);
   box-shadow: inset 0 0 0 1px var(--accent-border);
 }
+.queue-pill.is-suggested .num {
+  color: var(--accent);
+  background: var(--bg-surface);
+}
 @container app (max-width: 26rem) {
-  .queue-lbl-full,
-  .queue-paren {
+  .queue-lbl-full {
     display: none;
   }
   .queue-lbl-short {

@@ -37,6 +37,7 @@ interface SlotCardNodes {
   readonly slot: SaveSlotIndex;
   readonly item: HTMLLIElement;
   readonly title: HTMLSpanElement;
+  readonly headActions: HTMLDivElement;
   readonly playing: HTMLSpanElement;
   readonly loadBtn: HTMLButtonElement;
   readonly summary: HTMLParagraphElement;
@@ -58,9 +59,9 @@ interface SlotRowActions {
 function buildSlotButtons(slot: SaveSlotIndex, actions: SlotRowActions) {
   const num = String(slot + 1);
   const loadBtn = button("tactile-btn slot-load", "Load");
-  const exportBtn = button("btn btn-sm btn-ghost", "Export");
-  const importBtn = button("btn btn-sm btn-ghost", "Import");
-  const resetBtn = button("btn btn-sm btn-ghost slot-reset", "Reset");
+  const exportBtn = button("btn btn-sm", "Export");
+  const importBtn = button("btn btn-sm", "Import");
+  const resetBtn = button("btn btn-sm slot-reset", "Reset");
   loadBtn.setAttribute("aria-label", `Switch to save slot ${num}`);
   exportBtn.setAttribute("aria-label", `Export save slot ${num}`);
   importBtn.setAttribute("aria-label", `Import save into slot ${num}`);
@@ -93,17 +94,31 @@ function buildSlotCard(slot: SaveSlotIndex, actions: SlotRowActions): SlotCardNo
   dot.setAttribute("aria-hidden", "true");
   playing.append(dot, el("span", "", "Playing"));
   const btns = buildSlotButtons(slot, actions);
-  head.append(title, playing, btns.loadBtn);
+  const headActions = el("div", "slot-head-actions");
+  headActions.append(playing, btns.loadBtn);
+  head.append(title, headActions);
   const summary = el("p", "slot-summary", "Empty slot");
   const savedAt = el("p", "slot-time");
   const actRow = el("div", "slot-actions");
   actRow.append(btns.exportBtn, btns.importBtn, btns.resetBtn);
   item.append(head, summary, savedAt, actRow);
-  return { slot, item, title, playing, summary, savedAt, actRow, ...btns };
+  return { slot, item, title, headActions, playing, summary, savedAt, actRow, ...btns };
+}
+
+function syncImportPlacement(card: SlotCardNodes, compactEmpty: boolean): void {
+  if (compactEmpty) {
+    if (card.importBtn.parentElement !== card.headActions) {
+      card.headActions.insertBefore(card.importBtn, card.loadBtn);
+    }
+  } else if (card.importBtn.parentElement !== card.actRow) {
+    card.actRow.insertBefore(card.importBtn, card.resetBtn);
+  }
+  writeHidden(card.actRow, compactEmpty);
 }
 
 function renderSlotCard(card: SlotCardNodes, data: SaveSlotSummary, armed: boolean): void {
   const num = String(card.slot + 1);
+  const compactEmpty = data.isEmpty && !data.isActive;
   writeAttr(card.item, "data-active", data.isActive ? "true" : null);
   writeAttr(card.item, "data-empty", data.isEmpty ? "true" : null);
   writeText(card.title, data.isEmpty ? `Slot ${num} · Empty` : `Slot ${num}`);
@@ -116,8 +131,9 @@ function renderSlotCard(card: SlotCardNodes, data: SaveSlotSummary, armed: boole
   writeText(card.savedAt, data.savedAtLabel);
   writeDisabled(card.exportBtn, data.isEmpty);
   writeHidden(card.exportBtn, data.isEmpty);
-  writeDisabled(card.resetBtn, data.isEmpty && !data.isActive);
-  writeHidden(card.resetBtn, data.isEmpty && !data.isActive);
+  writeDisabled(card.resetBtn, compactEmpty);
+  writeHidden(card.resetBtn, compactEmpty);
+  syncImportPlacement(card, compactEmpty);
   writeText(card.resetBtn, armed ? "Tap again to erase" : "Reset");
   writeAttr(card.resetBtn, "data-armed", armed ? "true" : null);
   writeAttr(

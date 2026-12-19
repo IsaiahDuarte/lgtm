@@ -45,16 +45,17 @@ describe("P1-5 Tech Debt Meter -> The Rewrite", () => {
     const ready = makeAct2DebtState(1);
     const started = step(ready, { type: "StartRewrite" });
     expect(started.events.some((e) => e.type === "RewriteStarted")).toBe(true);
-    expect(started.state.v6.rewrite?.blocks).toHaveLength(12);
+    expect(started.state.v6.rewrite?.blocks).toHaveLength(8);
+    expect(started.state.v6.rewrite?.target).toBe(started.state.v6.rewrite?.blocks.length);
 
     // Economy tick is paused during Rewrite while countdown advances.
     const ticked = step(started.state, { type: "Tick", dt: seconds(2) });
     expect(ticked.state.v6.rewrite?.remainingSec).toBeCloseTo(28, 3);
 
-    // Smash blocks until target (8) is reached.
+    // Smash blocks until target (8) matches all rendered tiles.
     let current = ticked.state;
     let completedEvent = null;
-    for (let idx = 0; idx < 12 && current.v6.rewrite !== null; idx += 1) {
+    for (let idx = 0; idx < 8 && current.v6.rewrite !== null; idx += 1) {
       while (current.v6.rewrite !== null && (current.v6.rewrite.blocks[idx]?.hitsLeft ?? 0) > 0) {
         const res = step(current, { type: "SmashRewriteBlock", blockIndex: idx });
         current = res.state;

@@ -44,7 +44,7 @@ export class ComboMeter {
     this.element.append(this.fill, this.lost);
   }
 
-  update(state: GameState, events: readonly DomainEvent[]): void {
+  update(state: GameState, events: readonly DomainEvent[], isTakeoverActive = false): void {
     const combo = selectComboView(state);
     const paint = comboPaint(combo);
     const broke = events.some((event) => event.type === "ComboChanged" && event.broken);
@@ -54,7 +54,7 @@ export class ComboMeter {
     this.hasFrame = true;
     this.lastTier = combo.tier;
     this.lastMult = combo.mult;
-    writeHidden(this.element, !paint.visible && !this.isBroken);
+    writeHidden(this.element, isTakeoverActive || (!paint.visible && !this.isBroken));
     writeAttr(this.host.dock, "data-combo", paint.visible ? paint.tier : null);
     writeAttr(this.element, "data-tier", paint.tier);
     writeAttr(this.element, "data-hot", paint.isHot ? "true" : null);

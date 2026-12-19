@@ -175,25 +175,27 @@ code {
   transform: translate(-50%, -50%);
 }
 
-/* Keyboard hints appear only with a fine pointer (desktop). */
-.kbd-hint {
+/* Keyboard hints appear only after real keyboard usage (cleared on touch pointerdown). */
+.kbd-hint,
+.kbd-inline {
   display: none;
 }
-@media (hover: hover) and (pointer: fine) {
-  .kbd-hint {
-    display: inline-grid;
-    place-items: center;
-    min-width: 1.125rem;
-    height: 1.125rem;
-    padding: 0 0.25rem;
-    font-family: var(--font-mono);
-    font-size: var(--fs-2xs);
-    line-height: 1;
-    color: inherit;
-    opacity: 1;
-    border-radius: var(--radius-xs);
-    box-shadow: inset 0 0 0 1px currentColor;
-  }
+:root[data-kbd] .kbd-hint {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.25rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  color: inherit;
+  opacity: 1;
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+:root[data-kbd] .kbd-inline {
+  display: inline;
 }
 
 /* Moods: data-mode="flow" | "incident" (set by the layout on .layout or <html>) */

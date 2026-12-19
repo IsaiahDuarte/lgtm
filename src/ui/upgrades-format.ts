@@ -12,7 +12,7 @@ function lessonsText(amount: number): string {
 
 /** One plain-English line under the Upgrades tabs: what the currency is and what it buys. */
 export const CATEGORY_EXPLAINERS: Readonly<Record<UpgradeCategory, string>> = {
-  tools: "Spend $ on faster AI, bigger token cap & auto-shipping",
+  tools: "Spend $ on faster AI, bigger token cap & auto\u2011shipping",
   skills: "Earned by reviewing & shipping · boosts review & speed",
   practices: "Earned from incidents · blocks bugs automatically",
 };

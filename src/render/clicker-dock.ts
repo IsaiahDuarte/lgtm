@@ -9,7 +9,7 @@
  */
 import type { Command } from "../core/commands";
 import type { DomainEvent } from "../core/events";
-import { selectQuirkCuesView } from "../core/selectors/v6-selectors";
+import { selectAutopilotView, selectQuirkCuesView } from "../core/selectors/v6-selectors";
 import type { GameState } from "../core/state";
 import { ComboMeter } from "./combo-meter";
 import { shouldIgnoreShortcut, writeHidden } from "./dom";
@@ -78,8 +78,8 @@ class ClickerDockController {
     this.state = state;
     this.render();
     if (this.model?.primary.intent.kind !== "prompt") this.stopHold();
-    this.pops.show(events);
-    this.combo.update(state, events);
+    this.pops.show(events, selectAutopilotView(state).isRunning);
+    this.combo.update(state, events, this.nodes.takeover.isActive);
     writeHidden(this.nodes.primed, !selectQuirkCuesView(state).critPrimed);
   }
 

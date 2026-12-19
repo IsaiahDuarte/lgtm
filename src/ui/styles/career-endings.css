@@ -67,9 +67,29 @@
   align-items: center;
   gap: var(--space-2);
 }
+.ending-actions[hidden],
+.ending-actions [hidden] {
+  display: none;
+}
+
+/* Career body bottom scroll padding + fade mask so sticky Quick-Buy never slices bottom cards. */
+.career-body {
+  padding-bottom: calc(var(--touch-comfy) + var(--space-8));
+  scroll-padding-bottom: calc(var(--touch-comfy) + var(--space-8));
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    var(--bg-app) calc(100% - var(--space-5)),
+    transparent
+  );
+  mask-image: linear-gradient(to bottom, var(--bg-app) calc(100% - var(--space-5)), transparent);
+}
 
 @media (forced-colors: active) {
   .ending-card {
     border: 1px solid CanvasText;
+  }
+  .career-body {
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }

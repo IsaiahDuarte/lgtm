@@ -24,13 +24,14 @@
 .rail-foot .quick-buy {
   width: 100%;
 }
-/* Saving-up fill behind the disabled key, visible from 1%. */
+/* Saving-up 3px bottom progress rail on the disabled key, visible from 1%. */
 .qb-fill {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: auto auto 0 0;
+  height: 3px;
   width: calc(var(--p, 0) * 100%);
   max-width: 100%;
-  background: var(--bg-selected);
+  background: var(--gold-edge);
   pointer-events: none;
 }
 .quick-buy[data-afford="true"] .qb-fill {
@@ -112,22 +113,81 @@
   display: none;
 }
 /* ≤ 400px: the name gets the full first line; price and a compact `Buy` share the second (the
-   level tag drops while affordable) and no ETA cue while saving (fill + price show it), so
+   level tag drops while affordable) and no ETA cue while saving (rail + price show it), so
    "Context Boost" and "2 Lessons" never truncate at 360px, Large Text included. */
 @media (max-width: 25rem) {
   .quick-buy {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
     align-content: center;
     gap: 0 var(--space-1-5);
     padding-inline: var(--space-2);
+  }
+  .quick-buy .qb-glyph {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+  .quick-buy .qb-text {
+    display: contents;
+  }
+  .quick-buy .qb-name {
+    grid-column: 2 / 4;
+    grid-row: 1;
+  }
+  .quick-buy .qb-meta {
+    grid-column: 2;
+    grid-row: 2;
   }
   .quick-buy:not([data-afford="true"]) .qb-cue,
   .quick-buy[data-afford="true"] .qb-lvl {
     display: none;
   }
   .quick-buy[data-afford="true"] .qb-cue {
+    grid-column: 3;
+    grid-row: 2;
     padding: 0.125rem var(--space-2);
     font-size: var(--fs-xs);
+  }
+}
+
+/* 1-gold rule: while a Golden Prompt is visible/active, demote Quick-Buy to outline-gold. */
+.layout:has(.golden-pin:not([hidden])) .quick-buy[data-afford="true"],
+.layout[data-golden-active="true"] .quick-buy[data-afford="true"],
+.layout:has([data-golden-active="true"]) .quick-buy[data-afford="true"] {
+  background: transparent;
+  border-color: var(--gold-edge);
+  color: var(--gold-fg);
+  box-shadow: 0 var(--press-drop) 0 var(--edge);
+}
+.layout:has(.golden-pin:not([hidden])) .quick-buy[data-afford="true"] .qb-glyph,
+.layout[data-golden-active="true"] .quick-buy[data-afford="true"] .qb-glyph,
+.layout:has([data-golden-active="true"]) .quick-buy[data-afford="true"] .qb-glyph {
+  color: var(--gold-fg);
+  box-shadow: inset 0 0 0 1px var(--gold-edge);
+}
+.layout:has(.golden-pin:not([hidden])) .quick-buy[data-afford="true"] .qb-cue,
+.layout[data-golden-active="true"] .quick-buy[data-afford="true"] .qb-cue,
+.layout:has([data-golden-active="true"]) .quick-buy[data-afford="true"] .qb-cue {
+  color: var(--gold-fg);
+  background: var(--gold-bg);
+  box-shadow: inset 0 0 0 1px var(--gold-edge);
+}
+
+/* Dim Quick-Buy consistently during all takeovers (including Job Hop). */
+.layout:has(> .app[data-takeover]) .quick-buy {
+  opacity: 0.45;
+  filter: saturate(0.25);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.layout:has(> .app[data-takeover]) .quick-buy:is(:hover, :focus-visible) {
+  opacity: 1;
+  filter: none;
+}
+
+@media (forced-colors: active) {
+  .layout:has(> .app[data-takeover]) .quick-buy {
+    opacity: 1;
+    filter: none;
   }
 }

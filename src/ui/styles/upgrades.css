@@ -22,8 +22,7 @@
   margin-inline: calc(-1 * var(--page-gutter));
   background: var(--bg-surface);
   border-bottom: var(--hairline) solid var(--border-subtle);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
+  font: var(--fw-semibold) var(--fs-xs) / 1 var(--font-sans);
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--fg-muted);
@@ -40,8 +39,7 @@
   letter-spacing: normal;
   text-transform: none;
 }
-
-/* Compact header Buy max key: gold when affordable, quiet disabled tactile otherwise. */
+/* Compact header Buy max key: gold when affordable (>= 2), hidden otherwise. */
 .buy-all {
   flex: none;
   gap: var(--space-1-5);
@@ -49,10 +47,41 @@
   margin-bottom: var(--press-drop-sm);
   white-space: nowrap;
 }
+.buy-all[hidden] {
+  display: none;
+}
 .buy-all .num {
   font-family: var(--font-mono);
 }
-
+@container side (max-width: 25rem) {
+  .upg-subbar .buy-all {
+    flex: 1 0 100%;
+    width: 100%;
+    margin-left: 0;
+  }
+}
+@media (max-width: 25rem) {
+  .upg-subbar .buy-all {
+    flex: 1 0 100%;
+    width: 100%;
+    margin-left: 0;
+  }
+}
+/* 1-gold rule & takeover dimming on Buy max. */
+.layout:has(.golden-pin:not([hidden])) .buy-all.tactile-gold,
+.layout:has(.bar-back[data-golden="true"]) .buy-all.tactile-gold,
+.layout[data-golden-active="true"] .buy-all.tactile-gold {
+  background: transparent;
+  border-color: var(--gold-edge);
+  color: var(--gold-fg);
+  box-shadow: 0 var(--press-drop-sm) 0 var(--edge);
+}
+.layout:has(> .app[data-takeover]) .buy-all {
+  filter: saturate(0.2);
+}
+.layout:has(> .app[data-takeover]) .buy-all:is(:hover, :focus-visible) {
+  filter: none;
+}
 /* Quiet row: icon · name / effect · 3/15 + ETA · price pill. The whole row is the tap target. */
 .upg {
   display: grid;
@@ -62,15 +91,18 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--space-2-5);
+  gap: var(--space-2) var(--space-2-5);
   min-height: 3.5rem;
-  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-1);
+  padding: var(--space-2) var(--space-1);
   border-bottom: 1px solid var(--border-subtle);
   text-align: left;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+[data-text-scale="large"] .upg-card {
+  column-gap: var(--space-3);
 }
 .upg-card:hover {
   background: var(--bg-hover);
@@ -114,9 +146,7 @@
   color: var(--fg-strong);
 }
 .upg-next {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-bold);
+  font: var(--fw-bold) var(--fs-2xs) / 1 var(--font-mono);
   letter-spacing: var(--tracking-caps);
   color: var(--gold-fg);
 }
@@ -126,8 +156,7 @@
   gap: 0.2rem;
   padding: 0 0.35rem;
   border-radius: var(--radius-pill);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-medium);
+  font: var(--fw-medium) var(--fs-2xs) / 1.4 var(--font-sans);
   color: var(--accent);
   background: var(--accent-bg);
   white-space: nowrap;
@@ -140,6 +169,7 @@
   font-size: var(--fs-sm);
   line-height: var(--lh-snug);
   color: var(--fg-muted);
+  overflow-wrap: break-word;
 }
 .upg-effect.is-locked {
   display: inline-flex;
@@ -154,6 +184,7 @@
 .upg-meta {
   display: grid;
   justify-items: end;
+  gap: var(--space-0-5);
   font-size: var(--fs-2xs);
   color: var(--fg-subtle);
   white-space: nowrap;
@@ -162,7 +193,7 @@
   color: var(--ok);
 }
 
-/* Price pill: a small tactile key (solid face when affordable), outline + saving fill otherwise. */
+/* Price pill: a small tactile key (solid face when affordable), outline + saving rail otherwise. */
 .upg-pill {
   min-width: 4.5rem;
   margin-bottom: 0;
@@ -192,10 +223,11 @@
 [data-afford="no"] .upg-pill::before {
   content: "";
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: auto auto 0 0;
+  height: 3px;
   width: calc(var(--p, 0) * 100%);
   max-width: 100%;
-  background: var(--bg-selected);
+  background: var(--gold-edge);
 }
 [data-afford="yes"] .upg-card:active .upg-pill {
   transform: translateY(var(--tactile-drop));
@@ -208,7 +240,6 @@
 [data-maxed="true"] .upg-name {
   color: var(--fg-muted);
 }
-
 /* Runtime states written by src/ui/upgrades-panel.ts (author display rules beat the UA [hidden] rule). */
 .upg-panel {
   grid-template-rows: auto minmax(0, 1fr);
@@ -225,9 +256,45 @@
 .upg-panel .upg-list {
   min-height: 0;
 }
-/* Act 2 risk switches (YOLO Mode, Friday Deploys): hidden until unlocked. */
+/* Act 2 risk switches (YOLO Mode, Friday Deploys): pill switch styling distinct from price buttons. */
 .risk {
   display: grid;
   padding: 0 var(--page-gutter);
   border-bottom: 1px solid var(--border-subtle);
+}
+.risk .settings-toggle[role="switch"] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 4.25rem;
+  min-height: var(--touch-min);
+  margin-bottom: 0;
+  padding: 0 var(--space-2-5);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  box-shadow: none;
+  transform: none;
+  font: var(--fw-semibold) var(--fs-xs) / 1 var(--font-sans);
+}
+.risk .settings-toggle[role="switch"]::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--fg-subtle);
+  flex: none;
+}
+.risk .settings-toggle[role="switch"][aria-checked="true"] {
+  border-color: var(--sense-border);
+  background: var(--sense-bg);
+  color: var(--sense);
+}
+.risk .settings-toggle[role="switch"][aria-checked="true"]::before {
+  background: var(--sense);
+}
+@media (forced-colors: active) {
+  .layout:has(> .app[data-takeover]) .buy-all {
+    filter: none;
+  }
 }

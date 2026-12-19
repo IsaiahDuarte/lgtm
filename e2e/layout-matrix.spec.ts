@@ -207,7 +207,7 @@ for (const entry of MATRIX_CASES) {
       await expect(page.locator("html")).toHaveAttribute("data-text-scale", "large");
     }
     if (entry.stress1e21) {
-      await expect(page.locator(".bal-amount")).toContainText("1.23e21");
+      await expect(page.locator(".bal-amount")).toContainText("$1.23Sx");
       await expect(page.locator("nav.tabs .badge-accent")).toHaveText("99+");
     }
 

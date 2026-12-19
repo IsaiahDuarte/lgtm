@@ -5,11 +5,11 @@
  * `Keep Ours` / `Keep Theirs`. Never reads `correctSide`. With Quill Swarm the Merge Lord chain
  * shows as pips (`Merge Lord ●●○ 2/3`), or as the live `MERGE LORD ×2 · 0:24` badge.
  */
-import type { MergeConflictState } from "../core/domain-types";
+import type { MergeConflictSide, MergeConflictState } from "../core/domain-types";
 import { selectQuirkCuesView } from "../core/selectors/v6-selectors";
 import type { QuirkCuesView } from "../core/selectors/v6-selectors";
 import type { GameState } from "../core/state";
-import { el, icon, writeAttr, writeHidden, writeText } from "./dom";
+import { button, el, icon, writeAttr, writeHidden, writeText } from "./dom";
 import { formatCountdown } from "./format";
 import type { CodeLineRenderer, TakeoverPane } from "./takeover-types";
 
@@ -50,17 +50,32 @@ function codeLine(renderCode: CodeLineRenderer, text: string, className: string)
 
 function sideBlock(
   renderCode: CodeLineRenderer,
-  side: "ours" | "theirs",
+  side: MergeConflictSide,
   lane: number,
   snippet: string,
-): HTMLElement {
-  const block = el("div", `mc-side mc-${side}`);
-  const head = el("p", "mc-side-head");
+  onResolve: (choice: MergeConflictSide) => void,
+): HTMLButtonElement {
+  const block = button(`mc-side mc-${side}`);
+  block.dataset["action"] = side;
+  block.setAttribute("aria-keyshortcuts", side === "ours" ? "1" : "2");
+  const head = el("span", "mc-side-head");
   const name = side === "ours" ? "Ours" : "Theirs";
-  head.append(el("strong", "", name), el("span", "", ` · Lane ${String(lane + 1)}`));
-  const lines = el("ol", "mc-code");
-  lines.append(...snippet.split("\n").map((text) => codeLine(renderCode, text, "mc-change")));
+  const title = el("span", "mc-side-title");
+  title.append(el("strong", "", name), el("span", "", ` · Lane ${String(lane + 1)}`));
+  const cue = el("span", "mc-side-cue", side === "ours" ? "Keep Ours" : "Keep Theirs");
+  head.append(title, cue);
+  const lines = el("span", "mc-code");
+  lines.append(
+    ...snippet.split("\n").map((text) => {
+      const line = el("span", "mc-line mc-change");
+      line.append(renderCode(text));
+      return line;
+    }),
+  );
   block.append(head, lines);
+  block.addEventListener("click", () => {
+    onResolve(side);
+  });
   return block;
 }
 
@@ -72,17 +87,24 @@ function contextBlock(renderCode: CodeLineRenderer, lines: readonly string[]): H
   return list;
 }
 
-function buildDiff(renderCode: CodeLineRenderer, conflict: MergeConflictState): HTMLElement[] {
+function buildDiff(
+  renderCode: CodeLineRenderer,
+  conflict: MergeConflictState,
+  onResolve: (choice: MergeConflictSide) => void,
+): HTMLElement[] {
   return [
     contextBlock(renderCode, conflict.contextBefore ?? []),
-    sideBlock(renderCode, "ours", conflict.laneA, conflict.oursSnippet),
-    sideBlock(renderCode, "theirs", conflict.laneB, conflict.theirsSnippet),
+    sideBlock(renderCode, "ours", conflict.laneA, conflict.oursSnippet, onResolve),
+    sideBlock(renderCode, "theirs", conflict.laneB, conflict.theirsSnippet, onResolve),
     contextBlock(renderCode, (conflict.contextAfter ?? []).slice(0, 3)),
   ];
 }
 
 /** Creates the conflict pane; the diff is rebuilt once per conflict id. */
-export function createConflictPane(renderCode: CodeLineRenderer): TakeoverPane {
+export function createConflictPane(
+  renderCode: CodeLineRenderer,
+  onResolve: (choice: MergeConflictSide) => void,
+): TakeoverPane {
   const element = el("section", "tk-pane tk-conflict");
   const file = el("p", "mc-file");
   const fileName = el("span", "mono");
@@ -105,7 +127,7 @@ export function createConflictPane(renderCode: CodeLineRenderer): TakeoverPane {
       writeHidden(hint, false);
       if (conflict.id === shownId) return;
       shownId = conflict.id;
-      diff.replaceChildren(...buildDiff(renderCode, conflict));
+      diff.replaceChildren(...buildDiff(renderCode, conflict, onResolve));
     },
   };
 }

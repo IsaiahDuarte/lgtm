@@ -187,7 +187,8 @@ for (const [width, height] of [
     await expect(page.locator(".editor > ol.feed .feed-card").first()).toBeVisible();
     await expect(page.locator(".ops-strip .debt-meter")).toBeVisible();
     await expect(page.locator(".ops-strip .ops-agent")).toBeVisible();
-    await expect(page.locator("button.sq-ticker")).toBeVisible();
+    if (width < 640) await expect(page.locator("button.sq-ticker")).toBeHidden();
+    else await expect(page.locator("button.sq-ticker")).toBeVisible();
     await expect(page.locator("section.golden-pin")).toBeVisible();
     const stanceSlot = page.locator(".dock-stance-slot");
     await expect(stanceSlot).toBeVisible();

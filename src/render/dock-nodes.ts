@@ -90,7 +90,7 @@ function buildSecondary(): SecondaryNodes {
 }
 
 function buildOffer(): Pick<DockNodes, "offer" | "offerLabel" | "offerQueue"> {
-  const offer = button("tactile-btn tactile-sm dock-offer");
+  const offer = button("tactile-btn tactile-sm dock-offer hit");
   const offerLabel = el("span", "dock-offer-lbl");
   const offerQueue = el("span", "dock-offer-queue num");
   offerQueue.setAttribute("aria-hidden", "true");

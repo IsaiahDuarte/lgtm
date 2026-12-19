@@ -46,12 +46,19 @@ interface PinNodes {
   readonly claim: HTMLButtonElement;
   readonly payoff: HTMLSpanElement;
   readonly timer: HTMLSpanElement;
+  readonly claimDrain: HTMLElement;
   readonly status: HTMLDivElement;
   readonly statusText: HTMLSpanElement;
-  readonly drain: HTMLElement;
+  readonly statusDrain: HTMLElement;
 }
 
-function buildClaim(): Pick<PinNodes, "claim" | "payoff" | "timer"> {
+function buildDrain(): HTMLElement {
+  const drain = el("i", "golden-pin-drain");
+  drain.setAttribute("aria-hidden", "true");
+  return drain;
+}
+
+function buildClaim(): Pick<PinNodes, "claim" | "payoff" | "timer" | "claimDrain"> {
   const claim = button("tactile-btn tactile-gold golden-pin-claim");
   claim.setAttribute("aria-keyshortcuts", "G");
   const txt = el("span", "golden-pin-txt");
@@ -60,8 +67,9 @@ function buildClaim(): Pick<PinNodes, "claim" | "payoff" | "timer"> {
   const timer = el("span", "golden-pin-timer num");
   const cta = el("span", "golden-pin-cta", "Claim");
   cta.append(el("kbd", "golden-pin-kbd", "G"));
-  claim.append(icon("golden-prompt", "golden-pin-icon"), txt, timer, cta);
-  return { claim, payoff, timer };
+  const claimDrain = buildDrain();
+  claim.append(icon("golden-prompt", "golden-pin-icon"), txt, timer, cta, claimDrain);
+  return { claim, payoff, timer, claimDrain };
 }
 
 function buildPin(): PinNodes {
@@ -71,20 +79,20 @@ function buildPin(): PinNodes {
   const status = el("div", "golden-pin-status");
   status.setAttribute("role", "status");
   const statusText = el("span", "golden-pin-status-txt num");
-  status.append(icon("golden-prompt", "golden-pin-icon"), statusText);
-  const drain = el("i", "golden-pin-drain");
-  drain.setAttribute("aria-hidden", "true");
+  const statusDrain = buildDrain();
+  status.append(icon("golden-prompt", "golden-pin-icon"), statusText, statusDrain);
   const claimParts = buildClaim();
-  root.append(claimParts.claim, status, drain);
-  return { root, status, statusText, drain, ...claimParts };
+  root.append(claimParts.claim, status);
+  return { root, status, statusText, statusDrain, ...claimParts };
 }
 
 function renderGolden(nodes: PinNodes, golden: GoldenPromptState, reducedMotion: boolean): void {
   const isActive = golden.phase === "active";
+  const drainRatio = goldenDrainRatio(golden, reducedMotion).toFixed(3);
   writeAttr(nodes.root, "data-phase", golden.phase);
   writeHidden(nodes.claim, isActive);
   writeHidden(nodes.status, !isActive);
-  writeStyle(nodes.drain, "--p", goldenDrainRatio(golden, reducedMotion).toFixed(3));
+  writeStyle(isActive ? nodes.statusDrain : nodes.claimDrain, "--p", drainRatio);
   if (isActive) {
     writeText(nodes.statusText, goldenStatusText(golden));
     return;

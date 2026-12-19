@@ -77,7 +77,8 @@ function buildParts(trailing: HTMLElement | null): CardParts {
   payout.setAttribute("aria-hidden", "true");
   const users = el("span", "pr-users");
   const rate = el("span", "pr-rate");
-  payout.append(icon("arrow-right", "icon-xs"), users, el("span", "pr-sep", "·"), rate);
+  const rateQual = el("span", "pr-rate-qual", "on ship");
+  payout.append(icon("arrow-right", "icon-xs"), users, el("span", "pr-sep", "·"), rate, rateQual);
   const stamp = el("span", "pr-card-stamp num");
   stamp.setAttribute("aria-hidden", "true");
   stamp.hidden = true;
@@ -89,7 +90,7 @@ function buildParts(trailing: HTMLElement | null): CardParts {
   const rest = { ...inner, stamp, modelChip, modelName, ...buildMug() };
   const root = el("div", "pr-card");
   root.setAttribute("role", "group");
-  root.append(buildHead(rest, trailing), body, stamp);
+  root.append(buildHead(rest, trailing), body);
   return { ...rest, root, body };
 }
 
@@ -148,6 +149,7 @@ function renderCard(parts: CardParts, model: PrCardModel): void {
   writeText(parts.title, model.title);
   writeHidden(parts.body, !model.hasTicket);
   syncTray(parts.tray, model);
+  writeHidden(parts.tray, model.blocks.length <= 1);
   writeText(parts.count, model.countText);
   writeText(parts.users, model.usersText);
   writeText(parts.rate, model.rateText);
@@ -175,48 +177,76 @@ function openedTicketNumber(events: readonly DomainEvent[]): number | null {
   return opened;
 }
 
-/** Card + Bigger Hunks credit chip; Era 3 folds the card into the 44px mini PR bar. */
-function renderCardWithCredit(parts: CardParts, credit: PrCreditChip, state: GameState): void {
+/** Card + Bigger Hunks credit chip; Era 3 folds the card into a clean 2-row compact PR bar. */
+function renderCardWithCredit(
+  parts: CardParts,
+  credit: PrCreditChip,
+  creditShort: HTMLElement | null,
+  state: GameState,
+): void {
   const snapshot = getActivePrStageSnapshot(state);
   const model = buildPrCard(snapshot);
   renderCard(parts, model);
   const spokenCredit = credit.update(snapshot, parts.count);
+  if (creditShort !== null) {
+    const compact = creditShort.textContent.replace(/ big$/, "");
+    writeAttr(creditShort, "data-short-mult", compact === "" ? null : compact);
+  }
   writeAttr(parts.root, "aria-label", `${model.ariaLabel}${spokenCredit}`);
   writeAttr(parts.root, "data-compact", selectEraState(state).era === "org" ? "true" : null);
 }
 
-/** Creates the PR Card; the Flow mug dispatches `TriggerFlowState` when ready. */
-export function createPrCard(dispatch: Dispatch, trailing: HTMLElement | null = null): PrCardView {
+function createStampController(parts: CardParts) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    show(ticketNumber: number): void {
+      writeText(parts.stamp, `PR #${String(ticketNumber)} → CI`);
+      writeHidden(parts.stamp, false);
+      writeClass(parts.stamp, "is-stamping", false);
+      writeClass(parts.root, "is-stamping", false);
+      parts.stamp.getBoundingClientRect();
+      writeClass(parts.stamp, "is-stamping", true);
+      writeClass(parts.root, "is-stamping", true);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        writeHidden(parts.stamp, true);
+        writeClass(parts.stamp, "is-stamping", false);
+        writeClass(parts.root, "is-stamping", false);
+      }, STAMP_MS);
+    },
+    destroy(): void {
+      clearTimeout(timer);
+      parts.stamp.remove();
+    },
+  };
+}
+
+/** Creates the PR Card; mounts the transient `PR #N → CI` stamp over `stampHost` (the editor). */
+export function createPrCard(
+  dispatch: Dispatch,
+  trailing: HTMLElement | null = null,
+  stampHost: HTMLElement | null = null,
+): PrCardView {
   const parts = buildParts(trailing);
   const credit = createPrCreditChip();
+  const creditShort = credit.element.querySelector<HTMLElement>(".pr-credit-short");
   parts.count.after(credit.element);
+  (stampHost ?? parts.root).append(parts.stamp);
+  const stamp = createStampController(parts);
   let isMugReady = false;
-  let stampTimer: ReturnType<typeof setTimeout> | undefined;
   parts.mug.addEventListener("click", () => {
     if (isMugReady) dispatch({ type: "TriggerFlowState" });
   });
-  const stamp = (ticketNumber: number): void => {
-    writeText(parts.stamp, `PR #${String(ticketNumber)} → CI`);
-    writeHidden(parts.stamp, false);
-    writeClass(parts.root, "is-stamping", false);
-    parts.root.getBoundingClientRect();
-    writeClass(parts.root, "is-stamping", true);
-    clearTimeout(stampTimer);
-    stampTimer = setTimeout(() => {
-      writeHidden(parts.stamp, true);
-      writeClass(parts.root, "is-stamping", false);
-    }, STAMP_MS);
-  };
   return {
     element: parts.root,
     update(state, events) {
-      renderCardWithCredit(parts, credit, state);
+      renderCardWithCredit(parts, credit, creditShort, state);
       isMugReady = renderExtras(parts, state);
       const opened = openedTicketNumber(events);
-      if (opened !== null) stamp(opened);
+      if (opened !== null) stamp.show(opened);
     },
     destroy() {
-      clearTimeout(stampTimer);
+      stamp.destroy();
       credit.destroy();
       parts.root.remove();
     },

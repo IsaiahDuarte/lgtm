@@ -4,6 +4,7 @@
  * V6 celebration toasts, Benchmark-Chart Parody Modal, and Offline Agent Summary Dialog.
  */
 import type { SquawkChannelId } from "./core/squawk-types";
+import type { GameState } from "./core/state";
 import type { OfflineCatchUpSummary } from "./shell/offline";
 import { createBenchmarkModal } from "./ui/benchmark-modal";
 import type { ToastItem } from "./ui/event-toast-model";
@@ -26,9 +27,16 @@ export interface V6OverlayDeps {
 
 export interface V6Overlays {
   readonly ticker: HTMLElement;
+  readonly surgeBand: HTMLElement;
   readonly views: readonly UiView[];
   readonly openConflict: () => void;
   showOfflineSummary(summary: OfflineCatchUpSummary): boolean;
+}
+
+function shouldSuppressInfoToast(state: GameState): boolean {
+  return (
+    state.squawk.pendingDmDecision !== null || state.events.activeEvent?.kind === "golden_prompt"
+  );
 }
 
 function createV6ToastBridge(
@@ -39,6 +47,7 @@ function createV6ToastBridge(
   return {
     element: offlineElement,
     update(state, events) {
+      if (shouldSuppressInfoToast(state)) return;
       for (const toast of v6ToastsForEvents(events, state)) pushToast(toast);
     },
     destroy() {
@@ -71,6 +80,7 @@ export function createV6Overlays(deps: V6OverlayDeps): V6Overlays {
   });
   return {
     ticker: squawkTicker.element,
+    surgeBand: surgeBand.element,
     views: [goldenPin, squawkTicker, surgeBand, benchmarkModal, toastBridge],
     openConflict: deps.openConflict ?? (() => undefined),
     showOfflineSummary: (summary) => offlineSummary.show(summary),

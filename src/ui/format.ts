@@ -3,7 +3,7 @@ import type { SquawkLineDef, UpgradeCopyDef } from "../core/content/schemas";
 import type { SquawkTemplateVars } from "../core/squawk-types";
 
 const THOUSAND = 1000;
-const EXPONENT_THRESHOLD = 1e15;
+const EXPONENT_THRESHOLD = 1e36;
 const SIG_FIGS = 3;
 const BADGE_CAP = 99;
 const SECONDS_PER_MINUTE = 60;
@@ -17,7 +17,7 @@ export const DAY_LENGTH_SEC = 360;
 /** dayTimeSec 0 maps to 9:00am: the run starts at the beginning of a workday. */
 export const DAY_START_HOUR = 9;
 
-const SUFFIXES = ["K", "M", "B", "T"] as const;
+const SUFFIXES = ["K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"] as const;
 
 const integerFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
@@ -29,7 +29,8 @@ function formatSuffixed(abs: number): string {
     tier += 1;
     scaled = abs / THOUSAND ** tier;
   }
-  const suffix = SUFFIXES[tier - 1] ?? "T";
+  const suffix = SUFFIXES[tier - 1];
+  if (suffix === undefined) return formatExponent(abs);
   return `${scaled.toPrecision(SIG_FIGS)}${suffix}`;
 }
 
@@ -40,7 +41,7 @@ function formatExponent(abs: number): string {
 
 /**
  * Formats a game number (design-system.md §8): `< 1,000` integer with separators, `≥ 1,000` 3 significant
- * figures with K/M/B/T, `≥ 1e15` mantissa + exponent (`1.23e21`).
+ * figures with K..Dc, `≥ 1e36` mantissa + exponent (`1.00e36`).
  */
 export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return "0";

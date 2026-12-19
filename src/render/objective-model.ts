@@ -13,16 +13,72 @@ import {
 } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 
-const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const THOUSAND = 1000;
+const EXPONENT_THRESHOLD = 1e36;
+const SIG_FIGS = 3;
+const TENTH = 10;
+const SECONDS_PER_MINUTE = 60;
+const SUFFIXES = ["K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"] as const;
 
-/** `$1.2K`-style compact dollars for pops, subtitles and cues. */
-export function compactDollars(amount: number): string {
-  return `$${COMPACT.format(Math.max(0, amount))}`;
+function formatExponent(abs: number): string {
+  const [mantissa = "0", exponent = "0"] = abs.toExponential(SIG_FIGS - 1).split("e");
+  return `${mantissa}e${exponent.replace("+", "")}`;
 }
 
-/** `1.2K`-style compact integer formatting for user counts. */
+function formatCompactNumber(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0";
+  if (value < THOUSAND) {
+    const rounded = Math.round(value * TENTH) / TENTH;
+    if (rounded < THOUSAND) {
+      return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+    }
+    return "1K";
+  }
+  if (value >= EXPONENT_THRESHOLD) return formatExponent(value);
+  let tier = Math.floor(Math.log10(value) / SIG_FIGS);
+  let scaled = value / THOUSAND ** tier;
+  if (Math.round(scaled * TENTH) / TENTH >= THOUSAND) {
+    tier += 1;
+    scaled = value / THOUSAND ** tier;
+  }
+  const suffix = SUFFIXES[tier - 1];
+  if (suffix === undefined) return formatExponent(value);
+  const rounded = Math.round(scaled * TENTH) / TENTH;
+  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  return `${text}${suffix}`;
+}
+
+function formatPreciseNumber(abs: number): string {
+  if (!Number.isFinite(abs) || abs <= 0) return "0";
+  if (abs < THOUSAND) return String(Math.floor(abs));
+  if (abs >= EXPONENT_THRESHOLD) return formatExponent(abs);
+  let tier = Math.floor(Math.log10(abs) / SIG_FIGS);
+  let scaled = abs / THOUSAND ** tier;
+  if (Number(scaled.toPrecision(SIG_FIGS)) >= THOUSAND) {
+    tier += 1;
+    scaled = abs / THOUSAND ** tier;
+  }
+  const suffix = SUFFIXES[tier - 1];
+  if (suffix === undefined) return formatExponent(abs);
+  return `${scaled.toPrecision(SIG_FIGS)}${suffix}`;
+}
+
+/** `$1.2K`-style compact dollars for pops, subtitles and cues (shared K..Dc suffix ladder). */
+export function compactDollars(amount: number): string {
+  return `$${formatCompactNumber(Math.max(0, amount))}`;
+}
+
+/** `1.2K`-style compact integer formatting for user counts (shared K..Dc suffix ladder). */
 export function compactCount(amount: number): string {
-  return COMPACT.format(Math.max(0, Math.round(amount)));
+  return formatCompactNumber(Math.max(0, Math.round(amount)));
+}
+
+/** Signed per-minute rate (`+$3.50K/min`) matching the header's 3-sig-fig K..Dc formatter. */
+export function formatLiveRatePerMin(perSec: number): string {
+  if (!Number.isFinite(perSec)) return "+$0/min";
+  const perMin = perSec * SECONDS_PER_MINUTE;
+  const sign = perMin < 0 ? "-" : "+";
+  return `${sign}$${formatPreciseNumber(Math.abs(perMin))}/min`;
 }
 
 /** Live LGTM click bounty from core derived stats (2× base + streak bonus). */

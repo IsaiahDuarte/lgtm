@@ -17,7 +17,7 @@ export interface TakeoverDockAction {
   readonly id: string;
   readonly label: string;
   readonly sub: string;
-  readonly tone: "approve" | "neutral" | "danger";
+  readonly tone: "approve" | "neutral" | "danger" | "ours" | "theirs";
   readonly key: string | null;
   readonly disabled: boolean;
   readonly run: () => void;

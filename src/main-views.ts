@@ -11,6 +11,8 @@ import type { StorageLike } from "./platform/storage";
 import { createClickerDock } from "./render/clicker-dock";
 import { createEditorView } from "./render/editor-view";
 import { createFxCanvas } from "./render/fx-canvas";
+import { applyLayoutBudget, layoutArbiter } from "./render/layout-arbiter";
+import type { LayoutArbiterSignals } from "./render/layout-arbiter";
 import { buildSourceSpan } from "./render/pipeline-code-lines";
 import { createPipelineView } from "./render/pipeline-view";
 import type { RenderContext } from "./render/view";
@@ -178,6 +180,31 @@ function buildAppHeader(deps: AppViewsDeps, chrome: ReturnType<typeof createChro
   });
 }
 
+function createArbiterView(
+  roots: AppRoots,
+  playfield: ReturnType<typeof createPlayfieldViews>,
+  chrome: ReturnType<typeof createChromeViews>,
+  v6: V6Playfield,
+): UiView {
+  const readSignals = (): LayoutArbiterSignals => ({
+    isTakeoverActive: playfield.takeover.dock() !== null,
+    isJackpotActive: playfield.pipeline.element.dataset["jackpot"] === "true",
+    hasNotice: !chrome.notices.element.hidden,
+    isSurgeSummaryActive:
+      v6.overlays.surgeBand.dataset["phase"] === "summary" && !v6.overlays.surgeBand.hidden,
+    hasTicker: !v6.overlays.ticker.hidden,
+  });
+  return {
+    element: roots.appEl,
+    update(state) {
+      applyLayoutBudget(roots.appEl, roots.layoutEl, layoutArbiter(state, readSignals()));
+    },
+    destroy() {
+      // Layout roots are owned by main.ts.
+    },
+  };
+}
+
 /** Instantiates all playfield, side-rail, header, career, help, shortcut, and tutorial views. */
 export function createAppViews(deps: AppViewsDeps) {
   let openModelsShop: () => void = () => undefined;
@@ -202,6 +229,7 @@ export function createAppViews(deps: AppViewsDeps) {
   setCareerExpanded = (expanded) => {
     header.setCareerExpanded(expanded);
   };
+  const arbiter = createArbiterView(deps.roots, playfield, chrome, v6);
   const unbindShortcuts = wireAppNavShortcuts({
     nav: side.nav,
     appEl: deps.roots.appEl,
@@ -210,12 +238,12 @@ export function createAppViews(deps: AppViewsDeps) {
     careerBack: () => chrome.career.backOut(side.nav.isDesktop()),
     shell: deps.shell,
   });
-  return { ...side, ...playfield, ...chrome, header, unbindShortcuts };
+  return { ...side, ...playfield, ...chrome, header, arbiter, unbindShortcuts };
 }
 
 export type AppViews = ReturnType<typeof createAppViews>;
 
-/** Ordered frame views: career updates before the header unread dot; hints read final state last. */
+/** Ordered frame views: career updates before the header unread dot; arbiter & hints run last. */
 export function collectFrameViews(views: AppViews, settingsModal: UiView): readonly UiView[] {
   return [
     views.career,
@@ -234,6 +262,7 @@ export function collectFrameViews(views: AppViews, settingsModal: UiView): reado
     ...views.v6.views,
     views.endingCredits,
     settingsModal,
+    views.arbiter,
     views.hints,
   ];
 }
@@ -251,6 +280,7 @@ export function buildAppTree(roots: AppRoots, views: AppViews): void {
   const thumb = el("section", "thumb");
   thumb.setAttribute("aria-label", "Actions");
   thumb.append(views.dock.element);
+  views.editor.element.append(views.fxCanvas.element);
   roots.appEl.append(
     views.hints.element,
     views.editor.element,
@@ -258,7 +288,6 @@ export function buildAppTree(roots: AppRoots, views: AppViews): void {
     thumb,
     flowScrim,
     incidentFrame,
-    views.fxCanvas.element,
     ...views.v6.layers,
   );
   roots.layoutEl.append(skipLink, views.header.element, roots.appEl);

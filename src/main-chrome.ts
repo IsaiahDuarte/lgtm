@@ -47,38 +47,31 @@ function downloadJson(filename: string, payload: string): void {
     URL.revokeObjectURL(url);
   }, REVOKE_DELAY_MS);
 }
-
 function formatRunSummary(
   act: number,
   careerLevel: GameState["clock"]["careerLevel"],
   dollars: number,
   ticketsShipped: number,
 ): string {
-  const level = CAREER_LABELS[careerLevel];
-  return `Act ${String(act)} · ${level} · ${formatDollars(dollars)} · ${formatNumber(ticketsShipped)} shipped`;
+  return `Act ${String(act)} · ${CAREER_LABELS[careerLevel]} · ${formatDollars(dollars)} · ${formatNumber(ticketsShipped)} shipped`;
 }
-
 function describeSlot(item: SlotListItem, active: SaveSlotId, live: GameState): SaveSlotSummary {
   const isActive = item.slot === active;
   const slot = SLOT_TO_IDX[item.slot];
   if (item.status === "ok") {
-    const s = item.summary;
+    const { act, careerLevel, dollars, ticketsShipped, savedAt } = item.summary;
+    const summary = formatRunSummary(act, careerLevel, dollars, ticketsShipped);
     return {
       slot,
       isActive,
       isEmpty: false,
-      summary: formatRunSummary(s.act, s.careerLevel, s.dollars, s.ticketsShipped),
-      savedAtLabel: new Date(s.savedAt).toLocaleString(),
+      summary,
+      savedAtLabel: new Date(savedAt).toLocaleString(),
     };
   }
   if (item.status === "corrupt") {
-    return {
-      slot,
-      isActive,
-      isEmpty: false,
-      summary: "Corrupt save (backup kept)",
-      savedAtLabel: "Locked",
-    };
+    const summary = "Corrupt save (backup kept)";
+    return { slot, isActive, isEmpty: false, summary, savedAtLabel: "Locked" };
   }
   if (isActive && item.status === "empty") {
     const summary = formatRunSummary(
@@ -91,28 +84,25 @@ function describeSlot(item: SlotListItem, active: SaveSlotId, live: GameState): 
   }
   return { slot, isActive, isEmpty: true, summary: "Empty slot", savedAtLabel: "" };
 }
-
 function readSettingsSnapshot(shell: GameShell): SettingsSnapshot {
-  const prefs = shell.getPreferences();
-  const active = shell.getActiveSlot();
-  const live = shell.getState();
+  const p = shell.getPreferences();
+  const [active, live] = [shell.getActiveSlot(), shell.getState()];
   return {
-    theme: prefs.theme,
-    uncensoredChat: prefs.uncensoredChat,
-    reducedMotion: prefs.reducedMotion,
-    largeText: prefs.textScale === "large",
+    theme: p.theme,
+    uncensoredChat: p.uncensoredChat,
+    reducedMotion: p.reducedMotion,
+    largeText: p.textScale === "large",
     highContrast: readHighContrast(),
-    keyboardVolume: prefs.keyboardVolume,
-    sfxVolume: prefs.sfxVolume,
-    musicVolume: prefs.musicVolume,
-    musicTrack: prefs.musicTrack,
+    keyboardVolume: p.keyboardVolume,
+    sfxVolume: p.sfxVolume,
+    musicVolume: p.musicVolume,
+    musicTrack: p.musicTrack,
     musicTrackOptions: MUSIC_TRACK_OPTIONS,
-    haptics: prefs.haptics,
-    keyboardShortcuts: prefs.keyboardShortcuts,
+    haptics: p.haptics,
+    keyboardShortcuts: p.keyboardShortcuts,
     slots: shell.listSlots().map((item) => describeSlot(item, active, live)),
   };
 }
-
 function readSlotExportJson(shell: GameShell, storage: StorageAdapter, id: SaveSlotId) {
   if (id === shell.getActiveSlot()) return shell.exportActiveSlot();
   const read = storage.readSlot(id);
@@ -120,7 +110,6 @@ function readSlotExportJson(shell: GameShell, storage: StorageAdapter, id: SaveS
     ? storage.exportSlotJson(read.value.state, read.value.savedAt)
     : null;
 }
-
 function buildSlotActions(shell: GameShell, storage: StorageAdapter) {
   return {
     onSelectSlot: (idx: SaveSlotIndex): void => {
@@ -144,13 +133,10 @@ function buildSlotActions(shell: GameShell, storage: StorageAdapter) {
     },
   };
 }
-
-/** Optional Help & Announcer hooks exposed in Settings. */
 export interface SettingsHelpCallbacks {
   readonly onOpenShortcuts?: ((opener: HTMLElement | null) => void) | undefined;
   readonly onAnnounce?: ((text: string) => void) | undefined;
 }
-
 /** Wires Settings modal callbacks to shell preferences, audio engine, slots, and playtest export. */
 export function buildSettingsCallbacks(
   shell: GameShell,
@@ -193,37 +179,33 @@ function appendNoticeToast(
   stack: HTMLElement,
   title: string,
   body: string,
-  onOpenSettings?: () => void,
+  onOpenSettings: () => void,
+  onDismiss: (openedSettings: boolean) => void,
 ): void {
-  const card = el("div", "toast");
+  const card = el("div", "toast is-persistent");
   card.setAttribute("role", "status");
   const txt = el("div", "toast-txt");
   txt.append(el("p", "toast-title", title), el("p", "toast-body", body));
+  const dismiss = (openedSettings: boolean): void => {
+    card.remove();
+    onDismiss(openedSettings);
+  };
+  const actionBtn = button("btn btn-sm", "Settings");
+  actionBtn.addEventListener("click", () => {
+    onOpenSettings();
+    dismiss(true);
+  });
   const closeBtn = button("icon-btn toast-close");
   closeBtn.setAttribute("aria-label", "Dismiss notification");
   closeBtn.append(icon("x", "icon-sm"));
   closeBtn.addEventListener("click", () => {
-    card.remove();
+    dismiss(false);
   });
-  card.append(icon("alert", "toast-icon"), txt);
-  if (onOpenSettings) {
-    const actionBtn = button("btn btn-sm", "Settings");
-    actionBtn.addEventListener("click", () => {
-      onOpenSettings();
-      card.remove();
-    });
-    card.append(actionBtn);
-  }
-  card.append(closeBtn);
+  card.append(icon("alert", "toast-icon"), txt, actionBtn, closeBtn);
   stack.append(card);
 }
-
 /** Creates the auxiliary notice/debug layer mounted above the layout without blocking gameplay. */
-export function createNoticeLayer(debugOverlay: boolean): {
-  readonly layer: HTMLDivElement;
-  readonly stack: HTMLDivElement;
-  readonly debugPill: HTMLDivElement | null;
-} {
+export function createNoticeLayer(debugOverlay: boolean) {
   const layer = el("div", "event-layer");
   const stack = el("div", "toast-stack");
   const debugPill = debugOverlay ? el("div", "warning-pill mono") : null;
@@ -234,24 +216,21 @@ export function createNoticeLayer(debugOverlay: boolean): {
   layer.append(stack);
   return { layer, stack, debugPill };
 }
-
 /** Updates the dev-only `?debug=1` live overlay pill using guarded DOM writes. */
 export function updateDebugPill(pill: HTMLDivElement | null, shell: GameShell): void {
   if (!pill) return;
-  const snap = shell.getDebugSnapshot();
+  const s = shell.getDebugSnapshot();
   writeText(
     pill,
-    `tick ${String(snap.tickCount)} · ${snap.avgStepMs.toFixed(2)}ms · dead ${snap.deadTimePct.toFixed(1)}% · rng ${String(snap.rngCounter)}`,
+    `tick ${String(s.tickCount)} · ${s.avgStepMs.toFixed(2)}ms · dead ${s.deadTimePct.toFixed(1)}% · rng ${String(s.rngCounter)}`,
   );
 }
-
 /** Where boot notices go: the corrupt-save card stack, and the Notification Slot for catch-up. */
 export interface BootNoticeTargets {
   readonly stack: HTMLElement;
   readonly slot: Pick<NoticeSlotView, "pushToast">;
   readonly showOfflineSummary?: (summary: OfflineCatchUpSummary) => boolean;
 }
-
 function surfaceOfflineNotice(
   shell: GameShell,
   targets: BootNoticeTargets,
@@ -272,7 +251,28 @@ function surfaceOfflineNotice(
   targets.slot.pushToast(offlineToast(summary));
   announcer.announce(`While you were away: ${summary}`);
 }
-
+type DialogWaiter = (run: () => void) => void;
+/** Coordinates boot notice ordering so Offline Summary never buries a corrupt-save warning. */
+export function createBootNoticeOrder(hasCorruptWarning: boolean, onShowOffline: () => void) {
+  let flushed = false;
+  const flush = (): void => {
+    if (flushed) return;
+    flushed = true;
+    onShowOffline();
+  };
+  if (!hasCorruptWarning) flush();
+  return {
+    onCorruptDismissed(openedSettings: boolean, waitDialog?: DialogWaiter): void {
+      if (openedSettings && waitDialog) waitDialog(flush);
+      else flush();
+    },
+  };
+}
+function waitForOpenDialogClose(run: () => void): void {
+  const openDialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+  if (!openDialog) run();
+  else openDialog.addEventListener("close", run, { once: true });
+}
 /** Surfaces non-destructive corrupt-save recovery and offline catch-up notices on boot. */
 export function surfaceBootNotices(
   shell: GameShell,
@@ -280,17 +280,20 @@ export function surfaceBootNotices(
   announcer: Announcer,
   onOpenSettings: () => void,
 ): void {
-  const { stack } = targets;
   const corrupt = shell.getCorruptSaveNotice();
-  if (corrupt !== null) {
-    const body = "Backup kept. Open Settings to switch, import, or reset.";
-    appendNoticeToast(
-      stack,
-      `Slot ${String(corrupt.slot)} save could not be read`,
-      body,
-      onOpenSettings,
-    );
-    announcer.announce(`Save slot ${String(corrupt.slot)} could not be read. ${body}`, "assertive");
-  }
-  surfaceOfflineNotice(shell, targets, announcer);
+  const order = createBootNoticeOrder(corrupt !== null, () => {
+    surfaceOfflineNotice(shell, targets, announcer);
+  });
+  if (corrupt === null) return;
+  const body = "Backup kept. Open Settings to switch, import, or reset.";
+  appendNoticeToast(
+    targets.stack,
+    `Slot ${String(corrupt.slot)} save could not be read`,
+    body,
+    onOpenSettings,
+    (opened) => {
+      order.onCorruptDismissed(opened, waitForOpenDialogClose);
+    },
+  );
+  announcer.announce(`Save slot ${String(corrupt.slot)} could not be read. ${body}`, "assertive");
 }

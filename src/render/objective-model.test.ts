@@ -13,7 +13,9 @@ import {
   changeOf,
   changeProgress,
   changesText,
+  compactCount,
   compactDollars,
+  formatLiveRatePerMin,
   hunkAcceptBounty,
   isTicketFullyPrompted,
 } from "./objective-model";
@@ -83,6 +85,17 @@ describe("helpers", () => {
       CORE_TUNING.economy.hunkAcceptMinDollars * CORE_TUNING.economy.lgtmBountyMultiplier,
     );
     expect(compactDollars(1234)).toBe("$1.2K");
+  });
+
+  it("formats compact dollars, counts, and live /min rates across the full K..Dc ladder without commas or e21", () => {
+    expect(compactDollars(6.4575e16)).toBe("$64.6Qa");
+    expect(compactDollars(1.23e21)).toBe("$1.2Sx");
+    expect(compactDollars(1e33)).toBe("$1Dc");
+    expect(compactDollars(1e36)).toBe("$1.00e36");
+    expect(compactCount(1.5e18)).toBe("1.5Qi");
+    expect(compactCount(999_950)).toBe("1M");
+    expect(formatLiveRatePerMin(3500 / 60)).toBe("+$3.50K/min");
+    expect(formatLiveRatePerMin(1.234e21 / 60)).toBe("+$1.23Sx/min");
   });
 });
 

@@ -133,4 +133,24 @@
 .hunk.is-active .ln .src {
   overflow: visible;
   text-overflow: clip;
+  padding-left: 4ch;
+  text-indent: -4ch;
+}
+/* Confetti / sparks canvas clipped to .editor below the PR card so it never obscures titles/stats. */
+.editor > .fx-canvas {
+  grid-row: 2 / 4;
+  grid-column: 1;
+}
+@container app (max-width: 40rem) {
+  .editor-float[data-tone="shipped"] {
+    display: none;
+  }
+}
+@container app (max-width: 25rem) {
+  .hunk.is-active .code {
+    font-size: var(--fs-sm);
+  }
+  .hunk-head .file .dir {
+    max-width: 7ch;
+  }
 }

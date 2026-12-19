@@ -3,6 +3,7 @@
  * (`.hdr-goal`, opens inline Career view/tab) · server-capacity alert · `?` Guide · `⚙` Settings.
  * Zero popovers: every utility is one honest 44px icon button.
  */
+import type { CareerLevel } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
@@ -25,6 +26,16 @@ export interface HeaderView extends UiView {
 }
 
 const PERCENT = 100;
+const SHORT_CAREER: Readonly<Record<CareerLevel, string>> = {
+  junior: "Jr",
+  mid: "Mid",
+  senior: "Sr",
+};
+const SHORT_TARGETS: Readonly<Record<string, string>> = {
+  "→ Mid": "→Mid",
+  "→ Senior": "→Sr",
+  "→ Finale": "→Fin",
+};
 
 function buildBrand(): HTMLElement {
   const brand = el("h1", "hdr-brand");
@@ -52,6 +63,9 @@ function buildGoal(onOpen: (opener: HTMLElement) => void) {
   goal.setAttribute("aria-expanded", "false");
   const label = el("span", "hdr-goal-lbl");
   label.setAttribute("aria-hidden", "true");
+  const labelFull = el("span", "hdr-goal-full");
+  const labelShort = el("span", "hdr-goal-short");
+  label.append(labelFull, labelShort);
   const meter = el("span", "meter meter-accent hdr-goal-meter");
   meter.setAttribute("aria-hidden", "true");
   const stack = el("span", "hdr-goal-stack");
@@ -64,17 +78,20 @@ function buildGoal(onOpen: (opener: HTMLElement) => void) {
   goal.addEventListener("click", () => {
     onOpen(goal);
   });
-  return { goal, label, meter, dot };
+  return { goal, label, labelFull, labelShort, meter, dot };
 }
 
 function buildUsers() {
   const users = el("span", "hdr-users");
   users.setAttribute("role", "img");
   users.hidden = true;
-  const count = el("span", "num");
-  count.setAttribute("aria-hidden", "true");
-  users.append(count);
-  return { users, count };
+  const ico = icon("users", "icon-xs hdr-users-ico");
+  const countFull = el("span", "hdr-users-full num");
+  countFull.setAttribute("aria-hidden", "true");
+  const countShort = el("span", "hdr-users-short num");
+  countShort.setAttribute("aria-hidden", "true");
+  users.append(ico, countFull, countShort);
+  return { users, countFull, countShort };
 }
 
 function buildIconAction(
@@ -106,7 +123,7 @@ type HeaderNodes = ReturnType<typeof buildBalance> &
 function updateBalance(nodes: HeaderNodes, state: GameState): void {
   const amountText = formatNumber(state.currencies.dollars);
   const earning = state.product.dollarsPerSec > 0;
-  const rateText = earning ? formatRatePerMin(state.product.dollarsPerSec) : "$0/min";
+  const rateText = earning ? formatRatePerMin(state.product.dollarsPerSec) : "ship to earn";
   writeText(nodes.amount, amountText);
   writeText(nodes.rate, rateText);
   writeClass(nodes.rate, "is-zero", !earning);
@@ -114,22 +131,47 @@ function updateBalance(nodes: HeaderNodes, state: GameState): void {
   writeAttr(nodes.amountWrap, "aria-label", `Budget $${amountText}${income}`);
 }
 
-/** `Junior → Mid · 62%` (or the ready label) for the goal bar. */
+/** `Junior → Mid · 62%` (or `∞ Endless` / the ready label) for the goal bar. */
 export function goalText(state: GameState): string {
+  if (state.ending !== null) return "∞ Endless";
   const progress = careerProgress(state);
   if (progress.isReady) return progress.shortLabel;
   const pct = Math.round(progress.ratio * PERCENT);
   return `${CAREER_LABELS[state.clock.careerLevel]} ${progress.shortLabel} · ${String(pct)}%`;
 }
 
+/** Compact goal label (`Mid→Sr 15%`, `∞ Endless`) for narrow headers (`<= 26rem`). */
+export function shortGoalText(state: GameState): string {
+  if (state.ending !== null) return "∞ Endless";
+  const progress = careerProgress(state);
+  if (progress.isReady) return progress.shortLabel;
+  const pct = Math.round(progress.ratio * PERCENT);
+  const target = SHORT_TARGETS[progress.shortLabel] ?? progress.shortLabel;
+  return `${SHORT_CAREER[state.clock.careerLevel]}${target} ${String(pct)}%`;
+}
+
+/** Compact over-cap indicator (`⚠ 19×`) or utilization percent for narrow headers. */
+export function compactUsersText(users: number, serverCap: number, tone: "warn" | "over"): string {
+  if (serverCap <= 0) return "";
+  const ratio = users / serverCap;
+  if (tone === "over") {
+    if (ratio >= 1000) return `⚠ ${formatNumber(ratio)}×`;
+    const mult = ratio >= 2 ? String(Math.round(ratio)) : ratio.toFixed(1);
+    return `⚠ ${mult}×`;
+  }
+  return `${String(Math.round(ratio * PERCENT))}%`;
+}
+
 function updateGoal(nodes: HeaderNodes, state: GameState, unread: boolean): void {
   const progress = careerProgress(state);
+  const isEndless = state.ending !== null;
   const label = versionLabel(state);
   const pct = Math.round(progress.ratio * PERCENT);
-  const text = goalText(state);
-  writeText(nodes.label, text);
+  writeText(nodes.labelFull, goalText(state));
+  writeText(nodes.labelShort, shortGoalText(state));
   writeStyle(nodes.meter, "--p", progress.ratio.toFixed(3));
-  writeClass(nodes.goal, "is-ready", progress.isReady);
+  writeClass(nodes.goal, "is-ready", progress.isReady && !isEndless);
+  writeClass(nodes.goal, "is-endless", isEndless);
   writeHidden(nodes.dot, !unread);
   writeAttr(nodes.goal, "title", `${label.company} ${label.version} · ${progress.detail}`);
   const suffix = unread ? ", new badges" : "";
@@ -147,7 +189,8 @@ function updateUsers(nodes: HeaderNodes, state: GameState): void {
   writeHidden(nodes.users, !alert);
   if (!alert) return;
   const text = `${formatNumber(state.product.users)} / ${formatNumber(serverCap)}`;
-  writeText(nodes.count, text);
+  writeText(nodes.countFull, text);
+  writeText(nodes.countShort, compactUsersText(state.product.users, serverCap, tone));
   writeAttr(nodes.users, "data-warn", tone);
   writeAttr(nodes.users, "aria-label", `${text} users: server near capacity`);
 }

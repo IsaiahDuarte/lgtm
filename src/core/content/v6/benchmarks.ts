@@ -41,8 +41,8 @@ export const MODEL_BENCHMARKS: readonly ModelBenchmarkDef[] = [
     benchmarkName: "TypeRace-Bench (we raced ourselves)",
     yAxisCap: 100,
     bars: [
-      { label: "Competitor A", value: 44 },
-      { label: "Competitor B", value: 49 },
+      { label: "Rival A", value: 44 },
+      { label: "Rival B", value: 49 },
       { label: tierName("starter"), value: 56, isPreviousTier: true },
       { label: tierName("fast"), value: 131, isNewModel: true, breaksOut: true },
     ],
@@ -62,8 +62,8 @@ export const MODEL_BENCHMARKS: readonly ModelBenchmarkDef[] = [
     benchmarkName: "Agent-Arena Verified (we verified it)",
     yAxisCap: 100,
     bars: [
-      { label: "Competitor A", value: 52 },
-      { label: "Competitor B", value: 58 },
+      { label: "Rival A", value: 52 },
+      { label: "Rival B", value: 58 },
       { label: tierName("fast"), value: 64, isPreviousTier: true },
       { label: tierName("workhorse"), value: 140, isNewModel: true, breaksOut: true },
     ],
@@ -83,8 +83,8 @@ export const MODEL_BENCHMARKS: readonly ModelBenchmarkDef[] = [
     benchmarkName: "DeepThink-Hard (we thought about it)",
     yAxisCap: 100,
     bars: [
-      { label: "Competitor A", value: 68 },
-      { label: "Competitor B", value: 73 },
+      { label: "Rival A", value: 68 },
+      { label: "Rival B", value: 73 },
       { label: tierName("workhorse"), value: 78, isPreviousTier: true },
       { label: tierName("heavy"), value: 166, isNewModel: true, breaksOut: true },
     ],
@@ -104,8 +104,8 @@ export const MODEL_BENCHMARKS: readonly ModelBenchmarkDef[] = [
     benchmarkName: "Every-Bench (all of them, at once)",
     yAxisCap: 100,
     bars: [
-      { label: "Competitor A", value: 79 },
-      { label: "Competitor B", value: 82 },
+      { label: "Rival A", value: 79 },
+      { label: "Rival B", value: 82 },
       { label: tierName("heavy"), value: 86, isPreviousTier: true },
       { label: tierName("flagship"), value: 300, isNewModel: true, breaksOut: true },
     ],

@@ -2,7 +2,7 @@
  * The set of per-event takeover panes and the switch that shows exactly one of them. Panes are built
  * once and only updated while visible, so an idle takeover does zero DOM work.
  */
-import type { PerkId } from "../core/domain-types";
+import type { MergeConflictSide, PerkId } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
 import { writeHidden } from "./dom";
@@ -81,12 +81,13 @@ export function createTakeoverPanes(
   ctx: UiContext,
   renderCode: CodeLineRenderer,
   onSelectPerk: (id: PerkId) => void,
+  onResolveConflict: (choice: MergeConflictSide) => void,
 ): TakeoverPanes {
   const set: PaneSet = {
     incident: createIncidentPane(ctx),
     boss: createBossPane(),
     audit: createAuditPane(ctx, renderCode),
-    conflict: createConflictPane(renderCode),
+    conflict: createConflictPane(renderCode, onResolveConflict),
     rewrite: createRewritePane(ctx),
     jobhop: createJobHopPane(onSelectPerk),
     finale: createFinalePane(),

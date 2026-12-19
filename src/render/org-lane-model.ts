@@ -1,10 +1,11 @@
 /**
  * Pure Era 3 Org Map lane model (spec §3.3.2): `getOrgLanesSnapshot` lanes (max 8) as tiles. Most
- * tiles are read-only; a conflict tile is the `CONFLICT · tap to resolve` button and an idle tile is
- * the `Idle · Prompt` key (`Prompt { laneIndex }`). DOM-free.
+ * tiles are read-only; a conflict tile is the `CONFLICT` action button and an idle tile is
+ * the `Idle · Prompt` key (`Prompt { laneIndex }`). Tiles show the tier emblem + `Lane N` instead
+ * of repeating the truncated agent name (the ops strip already names the active agent). DOM-free.
  */
-import { tierName } from "../core/content/brand";
 import { tierOf } from "../core/content/model-tiers";
+import type { ModelTierRole } from "../core/content/schemas";
 import { getOrgLanesSnapshot } from "../core/selectors/v6-selectors";
 import type { OrgLaneSnapshot, OrgLaneStatus } from "../core/selectors/v6-selectors";
 import type { GameState } from "../core/state";
@@ -19,6 +20,7 @@ export interface LaneTile {
   readonly laneIndex: number;
   readonly kind: LaneTileKind;
   readonly tone: LaneTone;
+  readonly iconId: `tier-${ModelTierRole}`;
   readonly agent: string;
   readonly statusWord: string;
   readonly file: string;
@@ -40,7 +42,7 @@ const WORDS: Readonly<Record<LaneTone, string>> = {
   reviewing: "reviewing",
   shipping: "shipping",
   idle: "Idle · Prompt",
-  conflict: "CONFLICT · tap to resolve",
+  conflict: "CONFLICT",
 };
 
 function kindFor(lane: OrgLaneSnapshot): LaneTileKind {
@@ -48,41 +50,42 @@ function kindFor(lane: OrgLaneSnapshot): LaneTileKind {
   return lane.status === "idle" ? "idle" : "lane";
 }
 
+function laneFileText(kind: LaneTileKind, fileName: string): string {
+  if (kind === "idle") return "";
+  if (kind === "conflict") return fileName ? `Tap · ${fileName}` : "Tap to resolve";
+  return fileName;
+}
+
 /** One tile per lane, in lane order. */
-export function laneTile(lane: OrgLaneSnapshot): LaneTile {
+export function laneTile(lane: OrgLaneSnapshot, role: ModelTierRole = "flagship"): LaneTile {
   const kind = kindFor(lane);
   const tone: LaneTone = kind === "conflict" ? "conflict" : TONES[lane.status];
   const progress = Math.min(1, Math.max(0, Number.isFinite(lane.progress01) ? lane.progress01 : 0));
   const pct = String(Math.round(progress * 100));
+  const laneNum = String(lane.laneIndex + 1);
+  const iconId: `tier-${ModelTierRole}` = `tier-${role}`;
   const words: Readonly<Record<LaneTileKind, string>> = {
-    lane: `${lane.agentName} ${WORDS[tone]} ${lane.fileName}, ${pct} percent`,
-    conflict: `Lane ${String(lane.laneIndex + 1)} merge conflict. Tap to resolve.`,
-    idle: `Lane ${String(lane.laneIndex + 1)} idle. Prompt ${lane.agentName}.`,
+    lane: `Lane ${laneNum} ${WORDS[tone]} ${lane.fileName}, ${pct} percent`,
+    conflict: `Lane ${laneNum} merge conflict. Tap to resolve.`,
+    idle: `Lane ${laneNum} idle. Prompt ${lane.agentName}.`,
   };
   return {
     key: lane.laneId,
     laneIndex: lane.laneIndex,
     kind,
     tone,
-    agent: lane.agentName,
+    iconId,
+    agent: `Lane ${laneNum}`,
     statusWord: WORDS[tone],
-    file: kind === "idle" ? "" : lane.fileName,
+    file: laneFileText(kind, lane.fileName),
     progress: progress.toFixed(3),
     ariaLabel: words[kind],
   };
 }
 
 export function buildLaneTiles(state: GameState): readonly LaneTile[] {
-  const shortTier = tierName(tierOf(state.model.activeModelId));
+  const role = tierOf(state.model.activeModelId);
   return getOrgLanesSnapshot(state)
     .slice(0, MAX_ORG_TILES)
-    .map((lane) => {
-      const tile = laneTile({ ...lane, agentName: shortTier });
-      if (tile.kind !== "conflict") return tile;
-      return {
-        ...tile,
-        statusWord: "CONFLICT",
-        file: tile.file ? `Tap · ${tile.file}` : "Tap to resolve",
-      };
-    });
+    .map((lane) => laneTile(lane, role));
 }

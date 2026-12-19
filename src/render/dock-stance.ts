@@ -77,7 +77,7 @@ export class DockStance {
     const use = iconUse(this.keyIcon);
     if (use) writeAttr(use, "href", `#i-${model.iconId}`);
     writeText(this.keyLabel, model.shortLabel);
-    writeText(this.keyEffect, model.effect);
+    writeText(this.keyEffect, view.current === "standard" ? "Stance" : model.effect);
     writeAttr(this.key, "aria-label", model.ariaLabel);
     writeAttr(this.element, "data-ready", model.isReady ? "true" : null);
     writeAttr(this.element, "data-stance", view.current);
@@ -101,6 +101,7 @@ export class DockStance {
       const nodes = buildCard(card.stance, (stance) => {
         this.set(cardTarget(this.current, stance));
       });
+      nodes.button.title = `${card.label}: ${card.effect}`;
       nodes.button.append(
         icon(card.iconId, "icon-xs"),
         el("span", "dock-stance-card-lbl", card.label),

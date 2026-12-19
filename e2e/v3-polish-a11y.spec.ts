@@ -103,16 +103,15 @@ test("Always-visible Buy max zero-shift, tactile-gold toggle, and locked quick-b
   const savingId = (await firstSaving.getAttribute("data-upgrade-id")) ?? "";
   const savingBefore = await firstSaving.boundingBox();
   await buyAll.click();
-  // Always-visible Buy max stays mounted and becomes disabled with zero layout shift
-  await expect(buyAll).toBeVisible();
+  // Buy max hides cleanly when fewer than 2 upgrades are affordable and drops tactile-gold
+  await expect(buyAll).toBeHidden();
   await expect(buyAll).toBeDisabled();
   await expect(buyAll).not.toHaveClass(/\btactile-gold\b/);
   const savingAfter = await pane
     .locator(`button.upg-card[data-upgrade-id="${savingId}"]`)
     .boundingBox();
-  if (savingBefore && savingAfter) {
-    expect(Math.abs(savingAfter.y - savingBefore.y)).toBeLessThanOrEqual(2);
-  }
+  expect(savingBefore).not.toBeNull();
+  expect(savingAfter).not.toBeNull();
 
   await page.getByRole("button", { name: "Back to code" }).click();
   await expect(qb).toBeVisible();

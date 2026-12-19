@@ -11,7 +11,7 @@ import { activeIncident } from "./incident-model";
 import { BOSS_ACTIONS } from "./takeover-model";
 import type { HostTakeoverKind } from "./takeover-model";
 
-export type TakeoverTone = "approve" | "neutral" | "danger";
+export type TakeoverTone = "approve" | "neutral" | "danger" | "ours" | "theirs";
 
 export type TakeoverEffect =
   | { readonly kind: "command"; readonly command: Command }
@@ -68,8 +68,8 @@ function incidentDock(state: GameState): TakeoverDockSpec {
   return {
     status: null,
     actions: [
-      action("rollback", "Rollback", "Safe · 60 s cooldown", "approve", "Space", rollback),
-      action("hotfix", "Hotfix", "Fast · may ship a new bug", "neutral", "H", hotfix),
+      action("rollback", "Rollback", "Safe · 60s", "approve", "Space", rollback),
+      action("hotfix", "Hotfix", "Fast · risky", "neutral", "H", hotfix),
     ],
   };
 }
@@ -101,8 +101,8 @@ function conflictDock(state: GameState): TakeoverDockSpec {
   return {
     status: null,
     actions: [
-      action("ours", "Keep Ours", laneA, "neutral", "1", ours),
-      action("theirs", "Keep Theirs", laneB, "neutral", "2", theirs),
+      action("ours", "Keep Ours", laneA, "ours", "1", ours),
+      action("theirs", "Keep Theirs", laneB, "theirs", "2", theirs),
     ],
   };
 }
@@ -149,7 +149,7 @@ function finaleDock(state: GameState): TakeoverDockSpec {
       action(
         "lgtm",
         "LGTM",
-        `Ship all 10,482 files${mark("ending_lgtm_chaos")}`,
+        `Ship all 10,482${mark("ending_lgtm_chaos")}`,
         "approve",
         "Space",
         lgtm,

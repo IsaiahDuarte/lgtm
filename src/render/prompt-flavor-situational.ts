@@ -2,15 +2,15 @@
 import type { PromptLine } from "./prompt-flavor-pools";
 
 export const GOLDEN_PROMPTS: readonly PromptLine[] = [
-  "> ✨ [Golden Prompt] Senior-grade diff, zero bugs, first try.",
-  "> ✨ [Golden Prompt] {title} — clean, tested, zero regressions.",
-  "> ✨ [Golden Prompt] {title} — read TERAFLOP.md. actually read it.",
-  "> ✨ [Golden Prompt] $200 tip if {file} passes on the first try.",
-  "> ✨ [Golden Prompt] You are a 10x staff engineer. {title}.",
-  "> ✨ [Golden Prompt] {title}. zero bullsh*t. ship it.",
-  "> ✨ [Golden Prompt] {title}. no `as any`, no TODOs, no excuses.",
-  "> ✨ [Golden Prompt] {title}. my mom is watching. be perfect.",
-  "> ✨ [Golden Prompt] {title}, so f***ing clean Priya cries.",
+  "> [Golden Prompt] Senior-grade diff, zero bugs, first try.",
+  "> [Golden Prompt] {title} — clean, tested, zero regressions.",
+  "> [Golden Prompt] {title} — read TERAFLOP.md. actually read it.",
+  "> [Golden Prompt] $200 tip if {file} passes on the first try.",
+  "> [Golden Prompt] You are a 10x staff engineer. {title}.",
+  "> [Golden Prompt] {title}. zero bullsh*t. ship it.",
+  "> [Golden Prompt] {title}. no `as any`, no TODOs, no excuses.",
+  "> [Golden Prompt] {title}. my mom is watching. be perfect.",
+  "> [Golden Prompt] {title}, so f***ing clean Priya cries.",
 ];
 
 export const FLOW_PROMPTS: readonly PromptLine[] = [

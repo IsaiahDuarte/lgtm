@@ -77,20 +77,20 @@ export function pickTakeover(
   return null;
 }
 
-/** Eyebrow pill per real minigame, so the player knows coding is paused; offers get none. */
-const MINIGAME_EYEBROWS: Readonly<Partial<Record<HostTakeoverKind, string>>> = {
-  incident: "Work paused · Incident",
-  boss: "Work paused · Boss",
-  audit: "Work paused · Boss",
-  conflict: "Work paused · Merge conflict",
-  rewrite: "Work paused · The Rewrite",
-  finale: "Work paused · Finale",
-};
+/** Real minigames pause normal coding; job-hop offers and result cards get no eyebrow. */
+const MINIGAME_KINDS: ReadonlySet<HostTakeoverKind> = new Set([
+  "incident",
+  "boss",
+  "audit",
+  "conflict",
+  "rewrite",
+  "finale",
+]);
 
-/** The `Work paused · …` eyebrow for a minigame takeover, or null (job-hop offer, result card). */
+/** The `Work paused` eyebrow for a minigame takeover, or null (job-hop offer, result card). */
 export function minigameEyebrow(kind: HostTakeoverKind | "result"): string | null {
   if (kind === "result") return null;
-  return MINIGAME_EYEBROWS[kind] ?? null;
+  return MINIGAME_KINDS.has(kind) ? "Work paused" : null;
 }
 
 /** Everything the takeover's top band shows; `ratio === null` hides the timer bar. */
@@ -129,9 +129,26 @@ export function mttrWindow(elapsedSec: number): { readonly tier: string; readonl
   return { tier: "C", ratio: 0 };
 }
 
+function sTierTarget(): string {
+  return formatCountdown(EVENTS_TUNING.incident.mttrTiers[0].maxMttrSec);
+}
+
 function incidentBand(incident: IncidentState): TakeoverBand {
   const visual = TAKEOVER_VISUALS.incident;
   const window = mttrWindow(incident.elapsedSec);
+  const hasTapped = incident.logLines.some((line) => line.tapped);
+  if (!hasTapped && Math.floor(Math.max(0, incident.elapsedSec)) === 0) {
+    const target = sTierTarget();
+    return {
+      bandClass: visual.bandClass,
+      iconId: visual.iconId,
+      title: incidentTitle(incident.severity),
+      timer: `≤ ${target}`,
+      timerCaption: window.tier,
+      ratio: window.ratio,
+      spokenTimer: `${window.tier} tier target under ${target}`,
+    };
+  }
   const clock = mttrClock(incident.elapsedSec);
   return {
     bandClass: visual.bandClass,
@@ -144,17 +161,21 @@ function incidentBand(incident: IncidentState): TakeoverBand {
   };
 }
 
+/** Snap ratio >= 0.99 to 1 so a full countdown bar never shows a right-edge notch. */
+const FULL_BAR_SNAP = 0.99;
+
 function countdownBand(
   base: Pick<TakeoverBand, "bandClass" | "iconId" | "title">,
   remainingSec: number,
   durationSec: number,
 ): TakeoverBand {
   const clock = formatCountdown(remainingSec);
+  const rawRatio = clamp01(remainingSec / Math.max(1, durationSec));
   return {
     ...base,
     timer: clock,
     timerCaption: "left",
-    ratio: clamp01(remainingSec / Math.max(1, durationSec)),
+    ratio: rawRatio >= FULL_BAR_SNAP ? 1 : rawRatio,
     spokenTimer: `${clock} left`,
   };
 }

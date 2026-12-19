@@ -14,10 +14,10 @@ import type { Dispatch } from "./view";
 
 const COUNT_MS = 600;
 
-/** `7 PRs · +$412K` (singular for one). */
+/** `7 PRs · +$412K earned` (singular for one) so run earnings are clearly distinguished from wallet cash. */
 export function autopilotCounterText(tickets: number, dollars: number): string {
   const prs = `${String(tickets)} PR${tickets === 1 ? "" : "s"}`;
-  return `${prs} · +${compactDollars(dollars)}`;
+  return `${prs} · +${compactDollars(dollars)} earned`;
 }
 
 export class AutopilotView {
@@ -45,6 +45,7 @@ export class AutopilotView {
     bar.setAttribute("aria-hidden", "true");
     this.pill.setAttribute("role", "status");
     this.pill.append(head, this.counters, bar);
+    this.element.dataset["pri"] = "1";
     this.element.append(this.offer, this.pill);
     this.element.hidden = true;
     this.offer.hidden = true;

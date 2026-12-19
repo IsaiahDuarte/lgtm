@@ -161,7 +161,7 @@ for (const [width, height] of [
     await expect(takeover).toBeVisible();
     await expect(page.locator('.app[data-takeover="conflict"]')).toBeVisible();
     await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
-    await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused · Merge conflict");
+    await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused");
     await expect(page.locator("h2.takeover-title#takeover-title")).toHaveText("Merge conflict");
     await expect(takeover.locator(".mc-hint-text")).toContainText("skipping plants");
     await expect(takeover.locator(".mc-side.mc-ours")).toBeVisible();
@@ -184,7 +184,7 @@ test("boss takeover: Space presses the dock action and Escape never dismisses", 
   await expect(takeover).toBeVisible();
   await expect(page.locator('.app[data-takeover="boss"]')).toBeVisible();
   await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
-  await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused · Boss");
+  await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused");
   await expect(page.locator("h2.takeover-title#takeover-title")).toContainText("Boss ·");
   const bossBtn = page.locator('.dock-takeover [data-action="boss"]');
   await expect(bossBtn).toBeVisible();

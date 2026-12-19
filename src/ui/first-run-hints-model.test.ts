@@ -71,12 +71,16 @@ describe("guided tutorial & first-run hints", () => {
     const first = selectFirstRunHint(base);
     expect(first?.id).toBe("first-prompt");
     expect(first?.step).toEqual({ current: 1, total: GUIDE_STEP_TOTAL });
+    expect(first?.caption).not.toContain("(Space)");
+    expect(selectFirstRunHint(base, true)?.caption).toContain("(Space)");
 
     const pending = withPending();
     const second = selectFirstRunHint(pending);
     expect(second?.id).toBe("first-verdict");
     expect(second?.target).toBe("verdict");
     expect(second?.step).toEqual({ current: 2, total: GUIDE_STEP_TOTAL });
+    expect(second?.caption).not.toContain("(R)");
+    expect(selectFirstRunHint(pending, true)?.caption).toContain("(R)");
   });
 
   it("never shows intro hints once completed, and shows nothing for Act 2+ veterans", () => {

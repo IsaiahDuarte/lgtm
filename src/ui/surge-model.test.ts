@@ -38,10 +38,12 @@ describe("surge-model", () => {
     const model = surgeBandModel(frontPageView, false);
     expect(model.titleShort).toBe("Front page");
     expect(model.detail).toBe("users ×10 · 50% captured");
+    expect(model.detailShort).toBe("50%");
     expect(model.timer).toBe("0:31");
     expect(model.roast).toBe("“Why not just use a spreadsheet?” — hn_critic");
     expect(model.autoscale).toMatchObject({
       labelShort: "Scale ×2",
+      fxShort: "(1/3)",
       labelLong: "Autoscale ×2 (1/3)",
       isMaxed: false,
       isDisabled: false,

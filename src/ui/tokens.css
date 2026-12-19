@@ -1,33 +1,14 @@
-/*
- * LGTM design tokens (v3 "Tactile Terminal": quiet chrome, tactile controls, loud payoffs).
- *
- * The single source of truth for colour, type, space, shape, depth, layering and motion.
- * Components read only the *semantic* tokens (--bg-*, --fg-*, --border*, --approve*, --gold*, --accent*,
- * --band-*, --syn-*, --sq-*, ...), so a theme is just a different set of semantic values.
- *
- * Direction: keep the dark editor and real code, but every pressable looks pressable. Graphite panes split by
- * hairlines stay quiet; controls get a 2px --edge, a solid 4px --press-drop and press down on :active.
- * Colour discipline: --approve (LGTM mint-lime) is the one primary/money path, --gold is Next Buy and the
- * Golden Prompt, --accent (indigo) is focus, links, selection and review only, --band-* colour event takeovers.
- * Status colours stay desaturated and are always paired with an icon, sign or label.
- * Type: bundled IBM Plex Sans/Mono Latin-1 subsets (src/ui/styles/fonts.css), then local fallbacks.
- *
- * Documented in docs/design-system.md. Exercised by design/*.html.
- *
- * Theme hooks (set by the shell on <html>; every hook also works on any subtree):
- *   data-theme="dark" | "light"      dark is the default (no attribute = dark)
- *   data-contrast="more"              in-game high-contrast hook; mirrors prefers-contrast: more
- *   data-reduced-motion="true"        in-game toggle; mirrors prefers-reduced-motion
- *   data-text-scale="large"           in-game large-text toggle (on top of the browser's own rem scaling)
- *   data-mode="flow" | "incident"     screen-wide moods (Flow State, chaos)
- */
+/* LGTM design tokens (v3 "Tactile Terminal"): semantic tokens for colour, type, space, depth & motion.
+ * Components read only semantic tokens; see docs/design-system.md.
+ * Theme hooks: data-theme="dark"|"light", data-contrast="more", data-reduced-motion="true",
+ * data-text-scale="large", data-mode="flow"|"incident". */
 
 /* ───────────────────────── 1. Theme-independent scales ───────────────────────── */
 :root {
-  /* Type stacks: bundled IBM Plex first (same-origin woff2, offline after first load), then local fallbacks. */
   --font-mono:
     "IBM Plex Mono", "JetBrains Mono", "Zed Mono", ui-monospace, "SF Mono", "Cascadia Code",
-    "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+    "Roboto Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", "Apple Color Emoji",
+    "Segoe UI Emoji", "Noto Color Emoji", monospace;
   --font-sans:
     "IBM Plex Sans", "Inter", "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto,
     "Noto Sans", "Helvetica Neue", "DejaVu Sans", Arial, sans-serif;
@@ -241,6 +222,7 @@
   --ok-bg: rgb(82 183 136 / 0.1);
   --ok-border: rgb(82 183 136 / 0.32);
   --danger: #e5777c; /* bug, bounce, diff - */
+  --danger-ink: #1f0606; /* text on solid --danger fill (6.0:1) */
   --danger-bg: rgb(229 119 124 / 0.1);
   --danger-border: rgb(229 119 124 / 0.35);
   --sense: #d6a24e; /* Bug Sense heat, warnings */
@@ -430,6 +412,7 @@
   --ok-bg: rgb(46 125 85 / 0.08);
   --ok-border: rgb(46 125 85 / 0.32);
   --danger: #b53a44;
+  --danger-ink: #ffffff; /* text on solid --danger fill (6.8:1) */
   --danger-bg: rgb(191 63 72 / 0.07);
   --danger-border: rgb(191 63 72 / 0.32);
   --sense: #8a5807;

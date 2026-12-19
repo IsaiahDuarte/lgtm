@@ -111,6 +111,12 @@
   color: var(--band-finale-ink);
 }
 
+.bar-back[data-takeover="jobhop"] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
 /* Flat chrome bar tabs (Upgrades, Squawk): never tactile keys so actions stand out. */
 .tab.bar-btn {
   display: grid;

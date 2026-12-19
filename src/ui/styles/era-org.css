@@ -1,10 +1,13 @@
 /* ───────── Era 3 Swarm Org Map, ARR Sparkline, Risk Policy & Mini PR Bar (spec §3.3) ───────── */
 
 /* Era 3 compact PR card: one 44px bar; payout & credit live in aria-label on narrow screens. */
-.pr-card[data-compact="true"] {
+:is(.pr-card[data-compact="true"], .risk-bar) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+}
+.pr-card[data-compact="true"] {
   min-height: var(--touch-min);
   padding-block: var(--space-1-5);
 }
@@ -16,9 +19,6 @@
 .pr-card[data-compact="true"] .pr-card-title {
   display: block;
   font-size: var(--fs-sm);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .pr-card[data-compact="true"] .pr-card-body {
   flex: 0 0 auto;
@@ -34,8 +34,7 @@
     display: none;
   }
 }
-.app[data-era="org"] .agents .swarm-lanes,
-.risk-bar[hidden] {
+:is(.app[data-era="org"] .agents .swarm-lanes, .risk-bar[hidden]) {
   display: none;
 }
 
@@ -58,7 +57,7 @@
   background: var(--bg-surface);
 }
 
-/* Live ARR sparkline: trend glance beside exact ARR + $/s rate. */
+/* Live ARR sparkline: trend glance beside exact ARR + live $/min rate. */
 .arr-spark {
   display: inline-flex;
   align-items: center;
@@ -67,25 +66,28 @@
   min-width: 0;
   min-height: var(--spark-h);
 }
-.arr-spark-lbl,
-.risk-lbl {
+:is(.arr-spark-lbl, .risk-lbl, .arr-spark-value, .arr-spark-rate, .lane-dot, .lane-status) {
   flex: none;
+}
+:is(.arr-spark-lbl, .risk-lbl) {
   font: var(--fw-bold) var(--fs-2xs) / var(--lh-tight) var(--font-sans);
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--fg-subtle);
 }
-.arr-spark-value {
-  flex: none;
-  font: var(--fw-bold) var(--fs-sm) / var(--lh-tight) var(--font-mono);
-  color: var(--fg-strong);
+:is(.arr-spark-value, .arr-spark-rate) {
   white-space: nowrap;
 }
+.arr-spark-value {
+  font: var(--fw-bold) var(--fs-sm) / var(--lh-tight) var(--font-mono);
+  color: var(--fg-strong);
+}
 .arr-spark-rate {
-  flex: none;
   font: var(--fw-semibold) var(--fs-xs) / var(--lh-tight) var(--font-mono);
   color: var(--approve-fg);
-  white-space: nowrap;
+}
+:is(.arr-spark-rate.is-zero, .lane-file) {
+  color: var(--fg-subtle);
 }
 .arr-spark-svg {
   flex: 1 1 6rem;
@@ -101,18 +103,19 @@
   fill: none;
   stroke: var(--approve-fg);
   stroke-width: 1.5;
+  stroke-linejoin: miter;
   vector-effect: non-scaling-stroke;
 }
-/* Risk Policy 3-segment radiogroup (indigo selection = --accent-border + --accent underline). */
-.risk-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+.arr-spark[data-flat="true"] .arr-spark-area {
+  fill: none;
 }
+.arr-spark[data-flat="true"] .arr-spark-line {
+  stroke: var(--fg-subtle);
+  stroke-dasharray: 3 3;
+}
+/* Risk Policy 3-segment radiogroup (indigo selection = --accent-border + --accent underline). */
 .risk-group {
-  display: inline-grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: inline-flex;
   overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -120,7 +123,9 @@
 }
 .risk-seg {
   display: grid;
+  flex: 1 1 0;
   place-items: center;
+  min-width: 0;
   min-height: var(--touch-min);
   padding: var(--space-1) var(--space-2);
   border: 0;
@@ -132,11 +137,6 @@
 }
 .risk-seg + .risk-seg {
   border-left: 1px solid var(--border-subtle);
-}
-.risk-seg-sub {
-  display: none;
-  font: var(--fw-regular) var(--fs-2xs) / var(--lh-tight) var(--font-sans);
-  color: var(--fg-subtle);
 }
 .risk-seg[aria-checked="true"] {
   color: var(--fg-strong);
@@ -213,12 +213,9 @@
   font-size: var(--fs-xs);
 }
 .lane-dot {
-  flex: none;
   color: var(--lane-c);
 }
-.lane-agent,
-.lane-status,
-.lane-file {
+:is(.pr-card[data-compact="true"] .pr-card-title, .lane-agent, .lane-status, .lane-file) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -228,10 +225,11 @@
   font-weight: var(--fw-semibold);
   color: var(--fg-strong);
 }
-.lane-status {
-  flex: none;
-  margin-left: auto;
+:is(.lane-status, .lane-file) {
   font: var(--fw-regular) var(--fs-2xs) / var(--lh-tight) var(--font-mono);
+}
+.lane-status {
+  margin-left: auto;
   color: var(--lane-c);
 }
 .lane-tile[data-kind="conflict"] .lane-status {
@@ -240,10 +238,6 @@
   background: var(--band-conflict);
   color: var(--band-conflict-ink);
   font-weight: var(--fw-bold);
-}
-.lane-file {
-  font: var(--fw-regular) var(--fs-2xs) / var(--lh-tight) var(--font-mono);
-  color: var(--fg-subtle);
 }
 .lane-bar {
   position: relative;
@@ -261,12 +255,17 @@
   transform-origin: left center;
   transition: transform var(--dur-base) var(--ease-out);
 }
+@container app (max-width: 25rem) {
+  .risk-bar {
+    flex: 1 1 100%;
+  }
+  .risk-group {
+    flex: 1 1 auto;
+  }
+}
 @container app (min-width: 48rem) {
   .org-tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .risk-seg-sub {
-    display: block;
   }
 }
 [data-reduced-motion="true"] .lane-fill {
@@ -278,9 +277,7 @@
   }
 }
 @media (forced-colors: active) {
-  .lane-face,
-  .risk-group,
-  .lane-bar {
+  :is(.lane-face, .risk-group, .lane-bar) {
     border: 1px solid CanvasText;
     box-shadow: none;
   }

@@ -214,12 +214,45 @@ function finalizeJobHopEvents(
   );
 }
 
-/**
- * Pure job-hop prestige reset (spec-v1.md §7).
- * Validates perkId against an active jobHopOffer, promotes to offer.toAct (Act 3 Sprout),
- * applies the chosen offer perk, resets $/Tools/pipeline/editor/product/act-local ticketsShipped,
- * and preserves Skills, Practices, XP, Lessons, achievements, and lifetime ARR.
- */
+function buildJobHopReset(
+  state: GameState,
+  targetAct: ActNumber,
+  hopNumber: number,
+  perks: readonly PerkId[],
+): GameState {
+  const act2ClearSec =
+    state.clock.act === 2 && targetAct === 3
+      ? (state.stats.act2ClearSec ?? state.clock.elapsedSec)
+      : state.stats.act2ClearSec;
+  return {
+    ...state,
+    ...buildFreshRunFields(state, targetAct),
+    currencies: { ...state.currencies, dollars: dollars(0) },
+    prestige: {
+      ...state.prestige,
+      lifetimeArr: arr(Math.max(state.prestige.lifetimeArr, state.product.arr)),
+      hops: hopNumber,
+      perks,
+    },
+    upgrades: { ...state.upgrades, tools: {}, toggles: { yoloMode: false, fridayDeploys: false } },
+    story: { ...state.story, layoffBlitzTicketsShipped: 0 },
+    tutorial: state.tutorial.introCompleted
+      ? state.tutorial
+      : { ...state.tutorial, introCompleted: true },
+    stats: {
+      ...state.stats,
+      ticketsShipped: 0,
+      careerTicketsShipped: Math.max(state.stats.careerTicketsShipped, state.stats.ticketsShipped),
+      peakDollarsPerSec: dollars(
+        Math.max(state.stats.peakDollarsPerSec, state.product.dollarsPerSec),
+      ),
+      act2ClearSec,
+    },
+    v6: resetV6ForJobHop(state.v6),
+  };
+}
+
+/** Pure job-hop prestige reset (spec-v1.md §7): resets run state, preserves career/prestige stats. */
 export function jobHop(state: GameState, perkId: PerkId): StepResult {
   const offer = state.jobHopOffer;
   if (offer === null) return reject(state, "JobHop", "invalid_state");
@@ -227,32 +260,11 @@ export function jobHop(state: GameState, perkId: PerkId): StepResult {
   if (trimmedPerk.length === 0 || !offer.perkChoices.includes(trimmedPerk)) {
     return reject(state, "JobHop", "not_found");
   }
-
   const hopNumber = state.prestige.hops + 1;
   const perks = state.prestige.perks.includes(trimmedPerk)
     ? state.prestige.perks
     : [...state.prestige.perks, trimmedPerk];
-  const act2ClearSec =
-    state.clock.act === 2 && offer.toAct === 3
-      ? (state.stats.act2ClearSec ?? state.clock.elapsedSec)
-      : state.stats.act2ClearSec;
-  const reset: GameState = {
-    ...state,
-    ...buildFreshRunFields(state, offer.toAct),
-    currencies: { ...state.currencies, dollars: dollars(0) },
-    prestige: { ...state.prestige, hops: hopNumber, perks },
-    upgrades: {
-      ...state.upgrades,
-      tools: {},
-      toggles: { yoloMode: false, fridayDeploys: false },
-    },
-    story: { ...state.story, layoffBlitzTicketsShipped: 0 },
-    tutorial: state.tutorial.introCompleted
-      ? state.tutorial
-      : { ...state.tutorial, introCompleted: true },
-    stats: { ...state.stats, ticketsShipped: 0, act2ClearSec },
-    v6: resetV6ForJobHop(state.v6),
-  };
+  const reset = buildJobHopReset(state, offer.toAct, hopNumber, perks);
   const synced = syncDerivedEconomy(applyJobHopPerk(reset, trimmedPerk, offer.toAct));
   const fullTokens: GameState = {
     ...synced,
@@ -263,17 +275,10 @@ export function jobHop(state: GameState, perkId: PerkId): StepResult {
 
 /** Dismisses a one-time tutorial tip idempotently. */
 export function dismissTip(state: GameState, tipId: string): StepResult {
-  if (state.tutorial.dismissedTips.includes(tipId)) {
-    return { state, events: [] };
-  }
+  if (state.tutorial.dismissedTips.includes(tipId)) return { state, events: [] };
+  const dismissedTips = [...state.tutorial.dismissedTips, tipId];
   return {
-    state: {
-      ...state,
-      tutorial: {
-        ...state.tutorial,
-        dismissedTips: [...state.tutorial.dismissedTips, tipId],
-      },
-    },
+    state: { ...state, tutorial: { ...state.tutorial, dismissedTips } },
     events: [{ type: "TipDismissed", tipId }],
   };
 }

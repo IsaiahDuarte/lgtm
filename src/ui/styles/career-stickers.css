@@ -112,14 +112,14 @@
 
 .stk-lid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-1-5);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-@container career (min-width: 28rem) {
+@container career (min-width: 30rem) {
   .stk-lid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }

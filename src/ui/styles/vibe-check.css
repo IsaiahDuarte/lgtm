@@ -41,8 +41,8 @@
   background: var(--vibe-fire);
 }
 @container app (min-width: 40rem) {
-  .conveyor:has(.vibe-cta:not([hidden])) {
-    --cv-actions-w: calc(19rem * var(--text-scale));
+  .cv-action-status {
+    display: none;
   }
   .vibe-cta {
     font-size: var(--fs-xs);
@@ -139,7 +139,49 @@
   }
 }
 
+/* Conveyor inline action-row status & real tactile danger Fix/Retry chrome (in-flow on phone). */
+.cv-action-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-muted);
+}
+.cv-action-status::before {
+  content: "";
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: var(--info);
+}
+.conveyor[data-bounced="true"] .cv-action-status {
+  color: var(--danger);
+}
+.conveyor[data-bounced="true"] .cv-action-status::before {
+  background: var(--danger);
+}
+.cv-cta:not([aria-disabled="true"]) {
+  border-color: var(--edge);
+  background: var(--danger);
+  color: var(--danger-ink);
+  box-shadow:
+    inset 0 1px 0 var(--tactile-highlight),
+    0 var(--tactile-drop) 0 var(--edge);
+}
+
 @media (forced-colors: active) {
+  .cv-cta:not([aria-disabled="true"]) {
+    border: 2px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+  }
   .vibe-odds {
     border: 1px solid CanvasText;
   }

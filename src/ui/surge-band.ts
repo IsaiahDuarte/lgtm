@@ -38,7 +38,8 @@ interface BandNodes {
   readonly root: HTMLElement;
   readonly titleLong: HTMLSpanElement;
   readonly titleShort: HTMLSpanElement;
-  readonly detail: HTMLSpanElement;
+  readonly detailLong: HTMLSpanElement;
+  readonly detailShort: HTMLSpanElement;
   readonly timer: HTMLSpanElement;
   readonly acts: HTMLDivElement;
   readonly summary: HTMLSpanElement;
@@ -55,6 +56,9 @@ function buildBand(): BandNodes {
   const titleShort = el("span", "surge-title-short");
   title.append(titleLong, titleShort);
   const detail = el("span", "surge-detail num");
+  const detailLong = el("span", "surge-detail-long");
+  const detailShort = el("span", "surge-detail-short");
+  detail.append(detailLong, detailShort);
   const timer = el("span", "surge-timer num");
   const summary = el("span", "surge-summary num");
   summary.setAttribute("role", "status");
@@ -66,11 +70,14 @@ function buildBand(): BandNodes {
   const bar = el("i", "surge-bar");
   bar.setAttribute("aria-hidden", "true");
   root.append(row, roast, bar);
-  return { root, titleLong, titleShort, detail, timer, acts, summary, roast, bar };
+  return { root, titleLong, titleShort, detailLong, detailShort, timer, acts, summary, roast, bar };
 }
 
-function keyLabel(button: HTMLButtonElement, short: string, long: string): void {
-  button.append(el("span", "surge-key-short", short), el("span", "surge-key-long", long));
+function keyLabel(buttonEl: HTMLButtonElement, short: string, fxShort: string, long: string): void {
+  const compact = el("span", "surge-key-short");
+  compact.append(el("span", "surge-key-verb", short));
+  if (fxShort !== "") compact.append(el("span", "surge-key-fx num", fxShort));
+  buttonEl.append(compact, el("span", "surge-key-long", long));
 }
 
 class SurgeBand {
@@ -142,14 +149,14 @@ class SurgeBand {
 
   private choiceKeys(model: SurgeBandModel): HTMLButtonElement[] {
     if (model.choice?.isPending !== true) return [];
-    const { leanIn, patch } = model.choice;
+    const { leanIn, leanInFx, patch, patchFx } = model.choice;
     const lean = button("tactile-btn tactile-sm surge-key surge-lean");
-    keyLabel(lean, "Lean in", leanIn);
+    keyLabel(lean, "Lean in", leanInFx, leanIn);
     lean.addEventListener("click", () => {
       this.ctx.dispatch({ type: "ResolveInfluencerBug", choice: "lean_in" });
     });
     const fix = button("tactile-btn tactile-sm surge-key surge-patch");
-    keyLabel(fix, "Patch it", patch);
+    keyLabel(fix, "Patch it", patchFx, patch);
     fix.addEventListener("click", () => {
       this.ctx.dispatch({ type: "ResolveInfluencerBug", choice: "patch" });
     });
@@ -160,7 +167,8 @@ class SurgeBand {
     const { nodes } = this;
     writeText(nodes.titleLong, model.title);
     writeText(nodes.titleShort, model.titleShort);
-    writeText(nodes.detail, model.detail);
+    writeText(nodes.detailLong, model.detail);
+    writeText(nodes.detailShort, model.detailShort);
     writeText(nodes.timer, model.timer);
     writeStyle(nodes.bar, "--p", model.ratio.toFixed(3));
     if (nodes.roast.textContent !== model.roast) {
@@ -169,11 +177,11 @@ class SurgeBand {
     }
     const scale = this.scaleKey;
     if (scale === null || model.autoscale === null) return;
-    const { labelShort, labelLong, isDisabled, spoken } = model.autoscale;
+    const { labelShort, fxShort, labelLong, isDisabled, spoken } = model.autoscale;
     if (scale.dataset["label"] !== labelLong) {
       scale.dataset["label"] = labelLong;
       scale.replaceChildren();
-      keyLabel(scale, labelShort, labelLong);
+      keyLabel(scale, labelShort, fxShort, labelLong);
     }
     writeAttr(scale, "aria-disabled", isDisabled ? "true" : null);
     writeAttr(scale, "aria-label", spoken);

@@ -161,7 +161,7 @@ function buildBarColumn(bar: BenchmarkBar, cap: number, index: number): HTMLLIEl
 }
 
 function buildBarLabel(bar: BenchmarkBar): HTMLSpanElement {
-  const lbl = el("span", "bench-lbl", bar.label);
+  const lbl = el("span", "bench-lbl", bar.label.replaceAll("-", "\u2011"));
   lbl.dataset["role"] = barRole(bar);
   return lbl;
 }
@@ -254,6 +254,11 @@ class BenchmarkModalController implements UiView {
     writeText(this.nodes.sub, def.benchmarkName);
     writeText(this.nodes.yTop, String(def.yAxisCap));
     this.nodes.chart.setAttribute("aria-label", def.summaryText);
+    const maxOver = Math.max(
+      0,
+      ...def.bars.map((bar) => benchmarkBreakoutOverPct(bar, def.yAxisCap)),
+    );
+    writeStyle(this.nodes.chart, "--over-max", maxOver.toFixed(1));
     this.nodes.bars.replaceChildren(
       ...def.bars.map((bar, index) => buildBarColumn(bar, def.yAxisCap, index)),
     );
@@ -265,27 +270,21 @@ class BenchmarkModalController implements UiView {
   }
 
   private close(): void {
-    clearTimeout(this.autoCloseTimer);
-    this.autoCloseTimer = undefined;
+    this.cancelAutoClose();
     if (this.element.open) this.element.close();
   }
-
   private clearTimers(): void {
     clearTimeout(this.calmTimer);
-    clearTimeout(this.autoCloseTimer);
     this.calmTimer = undefined;
-    this.autoCloseTimer = undefined;
+    this.cancelAutoClose();
   }
-
   private readonly cancelAutoClose = (): void => {
     clearTimeout(this.autoCloseTimer);
     this.autoCloseTimer = undefined;
   };
-
   private readonly onBackdropClick = (event: MouseEvent): void => {
     if (event.target === this.element) this.close();
   };
-
   private readonly onCloseEvent = (): void => {
     this.cancelAutoClose();
     if (this.opener?.isConnected) this.opener.focus();
@@ -293,7 +292,6 @@ class BenchmarkModalController implements UiView {
     this.syncSchedule();
   };
 }
-
 /** Creates the Benchmark-Chart Parody Modal (`dialog.modal.bench`, spec §3.3.4, V7 §5.2). */
 export function createBenchmarkModal(options: BenchmarkModalOptions): UiView {
   return new BenchmarkModalController(options);

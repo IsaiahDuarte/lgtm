@@ -13,6 +13,7 @@ const FRONT_PAGE_TRAFFIC_MULT = 10;
 
 export interface SurgeAutoscaleModel {
   readonly labelShort: string;
+  readonly fxShort: string;
   readonly labelLong: string;
   readonly isMaxed: boolean;
   readonly isDisabled: boolean;
@@ -21,7 +22,9 @@ export interface SurgeAutoscaleModel {
 
 export interface SurgeChoiceModel {
   readonly leanIn: string;
+  readonly leanInFx: string;
   readonly patch: string;
+  readonly patchFx: string;
   readonly isPending: boolean;
 }
 
@@ -30,6 +33,7 @@ export interface SurgeBandModel {
   readonly title: string;
   readonly titleShort: string;
   readonly detail: string;
+  readonly detailShort: string;
   readonly timer: string;
   readonly ratio: number;
   readonly roast: string;
@@ -45,6 +49,7 @@ function autoscaleModel(view: SurgeView, isPaused: boolean): SurgeAutoscaleModel
   const progress = `${String(scale.level)}/${String(scale.max)}`;
   return {
     labelShort: isMaxed ? "Maxed" : `Scale ×${nextLevel}`,
+    fxShort: isMaxed ? "" : `(${progress})`,
     labelLong: isMaxed ? "Autoscale maxed" : `Autoscale ×${nextLevel} (${progress})`,
     isMaxed,
     isDisabled: isMaxed || isPaused || !scale.canTap,
@@ -54,11 +59,27 @@ function autoscaleModel(view: SurgeView, isPaused: boolean): SurgeAutoscaleModel
   };
 }
 
+/** Extracts compact trade-off text from a choice label like `"Lean in (+users, −Lessons)"`. */
+export function extractChoiceFx(label: string): string {
+  const start = label.indexOf("(");
+  const end = label.lastIndexOf(")");
+  if (start < 0 || end <= start + 1) return "";
+  return label
+    .slice(start + 1, end)
+    .replace(/,\s*/g, " · ")
+    .trim();
+}
+
 function detailText(view: SurgeView): string {
   if (view.autoscale !== null) {
     return `users ×${String(FRONT_PAGE_TRAFFIC_MULT)} · ${String(view.autoscale.capturePct)}% captured`;
   }
   return view.choice?.pending === false ? "decision made" : "lean in or patch it";
+}
+
+function detailShortText(view: SurgeView): string {
+  if (view.autoscale !== null) return `${String(view.autoscale.capturePct)}%`;
+  return view.choice?.pending === false ? "decided" : "";
 }
 
 /** Everything the band shows for a live surge; `isPaused` = a takeover owns the editor. */
@@ -68,6 +89,7 @@ export function surgeBandModel(view: SurgeView, isPaused: boolean): SurgeBandMod
     title: view.title,
     titleShort: view.kind === "front_page" ? "Front page" : "Influencer",
     detail: detailText(view),
+    detailShort: detailShortText(view),
     timer: formatCountdown(view.remainingSec),
     ratio: view.ratio,
     roast: `“${view.roast.text}” — ${view.roast.handle}`,
@@ -75,7 +97,13 @@ export function surgeBandModel(view: SurgeView, isPaused: boolean): SurgeBandMod
     choice:
       view.choice === null
         ? null
-        : { leanIn: view.choice.leanIn, patch: view.choice.patch, isPending: view.choice.pending },
+        : {
+            leanIn: view.choice.leanIn,
+            leanInFx: extractChoiceFx(view.choice.leanIn),
+            patch: view.choice.patch,
+            patchFx: extractChoiceFx(view.choice.patch),
+            isPending: view.choice.pending,
+          },
   };
 }
 

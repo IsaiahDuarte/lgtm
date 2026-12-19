@@ -193,12 +193,25 @@
   color: inherit;
 }
 
-/* The persistent offer queue (promotion, unlocked bosses, a minimized Sprout offer): one calm row
-   above the keys that never blinks with the dock focus and is never pressed by Space. A second
-   ready offer only adds a `+1 queued` badge; an offer core can't start yet rests flat. */
+/* Persistent offer queue (promotion, bosses, Sprout): compact action pill at the dock's top edge. */
 .dock-offer {
+  justify-content: space-between;
   width: 100%;
   min-width: 0;
+  min-height: 2rem;
+  margin-bottom: var(--press-drop-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border-color: var(--accent-border);
+  background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--bg-raised);
+  color: var(--fg-strong);
+  font-size: var(--fs-xs);
+}
+.dock-offer[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--bg-raised);
+  color: var(--fg-muted);
 }
 .dock-offer-lbl {
   min-width: 0;
@@ -210,23 +223,29 @@
   flex: none;
   padding: 0 var(--space-1-5);
   border-radius: var(--radius-pill);
-  background: var(--bg-hover);
-  color: var(--fg-muted);
+  background: var(--accent-bg);
+  color: var(--accent);
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   line-height: 1.4;
 }
 
-/* "+$1" / "+12 XP" / "-2 ◆" pops: float up out of the button and fade. Reduced motion: fade in place. */
+/* "+$1" / "+12 XP" / "-2 ◆" pops: flex row ABOVE the dock (never cover labels or collide). */
 .dock-pops {
   position: absolute;
-  inset: 0;
+  inset: auto 0 100% 0;
+  z-index: var(--z-fx);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-1) var(--space-1-5);
   pointer-events: none;
 }
 .dock-pop {
-  position: absolute;
-  top: 0;
-  left: calc(1rem + var(--lane, 0) * 3.25rem);
+  position: relative;
+  flex: none;
+  white-space: nowrap;
   padding: 0.0625rem 0.375rem;
   border-radius: var(--radius-xs);
   font-family: var(--font-mono);
@@ -276,11 +295,5 @@
   .dock-primary,
   .dock-secondary {
     padding-inline: var(--space-2-5);
-  }
-}
-/* Below 320px only: drop the key hints so the labels keep one line. */
-@container app (max-width: 20rem) {
-  .dock .kbd-hint {
-    display: none;
   }
 }

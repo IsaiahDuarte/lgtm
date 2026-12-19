@@ -38,6 +38,8 @@ describe("V7 Teraflop benchmark parody cards", () => {
       expect(def.title).toContain("Teraflop ");
       expect(def.summaryText).toMatch(/^Teraflop \w+ scores \d+ percent, breaking the chart\./);
       expect(def.bars).toHaveLength(4);
+      expect(def.bars[0]?.label).toBe("Rival A");
+      expect(def.bars[1]?.label).toBe("Rival B");
       expect(def.bars[2]?.isPreviousTier).toBe(true);
       expect(def.bars[3]?.isNewModel).toBe(true);
       expect(def.bars[3]?.breaksOut).toBe(true);

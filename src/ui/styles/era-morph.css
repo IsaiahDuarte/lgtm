@@ -29,7 +29,17 @@
   box-shadow: var(--elev-2);
 }
 
-/* Act 1→2 Promotion Morph (5 s, skippable, never blocks input). */
+/* Act 1→2 Promotion Morph (5 s, skippable, never blocks input): keep outgoing frame dim, never pure black. */
+.app[data-morph="1"] .editor > .feed {
+  display: grid;
+  opacity: 0.35;
+  pointer-events: none;
+}
+.app[data-morph="1"] .hunks {
+  display: block;
+  opacity: 0.32;
+  pointer-events: none;
+}
 .app[data-morph="1"] .editor::after {
   content: "";
   position: absolute;
@@ -44,11 +54,13 @@
     opacity: 0;
   }
 }
+/* Transient PROMOTED stamp: centred over .editor (never covers PR card header or ops strip). */
 .morph-stamp {
   position: absolute;
-  top: var(--space-3);
-  right: var(--page-gutter);
+  top: 50%;
+  left: 50%;
   z-index: 6;
+  width: max-content;
   padding: var(--space-1) var(--space-3);
   border: var(--edge-w) solid var(--approve-edge);
   border-radius: var(--radius-sm);
@@ -61,17 +73,17 @@
   background: var(--bg-raised);
   box-shadow: var(--elev-2);
   pointer-events: none;
-  transform: rotate(-6deg);
+  transform: translate(-50%, -50%) rotate(-6deg);
   animation: morph-stamp var(--dur-stamp) var(--ease-stamp) both;
 }
 @keyframes morph-stamp {
   from {
     opacity: 0;
-    transform: rotate(-14deg) scale(calc(1 + 0.45 * var(--motion-scale)));
+    transform: translate(-50%, -50%) rotate(-14deg) scale(calc(1 + 0.45 * var(--motion-scale)));
   }
   to {
     opacity: 1;
-    transform: rotate(-6deg) scale(1);
+    transform: translate(-50%, -50%) rotate(-6deg) scale(1);
   }
 }
 .morph-ghosts {

@@ -33,7 +33,7 @@ function buildSegment(option: RiskPolicyOption, onPick: (policy: RiskPolicy) => 
   const node = button("risk-seg");
   node.setAttribute("role", "radio");
   node.title = option.sub;
-  node.append(el("span", "risk-seg-lbl", option.label), el("span", "risk-seg-sub", option.sub));
+  node.append(el("span", "risk-seg-lbl", option.label));
   node.addEventListener("click", () => {
     onPick(option.policy);
   });

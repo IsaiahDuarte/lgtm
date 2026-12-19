@@ -129,7 +129,7 @@ describe("upgrade labels", () => {
 
   it("explains each currency tab in one plain line", () => {
     expect(CATEGORY_EXPLAINERS).toEqual({
-      tools: "Spend $ on faster AI, bigger token cap & auto-shipping",
+      tools: "Spend $ on faster AI, bigger token cap & auto\u2011shipping",
       skills: "Earned by reviewing & shipping · boosts review & speed",
       practices: "Earned from incidents · blocks bugs automatically",
     });

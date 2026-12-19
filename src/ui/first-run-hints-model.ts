@@ -188,12 +188,27 @@ function contextHint(state: GameState): FirstRunHint | null {
   return match ? match[0] : null;
 }
 
+const KEYCAP_SUFFIX = /\s*\((?:Space|R)\)/g;
+
+function hasKeyboardEvidence(): boolean {
+  return typeof document !== "undefined" && document.documentElement.dataset["kbd"] === "1";
+}
+
+function adaptHintCopy(hint: FirstRunHint | null, isKeyboard: boolean): FirstRunHint | null {
+  if (hint === null || isKeyboard) return hint;
+  const caption = hint.caption.replace(KEYCAP_SUFFIX, "");
+  return caption === hint.caption ? hint : { ...hint, caption };
+}
+
 /** Picks the active guided step or tip to show right now, or null (Act 2+ veterans never see it). */
-export function selectFirstRunHint(state: GameState): FirstRunHint | null {
+export function selectFirstRunHint(
+  state: GameState,
+  isKeyboard: boolean = hasKeyboardEvidence(),
+): FirstRunHint | null {
   if (state.clock.act > 1) return null;
   if (pickTakeover(state, true) !== null) return null;
   const intro = isTutorialIntroCompleted(state) ? null : introHint(state);
-  return intro ?? contextHint(state);
+  return adaptHintCopy(intro ?? contextHint(state), isKeyboard);
 }
 
 const VERDICT_EVENTS: ReadonlySet<DomainEvent["type"]> = new Set([

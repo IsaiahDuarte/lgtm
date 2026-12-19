@@ -133,6 +133,23 @@ describe("takeoverBand", () => {
     expect(band?.ratio).toBeCloseTo(0.5);
   });
 
+  it("shows the S-tier target before the first tap instead of 0:00 and snaps near-full countdowns to 1", () => {
+    const freshIncident: GameState = {
+      ...base,
+      events: {
+        ...base.events,
+        activeEvent: { ...incident, elapsedSec: seconds(0) },
+      },
+    };
+    const band = takeoverBand(freshIncident, "incident");
+    expect(band?.timerCaption).toBe("S");
+    expect(band?.timer).toBe("≤ 0:12");
+    expect(band?.ratio).toBe(1);
+
+    const almostFull = { ...conflict, remainingSec: seconds(59.6), durationSec: seconds(60) };
+    expect(takeoverBand({ ...base, mergeConflict: almostFull }, "conflict")?.ratio).toBe(1);
+  });
+
   it("drains the MTTR window tier by tier and bottoms out at C", () => {
     expect(mttrWindow(0)).toEqual({ tier: "S", ratio: 1 });
     expect(mttrWindow(16).tier).toBe("A");
@@ -155,12 +172,13 @@ describe("takeoverBand", () => {
 });
 
 describe("minigameEyebrow", () => {
-  it("labels every real minigame as paused work and leaves offers and results unlabeled", () => {
-    expect(minigameEyebrow("incident")).toBe("Work paused · Incident");
-    expect(minigameEyebrow("boss")).toBe("Work paused · Boss");
-    expect(minigameEyebrow("audit")).toBe("Work paused · Boss");
-    expect(minigameEyebrow("conflict")).toBe("Work paused · Merge conflict");
-    expect(minigameEyebrow("finale")).toBe("Work paused · Finale");
+  it("labels every real minigame as Work paused without repeating the title, and leaves offers unlabeled", () => {
+    expect(minigameEyebrow("incident")).toBe("Work paused");
+    expect(minigameEyebrow("boss")).toBe("Work paused");
+    expect(minigameEyebrow("audit")).toBe("Work paused");
+    expect(minigameEyebrow("conflict")).toBe("Work paused");
+    expect(minigameEyebrow("rewrite")).toBe("Work paused");
+    expect(minigameEyebrow("finale")).toBe("Work paused");
     expect(minigameEyebrow("jobhop")).toBeNull();
     expect(minigameEyebrow("result")).toBeNull();
   });

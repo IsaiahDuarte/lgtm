@@ -1,6 +1,33 @@
-/* ───────── Minigame arena: "Work paused · …" eyebrow, a framed tactile arena, receding chrome ───────── */
-/* A real minigame (incident, boss, The Audit, merge conflict, finale) sets .app[data-minigame]: the
-   takeover becomes a distinct arena card and everything that isn't the arena steps back. */
+/* Minigame arena: "Work paused" eyebrow, unified framed form + dock, receding chrome. */
+.app[data-takeover="incident"],
+.app[data-takeover="result"],
+.takeover[data-kind="incident"],
+.takeover[data-kind="result"] {
+  --takeover-tint: var(--band-incident);
+  --takeover-wash: var(--band-incident-bg);
+}
+.app[data-takeover="boss"],
+.app[data-takeover="audit"],
+.takeover[data-kind="boss"],
+.takeover[data-kind="audit"] {
+  --takeover-tint: var(--band-boss);
+  --takeover-wash: var(--band-boss-bg);
+}
+.app[data-takeover="conflict"],
+.takeover[data-kind="conflict"] {
+  --takeover-tint: var(--band-conflict);
+  --takeover-wash: var(--band-conflict-bg);
+}
+.app[data-takeover="rewrite"],
+.takeover[data-kind="rewrite"] {
+  --takeover-tint: var(--band-rewrite);
+  --takeover-wash: var(--band-rewrite-bg);
+}
+.app[data-takeover="finale"],
+.takeover[data-kind="finale"] {
+  --takeover-tint: var(--band-finale);
+  --takeover-wash: var(--band-finale-bg);
+}
 .takeover-heading {
   display: grid;
   flex: 1 1 auto;
@@ -20,6 +47,7 @@
   letter-spacing: var(--tracking-caps);
   line-height: var(--lh-snug);
   text-transform: uppercase;
+  white-space: nowrap;
   color: currentColor;
   background: color-mix(in srgb, currentColor 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent);
@@ -34,8 +62,36 @@
 .takeover-eyebrow[hidden] {
   display: none;
 }
-
-/* The arena card: a 2px band-tint perimeter, a top spotlight wash, and a quick pop-in. */
+/* Unified minigame arena: content-sized flex column keeps dock anchored under content (no dead gap),
+   and shrinks/scrolls .takeover-body cleanly whenever content exceeds viewport height. */
+.app[data-minigame] {
+  display: flex;
+  flex-direction: column;
+}
+.app[data-minigame] > :is(.surge-band, .notice-slot, .golden-pin) {
+  flex: none;
+}
+.app[data-minigame] > .surge-band {
+  order: 0;
+}
+.app[data-minigame] > .editor {
+  order: 1;
+  flex: 0 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.app[data-minigame] > .notice-slot {
+  order: 2;
+}
+.app[data-minigame] > .golden-pin {
+  order: 3;
+}
+.app[data-minigame] > .thumb {
+  order: 4;
+  flex: none;
+  border-top: 0;
+  background: transparent;
+}
 .app[data-minigame] .takeover {
   animation: takeover-enter var(--dur-slow) var(--ease-stamp) 1;
 }
@@ -50,8 +106,24 @@
     var(--bg-editor);
   box-shadow:
     inset var(--edge-w) 0 0 var(--takeover-tint, transparent),
+    inset calc(-1 * var(--edge-w)) 0 0 var(--takeover-tint, transparent);
+}
+.app[data-minigame] .dock {
+  max-width: none;
+  width: 100%;
+  margin-inline: 0;
+  padding: calc(var(--space-2-5) - 1px) var(--page-gutter) var(--space-3);
+  background:
+    linear-gradient(var(--takeover-wash, transparent), var(--takeover-wash, transparent)),
+    var(--bg-editor);
+  box-shadow:
+    inset var(--edge-w) 0 0 var(--takeover-tint, transparent),
     inset calc(-1 * var(--edge-w)) 0 0 var(--takeover-tint, transparent),
     inset 0 calc(-1 * var(--edge-w)) 0 var(--takeover-tint, transparent);
+  border-top: 1px dashed color-mix(in srgb, var(--takeover-tint, var(--border)) 40%, transparent);
+}
+.app[data-takeover] .combo-rail {
+  display: none;
 }
 @keyframes takeover-enter {
   from {
@@ -59,9 +131,7 @@
     transform: scale(calc(1 - 0.03 * var(--motion-scale)));
   }
 }
-
-/* Receding chrome: the desktop side column and the phone bottom bar dim while a minigame runs.
-   They stay usable (hover / focus lifts them), they just stop competing with the arena. */
+/* Receding chrome: the desktop side column and the phone bottom bar dim while a minigame runs. */
 .layout:has(> .app[data-minigame]) .tabs {
   opacity: 0.5;
   filter: saturate(0.4);
@@ -74,6 +144,9 @@
   filter: none;
 }
 @media (min-width: 60rem) {
+  .app[data-minigame] .dock {
+    padding-bottom: var(--space-2);
+  }
   .layout:has(> .app[data-minigame]) .side {
     opacity: 0.45;
     filter: saturate(0.4);
@@ -86,10 +159,41 @@
     filter: saturate(0.8);
   }
 }
-/* Takeover dock choices (Rollback / Hotfix, Accept / Stay, LGTM / Review): never truncate copy. */
+/* ── The dock in takeover mode: event choices in the thumb zone ── */
+.dock-takeover {
+  display: grid;
+  gap: var(--space-2);
+}
+.dock-takeover[hidden],
+.dock-takeover [hidden],
+.dock-row[hidden] {
+  display: none;
+}
+.dock-takeover-actions {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.dock-takeover-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--dock-key-h);
+  margin: 0 0 calc(var(--press-drop) + var(--edge-w));
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-align: center;
+  color: var(--fg-muted);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
 .dock-tk {
+  flex: 1 1 0;
   height: auto;
   min-height: var(--dock-key-h);
+  margin-bottom: calc(var(--press-drop) + var(--edge-w));
   padding-block: var(--space-2);
 }
 .dock-tk .dock-text {
@@ -101,13 +205,93 @@
   overflow: visible;
   text-overflow: clip;
 }
+.dock-tk .dock-lbl {
+  font-size: var(--fs-md);
+}
+.dock-tk.dock-primary .dock-lbl {
+  font-size: var(--fs-lg);
+}
 .dock-tk .dock-sub {
   font-family: var(--font-sans);
 }
-
+/* Job hop scroll cue + phone vertical CTA stack (Accept full-width over text-weight Stay). */
+.takeover[data-kind="jobhop"] .takeover-body {
+  scroll-padding-bottom: calc(var(--dock-key-h) + var(--space-4));
+}
+@container app (max-width: 40rem) {
+  .takeover[data-kind="jobhop"] .takeover-body {
+    -webkit-mask-image: linear-gradient(to bottom, var(--fg-strong) 85%, transparent);
+    mask-image: linear-gradient(to bottom, var(--fg-strong) 85%, transparent);
+  }
+  .tk-jobhop {
+    padding-bottom: var(--space-10);
+  }
+}
+@container app (max-width: 25rem) {
+  .dock-takeover[data-kind="jobhop"] .dock-takeover-actions {
+    flex-direction: column;
+    gap: var(--space-1-5);
+  }
+  .dock-takeover[data-kind="jobhop"] .dock-tk {
+    flex: 0 0 auto;
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+  .dock-takeover[data-kind="jobhop"] .dock-sub {
+    display: none;
+  }
+  .dock-takeover[data-kind="jobhop"] [data-action="accept"] {
+    min-height: var(--touch-hero);
+  }
+  .dock-takeover[data-kind="jobhop"] [data-action="stay"] {
+    min-height: var(--touch-min);
+    margin-bottom: 0;
+    padding-block: var(--space-1-5);
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    font-family: var(--font-sans);
+    font-weight: var(--fw-semibold);
+    color: var(--fg-muted);
+  }
+  .dock-takeover[data-kind="jobhop"] [data-action="stay"] .dock-lbl {
+    font-size: var(--fs-sm);
+  }
+  .dock-takeover[data-kind="jobhop"]
+    [data-action="stay"]:is(:hover, :active, [data-pressed="true"]) {
+    background: transparent;
+    color: var(--fg-strong);
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app[data-minigame] .takeover {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .app[data-minigame] .takeover {
+  animation: none;
+}
 @media (forced-colors: active) {
   .takeover-eyebrow {
     border: 1px solid CanvasText;
+  }
+  .app[data-minigame] .takeover-body {
+    border-inline: var(--edge-w) solid CanvasText;
+  }
+  .app[data-minigame] .dock {
+    border-inline: var(--edge-w) solid CanvasText;
+    border-bottom: var(--edge-w) solid CanvasText;
+    border-top: 1px dashed CanvasText;
+  }
+  .takeover[data-kind="jobhop"] .takeover-body {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .dock-takeover[data-kind="jobhop"] [data-action="stay"] {
+    border: 1px solid ButtonText;
+    color: ButtonText;
   }
   .layout:has(> .app[data-minigame]) :is(.side, .tabs) {
     opacity: 1;

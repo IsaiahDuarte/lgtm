@@ -18,6 +18,8 @@ import { VibeCheckView } from "./vibe-check-view";
 
 /** How long the ship flash and burst last. */
 const SHIP_FLASH_MS = 1200;
+/** Horizontal margin so the `+N users` burst stays inside the viewport on narrow phones. */
+const BURST_EDGE_MARGIN_PX = 56;
 
 export interface ConveyorParts {
   readonly root: HTMLDivElement;
@@ -28,8 +30,9 @@ export interface ConveyorParts {
   readonly stubLabel: HTMLSpanElement;
   readonly more: HTMLSpanElement;
   readonly status: HTMLSpanElement;
-  /** Out-of-flow action slot (Fix / Retry / Vibe): never shares the track's flex row. */
+  /** In-flow action slot (Fix / Retry / Vibe): top sub-row on phone, trailing cell on desktop. */
   readonly actions: HTMLDivElement;
+  readonly actionStatus: HTMLSpanElement;
   readonly cta: HTMLButtonElement;
 }
 
@@ -60,12 +63,14 @@ export function buildConveyorParts(onCta: () => void): ConveyorParts {
   track.append(fill, list, stub);
   const status = el("span", "cv-status");
   status.setAttribute("aria-hidden", "true");
+  const actionStatus = el("span", "cv-action-status");
+  actionStatus.setAttribute("aria-hidden", "true");
   const cta = button("tactile-btn tactile-sm tactile-danger cv-cta");
   cta.addEventListener("click", onCta);
   const actions = el("div", "cv-actions");
-  actions.append(cta);
+  actions.append(actionStatus, cta);
   root.append(track, more, status, actions);
-  return { root, track, stations, fill, stub, stubLabel, more, status, actions, cta };
+  return { root, track, stations, fill, stub, stubLabel, more, status, actions, actionStatus, cta };
 }
 
 function stationState(index: number, model: ConveyorModel): string {
@@ -81,6 +86,7 @@ export function renderConveyor(parts: ConveyorParts, model: ConveyorModel): void
   writeAttr(parts.root, "aria-label", model.ariaLabel);
   writeAttr(parts.root, "data-idle", stub === null ? "true" : null);
   writeAttr(parts.root, "data-shipped", stub?.state === "shipped" ? "true" : null);
+  writeAttr(parts.root, "data-bounced", stub?.state === "bounced" ? "true" : null);
   parts.stations.forEach((station, index) => {
     writeAttr(station, "data-state", stationState(index, model));
   });
@@ -92,6 +98,7 @@ export function renderConveyor(parts: ConveyorParts, model: ConveyorModel): void
   writeHidden(parts.more, model.extraCount === 0);
   writeText(parts.more, `+${String(model.extraCount)}`);
   writeText(parts.status, model.status);
+  writeText(parts.actionStatus, model.status || "Vibe check");
   renderCta(parts.cta, model, stub?.label ?? "");
 }
 
@@ -118,11 +125,16 @@ export function spawnUserBurst(
   const burst = el("span", "cv-burst num");
   burst.setAttribute("aria-hidden", "true");
   burst.append(icon("users", "icon-xs"), el("span", "", `+${compactCount(usersGained)}`));
-  const x = start.left + start.width / 2;
+  const rawX = start.left + start.width / 2;
+  const maxX = Math.max(BURST_EDGE_MARGIN_PX, window.innerWidth - BURST_EDGE_MARGIN_PX);
+  const x = Math.max(BURST_EDGE_MARGIN_PX, Math.min(maxX, rawX));
   const y = start.top;
-  writeStyle(burst, "left", `${x.toFixed(1)}px`);
+  writeStyle(burst, "--x", `${x.toFixed(1)}px`);
   writeStyle(burst, "top", `${y.toFixed(1)}px`);
-  const dx = end ? end.left + end.width / 2 - x : 0;
+  const targetX = end
+    ? Math.max(BURST_EDGE_MARGIN_PX, Math.min(maxX, end.left + end.width / 2))
+    : x;
+  const dx = targetX - x;
   const dy = end ? end.top + end.height / 2 - y : -40;
   writeStyle(burst, "--dx", `${dx.toFixed(1)}px`);
   writeStyle(burst, "--dy", `${dy.toFixed(1)}px`);
@@ -162,8 +174,9 @@ function mountJuice(
   return {
     update(state: GameState, events: readonly DomainEvent[], hasFixCta: boolean): void {
       vibe.update(state, events, hasFixCta);
-      jackpot.update(events);
+      jackpot.update(events, state);
       ghosts.update(state);
+      writeAttr(parts.root, "data-has-action", hasFixCta || !vibe.cta.hidden ? "true" : null);
     },
     destroy(): void {
       vibe.destroy();

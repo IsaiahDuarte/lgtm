@@ -23,17 +23,12 @@ interface TileNode {
   readonly item: HTMLLIElement;
   readonly kind: LaneTileKind;
   readonly face: HTMLElement;
+  readonly iconUse: SVGUseElement | null;
   readonly agent: HTMLSpanElement;
   readonly status: HTMLSpanElement;
   readonly file: HTMLSpanElement;
   readonly bar: HTMLSpanElement;
 }
-
-const TILE_ICONS: Readonly<Record<LaneTileKind, string>> = {
-  lane: "dot",
-  conflict: "merge-conflict",
-  idle: "prompt",
-};
 
 function tileFace(tile: LaneTile, onTap: (tile: LaneTile) => void): HTMLElement {
   if (tile.kind === "lane") return el("div", "lane-face");
@@ -50,20 +45,23 @@ function buildTile(tile: LaneTile, onTap: (tile: LaneTile) => void): TileNode {
   item.dataset["kind"] = tile.kind;
   const face = tileFace(tile, onTap);
   const head = el("span", "lane-head");
+  const glyph = icon(tile.iconId, "icon-xs lane-dot");
+  const iconUse = glyph.querySelector("use");
   const agent = el("span", "lane-agent");
   const status = el("span", "lane-status");
-  head.append(icon(TILE_ICONS[tile.kind], "icon-xs lane-dot"), agent, status);
+  head.append(glyph, agent, status);
   const file = el("span", "lane-file");
   const bar = el("span", "lane-bar");
   bar.setAttribute("aria-hidden", "true");
   bar.append(el("i", "lane-fill"));
   face.append(head, file, bar);
   item.append(face);
-  return { item, kind: tile.kind, face, agent, status, file, bar };
+  return { item, kind: tile.kind, face, iconUse, agent, status, file, bar };
 }
 
 function renderTile(node: TileNode, tile: LaneTile): void {
   writeAttr(node.item, "data-tone", tile.tone);
+  if (node.iconUse) writeAttr(node.iconUse, "href", `#i-${tile.iconId}`);
   writeText(node.agent, tile.agent);
   writeText(node.status, tile.statusWord);
   writeText(node.file, tile.file);
@@ -93,7 +91,10 @@ export class OrgMap implements RenderView {
   }
 
   update(state: GameState): void {
-    if (eraFor(state) !== "org") return;
+    if (eraFor(state) !== "org") {
+      this.spark.reset();
+      return;
+    }
     this.spark.update(state);
     this.risk.update(state);
     this.sync(buildLaneTiles(state));

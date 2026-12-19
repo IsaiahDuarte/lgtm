@@ -82,19 +82,23 @@ dialog.ending-credits::backdrop {
 }
 .credits-stats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
   width: 100%;
   margin: var(--space-1) 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--border);
+  background: var(--bg-surface);
   overflow: hidden;
 }
 .credits-stats dt,
 .credits-stats dd {
   margin: 0;
   padding: var(--space-1-5) var(--space-3);
-  background: var(--bg-surface);
+}
+.credits-stats dt:nth-of-type(n + 2),
+.credits-stats dd:nth-of-type(n + 2) {
+  border-top: 1px solid var(--border-subtle);
 }
 .credits-stats dt {
   font-size: var(--fs-xs);

@@ -8,6 +8,12 @@
   border-top: var(--hairline) solid var(--border-subtle);
   animation: golden-pin-in var(--dur-base) var(--ease-out) 1;
 }
+/* Mobile vertical budget (≤ 40rem): share the merged `event` row above the dock (`layout.css`). */
+@media (max-width: 40rem) {
+  .app > .golden-pin {
+    grid-area: event;
+  }
+}
 
 .golden-pin[hidden],
 .golden-pin [hidden] {
@@ -23,13 +29,15 @@
 }
 
 .golden-pin-claim {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-2);
   width: 100%;
   min-height: var(--golden-pin-h);
-  padding: var(--space-1-5) var(--space-3);
+  padding: var(--space-1-5) var(--space-3) var(--space-2);
+  overflow: hidden;
   text-align: left;
 }
 
@@ -93,20 +101,20 @@
   color: var(--gold-ink);
 }
 
-@media (hover: hover) {
-  .golden-pin-kbd {
-    display: inline-block;
-  }
+:root[data-kbd] .golden-pin-kbd {
+  display: inline-block;
 }
 
 /* Active phase: non-pressable gold-wash status bar (no CTA fill). */
 .golden-pin-status {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--touch-min);
-  padding: var(--space-1-5) var(--space-3);
+  padding: var(--space-1-5) var(--space-3) var(--space-2);
+  overflow: hidden;
   border: var(--edge-w) solid var(--gold-edge);
   border-radius: var(--radius-md);
   background: linear-gradient(var(--gold-bg), var(--gold-bg)), var(--bg-raised);
@@ -121,20 +129,23 @@
   text-transform: uppercase;
 }
 
+/* Internal fuse inside the claim button / active bar (never mimics a misaligned drop shadow). */
 .golden-pin-drain {
   position: absolute;
-  left: var(--page-gutter);
-  right: var(--page-gutter);
-  bottom: var(--space-1-5);
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: 4px;
   height: 3px;
   border-radius: var(--radius-pill);
-  background: var(--gold-edge);
+  background: color-mix(in srgb, var(--gold-ink) 35%, transparent);
   transform-origin: left;
   transform: scaleX(var(--p, 0));
   pointer-events: none;
 }
 
-.golden-pin[data-phase="active"] .golden-pin-drain {
+.golden-pin-status .golden-pin-drain {
+  left: var(--space-2);
+  right: var(--space-2);
   background: var(--gold);
 }
 

@@ -115,9 +115,16 @@ class TakeoverHost {
   ) {
     this.element.hidden = true;
     this.element.setAttribute("aria-labelledby", this.band.title.id);
-    this.panes = createTakeoverPanes(ctx, options.renderCode, (id) => {
-      this.selectedPerkId = id;
-    });
+    this.panes = createTakeoverPanes(
+      ctx,
+      options.renderCode,
+      (id) => {
+        this.selectedPerkId = id;
+      },
+      (choice) => {
+        this.ctx.dispatch({ type: "ResolveMergeConflict", choice });
+      },
+    );
     const body = el("div", "takeover-body");
     body.append(...this.panes.elements);
     this.element.append(this.band.band, this.band.bar, body);

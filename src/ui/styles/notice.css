@@ -107,6 +107,8 @@
 }
 .notice-x {
   flex: none;
+  border-radius: var(--radius-pill);
+  margin-inline-end: var(--space-1);
 }
 .notice > .chip {
   flex: none;

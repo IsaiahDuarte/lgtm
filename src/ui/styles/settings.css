@@ -2,19 +2,17 @@
 .settings-modal {
   container: settings / inline-size;
 }
-
 @media (min-width: 40rem) {
   dialog.modal.settings-modal {
     width: min(calc(100vw - var(--space-6)), 40rem);
-    height: min(88dvh, 40rem);
-    max-height: min(88dvh, 40rem);
+    height: auto;
+    min-height: min(88dvh, 32rem);
+    max-height: 88dvh;
   }
 }
-
 .settings-body {
   padding: var(--space-3) var(--space-4);
 }
-
 .settings-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -22,7 +20,6 @@
   gap: var(--space-1);
   min-width: 0;
 }
-
 .set-subhead {
   padding-top: var(--space-3);
   padding-bottom: var(--space-1);
@@ -32,11 +29,9 @@
   text-transform: uppercase;
   color: var(--fg-muted);
 }
-
 .set-subhead:first-child {
   padding-top: 0;
 }
-
 .settings-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -47,35 +42,42 @@
   padding: var(--space-2-5) 0;
   border-bottom: var(--hairline) solid var(--border-subtle);
 }
-
 .settings-row:last-child {
   border-bottom: 0;
 }
-
 .settings-txt {
   grid-area: txt;
   display: grid;
   gap: var(--space-0-5);
   min-width: 0;
 }
-
 .settings-lbl {
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
   color: var(--fg-strong);
 }
-
 .settings-hint {
   font-size: var(--fs-xs);
   color: var(--fg-muted);
   line-height: var(--lh-snug);
 }
-
+.settings-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
 .settings-ctl {
   grid-area: ctl;
   justify-self: end;
 }
-
 .settings-link {
   justify-self: start;
   min-height: var(--touch-min);
@@ -86,7 +88,6 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-
 /* Tactile switches & segmented theme group */
 .settings-toggle {
   min-width: 3.5rem;
@@ -94,27 +95,35 @@
   flex: none;
   color: var(--fg-muted);
 }
-
 .settings-toggle[aria-checked="true"] {
   color: var(--approve-fg);
 }
-
 .seg-group {
   display: inline-flex;
+  align-items: center;
   gap: var(--space-1);
   flex: none;
 }
-
 .seg-btn {
   min-height: var(--touch-min);
+  margin-bottom: 0;
+  border-width: 1.5px;
+  border-color: var(--border);
   color: var(--fg-muted);
+  background: var(--bg-app);
+  box-shadow: none;
+  transform: none;
 }
-
+.seg-btn:active,
+.seg-btn[data-pressed="true"] {
+  transform: none;
+  box-shadow: none;
+}
 .seg-btn[aria-pressed="true"] {
   color: var(--fg-strong);
   border-color: var(--accent);
+  background: var(--bg-selected);
 }
-
 .settings-slider {
   display: flex;
   align-items: center;
@@ -123,22 +132,24 @@
   max-width: 100%;
   min-width: 0;
 }
-
 .settings-range {
   width: 100%;
   min-height: var(--touch-min);
   accent-color: var(--accent-fill);
   cursor: pointer;
 }
-
 .settings-val {
   min-width: 2.5rem;
   text-align: right;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: var(--font-num-variant);
   color: var(--fg-muted);
 }
-
+.settings-val[data-zero="true"] {
+  color: var(--fg-subtle);
+}
 .settings-select {
   min-height: var(--touch-min);
   max-width: 13rem;
@@ -187,6 +198,10 @@
   box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 
+.slot-card:not([data-active]) {
+  padding-block: var(--space-2);
+}
+
 .slot-card[data-active="true"] {
   background: var(--bg-selected);
   box-shadow: inset 0 0 0 1.5px var(--accent-border);
@@ -197,6 +212,19 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+.slot-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  flex: none;
+}
+
+.slot-head-actions .btn,
+.slot-head-actions .tactile-btn {
+  min-height: var(--touch-min);
+  margin-bottom: 0;
 }
 
 .slot-title {
@@ -243,10 +271,13 @@
 
 .slot-reset {
   margin-left: auto;
+  color: var(--danger);
 }
 
 .slot-reset[data-armed="true"] {
   color: var(--danger);
+  background: var(--danger-bg);
+  box-shadow: inset 0 0 0 1px var(--danger-border);
   font-weight: var(--fw-semibold);
 }
 

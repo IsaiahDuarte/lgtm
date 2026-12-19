@@ -18,18 +18,27 @@ export interface CreditStat {
   readonly value: string;
 }
 
-/** Run summary shown under the ending (numbers only; all tabular mono). */
+/** Run summary shown under the ending (omits zeroed rows so stats never contradict the story). */
 export function creditStats(state: GameState): readonly CreditStat[] {
   const { stats, product, achievements, prestige } = state;
   const shipped = Math.max(stats.careerTicketsShipped, stats.ticketsShipped);
-  return [
-    { label: "Tickets shipped", value: formatNumber(shipped) },
-    { label: "Users", value: formatNumber(product.users) },
-    { label: "Lifetime ARR", value: formatDollars(Math.max(prestige.lifetimeArr, product.arr)) },
-    { label: "Bugs caught", value: formatNumber(stats.bugsCaughtByReview + stats.bugsCaughtByCi) },
-    { label: "Incidents survived", value: formatNumber(stats.incidentsSurvived) },
-    { label: "Achievements", value: formatNumber(achievements.length) },
+  const lifetimeArr = Math.max(prestige.lifetimeArr, product.arr);
+  const bugsCaught = stats.bugsCaughtByReview + stats.bugsCaughtByCi;
+  const rows: readonly { readonly count: number; readonly stat: CreditStat }[] = [
+    { count: shipped, stat: { label: "Tickets shipped", value: formatNumber(shipped) } },
+    { count: product.users, stat: { label: "Users", value: formatNumber(product.users) } },
+    { count: lifetimeArr, stat: { label: "Lifetime ARR", value: formatDollars(lifetimeArr) } },
+    { count: bugsCaught, stat: { label: "Bugs caught", value: formatNumber(bugsCaught) } },
+    {
+      count: stats.incidentsSurvived,
+      stat: { label: "Incidents survived", value: formatNumber(stats.incidentsSurvived) },
+    },
+    {
+      count: achievements.length,
+      stat: { label: "Achievements", value: formatNumber(achievements.length) },
+    },
   ];
+  return rows.filter((row) => row.count > 0).map((row) => row.stat);
 }
 
 interface CreditsParts {
@@ -81,11 +90,10 @@ function renderCredits(parts: CreditsParts, state: GameState): void {
   writeText(parts.title, def?.title ?? "The end");
   writeText(parts.tagline, def?.tagline ?? "");
   writeText(parts.summary, def?.summary ?? "");
+  const summaryStats = creditStats(state);
+  writeHidden(parts.stats, summaryStats.length === 0);
   parts.stats.replaceChildren(
-    ...creditStats(state).flatMap((stat) => [
-      el("dt", "", stat.label),
-      el("dd", "num", stat.value),
-    ]),
+    ...summaryStats.flatMap((stat) => [el("dt", "", stat.label), el("dd", "num", stat.value)]),
   );
   writeHidden(parts.endless, !overview.endlessUnlocked || overview.endlessActive);
   writeHidden(parts.replay, !overview.canReplayPr);

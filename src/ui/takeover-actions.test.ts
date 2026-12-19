@@ -50,9 +50,9 @@ describe("takeoverDock", () => {
 
   it("turns the dock into Rollback (Space) vs Hotfix once the cause is found", () => {
     const spec = takeoverDock(incident("choose_resolution"), "incident", none);
-    expect(spec.actions.map((item) => [item.label, item.tone, item.key])).toEqual([
-      ["Rollback", "approve", "Space"],
-      ["Hotfix", "neutral", "H"],
+    expect(spec.actions.map((item) => [item.label, item.sub, item.tone, item.key])).toEqual([
+      ["Rollback", "Safe · 60s", "approve", "Space"],
+      ["Hotfix", "Fast · risky", "neutral", "H"],
     ]);
     expect(spec.actions[1]?.effect).toEqual({
       kind: "command",
@@ -62,13 +62,13 @@ describe("takeoverDock", () => {
 
   it("makes the finale the dock's own LGTM (approve, Space) and Review (R) verbs", () => {
     const spec = takeoverDock({ ...base, boss }, "finale", none);
-    expect(spec.actions.map((item) => [item.label, item.tone, item.key])).toEqual([
-      ["LGTM", "approve", "Space"],
-      ["Review", "neutral", "R"],
+    expect(spec.actions.map((item) => [item.label, item.sub, item.tone, item.key])).toEqual([
+      ["LGTM", "Ship all 10,482", "approve", "Space"],
+      ["Review", "Read the monster diff", "neutral", "R"],
     ]);
   });
 
-  it("offers Keep Ours / Keep Theirs as equal neutral choices (no Space default)", () => {
+  it("offers Keep Ours / Keep Theirs with matching ours/theirs tones (no Space default)", () => {
     const mergeConflict = {
       id: "mc",
       laneA: 0,
@@ -83,8 +83,8 @@ describe("takeoverDock", () => {
     } as const;
     const spec = takeoverDock({ ...base, mergeConflict }, "conflict", none);
     expect(spec.actions.map((item) => [item.label, item.tone, item.key])).toEqual([
-      ["Keep Ours", "neutral", "1"],
-      ["Keep Theirs", "neutral", "2"],
+      ["Keep Ours", "ours", "1"],
+      ["Keep Theirs", "theirs", "2"],
     ]);
   });
 

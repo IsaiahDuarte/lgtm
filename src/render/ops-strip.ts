@@ -37,6 +37,7 @@ interface LordNodes {
 
 function buildDebt(dispatch: Dispatch): DebtNodes {
   const cell = el("div", "ops-cell debt");
+  cell.dataset["pri"] = "5";
   const meter = el("div", "debt-meter");
   meter.setAttribute("role", "meter");
   meter.setAttribute("aria-valuemin", "0");
@@ -57,6 +58,7 @@ function buildDebt(dispatch: Dispatch): DebtNodes {
 
 function buildAgent(): AgentNodes {
   const cell = el("div", "ops-cell ops-agent");
+  cell.dataset["pri"] = "4";
   const stack = el("span", "ops-avatars");
   stack.setAttribute("aria-hidden", "true");
   const dots = Array.from({ length: MAX_AGENT_DOTS }, () => el("i", "ops-av"));
@@ -65,12 +67,14 @@ function buildAgent(): AgentNodes {
   const model = el("span", "ops-model");
   const status = el("span", "ops-status");
   const queued = el("span", "ops-queued num");
+  queued.dataset["pri"] = "6";
   cell.append(stack, model, status, queued);
   return { cell, dots, more, model, status, queued };
 }
 
 function buildLord(): LordNodes {
   const cell = el("div", "ops-cell ops-lord");
+  cell.dataset["pri"] = "2";
   const pipRow = el("span", "ml-pips");
   pipRow.setAttribute("aria-hidden", "true");
   const pips = Array.from({ length: MAX_PIPS }, () => el("i", "ml-pip"));
@@ -83,6 +87,7 @@ function buildLord(): LordNodes {
 function renderDebt(nodes: DebtNodes, debt: DebtCellModel | null): void {
   writeHidden(nodes.cell, debt === null);
   if (debt === null) return;
+  writeAttr(nodes.cell, "data-pri", debt.canRewrite ? "3" : "5");
   writeHidden(nodes.meter, debt.canRewrite);
   writeHidden(nodes.rewrite, !debt.canRewrite);
   writeAttr(nodes.meter, "aria-valuenow", String(debt.pct));
@@ -145,6 +150,14 @@ export class OpsStrip {
     renderDebt(this.debt, model.debt);
     renderAgent(this.agent, model.agent);
     renderLord(this.lord, model.mergeLord);
+    const hasAutopilot = !this.autopilot.element.hidden;
+    const hasLord = model.mergeLord.visible;
+    const hasRewrite = model.debt?.canRewrite === true;
+    const liveCount = Number(hasAutopilot) + Number(hasLord) + Number(hasRewrite);
+    writeAttr(this.element, "data-live-count", String(liveCount));
+    writeAttr(this.element, "data-has-autopilot", hasAutopilot ? "true" : null);
+    writeAttr(this.element, "data-has-lord", hasLord ? "true" : null);
+    writeAttr(this.element, "data-has-rewrite", hasRewrite ? "true" : null);
   }
 
   destroy(): void {

@@ -37,8 +37,9 @@ dialog.modal.is-sheet.offline-sum > .modal-foot {
 }
 
 .offline-em {
-  font-family: var(--font-mono);
+  font-family: inherit;
   font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
 }
 
 .offline-em[data-tone="money"] {
@@ -55,6 +56,7 @@ dialog.modal.is-sheet.offline-sum > .modal-foot {
 
 /* 4 stat tiles: 2×2 on phones, 4×1 on desktop (≥ 40rem). */
 .offline-tiles {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2-5);
@@ -90,10 +92,11 @@ dialog.modal.is-sheet.offline-sum > .modal-foot {
 
 .offline-tile-val {
   font-family: var(--font-display);
-  font-size: var(--fs-2xl);
+  font-size: clamp(var(--fs-lg), 7cqi, var(--fs-2xl));
   font-weight: var(--fw-bold);
   line-height: var(--lh-tight);
   color: var(--fg-strong);
+  overflow-wrap: anywhere;
 }
 
 .offline-tile[data-tone="money"] .offline-tile-val {
@@ -157,6 +160,16 @@ dialog.modal.is-sheet.offline-sum > .modal-foot {
 .offline-feat-txt {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+dialog.offline-sum:focus:not(:focus-visible),
+.offline-cta:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.offline-cta:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
 }
 
 @media (forced-colors: active) {

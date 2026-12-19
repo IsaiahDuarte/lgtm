@@ -130,3 +130,10 @@ export function statusNoteForEvents(
   }
   return best?.note ?? null;
 }
+
+/** Suppresses redundant floating notes already carried by `.hunk-head` (step count) or Jackpot. */
+export function shouldFloatStatusNote(note: StatusNote, events: readonly DomainEvent[]): boolean {
+  if (note.tone === "info") return false;
+  if (note.tone === "shipped" && events.some((event) => event.type === "ShipJackpot")) return false;
+  return true;
+}

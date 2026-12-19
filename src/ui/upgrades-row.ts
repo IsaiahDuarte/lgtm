@@ -41,11 +41,6 @@ function buildTitle(row: UpgradeRow): {
   const nextTag = el("span", "upg-next", "NEXT");
   nextTag.hidden = true;
   title.append(nextTag);
-  if (row.def.changesPlay && !row.maxed) {
-    const tag = el("span", "upg-tag");
-    tag.append(icon("new-mechanic"), "New mechanic");
-    title.append(tag);
-  }
   return { title, nextTag };
 }
 
@@ -88,6 +83,11 @@ function buildPill(row: UpgradeRow): HTMLSpanElement {
 
 function buildMeta(row: UpgradeRow, eta: HTMLElement): HTMLSpanElement {
   const meta = el("span", "upg-meta num");
+  if (row.def.changesPlay && !row.maxed) {
+    const tag = el("span", "upg-tag");
+    tag.append(icon("new-mechanic"), "New");
+    meta.append(tag);
+  }
   const badge = levelBadge(row);
   if (badge) meta.append(el("span", row.maxed ? "upg-lv is-max" : "upg-lv", badge));
   if (row.status === "no") meta.append(eta);

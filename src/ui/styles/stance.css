@@ -97,13 +97,17 @@
   white-space: nowrap;
 }
 .dock-stance-card-fx {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
   color: var(--fg-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 .dock-stance-card[aria-pressed="true"] {
   color: var(--fg-strong);

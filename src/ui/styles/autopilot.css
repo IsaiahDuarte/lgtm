@@ -50,9 +50,13 @@
   transform-origin: left center;
   transition: transform var(--dur-base) linear;
 }
-@container app (max-width: 24rem) {
+@container app (max-width: 25rem) {
   .ap-word {
     display: none;
+  }
+  .ap-pill {
+    gap: var(--space-1-5);
+    padding-inline: var(--space-1-5);
   }
 }
 

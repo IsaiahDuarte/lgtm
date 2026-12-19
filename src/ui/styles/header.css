@@ -103,6 +103,7 @@
 }
 
 .bal-rate.is-zero {
+  font-weight: var(--fw-regular);
   color: var(--fg-subtle);
 }
 
@@ -157,66 +158,91 @@
   font-variant-numeric: var(--font-num-variant);
   color: var(--fg);
 }
-
+.hdr-goal-short {
+  display: none;
+}
 .hdr-goal .hdr-goal-meter {
   width: 100%;
   height: 0.3rem;
   background: var(--bg-sunken);
 }
-
 .hdr-goal.is-ready .hdr-goal-lbl {
   color: var(--gold-fg);
   font-weight: var(--fw-semibold);
 }
-
 .hdr-goal.is-ready .hdr-goal-meter {
   --meter-fill: var(--gold);
 }
-
+/* Endless mode: compact pill (`∞ Endless ⌄`, width: auto) instead of a 550px stuck yellow bar. */
+.hdr-goal.is-endless {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: none;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+  text-align: left;
+}
+.hdr-goal.is-endless .hdr-goal-lbl {
+  font-weight: var(--fw-semibold);
+  color: var(--fg-strong);
+}
+.hdr-goal.is-endless .hdr-goal-meter {
+  display: none;
+}
+.hdr-goal.is-endless .hdr-goal-chev {
+  transform: rotate(90deg);
+}
 .hdr-goal-dot {
   flex: none;
 }
-
 .hdr-goal-chev {
   flex: none;
   color: var(--fg-muted);
   transition: transform var(--dur-fast) var(--ease-out);
 }
-
 .hdr-goal[aria-expanded="true"] .hdr-goal-chev {
   transform: rotate(90deg);
   color: var(--accent);
 }
-
 /* Server capacity alert: only rendered when users approach / exceed capacity. */
 .hdr-users {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   flex: none;
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   font-variant-numeric: var(--font-num-variant);
   white-space: nowrap;
 }
-
+.hdr-users[hidden] {
+  display: none;
+}
+.hdr-users-ico {
+  flex: none;
+}
+.hdr-users-short {
+  display: none;
+}
 .hdr-users[data-warn="warn"] {
   color: var(--sense);
 }
-
 .hdr-users[data-warn="over"] {
   color: var(--danger);
 }
-
 /* Honest header utility icon buttons (? Guide, ⚙ Settings). */
 .hdr-help,
 .hdr-settings {
   flex: none;
 }
-
 .hdr-help.is-open,
 .hdr-settings.is-open {
   color: var(--fg-strong);
   background: var(--bg-selected);
 }
-
 /* Responsive header compaction via container queries (never clips at 360 / 390 LT). */
 @container hdr (max-width: 26rem) {
   .hdr-inner {
@@ -241,20 +267,23 @@
   .hdr-goal {
     padding: 0 var(--space-1-5);
   }
+  .hdr-goal-full,
+  .hdr-users-full {
+    display: none;
+  }
+  .hdr-goal-short,
+  .hdr-users-short {
+    display: inline;
+  }
 }
-
 @container hdr (max-width: 23rem) {
-  .hdr-mark {
-    display: none;
-  }
-  .hdr[data-alert="true"] .hdr-goal-lbl {
+  .hdr-mark,
+  .hdr-goal-meter {
     display: none;
   }
 }
-
 @container hdr (max-width: 21rem) {
-  .bal-rate,
-  .hdr-goal-lbl {
+  .bal-rate {
     display: none;
   }
 }

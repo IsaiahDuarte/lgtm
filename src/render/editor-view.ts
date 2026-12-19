@@ -32,7 +32,7 @@ import { buildStreamingRow } from "./editor-streaming";
 import { createPrCard } from "./pr-card-view";
 import type { PrCardView } from "./pr-card-view";
 import type { StatusNote } from "./review-feedback";
-import { statusNoteForEvents } from "./review-feedback";
+import { shouldFloatStatusNote, statusNoteForEvents } from "./review-feedback";
 import type { RenderContext, RenderView } from "./view";
 
 /** How long Quill stays humble after a caught bug (post-catch reply pool). */
@@ -82,7 +82,7 @@ class EditorController {
   ) {
     this.element.setAttribute("aria-label", "Editor");
     this.host.setAttribute("aria-label", "Hunks");
-    this.prCard = createPrCard(ctx.dispatch, slots.ticketTrailing ?? null);
+    this.prCard = createPrCard(ctx.dispatch, slots.ticketTrailing ?? null, this.element);
     this.agents = createAgentStrip(ctx.dispatch);
     this.promptStage = createPromptStage(ctx.dispatch, slots.onOpenModelsShop);
     this.float = createFeedbackFloat();
@@ -91,9 +91,10 @@ class EditorController {
     if (slots.ops) top.append(slots.ops);
     if (slots.ticker) top.append(slots.ticker);
     const conveyor = el("div", "editor-conveyor");
+    conveyor.append(this.float.element);
     if (slots.conveyor) conveyor.append(slots.conveyor);
     this.element.append(top, this.host, ...(slots.stages ?? []));
-    this.element.append(this.promptStage.element, conveyor, this.float.element);
+    this.element.append(this.promptStage.element, conveyor);
     if (slots.takeover) this.element.append(slots.takeover);
     this.list = createKeyedList(this.host, (row) => this.buildRow(row));
   }
@@ -104,7 +105,7 @@ class EditorController {
       this.markPostCatch();
     }
     const status = statusNoteForEvents(events, state);
-    if (status) this.showStatusNote(status);
+    if (status && shouldFloatStatusNote(status, events)) this.showStatusNote(status);
     this.prCard.update(state, events);
     this.render(state);
     if (events.some((event) => event.type === "ReviewLineChecked")) this.revealScanLine();

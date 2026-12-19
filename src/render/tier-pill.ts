@@ -39,13 +39,14 @@ function buildDom() {
 function makeTile(t: TierStripTile, onPick: (id: string) => void): TileRef {
   const btn = button("tactile-btn tactile-sm tier-tile");
   btn.setAttribute("role", "radio");
-  const [spd, wt, c, dsk] = [
+  const [spd, unit, wt, c, dsk] = [
     el("span", "tier-tile-speed"),
+    el("span", "tier-tile-unit", "tok/s"),
     el("span", "tier-tile-weight"),
     el("span", "tier-tile-compact num"),
     el("span", "tier-tile-desktop num"),
   ];
-  c.append(spd, wt);
+  c.append(spd, unit, wt);
   btn.append(icon(t.iconId, "icon-sm tier-tile-icon"), c, dsk);
   btn.addEventListener("click", () => {
     onPick(t.modelId);
@@ -119,6 +120,7 @@ class TierPillController implements TierPillView {
         const g = button("tactile-btn tactile-sm tier-ghost");
         g.append(icon("lock", "icon-xs"), el("span", "tier-ghost-price num", m.ghost.priceText));
         g.setAttribute("aria-label", m.ghost.ariaLabel);
+        g.setAttribute("title", m.ghost.ariaLabel);
         g.addEventListener("click", () => {
           this.setOpen(false);
           this.opts.onJumpToShop?.();
@@ -133,6 +135,7 @@ class TierPillController implements TierPillView {
       const [btn, spd, wt, dsk] = ref;
       writeAttr(btn, "aria-checked", t.selected ? "true" : "false");
       writeAttr(btn, "aria-label", t.ariaLabel);
+      writeAttr(btn, "title", t.ariaLabel);
       writeAttr(btn, "aria-disabled", m.isFinaleMax ? "true" : null);
       writeAttr(btn, "data-selected", t.selected ? "true" : null);
       writeAttr(btn, "data-affordable", t.affordable ? "true" : "false");

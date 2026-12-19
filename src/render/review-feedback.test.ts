@@ -4,7 +4,13 @@ import type { DomainEvent } from "../core/events";
 import { createInitialState } from "../core/state";
 import type { GameState } from "../core/state";
 import { arr, dollars, ratio, seconds, tokens, users, xp } from "../core/units";
-import { REVIEW_NOTE_MS, SHIP_NOTE_MS, STEP_NOTE_MS, statusNoteForEvents } from "./review-feedback";
+import {
+  REVIEW_NOTE_MS,
+  SHIP_NOTE_MS,
+  STEP_NOTE_MS,
+  shouldFloatStatusNote,
+  statusNoteForEvents,
+} from "./review-feedback";
 
 const base = createInitialState(1);
 
@@ -164,5 +170,24 @@ describe("statusNoteForEvents: every review outcome is spelled out", () => {
     const clean: DomainEvent = { type: "ReviewCompletedClean", hunkId: "h1", xpEarned: xp(4) };
     expect(note([shipped, clean])?.tone).toBe("ok");
     expect(note([{ type: "ReviewStarted", hunkId: "h1" }])).toBeNull();
+  });
+
+  it("suppresses floating pills for in-header review steps and jackpot-covered ships", () => {
+    const stepNote = { text: "Checked 1/5 lines", tone: "info" as const, durationMs: STEP_NOTE_MS };
+    expect(shouldFloatStatusNote(stepNote, [])).toBe(false);
+    const shipNote = {
+      text: "Shipped PR #1!",
+      tone: "shipped" as const,
+      durationMs: SHIP_NOTE_MS,
+    };
+    const jackpot: DomainEvent = {
+      type: "ShipJackpot",
+      ticketId: "t-1",
+      prId: "pr-1",
+      multiplier: 5,
+      bonusDollars: dollars(500),
+    };
+    expect(shouldFloatStatusNote(shipNote, [jackpot])).toBe(false);
+    expect(shouldFloatStatusNote(shipNote, [])).toBe(true);
   });
 });

@@ -38,6 +38,7 @@ const HERO_PB_SET: ReadonlySet<PersonalBestKey> = new Set(HERO_PB_ORDER);
 
 interface PbNode {
   readonly key: PersonalBestKey;
+  readonly hero: boolean;
   readonly li: HTMLLIElement;
   readonly val: HTMLSpanElement;
   readonly hint: HTMLSpanElement;
@@ -93,19 +94,20 @@ function buildOnePbTile(spec: PbSpec, hero: boolean): PbNode {
   const hint = el("span", "pb-hint", spec.emptyHint);
   const dot = el("span", "badge badge-accent career-new", "NEW PB");
   dot.hidden = true;
+  const head = el("span", "pb-head");
+  head.append(el("span", "pb-lbl", spec.label), dot);
   const txt = el("span", "pb-txt");
-  txt.append(el("span", "pb-lbl", spec.label), val, hint);
-  li.append(icon(spec.iconId, "pb-ico"), txt, dot);
-  return { key: spec.key, li, val, hint, dot };
+  txt.append(head, val, hint);
+  li.append(icon(spec.iconId, "pb-ico"), txt);
+  return { key: spec.key, hero, li, val, hint, dot };
 }
 
-function buildPbSections(): {
-  readonly heroList: HTMLUListElement;
-  readonly gridList: HTMLUListElement;
-  readonly byKey: ReadonlyMap<PersonalBestKey, PbNode>;
-} {
+function buildPbSections() {
   const heroList = el("ul", "pb-hero");
   const gridList = el("ul", "pb-grid");
+  const pendingList = el("ul", "pb-pending-list");
+  const pendingWrap = el("div", "pb-pending");
+  pendingWrap.append(el("h4", "pb-pending-h", "Still to earn"), pendingList);
   const byKey = new Map<PersonalBestKey, PbNode>();
   const specMap = new Map(PB_SPECS.map((s) => [s.key, s]));
   for (const key of HERO_PB_ORDER) {
@@ -121,7 +123,7 @@ function buildPbSections(): {
     gridList.append(node.li);
     byKey.set(spec.key, node);
   }
-  return { heroList, gridList, byKey };
+  return { heroList, gridList, pendingWrap, pendingList, byKey };
 }
 
 function buildSplits() {
@@ -191,6 +193,10 @@ function updateSplitStrip(
 }
 
 class StatsTabController implements CareerStatsTab {
+  private readonly heroList: HTMLUListElement;
+  private readonly gridList: HTMLUListElement;
+  private readonly pendingWrap: HTMLDivElement;
+  private readonly pendingList: HTMLUListElement;
   private readonly pbByKey: ReadonlyMap<PersonalBestKey, PbNode>;
   private readonly splitStrip: HTMLDivElement;
   private readonly splitSegs: readonly HTMLSpanElement[];
@@ -209,6 +215,10 @@ class StatsTabController implements CareerStatsTab {
     const pbs = buildPbSections();
     const splits = buildSplits();
     const hist = buildHistoryNodes();
+    this.heroList = pbs.heroList;
+    this.gridList = pbs.gridList;
+    this.pendingWrap = pbs.pendingWrap;
+    this.pendingList = pbs.pendingList;
     this.pbByKey = pbs.byKey;
     this.splitStrip = splits.strip;
     this.splitSegs = splits.segs;
@@ -217,7 +227,7 @@ class StatsTabController implements CareerStatsTab {
     this.histWrap = hist.wrap;
     this.histBody = hist.body;
     panel.append(
-      makeSec("Personal bests", pbs.heroList, pbs.gridList),
+      makeSec("Personal bests", pbs.heroList, pbs.gridList, pbs.pendingWrap),
       makeSec("Act splits", splits.strip, splits.list),
       makeSec("Recent runs", this.runList, this.histWrap, this.histEmpty),
     );
@@ -237,7 +247,12 @@ class StatsTabController implements CareerStatsTab {
       writeHidden(n.dot, !t.isNew);
       writeClass(n.li, "is-empty", !t.hasValue);
       writeClass(n.li, "is-new", t.isNew);
+      const target = this.pbTargetList(t.hasValue, n.hero);
+      if (n.li.parentElement !== target) target.append(n.li);
     }
+    writeHidden(this.heroList, this.heroList.childElementCount === 0);
+    writeHidden(this.gridList, this.gridList.childElementCount === 0);
+    writeHidden(this.pendingWrap, this.pendingList.childElementCount === 0);
     updateSplitStrip(this.splitStrip, this.splitSegs, records);
     m.actSplits.forEach((s, i) => {
       const n = this.splitNodes[i];
@@ -248,6 +263,11 @@ class StatsTabController implements CareerStatsTab {
       writeClass(n.li, "is-empty", !s.hasValue);
     });
     this.renderHistory(m.runHistory);
+  }
+
+  private pbTargetList(hasValue: boolean, isHero: boolean): HTMLUListElement {
+    if (!hasValue) return this.pendingList;
+    return isHero ? this.heroList : this.gridList;
   }
 
   private renderHistory(rows: readonly RunHistoryRowModel[]): void {

@@ -41,11 +41,12 @@ function buildBody(item: QueuedReviewItem, handlers: QueueRowHandlers): HTMLElem
   return [hint, scroll, actions];
 }
 
-function buildToggle(bodyId: string, label: HTMLSpanElement): HTMLButtonElement {
+function buildToggle(bodyId: string, label: HTMLSpanElement) {
   const toggle = button("btn btn-sm hit q-toggle");
   toggle.setAttribute("aria-controls", bodyId);
-  toggle.append(icon("eye", "icon-sm"), label);
-  return toggle;
+  const toggleIcon = icon("eye", "icon-sm");
+  toggle.append(toggleIcon, label);
+  return { toggle, toggleUse: toggleIcon.querySelector("use") };
 }
 
 interface RowNodes {
@@ -54,6 +55,7 @@ interface RowNodes {
   readonly metaUse: Element | null;
   readonly metaText: HTMLSpanElement;
   readonly toggle: HTMLButtonElement;
+  readonly toggleUse: Element | null;
   readonly toggleLabel: HTMLSpanElement;
   readonly body: HTMLDivElement;
 }
@@ -61,12 +63,14 @@ interface RowNodes {
 function buildRowNodes(bodyId: string): RowNodes {
   const metaIcon = icon("commit");
   const toggleLabel = el("span", "q-toggle-lbl", "Review");
+  const { toggle, toggleUse } = buildToggle(bodyId, toggleLabel);
   const nodes: RowNodes = {
     element: el("li", "q-item"),
     title: el("span", "q-title"),
     metaUse: metaIcon.querySelector("use"),
     metaText: el("span", "q-meta-text"),
-    toggle: buildToggle(bodyId, toggleLabel),
+    toggle,
+    toggleUse,
     toggleLabel,
     body: el("div", "q-body"),
   };
@@ -93,12 +97,13 @@ export function createQueueRow(item: QueuedReviewItem, handlers: QueueRowHandler
 
   function update(next: QueuedReviewItem, prs: readonly PullRequest[], isExpanded: boolean): void {
     const model = describeQueueItem(next, prs);
-    const verb = isExpanded ? "Close" : "Review";
+    const verb = isExpanded ? "Collapse" : "Review";
     writeAttr(nodes.element, "data-stage", model.stage);
     writeText(nodes.title, model.title);
     writeText(nodes.metaText, model.meta);
     const stageIcon = STAGE_COLUMNS.find((column) => column.id === model.stage)?.iconId;
     if (nodes.metaUse) writeAttr(nodes.metaUse, "href", `#i-${stageIcon ?? "commit"}`);
+    if (nodes.toggleUse) writeAttr(nodes.toggleUse, "href", isExpanded ? "#i-chev-down" : "#i-eye");
     writeAttr(nodes.toggle, "aria-label", `${verb} ${model.ariaLabel}`);
     writeAttr(nodes.toggle, "aria-expanded", isExpanded ? "true" : "false");
     writeText(nodes.toggleLabel, verb);

@@ -88,7 +88,7 @@ for (const entry of INCIDENT_CASES) {
     await expect(takeover).toBeVisible();
     await expect(page.locator('.app[data-takeover="incident"]')).toBeVisible();
     await expect(page.locator('.app[data-minigame="true"]')).toBeVisible();
-    await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused · Incident");
+    await expect(takeover.locator(".takeover-eyebrow")).toHaveText("Work paused");
     const title = page.locator("h2.takeover-title#takeover-title");
     await expect(title).toHaveText(/^SEV-[123] · Prod incident$/);
     await expectNoOverflow(page, "h2.takeover-title");

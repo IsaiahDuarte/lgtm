@@ -203,6 +203,25 @@ function bindMusicUnlock(music: ReturnType<typeof createMusicEngine>): void {
   window.addEventListener("keydown", unlock, { once: true, passive: true });
 }
 
+function bindKeyboardEvidence(): void {
+  window.addEventListener(
+    "keydown",
+    () => {
+      if (document.documentElement.dataset["kbd"] !== "1") {
+        document.documentElement.dataset["kbd"] = "1";
+      }
+    },
+    { passive: true },
+  );
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.pointerType === "touch") delete document.documentElement.dataset["kbd"];
+    },
+    { passive: true },
+  );
+}
+
 function startMountedApp(
   shell: GameShell,
   views: AppViews,
@@ -250,6 +269,7 @@ function mountApp(root: HTMLElement, debugParams: DebugParams): void {
     notices.debugPill,
   );
   bindMusicUnlock(runtime.music);
+  bindKeyboardEvidence();
   buildAppTree(roots, views);
   mountRootChildren(
     root,

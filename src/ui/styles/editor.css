@@ -7,6 +7,7 @@
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   background: var(--bg-editor);
+  overflow: hidden;
 }
 /* Wave B slots: PR Card (top, inside .editor-top) and the Conveyor (bottom). */
 .editor-conveyor {
@@ -16,27 +17,20 @@
 .editor-conveyor:empty {
   display: none;
 }
-/* Review outcome float: overlays the bottom of the code above the conveyor, never pushes layout. */
+/* Review outcome bar: slim in-flow strip directly above .conveyor so it never overlaps code rows. */
 .editor-float {
-  position: absolute;
-  inset-inline: var(--page-gutter);
-  bottom: 4.25rem;
-  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-1-5);
-  width: fit-content;
-  max-width: calc(100% - 2 * var(--page-gutter));
-  margin: 0 auto;
-  padding: var(--space-1-5) var(--space-3);
-  border: var(--edge-w) solid var(--edge);
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-sm);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1) var(--page-gutter);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   color: var(--fg-strong);
   background: var(--bg-raised);
-  box-shadow: var(--elev-2);
   pointer-events: none;
   animation: notice-in var(--dur-base) var(--ease-out) 1;
 }
@@ -168,12 +162,19 @@
   white-space: nowrap;
 }
 .hunk-head .file {
+  display: inline-flex;
+  align-items: baseline;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--fg);
 }
 .hunk-head .file .dir {
+  flex: 0 999 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
   color: var(--fg-subtle);
 }
 .hunk-head .chip {

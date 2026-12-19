@@ -188,7 +188,8 @@ function updateHeaders(
   }
   const plan = buyAllPlan(state, model.selected);
   const currency = rows[0]?.def.currency ?? "dollars";
-  const canBuyMax = plan.count > 0;
+  const canBuyMax = plan.count >= 2;
+  writeHidden(dom.buyAll.button, !canBuyMax);
   writeText(dom.buyAll.text, buyAllText(plan.count));
   writeText(dom.buyAll.total, canBuyMax ? formatPrice(plan.total, currency) : "");
   writeHidden(dom.buyAll.total, !canBuyMax);

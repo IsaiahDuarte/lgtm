@@ -1,50 +1,32 @@
-/* The Rewrite 30s takeover pane (`takeover-rewrite.ts`, spec §2.5) + Merge Lord pips inside
-   the Merge Conflict takeover (`takeover-conflict.ts`, spec §2.2). */
-.band-rewrite {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch-min);
-  padding: 0 var(--space-3);
-  border-bottom: var(--edge-w) solid var(--edge);
-  font-family: var(--font-display);
-  font-weight: var(--fw-bold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  background: var(--band-rewrite);
-  color: var(--band-rewrite-ink);
-}
-
-.takeover[data-kind="rewrite"] {
-  --takeover-tint: var(--band-rewrite);
-  --takeover-wash: var(--band-rewrite-bg);
-}
-
-.rw-grid {
+/* The Rewrite 30s takeover pane (`takeover-rewrite.ts`, spec §2.5), Generic Boss hero + 3-stage
+   checklist (`takeover-boss.ts`), and Merge Lord pips (`takeover-conflict.ts`, spec §2.2). */
+.rw-grid,
+.tk-stages {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-
-@container app (min-width: 36rem) {
+.rw-grid,
+[data-text-scale="large"] .rw-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container app (min-width: 40rem) {
   .rw-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-
-[data-text-scale="large"] .rw-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .rw-cell {
+  display: grid;
   min-width: 0;
 }
-
-.rw-block {
+.rw-block,
+.tk-hp-bar {
   position: relative;
+  overflow: hidden;
+}
+.rw-block {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -53,10 +35,8 @@
   width: 100%;
   min-height: 3.75rem;
   padding: var(--space-2) var(--space-1-5);
-  overflow: hidden;
   text-align: center;
 }
-
 /* 120 ms crack flash on each hit, keyed by remaining hits so repeated hits retrigger it. */
 .rw-block::after {
   content: "";
@@ -67,89 +47,189 @@
   pointer-events: none;
   clip-path: polygon(46% 0, 56% 0, 48% 38%, 62% 52%, 44% 100%, 34% 100%, 48% 58%, 36% 42%);
 }
-
 .rw-block[data-damaged="true"][data-hits="2"]::after {
   animation: rw-crack-a 120ms steps(2) 1;
 }
-
 .rw-block[data-damaged="true"][data-hits="1"]::after {
   animation: rw-crack-b 120ms steps(2) 1;
 }
-
-.rw-file {
+.rw-file,
+.rw-rust {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: var(--fs-2xs);
+}
+.rw-file {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
   color: var(--tactile-fg);
 }
-
-.rw-pips {
+.rw-pips,
+.mc-lord,
+.rw-block[data-smashed="true"] .rw-rust {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
 }
-
 .rw-pip {
   width: 0.375rem;
   height: 0.375rem;
   border-radius: var(--radius-pill);
   background: var(--border-strong);
 }
-
 .rw-pip[data-on="true"] {
   background: var(--band-rewrite-fg);
 }
-
 .rw-rust {
   display: none;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--fs-2xs);
   font-weight: var(--fw-bold);
-  color: var(--ok);
 }
-
-/* Smashed legacy file flips to a flat --ok-bg Rust chip. */
 .rw-block[data-smashed="true"] {
   border-color: var(--ok-border);
   background: var(--ok-bg);
-  color: var(--ok);
   box-shadow: none;
   transform: none;
 }
-
-.rw-block[data-smashed="true"] .rw-file,
-.rw-block[data-smashed="true"] .rw-pips {
+.rw-block[data-smashed="true"] :is(.rw-file, .rw-pips),
+.tk-stage-ico .icon {
   display: none;
 }
-
-.rw-block[data-smashed="true"] .rw-rust {
-  display: inline-flex;
+/* Generic boss: hero line, HP bar, and live multi-stage vertical checklist (`takeover-boss.ts`). */
+.tk-boss-hero,
+.tk-hp-head,
+.tk-stage-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
-
+.tk-boss-hero {
+  gap: var(--space-3);
+}
+.tk-hp-head {
+  justify-content: space-between;
+}
+.tk-boss-glyph,
+.tk-stage-ico,
+.tk-stage-status {
+  flex: none;
+}
+.tk-boss-glyph {
+  width: 3rem;
+  height: 3rem;
+}
+.tk-boss-text,
+.tk-hp,
+.tk-stage {
+  display: grid;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.tk-boss-name,
+.tk-hp-count,
+.tk-stage-status,
+.mc-lord {
+  font-family: var(--font-display);
+  font-weight: var(--fw-bold);
+}
+.tk-boss-name,
+.tk-hp-count,
+.tk-stage-title {
+  color: var(--fg-strong);
+}
+.tk-boss-name {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  line-height: var(--lh-tight);
+}
+.tk-hp-count {
+  font-size: var(--fs-xl);
+}
+.tk-hp-bar,
+.tk-boss-log {
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+.tk-hp-bar {
+  height: 1rem;
+  box-shadow: inset 0 0 0 var(--edge-w) var(--edge);
+}
+.tk-hp-bar::after {
+  content: "";
+  position: absolute;
+  inset: var(--edge-w) auto var(--edge-w) var(--edge-w);
+  width: calc(var(--p, 0) * (100% - 2 * var(--edge-w)));
+  border-radius: 3px;
+  background: var(--band-boss);
+  transition: width var(--dur-base) var(--ease-out);
+}
+.tk-stage {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.tk-stage[data-state="active"] {
+  background: linear-gradient(var(--band-boss-bg), var(--band-boss-bg)), var(--bg-surface);
+  box-shadow: inset 0 0 0 var(--edge-w) var(--band-boss);
+}
+.tk-stage[data-state="done"] {
+  background: var(--ok-bg);
+  box-shadow: inset 0 0 0 1px var(--ok-border);
+}
+.tk-stage[data-state="locked"] {
+  opacity: 0.65;
+}
+.tk-stage[data-state="done"] .tk-ico-done,
+.tk-stage[data-state="active"] .tk-ico-active,
+.tk-stage[data-state="locked"] .tk-ico-locked {
+  display: block;
+}
+.tk-stage-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.tk-stage-status,
+.tk-boss-log,
+.mc-lord {
+  font-size: var(--fs-xs);
+}
+.tk-stage-status,
+.tk-stage[data-state="locked"] :is(.tk-ico-locked, .tk-stage-title) {
+  color: var(--fg-muted);
+}
+.tk-boss-glyph,
+.tk-stage[data-state="active"] :is(.tk-ico-active, .tk-stage-status) {
+  color: var(--band-boss-fg);
+}
+.rw-rust,
+.rw-block[data-smashed="true"],
+.tk-stage[data-state="done"] :is(.tk-ico-done, .tk-stage-status) {
+  color: var(--ok);
+}
+.tk-boss-log {
+  display: block;
+  padding: var(--space-1-5) var(--space-2);
+  line-height: var(--lh-snug);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
 /* Merge Lord chain badge inside the Merge Conflict takeover (`takeover-conflict.ts`). */
 .mc-lord {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-1-5);
   justify-self: start;
   margin: 0;
   padding: var(--space-1) var(--space-2-5);
   border-radius: var(--radius-pill);
-  font-family: var(--font-display);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
   color: var(--band-conflict-fg);
   background: var(--band-conflict-bg);
   box-shadow: inset 0 0 0 1px var(--band-conflict);
 }
-
 .mc-lord[data-active="true"] {
   color: var(--gold-fg);
   background: var(--gold-bg);
@@ -157,60 +237,39 @@
   text-transform: uppercase;
   letter-spacing: var(--tracking-caps);
 }
-
-.mc-lord-pips {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-}
-
 .mc-lord-pips::before {
   content: "○○○";
   font-size: var(--fs-2xs);
   letter-spacing: 0.1em;
 }
-
 .mc-lord[data-chain="1"] .mc-lord-pips::before {
   content: "●○○";
 }
-
 .mc-lord[data-chain="2"] .mc-lord-pips::before {
   content: "●●○";
 }
-
 .mc-lord[data-chain="3"] .mc-lord-pips::before,
 .mc-lord[data-active="true"] .mc-lord-pips::before {
   content: "●●●";
 }
-
 @keyframes rw-crack-a {
-  0% {
+  from {
     opacity: calc(0.65 * var(--motion-scale));
   }
-  100% {
-    opacity: 0;
-  }
 }
-
 @keyframes rw-crack-b {
-  0% {
+  from {
     opacity: calc(0.75 * var(--motion-scale));
   }
-  100% {
-    opacity: 0;
-  }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .rw-block::after {
     animation: none;
   }
 }
-
 [data-reduced-motion="true"] .rw-block::after {
   animation: none;
 }
-
 @media (forced-colors: active) {
   .band-rewrite {
     forced-color-adjust: none;
@@ -219,10 +278,19 @@
     color: CanvasText;
   }
   .rw-block[data-smashed="true"],
-  .mc-lord {
+  .mc-lord,
+  .tk-stage {
     border: 1px solid CanvasText;
   }
-  .rw-pip[data-on="true"] {
+  .tk-stage[data-state="active"] {
+    border: 2px solid Highlight;
+  }
+  .tk-stage[data-state="locked"] {
+    opacity: 1;
+    color: GrayText;
+  }
+  .rw-pip[data-on="true"],
+  .tk-hp-bar::after {
     forced-color-adjust: none;
     background: Highlight;
   }

@@ -2,7 +2,7 @@
  * Settings 4-tab panel builders (`Display` · `Sound` · `Play` · `Saves`) for `settings-modal.ts`.
  * Keeps each tab <= 6 rows with hairline separators, zero walls of controls, and no duplicate Help.
  */
-import { button, el } from "./dom";
+import { button, el, writeAttr, writeText } from "./dom";
 import {
   buildSelect,
   buildSlider,
@@ -92,17 +92,52 @@ function createDisplayControls(callbacks: SettingsCallbacks, onRefresh: () => vo
   };
 }
 
+const VOLUME_PCT_SCALE = 100;
+
+function syncPercentReadout(slider: SliderControl, pct: number): void {
+  const label = `${String(pct)}%`;
+  writeText(slider.readout, label);
+  writeAttr(slider.input, "aria-valuetext", label);
+  writeAttr(slider.readout, "data-zero", pct <= 0 ? "true" : null);
+}
+
+function buildPercentSlider(
+  id: string,
+  label: string,
+  onChange: (volume: number) => void,
+): SliderControl {
+  const base = buildSlider(id, label, onChange);
+  syncPercentReadout(base, 0);
+  base.input.addEventListener("input", () => {
+    syncPercentReadout(base, Number(base.input.value));
+  });
+  return {
+    row: base.row,
+    input: base.input,
+    readout: base.readout,
+    setValue(unitVolume) {
+      base.setValue(unitVolume);
+      const pct = Math.round(Math.min(1, Math.max(0, unitVolume)) * VOLUME_PCT_SCALE);
+      syncPercentReadout(base, pct);
+    },
+  };
+}
+
 function createSoundControls(prefix: string, callbacks: SettingsCallbacks, onRefresh: () => void) {
   return {
-    musicVol: buildSlider(`${prefix}-music`, "Music volume", (v) => {
+    musicVol: buildPercentSlider(`${prefix}-music`, "Music volume", (v) => {
       callbacks.onMusicVolumeChange?.(v);
     }),
     musicTrack: buildSelect(`${prefix}-track`, "Soundtrack", "Ambient focus loop", (id) => {
       callbacks.onMusicTrackChange?.(id);
       onRefresh();
     }),
-    sfxVol: buildSlider(`${prefix}-sfx`, "SFX volume", callbacks.onSfxVolumeChange),
-    keyboardVol: buildSlider(`${prefix}-kbd`, "Keyboard clicks", callbacks.onKeyboardVolumeChange),
+    sfxVol: buildPercentSlider(`${prefix}-sfx`, "SFX volume", callbacks.onSfxVolumeChange),
+    keyboardVol: buildPercentSlider(
+      `${prefix}-kbd`,
+      "Keyboard clicks",
+      callbacks.onKeyboardVolumeChange,
+    ),
     haptics: makeSwitch(
       "Haptics",
       "Subtle vibration on supported devices",
@@ -110,6 +145,24 @@ function createSoundControls(prefix: string, callbacks: SettingsCallbacks, onRef
       onRefresh,
     ),
   };
+}
+
+function decorateShortcutHint(row: HTMLElement): void {
+  const hint = row.querySelector<HTMLElement>(".settings-hint");
+  if (!hint) return;
+  const kbd = (key: string) => el("kbd", "settings-kbd", key);
+  hint.replaceChildren(
+    kbd("Space"),
+    ", ",
+    kbd("R"),
+    ", ",
+    kbd("1–4"),
+    ", ",
+    kbd("?"),
+    " and ",
+    kbd(","),
+    " hotkeys",
+  );
 }
 
 function createPlayControls(
@@ -120,6 +173,16 @@ function createPlayControls(
 ) {
   const shortcutsLink = button("settings-link", "See all shortcuts");
   shortcutsLink.addEventListener("click", onOpenShortcuts);
+  const shortcuts = makeSwitch(
+    "Keyboard shortcuts",
+    "Space, R, 1–4, ? and the comma key",
+    (v) => {
+      callbacks.onKeyboardShortcutsChange?.(v);
+    },
+    onRefresh,
+    shortcutsLink,
+  );
+  decorateShortcutHint(shortcuts.row);
   return {
     easyMode: buildSwitch(
       "Easy mode",
@@ -132,15 +195,7 @@ function createPlayControls(
       callbacks.onUncensoredChange,
       onRefresh,
     ),
-    shortcuts: makeSwitch(
-      "Keyboard shortcuts",
-      "Space, R, 1–4, ? and , hotkeys",
-      (v) => {
-        callbacks.onKeyboardShortcutsChange?.(v);
-      },
-      onRefresh,
-      shortcutsLink,
-    ),
+    shortcuts,
   };
 }
 
@@ -150,7 +205,7 @@ function buildSavesPanel(
   onExportLog: () => void,
 ): HTMLDivElement {
   const diagRow = el("div", "settings-diag-row");
-  const exportBtn = button("btn", "Export playtest log");
+  const exportBtn = button("btn btn-sm", "Export playtest log");
   exportBtn.addEventListener("click", onExportLog);
   diagRow.append(el("span", "settings-lbl", "Playtest log"), exportBtn);
   return makePanel(

@@ -4,9 +4,10 @@
   inset: 0;
   z-index: 5;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: 0.125rem;
   padding-inline: var(--page-gutter);
   background: linear-gradient(var(--gold-bg), var(--gold-bg)) var(--bg-sunken);
   border-bottom: 2px solid var(--gold-edge);
@@ -14,8 +15,24 @@
   pointer-events: none;
   animation: jackpot-in var(--dur-base) var(--ease-out) both;
 }
-.ship-jackpot[hidden] {
+.ship-jackpot[hidden],
+.ship-jackpot [hidden] {
   display: none;
+}
+.ship-jackpot-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.ship-jackpot-sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--fg-muted);
 }
 .ship-jackpot .icon {
   color: var(--crit-fg);

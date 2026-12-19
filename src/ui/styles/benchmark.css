@@ -2,23 +2,21 @@
    new-model bar punches straight through the top 100% frame line with a jagged crack notch. */
 dialog.bench {
   width: min(calc(100vw - var(--space-4)), 28rem);
+  box-shadow: var(--elev-4);
+  border: 1px solid var(--border);
 }
-
 dialog.bench[open] {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
-
 @media (max-width: 29.99rem) {
   dialog.bench[open] {
     width: calc(100vw - var(--space-3));
     max-width: none;
   }
 }
-
 .bench-ico {
   color: var(--approve-fg);
 }
-
 .bench-eyebrow {
   font-family: var(--font-display);
   font-size: var(--fs-xs);
@@ -27,9 +25,10 @@ dialog.bench[open] {
   text-transform: uppercase;
   color: var(--fg-muted);
 }
-
 .bench-body {
+  container: bench-body / inline-size;
   gap: var(--space-2-5);
+  background: var(--bg-surface);
 }
 
 .bench-hero {
@@ -38,24 +37,20 @@ dialog.bench[open] {
   align-items: center;
   gap: var(--space-3);
 }
-
 .bench-tier-slot {
   display: grid;
   place-items: center;
   color: var(--fg-strong);
 }
-
 .bench-tier-ico {
   width: 3rem;
   height: 3rem;
 }
-
 .bench-heading {
   display: grid;
   gap: var(--space-0-5);
   min-width: 0;
 }
-
 .bench-title {
   margin: 0;
   font-size: var(--fs-xl);
@@ -64,22 +59,20 @@ dialog.bench[open] {
   letter-spacing: var(--tracking-tight);
   color: var(--fg-strong);
 }
-
 .bench-sub {
   margin: 0;
   font-size: var(--fs-xs);
   color: var(--fg-muted);
 }
-
 .bench-chart {
+  container: bench-chart / inline-size;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--space-2);
   row-gap: var(--space-1-5);
-  margin: var(--space-2) 0 0;
-  padding-top: 5.5rem;
+  margin: var(--space-1) 0 0;
+  padding-top: calc(var(--over-max, 0) / 100 * 10.5rem + 1.75rem);
 }
-
 .bench-axis {
   display: flex;
   flex-direction: column;
@@ -90,14 +83,12 @@ dialog.bench[open] {
   font-size: var(--fs-2xs);
   color: var(--fg-subtle);
 }
-
 .bench-plot {
   position: relative;
   height: 10.5rem;
   border-left: 1px solid var(--border-strong);
   border-bottom: 1px solid var(--border-strong);
 }
-
 .bench-cap-line {
   position: absolute;
   inset: 0 0 auto;
@@ -105,7 +96,6 @@ dialog.bench[open] {
   border-top: 1px dashed var(--border-strong);
   pointer-events: none;
 }
-
 .bench-bars,
 .bench-labels {
   display: grid;
@@ -113,31 +103,26 @@ dialog.bench[open] {
   gap: var(--space-2);
   padding: 0 var(--space-2);
 }
-
 .bench-bars {
   height: 100%;
   margin: 0;
   list-style: none;
 }
-
 .bench-col,
 .bench-bar-wrap {
   display: flex;
   align-items: flex-end;
   justify-content: center;
 }
-
 .bench-col {
   height: 100%;
   min-width: 0;
 }
-
 .bench-bar-wrap {
   position: relative;
   width: 100%;
   height: 10.5rem;
 }
-
 .bench-bar {
   position: relative;
   width: min(100%, 2.75rem);
@@ -147,18 +132,15 @@ dialog.bench[open] {
   transform-origin: bottom;
   animation: bench-grow var(--dur-base) var(--ease-out) calc(var(--idx, 0) * 120ms) both;
 }
-
 .bench-col[data-role="prev"] .bench-bar {
   background: var(--cur-tokens);
 }
-
 .bench-col[data-role="new"] .bench-bar {
   border: var(--edge-w) solid var(--approve-edge);
   border-bottom: 0;
   background: var(--approve);
   animation: bench-grow 480ms var(--ease-stamp) calc(var(--idx, 3) * 120ms) both;
 }
-
 .bench-val {
   position: absolute;
   left: 50%;
@@ -170,7 +152,6 @@ dialog.bench[open] {
   color: var(--fg-muted);
   white-space: nowrap;
 }
-
 .bench-col[data-role="new"] .bench-val {
   font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
@@ -204,21 +185,27 @@ dialog.bench[open] {
 .bench-labels {
   grid-column: 2;
 }
-
 .bench-lbl {
   max-width: 100%;
-  font-size: var(--fs-2xs);
+  font-size: min(var(--fs-2xs), 3.2cqi);
   text-align: center;
   line-height: var(--lh-tight);
   color: var(--fg-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  hyphens: none;
+  white-space: nowrap;
 }
-
 .bench-lbl[data-role="new"] {
   font-weight: var(--fw-bold);
   color: var(--fg-strong);
 }
-
+@container bench-chart (max-width: 22rem) {
+  .bench-bars,
+  .bench-labels {
+    gap: var(--space-1);
+    padding: 0 var(--space-1);
+  }
+}
 .bench-delta {
   display: flex;
   flex-wrap: wrap;
@@ -235,21 +222,26 @@ dialog.bench[open] {
   font-weight: var(--fw-semibold);
   color: var(--fg-strong);
 }
-
 .bench-delta-stat {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
 }
-
 .bench-delta-ico {
   color: var(--fg-muted);
 }
-
 .bench-delta-sep {
   color: var(--fg-subtle);
 }
-
+@container bench-body (max-width: 22rem) {
+  .bench-delta {
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .bench-delta-sep {
+    display: none;
+  }
+}
 .bench-foot {
   margin: var(--space-1) 0 0;
   font-size: var(--fs-2xs);

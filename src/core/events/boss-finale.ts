@@ -5,7 +5,23 @@ import { triggerSquawk } from "../squawk/squawk";
 import type { GameState } from "../state";
 import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
+import { arr, dollars } from "../units";
 import { THE_PR_BOSS_ID } from "./boss-availability";
+
+function snapshotCareerPeaks(state: GameState): Pick<GameState, "prestige" | "stats"> {
+  const lifetimeArr = arr(Math.max(state.prestige.lifetimeArr, state.product.arr));
+  const peakDollarsPerSec = dollars(
+    Math.max(state.stats.peakDollarsPerSec, state.product.dollarsPerSec),
+  );
+  const careerTicketsShipped = Math.max(
+    state.stats.careerTicketsShipped,
+    state.stats.ticketsShipped,
+  );
+  return {
+    prestige: { ...state.prestige, lifetimeArr },
+    stats: { ...state.stats, peakDollarsPerSec, careerTicketsShipped },
+  };
+}
 
 /** Records a chosen V1 ending, unlocks Endless mode, and fires epilogue + Priya V2 hook. */
 export function completeEnding(state: GameState, endingId: GameEndingId): StepResult {
@@ -22,17 +38,18 @@ export function completeEnding(state: GameState, endingId: GameEndingId): StepRe
     endlessActive: state.ending?.endlessActive ?? false,
     reachedAtSec: state.clock.elapsedSec,
   };
+  const peaks = snapshotCareerPeaks(state);
   const stats =
-    state.stats.v1ClearSec === null
+    peaks.stats.v1ClearSec === null
       ? {
-          ...state.stats,
+          ...peaks.stats,
           v1ClearSec: state.clock.elapsedSec,
-          v1Incidents: state.stats.incidentsSurvived,
-          v1BugsShipped: state.stats.bugsShipped,
+          v1Incidents: peaks.stats.incidentsSurvived,
+          v1BugsShipped: peaks.stats.bugsShipped,
           v1EndingId: endingId,
         }
-      : state.stats;
-  const withEnding: GameState = { ...state, ending, stats };
+      : peaks.stats;
+  const withEnding: GameState = { ...state, ending, prestige: peaks.prestige, stats };
   const epilogue = mergeResult(
     [{ type: "EndingReached", endingId }],
     triggerSquawk(withEnding, { kind: "ending_beat", endingId }),
@@ -73,8 +90,14 @@ export function enterEndlessMode(state: GameState): StepResult {
     return reject(state, "EnterEndlessMode", "locked");
   }
   if (state.ending.endlessActive) return { state, events: [] };
+  const peaks = snapshotCareerPeaks(state);
   return {
-    state: { ...state, ending: { ...state.ending, endlessActive: true } },
+    state: {
+      ...state,
+      prestige: peaks.prestige,
+      stats: peaks.stats,
+      ending: { ...state.ending, endlessActive: true },
+    },
     events: [],
   };
 }

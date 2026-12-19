@@ -109,7 +109,7 @@ for (const viewport of VIEWPORTS) {
       );
       await assertHintClearsStage(page);
       await expect(page.locator(".pr-card .pr-card-badge")).toHaveText("PR #1");
-      await expect(page.locator('.pr-tray .pr-block[data-state="pending"]').first()).toBeVisible();
+      await expect(page.locator(".pr-tray")).toBeHidden();
       await expect(page.locator(".conveyor")).toHaveAttribute("data-idle", "true");
       await expect(page.locator(".hdr-goal")).toHaveAttribute("title", /^Bluefin v0\.0/);
       await expect(page.locator(".desk, .tut, .golden-note")).toHaveCount(0);

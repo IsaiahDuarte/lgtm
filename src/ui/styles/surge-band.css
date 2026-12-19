@@ -62,6 +62,10 @@
   white-space: nowrap;
 }
 
+.surge-detail-short {
+  display: none;
+}
+
 .surge-timer {
   flex: none;
   margin-left: auto;
@@ -92,7 +96,20 @@
 .surge-key {
   min-height: var(--touch-min);
   margin-bottom: var(--press-drop-sm);
+  padding-block: var(--space-0-5);
   font-size: var(--fs-xs);
+}
+
+.surge-key-short {
+  display: inline-grid;
+  justify-items: center;
+  line-height: var(--lh-tight);
+}
+
+.surge-key-fx {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  color: var(--fg-muted);
 }
 
 .surge-key-long {
@@ -150,6 +167,41 @@
 
 .surge-band[data-kind="influencer_bug"] .surge-key {
   flex: 1 1 8rem;
+}
+
+/* Phone (≤ 25rem): collapse Surge Band to 1 compact row, hide roast, keep button consequences. */
+@container app (max-width: 25rem) {
+  .app > .surge-band {
+    min-height: 0;
+    padding: var(--space-1) var(--page-gutter) var(--space-1-5);
+  }
+  .surge-roast,
+  .surge-detail-long {
+    display: none;
+  }
+  .surge-detail-short {
+    display: inline;
+  }
+  .surge-band[data-kind="front_page"] .surge-row {
+    flex-wrap: nowrap;
+    gap: var(--space-1-5);
+  }
+  .surge-band[data-kind="front_page"] .surge-detail {
+    flex: 0 0 auto;
+  }
+  .surge-band[data-kind="front_page"] .surge-detail-short::before {
+    content: "· ";
+    color: var(--fg-subtle);
+  }
+  .surge-band[data-kind="front_page"] .surge-timer {
+    margin-left: 0;
+  }
+  .surge-band[data-kind="front_page"] .surge-acts {
+    margin-left: auto;
+  }
+  .surge-key {
+    padding-inline: var(--space-2);
+  }
 }
 
 @container app (min-width: 34rem) {

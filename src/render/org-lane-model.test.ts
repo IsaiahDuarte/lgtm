@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { OrgLaneSnapshot } from "../core/selectors/v6-selectors";
-import {
-  ArrSampler,
-  SPARK_SAMPLES,
-  arrRatePerSec,
-  sparkAriaLabel,
-  sparkPoints,
-} from "./arr-sparkline";
-import { laneTile } from "./org-lane-model";
+import { createInitialState } from "../core/state";
+import type { GameState } from "../core/state";
+import { buildLaneTiles, laneTile } from "./org-lane-model";
 
 function lane(patch: Partial<OrgLaneSnapshot> = {}): OrgLaneSnapshot {
   return {
@@ -24,20 +19,24 @@ function lane(patch: Partial<OrgLaneSnapshot> = {}): OrgLaneSnapshot {
 }
 
 describe("org-lane-model", () => {
-  it("maps streaming, reviewing, shipping, idle and conflict lanes to their tile kind, tone and labels", () => {
-    const coding = laneTile(lane({ status: "streaming", progress01: 0.65 }));
+  it("shows tier emblem + Lane N without redundant agent name across lane, idle, and conflict tiles", () => {
+    const coding = laneTile(lane({ status: "streaming", progress01: 0.65 }), "flagship");
     expect(coding).toMatchObject({
       kind: "lane",
       tone: "coding",
+      iconId: "tier-flagship",
+      agent: "Lane 1",
       statusWord: "coding",
       file: "api/water.ts",
       progress: "0.650",
     });
 
-    const idle = laneTile(lane({ status: "idle", laneIndex: 2, progress01: 0 }));
+    const idle = laneTile(lane({ status: "idle", laneIndex: 2, progress01: 0 }), "heavy");
     expect(idle).toMatchObject({
       kind: "idle",
       tone: "idle",
+      iconId: "tier-heavy",
+      agent: "Lane 3",
       statusWord: "Idle · Prompt",
       file: "",
     });
@@ -47,32 +46,31 @@ describe("org-lane-model", () => {
     expect(conflict).toMatchObject({
       kind: "conflict",
       tone: "conflict",
-      statusWord: "CONFLICT · tap to resolve",
+      agent: "Lane 2",
+      statusWord: "CONFLICT",
+      file: "Tap · api/water.ts",
     });
     expect(conflict.ariaLabel).toContain("Lane 2 merge conflict");
+  });
+
+  it("derives the tier emblem iconId from state.model.activeModelId in buildLaneTiles", () => {
+    const base = createInitialState(5);
+    const act3: GameState = {
+      ...base,
+      clock: { ...base.clock, act: 3, careerLevel: "senior" },
+      model: { ...base.model, activeModelId: "quill-swarm" },
+      swarmLaneCount: 2,
+    };
+    const tiles = buildLaneTiles(act3);
+    expect(tiles).toHaveLength(2);
+    expect(tiles[0]?.iconId).toBe("tier-flagship");
+    expect(tiles[0]?.agent).toBe("Lane 1");
+    expect(tiles[1]?.agent).toBe("Lane 2");
   });
 
   it("clamps non-finite and out-of-range progress cleanly", () => {
     expect(laneTile(lane({ progress01: Number.NaN })).progress).toBe("0.000");
     expect(laneTile(lane({ progress01: 2.5 })).progress).toBe("1.000");
     expect(laneTile(lane({ progress01: -0.4 })).progress).toBe("0.000");
-  });
-});
-
-describe("arr-sparkline helpers", () => {
-  it("samples at >= 1s game-time steps, caps at SPARK_SAMPLES, and formats points, rate and aria-label", () => {
-    const sampler = new ArrSampler();
-    expect(sampler.push(0, 100)).toBe(true);
-    expect(sampler.push(0.5, 110)).toBe(false);
-    expect(sampler.push(1.0, 150)).toBe(true);
-    expect(arrRatePerSec(sampler.values())).toBe(50);
-    expect(sparkPoints([100, 100], 100, 20)).toBe("0.0,10.0 100.0,10.0");
-    expect(sparkPoints([100, 200], 100, 20)).toBe("0.0,20.0 100.0,0.0");
-    expect(sparkAriaLabel([100, 150])).toContain("up 50 percent");
-
-    for (let sec = 2; sec <= SPARK_SAMPLES + 10; sec += 1) {
-      sampler.push(sec, sec * 10);
-    }
-    expect(sampler.values()).toHaveLength(SPARK_SAMPLES);
   });
 });

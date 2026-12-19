@@ -66,6 +66,31 @@
     visibility: hidden;
   }
 }
+/* Mobile vertical budget (≤ 40rem): single Event Zone (DM > Golden > Notice), single Context Zone,
+   merged Status Row (Ops Strip wins over Squawk Ticker), compact offer hiding, and protected editor. */
+@media (max-width: 40rem) {
+  .app {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "surge"
+      "editor"
+      "event"
+      "thumb";
+  }
+  .app > .notice-slot,
+  .app > .golden-pin {
+    grid-area: event;
+  }
+  .app[data-event-owner="golden"] > .notice-slot,
+  .app[data-event-owner="dm"] > .golden-pin,
+  .app[data-suppress-info="true"] > .notice-slot:has(.notice[data-lane="float"]),
+  .app[data-status-owner="ops"] .sq-ticker,
+  .app[data-offer-hidden="true"] .dock-offer,
+  .app:is([data-context-owner="takeover"], [data-context-owner="dm"]) > .surge-band,
+  .app:not([data-context-owner="thinking"]) .agents > .think {
+    display: none;
+  }
+}
 .app > .editor {
   grid-area: editor;
 }

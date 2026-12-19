@@ -9,6 +9,13 @@ import { PROMOTE_MS, PROMOTE_STEPS, REDUCED_STAMP_MS, REORG_MS } from "./era-mod
 import type { MorphBeat } from "./era-model";
 
 const MAX_GHOSTS = 6;
+const FALLBACK_GHOSTS: readonly string[] = [
+  "src/workspace/sprint.ts",
+  "src/agents/foreman-feed.ts",
+  "src/pipeline/ci-runner.ts",
+];
+/** Transient PROMOTED stamp clears promptly so it never lingers over playfield data. */
+const STAMP_FADE_MS = 1150;
 
 export type MorphKind = "promote" | "reorg";
 
@@ -48,6 +55,10 @@ export class EraMorph {
       return;
     }
     this.start("1");
+    this.packGhosts();
+    this.later(STAMP_FADE_MS, () => {
+      this.stamp.remove();
+    });
     for (const step of PROMOTE_STEPS) {
       this.later(step.atMs, () => {
         this.beat(step.beat, step.phase);
@@ -85,16 +96,19 @@ export class EraMorph {
     if (beat === "collapse") this.packGhosts();
   }
 
-  /** Clones the visible hunk rows into `.morph-ghosts` so CSS can squash them into card bars. */
+  /** Clones visible hunk rows (or dim workspace placeholders) into `.morph-ghosts` so the editor never flashes black. */
   private packGhosts(): void {
     const editor = this.editor();
     if (editor === null) return;
     const rows = Array.from(editor.querySelectorAll(".hunks > li:not([hidden])")).slice(
       -MAX_GHOSTS,
     );
-    const clones = rows.map((row, index) => {
-      const ghost = el("div", "morph-ghost");
-      ghost.textContent = row.querySelector(".file")?.textContent ?? "";
+    const labels =
+      rows.length > 0
+        ? rows.map((row) => row.querySelector(".file")?.textContent ?? "")
+        : FALLBACK_GHOSTS;
+    const clones = labels.map((label, index) => {
+      const ghost = el("div", "morph-ghost", label);
       writeStyle(ghost, "--i", String(index));
       return ghost;
     });

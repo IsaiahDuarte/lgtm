@@ -7,7 +7,7 @@
  */
 import { button, el, writeAttr, writeHidden, writeText } from "./dom";
 
-export type DockTakeoverTone = "approve" | "neutral" | "danger";
+export type DockTakeoverTone = "approve" | "neutral" | "danger" | "ours" | "theirs";
 
 export interface DockTakeoverAction {
   readonly id: string;
@@ -36,6 +36,8 @@ const TONE_CLASS: Readonly<Record<DockTakeoverTone, string>> = {
   approve: "tactile-btn tactile-approve dock-primary dock-tk",
   neutral: "tactile-btn dock-secondary dock-tk",
   danger: "tactile-btn tactile-danger dock-secondary dock-tk",
+  ours: "tactile-btn dock-secondary dock-tk dock-tk-ours",
+  theirs: "tactile-btn dock-secondary dock-tk dock-tk-theirs",
 };
 
 const KEY_HINT: Readonly<Record<string, string>> = { Escape: "Esc" };

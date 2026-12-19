@@ -241,7 +241,7 @@ test("Upgrades menu renders always-visible Buy max, explainer, and full-row card
   await expect(pane.locator("button.buy-all")).toBeVisible();
   await expect(pane.locator("button.buy-all")).toHaveClass(/\btactile-gold\b/);
   await expect(pane.locator(".upg-explainer")).toHaveText(
-    "Spend $ on faster AI, bigger token cap & auto-shipping",
+    "Spend $ on faster AI, bigger token cap & auto\u2011shipping",
   );
   const cards = pane.locator("li.upg button.upg-card[data-upgrade-id]");
   expect(await cards.count()).toBeGreaterThanOrEqual(3);

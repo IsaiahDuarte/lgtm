@@ -15,6 +15,31 @@ export type { OfflineAgentReport } from "../v6/offline-agent";
 
 const SECONDS_PER_MINUTE = 60;
 const MAX_OFFLINE_INCIDENTS = 10;
+const THOUSAND = 1000;
+const SIG_FIGS = 3;
+const EXPONENT_THRESHOLD = 1e36;
+const DOLLAR_SUFFIXES = ["K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"] as const;
+
+function formatOfflineExponent(abs: number): string {
+  const [mantissa = "0", exponent = "0"] = abs.toExponential(SIG_FIGS - 1).split("e");
+  return `$${mantissa}e${exponent.replace("+", "")}`;
+}
+
+/** Core-safe compact dollar formatter (`$308K`, `$1.23Sx`) matching ui/format.ts K..Dc suffixes. */
+export function formatOfflineDollars(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "$0";
+  if (value < THOUSAND) return `$${String(Math.floor(value))}`;
+  if (value >= EXPONENT_THRESHOLD) return formatOfflineExponent(value);
+  let tier = Math.floor(Math.log10(value) / SIG_FIGS);
+  let scaled = value / THOUSAND ** tier;
+  if (Number(scaled.toPrecision(SIG_FIGS)) >= THOUSAND) {
+    tier += 1;
+    scaled = value / THOUSAND ** tier;
+  }
+  const suffix = DOLLAR_SUFFIXES[tier - 1];
+  if (suffix === undefined) return formatOfflineExponent(value);
+  return `$${scaled.toPrecision(SIG_FIGS)}${suffix}`;
+}
 
 /** Summary of offline revenue, incident outcomes, agent shipping, and Squawk catch-up digest. */
 export interface OfflineCatchupSummary {
@@ -105,7 +130,7 @@ export function applyOfflineCatchup(state: GameState, offlineSec: Seconds): Offl
       unread: summary.unreadCount,
       incidents: summary.incidentCount,
       usersLost: summary.usersLost,
-      arr: `$${String(Math.round(totalEarned))}`,
+      arr: formatOfflineDollars(totalEarned),
     },
   );
   const withSticker =

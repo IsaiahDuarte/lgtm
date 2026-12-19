@@ -6,9 +6,18 @@
 import { getBugTypeDef } from "../core/content/bugs";
 import type { IncidentState } from "../core/domain-types";
 import type { GameState } from "../core/state";
-import { el, writeHidden, writeStyle, writeText } from "./dom";
+import { el, writeAttr, writeHidden, writeStyle, writeText } from "./dom";
 import { createIncidentLog } from "./incident-log";
-import { activeIncident, matchProgressRatio, matchProgressText } from "./incident-model";
+import {
+  activeIncident,
+  LOG_KIND_LABEL,
+  LOG_ROW_STATE_LABEL,
+  logKind,
+  logRowState,
+  logSummary,
+  matchProgressRatio,
+  matchProgressText,
+} from "./incident-model";
 import type { ResolutionSummary } from "./incident-model";
 import { createIncidentResult } from "./incident-result";
 import type { UiContext } from "./view";
@@ -55,6 +64,20 @@ function renderLive(parts: LiveParts, incident: IncidentState): void {
   writeText(parts.hint, RESOLVE_NOTE);
 }
 
+function syncLogRowLabels(list: HTMLElement, incident: IncidentState, isEasy: boolean): void {
+  const rows = list.querySelectorAll<HTMLButtonElement>(".log-row");
+  incident.logLines.forEach((line, index) => {
+    const row = rows[index];
+    if (!row) return;
+    const kind = LOG_KIND_LABEL[logKind(line)];
+    const summary = logSummary(line);
+    const state = LOG_ROW_STATE_LABEL[logRowState(line)];
+    const hint = isEasy && line.isRootCause && !line.tapped ? ", likely root cause" : "";
+    const suffix = state ? `, ${state}` : "";
+    writeAttr(row, "aria-label", `${kind}: ${summary}${hint}${suffix}`);
+  });
+}
+
 /** Creates the pane; log taps dispatch `IncidentTapLogLine`. */
 export function createIncidentPane(ctx: UiContext): IncidentPane {
   const element = el("section", "tk-pane tk-incident");
@@ -72,6 +95,7 @@ export function createIncidentPane(ctx: UiContext): IncidentPane {
       if (incident === null) return;
       renderLive(parts, incident);
       log.update(incident, state.settings.easyMode);
+      syncLogRowLabels(log.element, incident, state.settings.easyMode);
     },
     showResult(summary) {
       writeHidden(parts.live, summary !== null);

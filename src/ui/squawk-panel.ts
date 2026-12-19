@@ -16,11 +16,10 @@ import {
   buildUnifiedMessages,
   clampActiveChannel,
   displayName,
-  dmChannelId,
   lineText,
-  originPillLabel,
   typingText,
 } from "./squawk-model";
+import type { UnifiedSquawkMessage } from "./squawk-model";
 import { newCountLabel, newMessageCount, nextKeptUnread } from "./squawk-session";
 import type { UiContext, UiView } from "./view";
 
@@ -45,6 +44,11 @@ function buildTypingBar(): { readonly bar: HTMLParagraphElement; readonly label:
   return { bar, label };
 }
 
+/** Normalizes DM origin pills to `"DM"` so sender names are never repeated (`Dana Okafor [DM]`). */
+export function normalizeOriginPill(item: UnifiedSquawkMessage): UnifiedSquawkMessage {
+  return item.originTone === "dm" ? { ...item, originLabel: "DM" } : item;
+}
+
 function buildDecisionCard(
   decision: SquawkDmDecision,
   uncensored: boolean,
@@ -57,7 +61,7 @@ function buildDecisionCard(
   card.setAttribute("aria-label", `Decision from ${sender}: ${text}`);
 
   const head = el("div", "sq-decision-head");
-  const origin = el("span", "msg-origin", originPillLabel(dmChannelId(decision.sender)));
+  const origin = el("span", "msg-origin", "DM");
   origin.dataset["tone"] = "dm";
   head.append(
     createAvatar(decision.sender, true),
@@ -188,7 +192,7 @@ class SquawkPanelController {
     this.activeChannel = clampActiveChannel(state.squawk, this.activeChannel);
     const uncensored = this.ctx.prefs().uncensoredChat;
     this.updateDecisionSlot(state.squawk.pendingDmDecision, uncensored);
-    const items = buildUnifiedMessages(state.squawk, this.keptUnread);
+    const items = buildUnifiedMessages(state.squawk, this.keptUnread).map(normalizeOriginPill);
     this.feed.update(items, STREAM_KEY, uncensored);
     const unreadCount = newMessageCount(items);
     const label = newCountLabel(unreadCount);

@@ -34,11 +34,12 @@ function generateRewriteBlocks(rngState: RngState): {
   readonly rngState: RngState;
 } {
   const cfg = V6_TUNING.rewrite;
+  const tileCount = Math.min(cfg.blockCount, cfg.targetSmashes);
   const blocks: RewriteBlock[] = [];
   let rng = rngState;
   const offsetDraw = drawFrom(rng, "v6", (r) => r.nextInt(0, REWRITE_LEGACY_FILES.length - 1));
   rng = offsetDraw.rngState;
-  for (let i = 0; i < cfg.blockCount; i += 1) {
+  for (let i = 0; i < tileCount; i += 1) {
     const hitsDraw = drawFrom(rng, "v6", (r) => r.nextInt(cfg.minBlockHits, cfg.maxBlockHits));
     rng = hitsDraw.rngState;
     const label =
@@ -95,12 +96,13 @@ export function startRewrite(state: GameState): StepResult {
   }
   const built = generateRewriteBlocks(state.rng);
   const cfg = V6_TUNING.rewrite;
+  const target = built.blocks.length;
   const rewrite: RewriteState = {
     remainingSec: cfg.durationSec,
     durationSec: cfg.durationSec,
     blocks: built.blocks,
     smashed: 0,
-    target: cfg.targetSmashes,
+    target,
   };
   return {
     state: {
@@ -108,7 +110,7 @@ export function startRewrite(state: GameState): StepResult {
       rng: built.rngState,
       v6: { ...state.v6, rewrite },
     },
-    events: [{ type: "RewriteStarted", durationSec: cfg.durationSec, target: cfg.targetSmashes }],
+    events: [{ type: "RewriteStarted", durationSec: cfg.durationSec, target }],
   };
 }
 

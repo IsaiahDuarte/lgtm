@@ -48,6 +48,7 @@ interface TileBinding {
 
 function buildDialogNodes(onClose: () => void): DialogNodes {
   const dialog = el("dialog", "modal is-sheet offline-sum");
+  dialog.tabIndex = -1;
   dialog.setAttribute("aria-labelledby", "offline-sum-title");
   const head = el("header", "modal-head offline-head");
   const title = el("h2", "modal-title offline-eyebrow", "While you were gone");
@@ -138,7 +139,7 @@ class OfflineSummaryController implements OfflineSummaryView {
     this.renderModel(model);
     if (!this.element.isConnected) document.body.append(this.element);
     if (!this.element.open) this.element.showModal();
-    this.nodes.cta.focus();
+    this.nodes.dialog.focus();
     this.startCountUp();
     this.options.onShown?.(model.heroSpoken);
     return true;

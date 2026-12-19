@@ -23,7 +23,7 @@ describe("formatNumber", () => {
     expect(formatNumber(999.99)).toBe("999");
   });
 
-  it("uses 3 significant figures with K/M/B/T suffixes", () => {
+  it("uses 3 significant figures across the full K..Dc suffix ladder", () => {
     expect(formatNumber(1000)).toBe("1.00K");
     expect(formatNumber(1240)).toBe("1.24K");
     expect(formatNumber(41_200)).toBe("41.2K");
@@ -31,17 +31,27 @@ describe("formatNumber", () => {
     expect(formatNumber(2_310_000)).toBe("2.31M");
     expect(formatNumber(9_800_000_000)).toBe("9.80B");
     expect(formatNumber(4.56e12)).toBe("4.56T");
+    expect(formatNumber(1e15)).toBe("1.00Qa");
+    expect(formatNumber(6.4575e16)).toBe("64.6Qa");
+    expect(formatNumber(1e18)).toBe("1.00Qi");
+    expect(formatNumber(1.234e21)).toBe("1.23Sx");
+    expect(formatNumber(9.99e23)).toBe("999Sx");
+    expect(formatNumber(1e24)).toBe("1.00Sp");
+    expect(formatNumber(1e27)).toBe("1.00Oc");
+    expect(formatNumber(1e30)).toBe("1.00No");
+    expect(formatNumber(1e33)).toBe("1.00Dc");
   });
 
   it("carries rounding into the next tier instead of printing 1000K", () => {
     expect(formatNumber(999_950)).toBe("1.00M");
     expect(formatNumber(999_999_999)).toBe("1.00B");
+    expect(formatNumber(9.9995e14)).toBe("1.00Qa");
+    expect(formatNumber(9.9995e35)).toBe("1.00e36");
   });
 
-  it("switches to mantissa + exponent at 1e15", () => {
-    expect(formatNumber(1e15)).toBe("1.00e15");
-    expect(formatNumber(1.234e21)).toBe("1.23e21");
-    expect(formatNumber(9.99e23)).toBe("9.99e23");
+  it("switches to mantissa + exponent at 1e36", () => {
+    expect(formatNumber(1e36)).toBe("1.00e36");
+    expect(formatNumber(1.234e42)).toBe("1.23e42");
   });
 
   it("keeps the sign and survives non-finite input", () => {
@@ -56,7 +66,9 @@ describe("currency and rate labels", () => {
   it("prefixes the dollar glyph after the sign", () => {
     expect(formatDollars(41_200)).toBe("$41.2K");
     expect(formatDollars(-12)).toBe("-$12");
-    expect(formatDollars(9.99e23)).toBe("$9.99e23");
+    expect(formatDollars(9.99e23)).toBe("$999Sx");
+    expect(formatDollars(1.23e21)).toBe("$1.23Sx");
+    expect(formatDollars(1e36)).toBe("$1.00e36");
   });
 
   it("converts per-second income into a signed per-minute rate", () => {
