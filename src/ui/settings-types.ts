@@ -38,6 +38,7 @@ export interface SettingsCallbacks extends SaveSlotCallbacks {
   readonly onHapticsChange: (enabled: boolean) => void;
   readonly onKeyboardShortcutsChange?: ((enabled: boolean) => void) | undefined;
   readonly onExportPlaytestLog: () => void;
+  readonly onOpenHelp?: ((opener: HTMLElement | null) => void) | undefined;
   readonly onOpenShortcuts?: ((opener: HTMLElement | null) => void) | undefined;
   readonly onAnnounce?: ((text: string) => void) | undefined;
 }
@@ -47,4 +48,5 @@ export interface SettingsModalView extends UiView {
   open(opener?: HTMLElement | null, tab?: SettingsTabId): void;
   close(): void;
   refresh(): void;
+  setHelpOpener(onOpenHelp: (opener: HTMLElement | null) => void): void;
 }

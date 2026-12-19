@@ -46,7 +46,7 @@ describe("local playtest telemetry log", () => {
       },
       { type: "ReviewCompletedClean", hunkId: "h4", xpEarned: xp(5) },
       { type: "UpgradePurchased", category: "tools", upgradeId: "lines-1", newLevel: 1 },
-      { type: "UpgradePurchased", category: "tools", upgradeId: "lines-1", newLevel: 2 },
+      { type: "UpgradePurchased", category: "tools", upgradeId: "plus_plan", newLevel: 1 },
       {
         type: "TicketShipped",
         ticketId: "t-1",

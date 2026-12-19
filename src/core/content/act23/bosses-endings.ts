@@ -146,12 +146,12 @@ export const ACT_BOSSES = [
     stages: 5,
     powerScaling: {
       basis: "measured_review_rate",
-      targetMultiplier: 1,
-      minTarget: 8,
-      maxTarget: 15,
+      targetMultiplier: 1.8,
+      minTarget: 20,
+      maxTarget: 30,
       excludeManualBursts: true,
       rationale:
-        "Eagle-Eye gauntlet bug count tracks measured review pace; LGTM skips straight to chaos.",
+        "Eagle-Eye gauntlet scales across all 5 stages (20-30 reviews) without melting in seconds; LGTM skips straight to chaos.",
     },
     rewardIncomeSeconds: seconds(180),
     rewardXp: xp(1000),

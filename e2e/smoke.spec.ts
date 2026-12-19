@@ -57,7 +57,7 @@ test("first-60-seconds playable loop, upgrade buy, chrome modals, theme toggle, 
 
   await page.goto("./");
   await expect(page).toHaveTitle(GAME_TITLE);
-  await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
+  await expect(page.locator("header.hdr svg.hdr-mark")).toBeHidden();
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
     "content",
     /og-card\.png\?v=/,

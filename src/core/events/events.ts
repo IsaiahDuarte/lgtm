@@ -20,21 +20,20 @@ import { allocateEntityId, mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { addDollars, addSeconds, ratio, seconds } from "../units";
 import type { Seconds } from "../units";
-import { incidentChooseResolution, spawnIncident } from "./incidents";
+import { effectiveIncidentCooldownSec, incidentChooseResolution, spawnIncident } from "./incidents";
 
 const SECONDS_PER_MINUTE = 60;
 
 function scheduleNextGoldenPrompt(state: GameState): GameState {
-  const minSec = EVENTS_TUNING.goldenPrompt.minIntervalSec;
-  const maxSec = EVENTS_TUNING.goldenPrompt.maxIntervalSec;
-  const draw = drawFrom(state.rng, "golden_prompt", (rng) => rng.nextInt(minSec, maxSec));
+  const { minIntervalSec, maxIntervalSec } = EVENTS_TUNING.goldenPrompt;
+  const draw = drawFrom(state.rng, "golden_prompt", (rng) =>
+    rng.nextInt(minIntervalSec, maxIntervalSec),
+  );
+  const nextAt = addSeconds(state.clock.elapsedSec, seconds(draw.value));
   return {
     ...state,
     rng: draw.rngState,
-    events: {
-      ...state.events,
-      nextGoldenPromptAtSec: addSeconds(state.clock.elapsedSec, seconds(draw.value)),
-    },
+    events: { ...state.events, nextGoldenPromptAtSec: nextAt },
   };
 }
 
@@ -166,31 +165,22 @@ function maybeIssueScriptedIncident(state: GameState): StepResult | null {
 }
 
 function maybeIssueGoldenPrompt(state: GameState): StepResult | null {
-  if (state.clock.elapsedSec < state.events.nextGoldenPromptAtSec) {
-    return null;
-  }
+  if (state.clock.elapsedSec < state.events.nextGoldenPromptAtSec) return null;
   const message = EVENTS_TUNING.goldenPrompt.warningMessage;
-  const next: GameState = {
-    ...state,
-    events: {
-      ...state.events,
-      pendingWarning: {
-        kind: "golden_prompt",
-        message,
-        remainingSec: EVENTS_TUNING.warningDurationSec,
-      },
-    },
+  const pendingWarning = {
+    kind: "golden_prompt" as const,
+    message,
+    remainingSec: EVENTS_TUNING.warningDurationSec,
   };
+  const next: GameState = { ...state, events: { ...state.events, pendingWarning } };
   return { state: next, events: [{ type: "EventWarningIssued", kind: "golden_prompt", message }] };
 }
 
 function maybeIssueHazardIncident(state: GameState, dt: Seconds): StepResult {
   const lastAt = state.events.lastIncidentAtSec;
   const blocked = state.clock.act === 1 && !state.tutorial.firstIncidentScripted;
-  const cooldownSec = state.upgrades.toggles.yoloMode
-    ? EVENTS_TUNING.incident.minCooldownSec / ACT23_TUNING.yolo.incidentCooldownDivisor
-    : EVENTS_TUNING.incident.minCooldownSec;
-  const onCooldown = lastAt !== null && state.clock.elapsedSec - lastAt < cooldownSec;
+  const onCooldown =
+    lastAt !== null && state.clock.elapsedSec - lastAt < effectiveIncidentCooldownSec(state);
   if (blocked || onCooldown) return { state, events: [] };
   const hazardPerMin = incidentHazardPerMin(state);
   if (hazardPerMin <= 0) return { state, events: [] };
@@ -241,11 +231,14 @@ function tickLayoffBlitz(state: GameState, dt: Seconds): GameState {
   return { ...state, events: { ...state.events, layoffBlitzRemainingSec: remaining } };
 }
 
-/** Advances Flow State, Layoff Blitz, active events, 3 s warnings, and non-overlapping scheduling on Tick. */
+function hasActiveTakeover(state: GameState): boolean {
+  return state.boss !== null || state.mergeConflict !== null || state.v6.rewrite !== null;
+}
+
+/** Advances Flow State, Layoff Blitz, active events, warnings, and scheduling on Tick. */
 export function tickEvents(state: GameState, dt: Seconds): StepResult {
-  const blitzed = tickLayoffBlitz(state, dt);
-  const flowRes = tickFlowState(blitzed, dt);
-  if (flowRes.state.boss !== null || flowRes.state.mergeConflict !== null) return flowRes;
+  const flowRes = tickFlowState(tickLayoffBlitz(state, dt), dt);
+  if (hasActiveTakeover(flowRes.state)) return flowRes;
   if (flowRes.state.events.activeEvent !== null) {
     return mergeResult(flowRes.events, tickActiveEvent(flowRes.state, dt));
   }

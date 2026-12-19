@@ -51,18 +51,39 @@ describe("Boss availability, Act 1 Marcus Squawk warnings, and replaying The PR 
     expect(repeatLgtm.state.currencies.lessons).toBe(reopened.state.currencies.lessons);
     expect(repeatLgtm.state.ending?.chosenEndingId).toBe("ending_lgtm_chaos");
 
-    // Re-open again and earn the second (Review) ending
+    // Re-open again and earn the second (Review) ending without double-farming clear rewards
     const reopenedForReview = step(repeatLgtm.state, { type: "StartBoss", bossId: "act3_the_pr" });
+    const dollarsBeforeReplay = reopenedForReview.state.currencies.dollars;
+    const xpBeforeReplay = reopenedForReview.state.currencies.xp;
+    const lessonsBeforeReplay = reopenedForReview.state.currencies.lessons;
     let curr = step(reopenedForReview.state, {
       type: "ChooseFinaleEnding",
       choice: "review",
     }).state;
-    const target = curr.boss?.target ?? 8;
+    const target = curr.boss?.target ?? 20;
+    expect(target).toBeGreaterThanOrEqual(20);
+    expect(target).toBeLessThanOrEqual(30);
+    let replayCompletedEvent = null;
     for (let i = 0; i < target; i += 1) {
-      curr = step(curr, { type: "TriggerBossAction" }).state;
+      const res = step(curr, { type: "TriggerBossAction" });
+      curr = res.state;
+      const done = res.events.find((e) => e.type === "BossCompleted");
+      if (done !== undefined) replayCompletedEvent = done;
     }
 
     expect(curr.boss).toBeNull();
+    expect(curr.currencies.dollars).toBe(dollarsBeforeReplay);
+    expect(curr.currencies.xp).toBe(xpBeforeReplay);
+    expect(curr.currencies.lessons).toBe(lessonsBeforeReplay);
+    expect(replayCompletedEvent).toEqual({
+      type: "BossCompleted",
+      bossId: "act3_the_pr",
+      victory: true,
+      rewardDollars: dollars(0),
+      rewardXp: 0,
+      rewardLessons: 0,
+      collectibleId: null,
+    });
     expect(curr.ending?.unlockedEndingIds).toEqual(["ending_lgtm_chaos", "ending_review_true"]);
     expect(curr.ending?.endlessActive).toBe(true);
     expect(curr.achievements).toContain("chaos_ending");
@@ -122,5 +143,65 @@ describe("Boss availability, Act 1 Marcus Squawk warnings, and replaying The PR 
       commandType: "StartBoss",
       reason: "locked",
     });
+  });
+
+  it("pays zero repeat rewards when replaying The PR for LGTM after beating Review first", () => {
+    const base = createInitialState(703);
+    const atFinale: GameState = {
+      ...base,
+      clock: { ...base.clock, act: 3, careerLevel: "senior" },
+      product: {
+        ...base.product,
+        users: users(40000),
+        arr: arr(1200000),
+        dollarsPerSec: dollars(300),
+      },
+      events: { ...base.events, nextGoldenPromptAtSec: seconds(500) },
+      sprint: { ...base.sprint, activeTicketId: "t3-20-the-pr" },
+    };
+
+    const opened = step(atFinale, { type: "Tick", dt: seconds(1) });
+    let curr = step(opened.state, { type: "ChooseFinaleEnding", choice: "review" }).state;
+    const target = curr.boss?.target ?? 20;
+    for (let i = 0; i < target; i += 1) {
+      curr = step(curr, { type: "TriggerBossAction" }).state;
+    }
+    expect(curr.currencies.dollars).toBeGreaterThan(0);
+    expect(curr.ending?.unlockedEndingIds).toEqual(["ending_review_true"]);
+
+    const reopened = step(curr, { type: "StartBoss", bossId: "act3_the_pr" });
+    const replayLgtm = step(reopened.state, { type: "ChooseFinaleEnding", choice: "lgtm" });
+    expect(replayLgtm.state.ending?.unlockedEndingIds).toEqual([
+      "ending_review_true",
+      "ending_lgtm_chaos",
+    ]);
+    expect(replayLgtm.state.currencies.dollars).toBe(curr.currencies.dollars);
+    expect(replayLgtm.state.currencies.xp).toBe(curr.currencies.xp);
+    expect(replayLgtm.state.currencies.lessons).toBe(curr.currencies.lessons);
+  });
+
+  it("keeps act3_the_pr review gauntlet at 1 progress per action even when high-credit crits occur", () => {
+    const base = createInitialState(704);
+    const duringFinale: GameState = {
+      ...base,
+      clock: { ...base.clock, act: 3, careerLevel: "senior" },
+      sprint: { ...base.sprint, activeTicketId: "t3-20-the-pr" },
+      boss: {
+        bossId: "act3_the_pr",
+        act: 3,
+        minigameKind: "the_pr_finale",
+        startedAtSec: seconds(0),
+        remainingSec: seconds(60),
+        durationSec: seconds(60),
+        stage: 1,
+        totalStages: 5,
+        progress: 0,
+        target: 20,
+        awaitFinaleChoice: false,
+      },
+    };
+    const afterOne = step(duringFinale, { type: "TriggerBossAction" });
+    expect(afterOne.state.boss?.progress).toBe(1);
+    expect(afterOne.state.boss?.stage).toBe(1);
   });
 });

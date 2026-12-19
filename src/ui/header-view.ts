@@ -1,8 +1,9 @@
 /**
- * Single-row ~52px header (phone and desktop): brand mark · `$` + `$/min` · Career goal pill
- * (`.hdr-goal`, opens inline Career view/tab) · desktop-only server-capacity alert (`> 40rem`) ·
- * `?` Guide · `⚙` Settings. Mobile keeps strictly 3 crisp items: Cash + `$/min`, Career goal, `?`/`⚙`.
- * Zero popovers: every utility is one honest 44px icon button.
+ * Single-row ~52px 3-zone header (phone and desktop):
+ * Left: desktop-only (`>= 60rem`) brand lockup + `$` + `$/min` ·
+ * Center: clean Career progress bar (`.hdr-goal`, opens inline Career view/tab) ·
+ * Right: desktop-only server-capacity alert (`> 40rem`) + `⚙` Settings.
+ * Mobile stays strictly 3 calm zones: Cash + `$/min`, Career goal, `⚙` Settings.
  */
 import type { CareerLevel } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
@@ -17,13 +18,12 @@ import type { UiView } from "./view";
 export interface HeaderCallbacks {
   readonly onOpenSettings: (opener: HTMLElement) => void;
   readonly onOpenCareer: (opener: HTMLElement) => void;
-  readonly onOpenHelp: (opener: HTMLElement) => void;
   readonly hasUnreadTrophies?: (state: GameState) => boolean;
 }
 
 export interface HeaderView extends UiView {
   setCareerExpanded(expanded: boolean): void;
-  setUtilityOpen(utility: "help" | "settings", open: boolean): void;
+  setUtilityOpen(utility: "settings", open: boolean): void;
 }
 
 const PERCENT = 100;
@@ -74,8 +74,7 @@ function buildGoal(onOpen: (opener: HTMLElement) => void) {
   const dot = el("span", "hdr-goal-dot badge badge-accent badge-dot");
   dot.hidden = true;
   dot.setAttribute("aria-hidden", "true");
-  const chev = icon("chev", "icon-xs hdr-goal-chev");
-  goal.append(stack, dot, chev);
+  goal.append(stack, dot);
   goal.addEventListener("click", () => {
     onOpen(goal);
   });
@@ -117,7 +116,6 @@ type HeaderNodes = ReturnType<typeof buildBalance> &
   ReturnType<typeof buildGoal> &
   ReturnType<typeof buildUsers> & {
     readonly header: HTMLElement;
-    readonly helpBtn: HTMLButtonElement;
     readonly settingsBtn: HTMLButtonElement;
   };
 
@@ -207,7 +205,6 @@ function buildHeaderNodes(
   onOpenCareer: (opener: HTMLElement) => void,
 ): HeaderNodes {
   const header = el("header", "hdr");
-  const helpBtn = buildIconAction("hdr-help", "help", "How to play", "?", callbacks.onOpenHelp);
   const settingsBtn = buildIconAction(
     "hdr-settings",
     "settings",
@@ -220,16 +217,15 @@ function buildHeaderNodes(
     ...buildBalance(),
     ...buildGoal(onOpenCareer),
     ...buildUsers(),
-    helpBtn,
     settingsBtn,
   };
   const inner = el("div", "hdr-inner");
-  inner.append(buildBrand(), nodes.bal, nodes.goal, nodes.users, helpBtn, settingsBtn);
+  inner.append(buildBrand(), nodes.bal, nodes.goal, nodes.users, settingsBtn);
   header.append(inner);
   return nodes;
 }
 
-/** Creates the single-row header with goal-to-Career, `?` Guide, and `⚙` Settings. */
+/** Creates the minimalist 3-zone header with Cash, Career goal bar, and `⚙` Settings. */
 export function createHeaderView(callbacks: HeaderCallbacks): HeaderView {
   let seenAchievements = -1;
   let localUnread = false;
@@ -237,13 +233,16 @@ export function createHeaderView(callbacks: HeaderCallbacks): HeaderView {
     localUnread = false;
     callbacks.onOpenCareer(opener);
   });
+  const utilityButtons: Readonly<Record<"settings", HTMLButtonElement>> = {
+    settings: nodes.settingsBtn,
+  };
   return {
     element: nodes.header,
     setCareerExpanded: (expanded) => {
       writeAttr(nodes.goal, "aria-expanded", String(expanded));
     },
     setUtilityOpen: (utility, open) => {
-      writeClass(utility === "help" ? nodes.helpBtn : nodes.settingsBtn, "is-open", open);
+      writeClass(utilityButtons[utility], "is-open", open);
     },
     update(state: GameState, events: readonly DomainEvent[]) {
       updateBalance(nodes, state);

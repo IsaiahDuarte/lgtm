@@ -1,6 +1,6 @@
 /**
  * Brand & Header Lockup E2E suite ("The LGTM Key"):
- * - Single document <h1> ("LGTM"), sr-only wordmark on phone, visible Plex Mono Bold on desktop
+ * - Single document <h1> ("LGTM"), sr-only (0px space) on phone/tablet (<60rem), visible lockup on desktop (>=60rem)
  * - Theme-aware sprite tokens (`--approve` flips between dark and light)
  * - Windows High Contrast (`forced-colors: active`) system-colour override + screenshot
  * - Live `<meta name="theme-color">` sync across dark/light toggles
@@ -22,7 +22,7 @@ const SCREENSHOT_DIR = resolve(import.meta.dirname, "screenshots");
 mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 for (const theme of ["dark", "light"] as const) {
-  test(`brand heading & theme-aware mark on 390x844 (${theme})`, async ({ page }) => {
+  test(`brand heading stays sr-only (0px space) on 390x844 (${theme})`, async ({ page }) => {
     const watch = await bootV2(page, {
       state: withTipsDismissed(createInitialState(2026)),
       width: 390,
@@ -33,20 +33,15 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page).toHaveTitle(GAME_TITLE);
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.getByRole("heading", { level: 1, name: "LGTM" })).toHaveCount(1);
-    await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
+    await expect(page.locator("header.hdr svg.hdr-mark")).toBeHidden();
 
-    const wordBox = await page.locator("header.hdr .hdr-word").boundingBox();
-    expect(wordBox).not.toBeNull();
-    if (wordBox) expect(wordBox.width).toBeLessThanOrEqual(1);
+    const brandBox = await page.locator("header.hdr .hdr-brand").boundingBox();
+    expect(brandBox).not.toBeNull();
+    if (brandBox) expect(brandBox.width).toBeLessThanOrEqual(1);
 
     const hdrBox = await page.locator("header.hdr").boundingBox();
     expect(hdrBox).not.toBeNull();
     if (hdrBox) expect(hdrBox.height).toBeLessThanOrEqual(58);
-
-    const approveToken = await page
-      .locator("header.hdr svg.hdr-mark")
-      .evaluate((node) => getComputedStyle(node).getPropertyValue("--approve").trim());
-    expect(approveToken).toBe(theme === "light" ? "#7cd66b" : "#8be17a");
 
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
       "content",
@@ -67,6 +62,11 @@ for (const theme of ["dark", "light"] as const) {
     });
 
     await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
+    const approveToken = await page
+      .locator("header.hdr svg.hdr-mark")
+      .evaluate((node) => getComputedStyle(node).getPropertyValue("--approve").trim());
+    expect(approveToken).toBe(theme === "light" ? "#7cd66b" : "#8be17a");
     const word = page.locator("header.hdr .hdr-word");
     await expect(word).toBeVisible();
     await expect(word).toHaveText("LGTM");
@@ -100,8 +100,8 @@ test("brand mark in forced-colors mode uses system colours and saves verificatio
   await page.emulateMedia({ forcedColors: "active" });
   const watch = await bootV2(page, {
     state: withTipsDismissed(createInitialState(2026)),
-    width: 390,
-    height: 844,
+    width: 1280,
+    height: 800,
   });
 
   const mark = page.locator("header.hdr svg.hdr-mark");
@@ -118,7 +118,7 @@ test("brand mark in forced-colors mode uses system colours and saves verificatio
   expect(styles.edge.toLowerCase()).not.toBe("#030304");
 
   await page.screenshot({
-    path: resolve(SCREENSHOT_DIR, "v5-brand-forced-colors-390x844.png"),
+    path: resolve(SCREENSHOT_DIR, "v5-brand-forced-colors-1280x800.png"),
   });
   expect(watch.errors).toEqual([]);
 });

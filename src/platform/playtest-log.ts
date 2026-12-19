@@ -1,7 +1,7 @@
 import type { ActNumber } from "../core/domain-types";
 import type { DomainEvent } from "../core/events";
 import type { GameState } from "../core/state";
-import { mapDomainEventToPlaytest } from "./playtest-log-map";
+import { mapDomainEventBatchToPlaytest, mergeRapidSessionStart } from "./playtest-log-map";
 import type { PlaytestEntryPusher } from "./playtest-log-map";
 import type { StorageLike } from "./storage";
 
@@ -191,12 +191,18 @@ function appendEntry(
   detail?: PlaytestEntryDetail,
 ): void {
   const safeTSec = roundSec(tSec);
-  data.entries.push({
+  const entry: PlaytestLogEntry = {
     tSec: safeTSec,
     wallMs: Math.trunc(clampNonNeg(wallMs)),
     kind,
     ...(detail !== undefined ? { detail } : {}),
-  });
+  };
+  const merged = mergeRapidSessionStart(data.entries[data.entries.length - 1], entry);
+  if (merged !== null) {
+    data.entries[data.entries.length - 1] = merged;
+    return;
+  }
+  data.entries.push(entry);
   if (data.entries.length > maxEntries) data.entries.splice(0, data.entries.length - maxEntries);
   const { summary } = data;
   if (kind === "swipe_lgtm") summary.swipeCount += 1;
@@ -214,7 +220,6 @@ function recordBatch(
 ): boolean {
   data.summary.activeTimeSec = roundSec(state.stats.activeTimeSec);
   data.summary.deadTimeSec = roundSec(state.stats.deadTimeSec);
-  let didAppend = false;
   const push: PlaytestEntryPusher = (kind, detail) => {
     appendEntry(data, maxEntries, kind, state.clock.elapsedSec, wallMs, detail);
   };
@@ -232,10 +237,7 @@ function recordBatch(
       data.peakCombo = value;
     },
   };
-  for (const ev of events) {
-    if (mapDomainEventToPlaytest(ev, push, flags)) didAppend = true;
-  }
-  return didAppend;
+  return mapDomainEventBatchToPlaytest(events, push, flags);
 }
 
 function runBestEffort(op: () => void): void {

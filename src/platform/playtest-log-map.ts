@@ -1,5 +1,14 @@
 import type { DomainEvent } from "../core/events";
-import type { PlaytestEntryDetail, PlaytestEventKind } from "./playtest-log";
+import type { PlaytestEntryDetail, PlaytestEventKind, PlaytestLogEntry } from "./playtest-log";
+
+const SESSION_START_COALESCE_MS = 30_000;
+
+interface CoalescedUpgrade {
+  readonly category: string;
+  readonly upgradeId: string;
+  level: number;
+  count: number;
+}
 
 /** Callback used by playtest event mappers to append one telemetry row. */
 export type PlaytestEntryPusher = (kind: PlaytestEventKind, detail?: PlaytestEntryDetail) => void;
@@ -198,4 +207,75 @@ export function mapDomainEventToPlaytest(
     mapReviewAndSwipeEvent(ev, push) ||
     mapV6Event(ev, push)
   );
+}
+
+function collectUpgradesInBatch(
+  events: readonly DomainEvent[],
+): ReadonlyMap<string, CoalescedUpgrade> {
+  const byKey = new Map<string, CoalescedUpgrade>();
+  for (const ev of events) {
+    if (ev.type !== "UpgradePurchased") continue;
+    const key = `${ev.category}:${ev.upgradeId}`;
+    const existing = byKey.get(key);
+    if (existing === undefined) {
+      byKey.set(key, {
+        category: ev.category,
+        upgradeId: ev.upgradeId,
+        level: ev.newLevel,
+        count: 1,
+      });
+    } else {
+      existing.level = Math.max(existing.level, ev.newLevel);
+      existing.count += 1;
+    }
+  }
+  return byKey;
+}
+
+/** Maps a single-step DomainEvent batch, coalescing multi-level Buy Max upgrades into 1 row each. */
+export function mapDomainEventBatchToPlaytest(
+  events: readonly DomainEvent[],
+  push: PlaytestEntryPusher,
+  flags: PlaytestMilestoneFlags,
+): boolean {
+  const upgrades = collectUpgradesInBatch(events);
+  const emittedUpgrades = new Set<string>();
+  let didAppend = false;
+
+  for (const ev of events) {
+    if (ev.type === "UpgradePurchased") {
+      if (flags.firstBuySec === null) push("first_buy", { upgradeId: ev.upgradeId });
+      const key = `${ev.category}:${ev.upgradeId}`;
+      if (emittedUpgrades.has(key)) continue;
+      emittedUpgrades.add(key);
+      const agg = upgrades.get(key);
+      if (agg === undefined) continue;
+      push("upgrade_bought", {
+        category: agg.category,
+        upgradeId: agg.upgradeId,
+        level: agg.level,
+        ...(agg.count > 1 ? { count: agg.count } : {}),
+      });
+      didAppend = true;
+      continue;
+    }
+    if (mapDomainEventToPlaytest(ev, push, flags)) didAppend = true;
+  }
+  return didAppend;
+}
+
+/** Merges consecutive rapid session_start bursts (e.g. HMR or quick refreshes) into one entry. */
+export function mergeRapidSessionStart(
+  prev: PlaytestLogEntry | undefined,
+  next: PlaytestLogEntry,
+): PlaytestLogEntry | null {
+  if (prev?.kind !== "session_start" || next.kind !== "session_start") return null;
+  if (Math.abs(next.wallMs - prev.wallMs) > SESSION_START_COALESCE_MS) return null;
+  if (prev.detail?.["slot"] !== next.detail?.["slot"]) return null;
+  if (prev.detail?.["act"] !== next.detail?.["act"]) return null;
+  const prevCount = typeof prev.detail?.["reloads"] === "number" ? prev.detail["reloads"] : 1;
+  return {
+    ...next,
+    detail: { ...prev.detail, ...next.detail, reloads: prevCount + 1 },
+  };
 }

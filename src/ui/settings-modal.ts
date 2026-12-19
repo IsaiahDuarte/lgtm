@@ -40,15 +40,20 @@ const SETTINGS_TABS: readonly [TabSpec<SettingsTabId>, ...TabSpec<SettingsTabId>
   { id: "saves", label: "Saves", panelId: "set-panel-saves" },
 ];
 
-function buildModalChrome(titleId: string, onClose: () => void) {
+function buildModalChrome(titleId: string, onClose: () => void, onOpenHelp: () => void) {
   const head = el("header", "modal-head");
   const title = el("h2", "modal-title", "Settings");
   title.id = titleId;
+  const helpBtn = button("btn settings-help-btn");
+  helpBtn.setAttribute("aria-keyshortcuts", "?");
+  helpBtn.title = "How to play (?)";
+  helpBtn.append(icon("help", "icon-xs"), el("span", "", "How to play"));
+  helpBtn.addEventListener("click", onOpenHelp);
   const closeBtn = button("icon-btn");
   closeBtn.setAttribute("aria-label", "Close settings");
   closeBtn.append(icon("x"));
   closeBtn.addEventListener("click", onClose);
-  head.append(icon("settings"), title, el("span", "spacer"), closeBtn);
+  head.append(icon("settings"), title, el("span", "spacer"), helpBtn, closeBtn);
 
   const foot = el("footer", "modal-foot");
   const doneBtn = button("tactile-btn", "Done");
@@ -66,20 +71,28 @@ class SettingsController implements SettingsModalView {
   private readonly panels: ReadonlyMap<SettingsTabId, HTMLDivElement>;
   private readonly slots: SaveSlotsView;
   private opener: HTMLElement | null = null;
+  private helpOpener: ((opener: HTMLElement | null) => void) | null = null;
   private lastEasyMode = false;
 
   constructor(
     private readonly ctx: UiContext,
     private readonly callbacks: SettingsCallbacks,
   ) {
+    this.helpOpener = callbacks.onOpenHelp ?? null;
     settingsSeq += 1;
     const prefix = `settings-${String(settingsSeq)}`;
     this.element.setAttribute("aria-labelledby", `${prefix}-title`);
     this.status.setAttribute("role", "status");
     this.status.setAttribute("aria-live", "polite");
-    const chrome = buildModalChrome(`${prefix}-title`, () => {
-      this.close();
-    });
+    const chrome = buildModalChrome(
+      `${prefix}-title`,
+      () => {
+        this.close();
+      },
+      () => {
+        this.openHelp();
+      },
+    );
     this.closeBtn = chrome.closeBtn;
     this.tablist = this.createTablist();
     this.slots = this.createSlots();
@@ -161,6 +174,17 @@ class SettingsController implements SettingsModalView {
 
   close(): void {
     if (this.element.open) this.element.close();
+  }
+
+  setHelpOpener(onOpenHelp: (opener: HTMLElement | null) => void): void {
+    this.helpOpener = onOpenHelp;
+  }
+
+  private openHelp(): void {
+    const returnFocus = this.opener;
+    this.opener = null;
+    this.close();
+    this.helpOpener?.(returnFocus);
   }
 
   refresh(): void {

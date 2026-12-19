@@ -79,4 +79,66 @@ describe("playtest log V6 P0 telemetry mapping", () => {
     const peaks = log.getEntries().filter((e) => e.kind === "combo_peak");
     expect(peaks.map((e) => e.detail?.["comboCount"])).toEqual([5, 10]);
   });
+
+  it("coalesces bulk Buy Max upgrade purchases into 1 entry per upgrade with final level and count", () => {
+    const log = createPlaytestLog();
+    const base = createInitialState(101);
+    const state = { ...base, clock: { ...base.clock, elapsedSec: seconds(120) } };
+    const bulkEvents: DomainEvent[] = [];
+    for (let i = 1; i <= 50; i += 1) {
+      bulkEvents.push({
+        type: "UpgradePurchased",
+        category: "tools",
+        upgradeId: "fast_stream",
+        newLevel: i,
+      });
+      bulkEvents.push({
+        type: "UpgradePurchased",
+        category: "tools",
+        upgradeId: "more_servers",
+        newLevel: i,
+      });
+    }
+    bulkEvents.push({
+      type: "UpgradePurchased",
+      category: "tools",
+      upgradeId: "auto_commit",
+      newLevel: 1,
+    });
+
+    log.recordDomainEvents(bulkEvents, state, 10_000);
+    const entries = log.getEntries();
+    expect(entries.map((e) => e.kind)).toEqual([
+      "first_buy",
+      "upgrade_bought",
+      "upgrade_bought",
+      "upgrade_bought",
+    ]);
+    const bought = entries.filter((e) => e.kind === "upgrade_bought");
+    expect(bought.map((e) => e.detail)).toEqual([
+      { category: "tools", upgradeId: "fast_stream", level: 50, count: 50 },
+      { category: "tools", upgradeId: "more_servers", level: 50, count: 50 },
+      { category: "tools", upgradeId: "auto_commit", level: 1 },
+    ]);
+  });
+
+  it("coalesces rapid back-to-back session_start bursts while preserving distinct sessions", () => {
+    const log = createPlaytestLog();
+    log.record("session_start", 100, 10_000, { slot: 1, act: 3 });
+    log.record("session_start", 101.5, 12_000, { slot: 1, act: 3 });
+    log.record("session_start", 103, 14_000, { slot: 1, act: 3 });
+
+    expect(log.getEntries()).toHaveLength(1);
+    expect(log.getEntries()[0]).toEqual({
+      tSec: 103,
+      wallMs: 14_000,
+      kind: "session_start",
+      detail: { slot: 1, act: 3, reloads: 3 },
+    });
+
+    // After gameplay or >30s gap, a fresh session_start is recorded separately.
+    log.record("session_start", 150, 60_000, { slot: 1, act: 3 });
+    expect(log.getEntries()).toHaveLength(2);
+    expect(log.getEntries()[1]?.detail).toEqual({ slot: 1, act: 3 });
+  });
 });

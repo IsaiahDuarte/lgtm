@@ -143,26 +143,30 @@ for (const vp of [
       largeText: vp.largeText,
     });
 
-    await expect(page.locator("button.hdr-gear")).toHaveCount(0);
-    await expect(page.locator(".hdr-menu")).toHaveCount(0);
-
-    for (const [btnSel, dialogSel] of [
-      ["button.hdr-help", "dialog.help-modal"],
-      ["button.hdr-settings", "dialog.settings-modal"],
-    ] as const) {
-      const btn = page.locator(btnSel);
-      const box = await btn.boundingBox();
-      expect(box, `${btnSel} box`).not.toBeNull();
-      if (box) {
-        expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(box.height).toBeGreaterThanOrEqual(44);
-      }
-      await btn.click();
-      await expect(page.locator(dialogSel)).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(page.locator(dialogSel)).toBeHidden();
-      await expect(btn).toBeFocused();
-    }
+    const banned = "button.hdr-gear, .hdr-menu, button.hdr-help, .hdr-goal-chev";
+    await expect(page.locator(banned)).toHaveCount(0);
+    const [settingsBtn, settingsModal, helpModal] = [
+      page.locator("button.hdr-settings"),
+      page.locator("dialog.settings-modal"),
+      page.locator("dialog.help-modal"),
+    ];
+    const box = await settingsBtn.boundingBox();
+    expect(box && box.width >= 44 && box.height >= 44).toBe(true);
+    await settingsBtn.click();
+    await expect(settingsModal).toBeVisible();
+    const helpBtn = settingsModal.locator("button.settings-help-btn");
+    const helpBox = await helpBtn.boundingBox();
+    expect(helpBox && helpBox.width >= 44 && helpBox.height >= 44).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(settingsModal).toBeHidden();
+    await expect(settingsBtn).toBeFocused();
+    await settingsBtn.click();
+    await helpBtn.click();
+    await expect(settingsModal).toBeHidden();
+    await expect(helpModal).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(helpModal).toBeHidden();
+    await expect(settingsBtn).toBeFocused();
     expect(watch.errors).toEqual([]);
   });
 }
@@ -181,10 +185,8 @@ for (const vp of [
     });
 
     await assertNoOverflowOrTruncatedTabs(page, `${vp.label} code`);
-
     await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
     await assertNoOverflowOrTruncatedTabs(page, `${vp.label} upgrades`);
-
     await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="squawk"]').click();
     await assertNoOverflowOrTruncatedTabs(page, `${vp.label} squawk`);
 
@@ -194,15 +196,13 @@ for (const vp of [
       await assertNoOverflowOrTruncatedTabs(page, `${vp.label} career:${tab}`);
     }
     await page.keyboard.press("Escape");
-
     await page.locator("button.hdr-settings").click();
     for (const tab of ["display", "sound", "play", "saves"] as const) {
       await page.locator(`#set-tab-${tab}`).click();
       await assertNoOverflowOrTruncatedTabs(page, `${vp.label} settings:${tab}`);
     }
-    await page.keyboard.press("Escape");
-
-    await page.locator("button.hdr-help").click();
+    await page.locator("dialog.settings-modal button.settings-help-btn").click();
+    await expect(page.locator("dialog.help-modal")).toBeVisible();
     for (const tab of ["basics", "bugs", "economy", "keys"] as const) {
       await page.locator(`#guide-tab-${tab}`).click();
       await assertNoOverflowOrTruncatedTabs(page, `${vp.label} guide:${tab}`);

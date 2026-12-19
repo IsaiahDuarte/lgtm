@@ -71,7 +71,7 @@ export async function bootV2(
   return { errors };
 }
 
-/** Opens Settings, How to play, or Career directly via its single-tap v5 header control. */
+/** Opens Settings, How to play (via Settings), or Career from the 3-zone header. */
 export async function openHeaderMenuItem(
   page: Page,
   label: "Settings" | "Career & Trophies" | "How to play",
@@ -83,9 +83,12 @@ export async function openHeaderMenuItem(
     return;
   }
   if (label === "How to play") {
-    const btn = page.locator("button.hdr-help");
-    await expect(btn).toBeVisible();
-    await btn.click();
+    const settingsBtn = page.locator("button.hdr-settings");
+    await expect(settingsBtn).toBeVisible();
+    await settingsBtn.click();
+    const helpBtn = page.locator("dialog.settings-modal button.settings-help-btn");
+    await expect(helpBtn).toBeVisible();
+    await helpBtn.click();
     return;
   }
   const goal = page.locator("button.hdr-goal");

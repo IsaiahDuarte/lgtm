@@ -8,7 +8,7 @@ import { createInitialState } from "../src/core/state";
 import type { GameState } from "../src/core/state";
 import { seconds } from "../src/core/units";
 import { createDevActState } from "../src/shell/dev-act";
-import { bootV2, mockLeaderboardApi, withTipsDismissed } from "./v2-helpers";
+import { bootV2, mockLeaderboardApi, openHeaderMenuItem, withTipsDismissed } from "./v2-helpers";
 
 test("9. Shortcuts: digits 1-4, ? and , on phone & desktop, disabled off, ignored in input", async ({
   page,
@@ -225,7 +225,7 @@ test("12. Guide replay walkthrough runs 6 steps and leaves game state untouched"
   const act2 = withTipsDismissed(createDevActState(2026, 2));
   const watch = await bootV2(page, { state: act2, width: 390, height: 844 });
   await expect(page.locator(".first-hint")).toBeHidden();
-  await page.locator("button.hdr-help").click();
+  await openHeaderMenuItem(page, "How to play");
   const dialog = page.locator("dialog.help-modal");
   await dialog.getByRole("button", { name: "Replay" }).click();
   await expect(dialog.locator("section.guide-walk p.sr-only")).toContainText("Step 1 of 6");

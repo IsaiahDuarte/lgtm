@@ -90,7 +90,11 @@ for (const viewport of VIEWPORTS) {
 
       await page.goto("./");
       await expect(page).toHaveTitle(GAME_TITLE);
-      await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
+      if (viewport.width >= 960) {
+        await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
+      } else {
+        await expect(page.locator("header.hdr svg.hdr-mark")).toBeHidden();
+      }
       const dock = page.locator("button.dock-primary");
       const hint = page.locator(".first-hint");
       await expect(dock).toHaveAccessibleName(/^Prompt/);

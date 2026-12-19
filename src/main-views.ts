@@ -27,6 +27,7 @@ import { createHeaderView } from "./ui/header-view";
 import { createHelpModal } from "./ui/help-modal";
 import { createNoticeSlot } from "./ui/notice-slot";
 import { createQuickBuy } from "./ui/quick-buy";
+import type { SettingsModalView } from "./ui/settings-modal";
 import { createSquawkPanel } from "./ui/squawk-panel";
 import { createTakeoverHost } from "./ui/takeover-host";
 import { createUpgradesPanel } from "./ui/upgrades-panel";
@@ -173,9 +174,6 @@ function buildAppHeader(deps: AppViewsDeps, chrome: ReturnType<typeof createChro
     onOpenCareer: (o) => {
       chrome.career.toggle(o);
     },
-    onOpenHelp: (o) => {
-      chrome.helpModal.open(o);
-    },
     hasUnreadTrophies: () => chrome.career.hasUnread(),
   });
 }
@@ -244,7 +242,13 @@ export function createAppViews(deps: AppViewsDeps) {
 export type AppViews = ReturnType<typeof createAppViews>;
 
 /** Ordered frame views: career updates before the header unread dot; arbiter & hints run last. */
-export function collectFrameViews(views: AppViews, settingsModal: UiView): readonly UiView[] {
+export function collectFrameViews(
+  views: AppViews,
+  settingsModal: SettingsModalView,
+): readonly UiView[] {
+  settingsModal.setHelpOpener((opener) => {
+    views.helpModal.open(opener, "basics");
+  });
   return [
     views.career,
     views.header,

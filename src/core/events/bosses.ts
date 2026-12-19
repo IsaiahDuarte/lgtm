@@ -126,10 +126,30 @@ export function startBossById(state: GameState, bossId: string): StepResult {
   return startBoss(state, boss);
 }
 
-function completeBossVictory(state: GameState, bossDef: BossEventDef): StepResult {
+function resolveBossRewards(state: GameState, bossDef: BossEventDef) {
+  const alreadyDefeated = state.defeatedBossIds.includes(bossDef.id);
+  if (alreadyDefeated) {
+    return {
+      alreadyDefeated: true,
+      rewardDollars: dollars(0),
+      rewardXp: xp(0),
+      rewardLessons: lessons(0),
+      collectibleId: null,
+    };
+  }
   const scaledDollars = Math.round(effectiveDollarsPerSec(state) * bossDef.rewardIncomeSeconds);
-  const rewardDollars = dollars(Math.max(ACT23_TUNING.boss.minRewardDollars, scaledDollars));
-  const defeatedBossIds = state.defeatedBossIds.includes(bossDef.id)
+  return {
+    alreadyDefeated: false,
+    rewardDollars: dollars(Math.max(ACT23_TUNING.boss.minRewardDollars, scaledDollars)),
+    rewardXp: bossDef.rewardXp,
+    rewardLessons: bossDef.rewardLessons,
+    collectibleId: bossDef.guaranteedCollectibleId,
+  };
+}
+
+function completeBossVictory(state: GameState, bossDef: BossEventDef): StepResult {
+  const rewards = resolveBossRewards(state, bossDef);
+  const defeatedBossIds = rewards.alreadyDefeated
     ? state.defeatedBossIds
     : [...state.defeatedBossIds, bossDef.id];
   const rewarded: GameState = {
@@ -138,23 +158,23 @@ function completeBossVictory(state: GameState, bossDef: BossEventDef): StepResul
     defeatedBossIds,
     currencies: {
       ...state.currencies,
-      dollars: addDollars(state.currencies.dollars, rewardDollars),
-      xp: addXp(state.currencies.xp, bossDef.rewardXp),
-      lessons: addLessons(state.currencies.lessons, bossDef.rewardLessons),
+      dollars: addDollars(state.currencies.dollars, rewards.rewardDollars),
+      xp: addXp(state.currencies.xp, rewards.rewardXp),
+      lessons: addLessons(state.currencies.lessons, rewards.rewardLessons),
     },
     stats: {
       ...state.stats,
-      lifetimeXp: addXp(state.stats.lifetimeXp, bossDef.rewardXp),
+      lifetimeXp: addXp(state.stats.lifetimeXp, rewards.rewardXp),
     },
   };
   const event: DomainEvent = {
     type: "BossCompleted",
     bossId: bossDef.id,
     victory: true,
-    rewardDollars,
-    rewardXp: bossDef.rewardXp,
-    rewardLessons: bossDef.rewardLessons,
-    collectibleId: bossDef.guaranteedCollectibleId,
+    rewardDollars: rewards.rewardDollars,
+    rewardXp: rewards.rewardXp,
+    rewardLessons: rewards.rewardLessons,
+    collectibleId: rewards.collectibleId,
   };
   return mergeResult(
     [event],

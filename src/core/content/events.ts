@@ -118,7 +118,7 @@ export const EVENTS_TUNING = {
   goldenPrompt: {
     minIntervalSec: seconds(120),
     maxIntervalSec: seconds(185),
-    driftDurationSec: seconds(12),
+    driftDurationSec: seconds(18),
     activeDurationSec: seconds(10),
     speedMultiplier: 5,
     bugChanceMultiplier: 0,

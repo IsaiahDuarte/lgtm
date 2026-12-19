@@ -44,7 +44,8 @@
   .think,
   .swarm-lane,
   .role-pill,
-  .qb-glyph {
+  .qb-glyph,
+  .hdr-goal.is-endless {
     border: 1px solid ButtonText;
   }
   .bar-back {
@@ -70,7 +71,8 @@
   .cur-tab[aria-selected="true"],
   .tab[aria-current="page"],
   .tl-tab[aria-selected="true"],
-  .side-tab[aria-selected="true"] {
+  .side-tab[aria-selected="true"],
+  .hdr-goal[aria-expanded="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

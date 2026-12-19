@@ -1,4 +1,4 @@
-/* ───────────── Header: one ~52px row (Cash + $/min · Career goal · ? / ⚙; alert > 40rem) ───────────── */
+/* ───────────── Header: one ~52px 3-zone row (Cash + $/min · Career goal · ⚙; alert > 40rem) ───────────── */
 .hdr {
   container: hdr / inline-size;
   position: relative;
@@ -15,7 +15,7 @@
   padding: 0 var(--space-1) 0 var(--page-gutter);
 }
 
-/* Brand: "The LGTM Key" + wordmark. Word is visible >= 60rem; below that it stays as an sr-only h1. */
+/* Brand: "The LGTM Key" + wordmark. Visible >= 60rem; below that h1 stays sr-only (0px space). */
 .hdr-brand {
   display: flex;
   flex: none;
@@ -48,13 +48,18 @@
 }
 
 @media (max-width: 59.99rem) {
-  .hdr-word {
+  .hdr-brand {
     position: absolute;
     width: 1px;
     height: 1px;
+    padding: 0;
+    border: 0;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  .hdr-mark {
+    display: none;
   }
 }
 
@@ -107,13 +112,13 @@
   color: var(--fg-subtle);
 }
 
-/* Career goal bar: full-width target that opens Career directly. */
+/* Career goal bar: centered 44px button opening Career directly. */
 .hdr-goal {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
   max-width: 22rem;
-  margin-left: auto;
+  margin-inline: auto;
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -122,7 +127,7 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg);
-  text-align: right;
+  text-align: center;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
@@ -173,7 +178,7 @@
 .hdr-goal.is-ready .hdr-goal-meter {
   --meter-fill: var(--gold);
 }
-/* Endless mode: compact pill (`∞ Endless ⌄`, width: auto) instead of a 550px stuck yellow bar. */
+/* Endless mode: compact pill (`∞ Endless`, width: auto) instead of a stuck yellow bar. */
 .hdr-goal.is-endless {
   flex: 0 0 auto;
   width: auto;
@@ -183,7 +188,7 @@
   border-radius: var(--radius-pill);
   background: var(--bg-raised);
   box-shadow: inset 0 0 0 1px var(--border);
-  text-align: left;
+  text-align: center;
 }
 .hdr-goal.is-endless .hdr-goal-lbl {
   font-weight: var(--fw-semibold);
@@ -192,20 +197,8 @@
 .hdr-goal.is-endless .hdr-goal-meter {
   display: none;
 }
-.hdr-goal.is-endless .hdr-goal-chev {
-  transform: rotate(90deg);
-}
 .hdr-goal-dot {
   flex: none;
-}
-.hdr-goal-chev {
-  flex: none;
-  color: var(--fg-muted);
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-.hdr-goal[aria-expanded="true"] .hdr-goal-chev {
-  transform: rotate(90deg);
-  color: var(--accent);
 }
 /* Server capacity alert: only rendered when users approach / exceed capacity. */
 .hdr-users {
@@ -233,17 +226,15 @@
 .hdr-users[data-warn="over"] {
   color: var(--danger);
 }
-/* Honest header utility icon buttons (? Guide, ⚙ Settings). */
-.hdr-help,
+/* Honest header utility icon button (⚙ Settings). */
 .hdr-settings {
   flex: none;
 }
-.hdr-help.is-open,
 .hdr-settings.is-open {
   color: var(--fg-strong);
   background: var(--bg-selected);
 }
-/* Mobile (<= 40rem): keep only Cash + $/min, Career goal pill, and ? / ⚙ (never crowd with capacity alert). */
+/* Mobile (<= 40rem): keep only Cash + $/min, Career goal bar, and ⚙ Settings (never crowd with capacity alert). */
 @media (max-width: 40rem) {
   .hdr-users {
     display: none;
@@ -259,10 +250,6 @@
   .hdr-inner {
     gap: var(--space-1);
     padding-left: var(--space-2);
-  }
-  .hdr-mark {
-    width: 1.625rem;
-    height: 1.625rem;
   }
   .bal {
     flex-direction: column;
@@ -286,7 +273,6 @@
   }
 }
 @container hdr (max-width: 23rem) {
-  .hdr-mark,
   .hdr-goal-meter {
     display: none;
   }

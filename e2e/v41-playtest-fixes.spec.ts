@@ -211,7 +211,7 @@ test("Branding assets and Settings Music volume slider + 6-option Soundtrack pic
   const watch = await bootV2(page, { state: seeded, width: 390, height: 844, musicVolume: 0.45 });
   await expect(page).toHaveTitle(GAME_TITLE);
   expect(await page.locator('head link[rel="icon"]').count()).toBeGreaterThanOrEqual(1);
-  await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
+  await expect(page.locator("header.hdr svg.hdr-mark")).toBeHidden();
   await openHeaderMenuItem(page, "Settings");
   const settings = page.locator("dialog.settings-modal");
   await expect(settings).toBeVisible();

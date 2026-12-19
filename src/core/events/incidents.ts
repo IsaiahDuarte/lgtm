@@ -1,3 +1,4 @@
+import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import { BUG_TYPES } from "../content/bugs";
 import { EVENTS_TUNING } from "../content/events";
 import type {
@@ -49,6 +50,15 @@ function buildIncidentEntity(
     requiredMatches,
     phase: "triage",
   };
+}
+
+/** Minimum cooldown between incidents; Act 3 uses a calmer base so YOLO stays >= 75s. */
+export function effectiveIncidentCooldownSec(state: GameState): number {
+  const base =
+    state.clock.act >= 3
+      ? ACT23_TUNING.yolo.act3BaseIncidentCooldownSec
+      : EVENTS_TUNING.incident.minCooldownSec;
+  return state.upgrades.toggles.yoloMode ? base / ACT23_TUNING.yolo.incidentCooldownDivisor : base;
 }
 
 /** Spawns an active incident triage minigame (scripted or from an escaped latent bug). */

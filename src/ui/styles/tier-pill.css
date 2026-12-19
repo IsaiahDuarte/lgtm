@@ -52,7 +52,7 @@
   gap: var(--space-1);
   min-height: var(--touch-min);
   margin-bottom: 0;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1-5);
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
@@ -82,19 +82,20 @@
   animation: tier-pill-appear var(--dur-stamp) var(--ease-stamp) both;
 }
 .tier-strip {
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1-5) var(--space-1);
   min-width: 0;
   max-width: 100%;
   padding-bottom: var(--press-drop-sm);
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow-x: visible;
 }
 .tier-switcher[data-expanded="true"] {
   flex: 1 0 100%;
 }
 .tier-switcher[data-expanded="true"] .tier-strip {
-  display: inline-flex;
+  display: flex;
+  width: 100%;
 }
 .tier-tile-icon,
 .upg-icon-tier .icon {
@@ -140,8 +141,14 @@
   .tier-tile-compact {
     display: none;
   }
-  .tier-strip {
+  .tier-tile,
+  .tier-ghost {
+    padding: 0 var(--space-2);
+  }
+  .tier-strip,
+  .tier-switcher[data-expanded="true"] .tier-strip {
     display: inline-flex;
+    width: auto;
   }
   .tier-switcher[data-expanded="true"] {
     flex: 0 1 auto;

@@ -23,8 +23,9 @@ export const ACT23_TUNING = {
   yolo: {
     speedMultiplier: 1.4,
     bugChanceMultiplier: 2.2,
-    incidentHazardMultiplier: 3.0,
-    incidentCooldownDivisor: 2.5,
+    incidentHazardMultiplier: 4.0,
+    incidentCooldownDivisor: 1.5,
+    act3BaseIncidentCooldownSec: seconds(115),
     rmRfChancePerHunk: ratio(0.002),
     rmRfRecoveryXp: xp(50),
   },

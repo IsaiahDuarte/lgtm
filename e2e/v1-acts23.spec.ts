@@ -57,7 +57,7 @@ async function finish(page: Page, watch: Watch, file: string): Promise<void> {
 
 test("Act 1 second 0 adds no Acts 2-3 noise", async ({ page }) => {
   const watch = await boot(page, createDevActState(2026, 1));
-  await expect(page.locator("button.hdr-help")).toBeVisible();
+  await expect(page.locator("button.hdr-help")).toHaveCount(0);
   await expect(page.locator("button.hdr-settings")).toBeVisible();
   await expect(page.locator(".hdr-goal-dot")).toBeHidden();
   await expect(page.locator(".agents")).toBeHidden();

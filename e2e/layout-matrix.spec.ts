@@ -135,9 +135,13 @@ async function assertDockInThumbZone(page: Page, viewportHeight: number): Promis
 async function assertHeaderChildrenNoOverlap(page: Page, expectMarkHidden: boolean): Promise<void> {
   if (expectMarkHidden) {
     await expect(page.locator("header.hdr svg.hdr-mark")).toBeHidden();
+  } else {
+    await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
   }
-  const overlaps = await page.evaluate(() => {
-    const selectors = [".bal", ".hdr-goal", ".hdr-help", ".hdr-settings"];
+  const overlaps = await page.evaluate((hideBrand) => {
+    const selectors = hideBrand
+      ? [".bal", ".hdr-goal", ".hdr-settings"]
+      : [".hdr-brand", ".bal", ".hdr-goal", ".hdr-settings"];
     const boxes = selectors
       .map((sel) => ({ sel, el: document.querySelector(sel) }))
       .filter((item): item is { sel: string; el: Element } => item.el !== null)
@@ -156,7 +160,7 @@ async function assertHeaderChildrenNoOverlap(page: Page, expectMarkHidden: boole
       }
     }
     return bad;
-  });
+  }, expectMarkHidden);
   expect(overlaps).toEqual([]);
 }
 
@@ -212,7 +216,7 @@ for (const entry of MATRIX_CASES) {
     }
 
     await assertZeroHorizontalOverflow(page);
-    await assertHeaderChildrenNoOverlap(page, entry.width <= 360);
+    await assertHeaderChildrenNoOverlap(page, entry.width < 960);
     await page.screenshot({ path: resolve(SCREENSHOT_DIR, entry.file), fullPage: false });
 
     expect(await readCspViolations(page)).toEqual([]);

@@ -71,11 +71,11 @@ for (const theme of ["dark", "light"] as const) {
     const watch = await bootV2(page, { width: 390, height: 844, theme });
 
     await expect(page).toHaveTitle(GAME_TITLE);
-    await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
+    await expect(page.locator("header.hdr svg.hdr-mark")).toBeHidden();
     const hdrBox = await page.locator("header.hdr").boundingBox();
-    expect(hdrBox).not.toBeNull();
-    if (hdrBox) expect(hdrBox.height).toBeLessThanOrEqual(58);
+    expect(hdrBox?.height ?? 999).toBeLessThanOrEqual(58);
     await expect(page.locator("header.hdr .hdr-goal")).toBeVisible();
+    await expect(page.locator("header.hdr .hdr-goal-chev, button.hdr-help")).toHaveCount(0);
 
     await page.locator("button.dock-primary").click();
     await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
@@ -96,20 +96,18 @@ for (const theme of ["dark", "light"] as const) {
     await assertZeroOverflow(page, 390, 844);
     await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
     await expect(page.locator('.layout[data-view="upgrades"]')).toBeVisible();
-    const hdrHitOnPhone = await page
-      .locator("button.hdr-help, button.hdr-settings")
-      .evaluateAll((nodes) =>
-        nodes.every((node) => {
-          const box = node.getBoundingClientRect();
-          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-          return box.width >= 44 && box.height >= 44 && hit !== null && node.contains(hit);
-        }),
-      );
+    const hdrHitOnPhone = await page.locator("button.hdr-settings").evaluateAll((nodes) =>
+      nodes.every((node) => {
+        const box = node.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return box.width >= 44 && box.height >= 44 && hit !== null && node.contains(hit);
+      }),
+    );
     expect(hdrHitOnPhone).toBe(true);
     expect(watch.errors).toEqual([]);
   });
 
-  test(`5-second visual gate on 1280x800 (${theme}): header <=58px and ? / ⚙ >=44px hit-testable`, async ({
+  test(`5-second visual gate on 1280x800 (${theme}): header <=58px and ⚙ >=44px hit-testable`, async ({
     page,
   }) => {
     const watch = await bootV2(page, {
@@ -119,14 +117,14 @@ for (const theme of ["dark", "light"] as const) {
       theme,
     });
 
+    await expect(page.locator("header.hdr svg.hdr-mark")).toBeVisible();
     const hdrBox = await page.locator("header.hdr").boundingBox();
-    expect(hdrBox).not.toBeNull();
-    if (hdrBox) expect(hdrBox.height).toBeLessThanOrEqual(58);
+    expect(hdrBox?.height ?? 999).toBeLessThanOrEqual(58);
     await expect(page.locator(".first-hint")).toBeHidden();
-    await expect(page.locator(".ops-rail")).toHaveCount(0);
+    await expect(page.locator(".ops-rail, button.hdr-help")).toHaveCount(0);
 
-    const actions = page.locator("button.hdr-help, button.hdr-settings");
-    await expect(actions).toHaveCount(2);
+    const actions = page.locator("button.hdr-settings");
+    await expect(actions).toHaveCount(1);
     const allHitAndSized = await actions.evaluateAll((nodes) =>
       nodes.every((node) => {
         const box = node.getBoundingClientRect();
@@ -136,7 +134,10 @@ for (const theme of ["dark", "light"] as const) {
     );
     expect(allHitAndSized).toBe(true);
 
-    await page.locator("button.hdr-help").click();
+    await page.locator("button.hdr-settings").click();
+    await expect(page.locator("dialog.settings-modal")).toBeVisible();
+    await page.locator("dialog.settings-modal button.settings-help-btn").click();
+    await expect(page.locator("dialog.settings-modal")).toBeHidden();
     await expect(page.locator("dialog.help-modal")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog.help-modal")).toBeHidden();

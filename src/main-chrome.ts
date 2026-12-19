@@ -35,7 +35,6 @@ import type {
 const REVOKE_DELAY_MS = 1000;
 const IDX_TO_SLOT: Readonly<Record<SaveSlotIndex, SaveSlotId>> = { 0: 1, 1: 2, 2: 3 };
 const SLOT_TO_IDX: Readonly<Record<SaveSlotId, SaveSlotIndex>> = { 1: 0, 2: 1, 3: 2 };
-
 function downloadJson(filename: string, payload: string): void {
   const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
   const link = el("a");
@@ -134,6 +133,7 @@ function buildSlotActions(shell: GameShell, storage: StorageAdapter) {
   };
 }
 export interface SettingsHelpCallbacks {
+  readonly onOpenHelp?: ((opener: HTMLElement | null) => void) | undefined;
   readonly onOpenShortcuts?: ((opener: HTMLElement | null) => void) | undefined;
   readonly onAnnounce?: ((text: string) => void) | undefined;
 }
@@ -170,11 +170,11 @@ export function buildSettingsCallbacks(
     onExportPlaytestLog: () => {
       downloadJson("lgtm-playtest-log.json", shell.exportPlaytestLog());
     },
+    onOpenHelp: help.onOpenHelp,
     onOpenShortcuts: help.onOpenShortcuts,
     onAnnounce: help.onAnnounce,
   };
 }
-
 function appendNoticeToast(
   stack: HTMLElement,
   title: string,
