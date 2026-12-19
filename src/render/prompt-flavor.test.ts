@@ -5,6 +5,38 @@ import { hunkCount, seconds, tokens } from "../core/units";
 import { buildPromptStageModel } from "./editor-prompt-stage";
 import { buildPromptFlavorContext, modelDisplayName, resolveHunkFlavor } from "./prompt-flavor";
 import type { PromptFlavorContext } from "./prompt-flavor";
+import { ACT1_PROMPTS, ACT2_PROMPTS, ACT3_PROMPTS } from "./prompt-flavor-acts";
+import { FIRST_TICKET_PROMPT, MODEL_POOLS, promptLineText } from "./prompt-flavor-pools";
+import type { PromptLine } from "./prompt-flavor-pools";
+import {
+  FLOW_PROMPTS,
+  GOLDEN_PROMPTS,
+  POST_CATCH_PROMPTS,
+  POST_CATCH_REPLIES,
+  POST_RECOVERY_PROMPTS,
+  YOLO_PROMPTS,
+} from "./prompt-flavor-situational";
+
+const ALL_PROMPT_POOLS: Readonly<Record<string, readonly PromptLine[]>> = {
+  ACT1_PROMPTS,
+  ACT2_PROMPTS,
+  ACT3_PROMPTS,
+  GOLDEN_PROMPTS,
+  FLOW_PROMPTS,
+  POST_RECOVERY_PROMPTS,
+  POST_CATCH_PROMPTS,
+  YOLO_PROMPTS,
+};
+
+function fill(line: PromptLine, uncensored: boolean): string {
+  return promptLineText(line, uncensored)
+    .replaceAll("{file}", "SubmitButton.tsx")
+    .replaceAll("{title}", "make the button blue");
+}
+
+function rendered(pool: readonly PromptLine[], uncensored = false): readonly string[] {
+  return pool.map((line) => fill(line, uncensored));
+}
 
 function makeCtx(patch: Partial<PromptFlavorContext> = {}): PromptFlavorContext {
   return {
@@ -37,21 +69,23 @@ describe("resolveHunkFlavor: deterministic Claude-style prompt echo & agent beat
   });
 
   it("uses model-flavored spinner verbs and tool micro-beats across all 6 models", () => {
-    const expectations: readonly { readonly modelId: string; readonly verbPattern: RegExp }[] = [
-      { modelId: "tab-complete", verbPattern: /^(Guessing|Autocompleting|Hallucinating)…$/ },
-      { modelId: "quill-chat", verbPattern: /^(Thinking|Skimming|Drafting|Confabulating)…$/ },
-      { modelId: "quill-agent", verbPattern: /^(Scanning|Refactoring|Overengineering)…$/ },
-      { modelId: "quill-2-turbo", verbPattern: /^(Speedrunning|Shipping|Bypassing)…$/ },
-      {
-        modelId: "quill-3-reasoning",
-        verbPattern: /^(Ultrathinking|Overthinking|Second-guessing)…$/,
-      },
-      { modelId: "quill-swarm", verbPattern: /^(Forking|Swarming|Colliding)…$/ },
+    const modelIds = [
+      "tab-complete",
+      "quill-chat",
+      "quill-agent",
+      "quill-2-turbo",
+      "quill-3-reasoning",
+      "quill-swarm",
     ];
-    for (const entry of expectations) {
-      const flavor = resolveHunkFlavor(makeCtx({ modelId: entry.modelId }));
-      expect(flavor.streamVerb).toMatch(entry.verbPattern);
+    for (const modelId of modelIds) {
+      const pool = MODEL_POOLS[modelId];
+      expect(pool).toBeDefined();
+      const flavor = resolveHunkFlavor(makeCtx({ modelId }));
+      expect(pool?.verbs).toContain(flavor.streamVerb);
+      expect(flavor.streamVerb.endsWith("…")).toBe(true);
       expect(flavor.streamToolBeat).not.toBeNull();
+      expect(pool?.verbs.length).toBeGreaterThanOrEqual(6);
+      expect(pool?.replies.length).toBeGreaterThanOrEqual(7);
     }
   });
 
@@ -60,13 +94,60 @@ describe("resolveHunkFlavor: deterministic Claude-style prompt echo & agent beat
     expect(golden.userPrompt).toContain("[Golden Prompt]");
 
     const postBounce = resolveHunkFlavor(makeCtx({ isPostBounce: true }));
-    expect(postBounce.userPrompt).toMatch(/broke prod|DO NOT delete|CLAUDE\.md|Make no mistakes/);
+    expect(rendered(POST_RECOVERY_PROMPTS)).toContain(postBounce.userPrompt);
 
     const yolo = resolveHunkFlavor(makeCtx({ isYoloMode: true }));
-    expect(yolo.userPrompt).toMatch(/--dangerously-skip-permissions|yes to all prompts/);
+    expect(rendered(YOLO_PROMPTS)).toContain(yolo.userPrompt);
+
+    const flow = resolveHunkFlavor(makeCtx({ isFlowState: true }));
+    expect(flow.userPrompt).toContain("[Flow 3×]");
+
+    const act2 = resolveHunkFlavor(makeCtx({ act: 2, modelId: "quill-agent" }));
+    expect(rendered(ACT2_PROMPTS)).toContain(act2.userPrompt);
 
     const act3 = resolveHunkFlavor(makeCtx({ act: 3, modelId: "quill-swarm" }));
-    expect(act3.userPrompt).toMatch(/as any|4 lanes|ultrathink|\/compact|Priya/);
+    expect(rendered(ACT3_PROMPTS)).toContain(act3.userPrompt);
+  });
+
+  it("keeps the iconic first-ticket prompt and deep, tagged prompt pools", () => {
+    const first = resolveHunkFlavor(makeCtx({ isFirstTicketPrompt: true }));
+    expect(first.userPrompt).toBe(fill(FIRST_TICKET_PROMPT, false));
+    expect(ACT1_PROMPTS.length).toBeGreaterThanOrEqual(24);
+    expect(ACT2_PROMPTS.length).toBeGreaterThanOrEqual(24);
+    expect(ACT3_PROMPTS.length).toBeGreaterThanOrEqual(24);
+    expect(GOLDEN_PROMPTS.length).toBeGreaterThanOrEqual(8);
+    expect(FLOW_PROMPTS.length).toBeGreaterThanOrEqual(8);
+    expect(POST_RECOVERY_PROMPTS.length).toBeGreaterThanOrEqual(12);
+    expect(POST_CATCH_PROMPTS.length).toBeGreaterThanOrEqual(10);
+    expect(YOLO_PROMPTS.length).toBeGreaterThanOrEqual(10);
+    for (const line of rendered(GOLDEN_PROMPTS)) expect(line).toContain("[Golden Prompt]");
+    for (const line of rendered(FLOW_PROMPTS)) expect(line).toContain("[Flow 3×]");
+  });
+
+  it("grawlix-masks spicy lines by default and swears only with Uncensored Chat on", () => {
+    for (const [name, pool] of Object.entries(ALL_PROMPT_POOLS)) {
+      const texts = new Set<string>();
+      for (const line of pool) {
+        const masked = promptLineText(line, false);
+        expect(masked.startsWith("> "), name).toBe(true);
+        expect(texts.has(masked), `${name} duplicate: ${masked}`).toBe(false);
+        texts.add(masked);
+        expect(masked).not.toMatch(/fuck|shit|ass\b|asshole|dumbass/i);
+        if (masked.includes("*")) {
+          const revealed = promptLineText(line, true);
+          expect(revealed).not.toBe(masked);
+          expect(revealed).not.toContain("*");
+        } else {
+          expect(promptLineText(line, true)).toBe(masked);
+        }
+      }
+    }
+    expect(promptLineText("> f*** it, sh*t, a**hole", false)).toBe("> f*** it, sh*t, a**hole");
+    expect(promptLineText("> f*** it, sh*t, a**hole", true)).toBe("> fuck it, shit, asshole");
+    const masked = resolveHunkFlavor(makeCtx({ act: 2 }));
+    const uncensored = resolveHunkFlavor(makeCtx({ act: 2, uncensored: true }));
+    expect(masked.userPrompt.replaceAll("*", "")).not.toMatch(/fuck|shit/i);
+    expect(rendered(ACT2_PROMPTS, true)).toContain(uncensored.userPrompt);
   });
 
   it("throttles streamToolBeat to null under reducedMotion or high-speed burst mode", () => {
@@ -76,7 +157,9 @@ describe("resolveHunkFlavor: deterministic Claude-style prompt echo & agent beat
 
   it("uses apologetic post-catch replies after Eagle Eye / AI Review catches", () => {
     const caught = resolveHunkFlavor(makeCtx({ isPostCatch: true }));
-    expect(caught.aiReply).toMatch(/Great catch|confidence was completely misplaced/);
+    expect(POST_CATCH_REPLIES.map((reply) => promptLineText(reply, false))).toContain(
+      caught.aiReply,
+    );
   });
 });
 

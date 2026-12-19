@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { computeSustainedHunksPerSec, effectiveSwarmLaneCount } from "../formulas-v1";
+import {
+  computeSustainedHunksPerSec,
+  effectiveAutoPromptIntervalSec,
+  effectiveSwarmLaneCount,
+} from "../formulas-v1";
 import { createInitialState } from "../state";
 import type { GameState } from "../state";
 import { step } from "../step";
@@ -220,6 +224,61 @@ describe("interactive merge conflicts, ambient keyboard cat, and sustained throu
     expect(resolved.state.currencies.xp).toBeGreaterThan(conflictState.currencies.xp);
     expect(resolved.events.some((e) => e.type === "MergeConflictTriggered" && e.resolved)).toBe(
       true,
+    );
+  });
+
+  it("auto-accepts finished hunks in YOLO before auto-prompting the next hunk in the same tick", () => {
+    const base = createInitialState(88);
+    const yoloAgent: GameState = {
+      ...base,
+      clock: { ...base.clock, act: 2, careerLevel: "mid" },
+      currencies: { ...base.currencies, tokens: tokens(60), tokenCap: tokens(60) },
+      model: {
+        activeModelId: "quill-agent",
+        availableModelIds: ["tab-complete", "quill-agent"],
+        unlockedModelIds: ["tab-complete", "quill-agent"],
+      },
+      upgrades: {
+        ...base.upgrades,
+        tools: { fast_stream: 2, yolo_mode_unlock: 1 },
+        toggles: { yoloMode: true, fridayDeploys: false },
+      },
+      sprint: {
+        ...base.sprint,
+        activeTicketId: "t2-01-ai-summary-button",
+        hunksRequiredForTicket: hunkCount(32),
+      },
+      editor: {
+        ...base.editor,
+        hunks: [
+          {
+            id: "h-finishing",
+            laneIndex: 0,
+            ticketId: "t2-01-ai-summary-button",
+            templateId: "ht-1",
+            filePath: "src/claims.ts",
+            lines: [{ lineNumber: 1, kind: "add", text: "export const ok = true;" }],
+            status: "streaming",
+            streamProgress: ratio(0.95),
+            bug: null,
+            reviewedByPlayer: false,
+            createdAtSec: seconds(0),
+          },
+        ],
+      },
+      agentAutoPromptCooldownSec: seconds(0),
+    };
+
+    const ticked = step(yoloAgent, { type: "Tick", dt: seconds(0.2) });
+    expect(ticked.state.stats.yoloHunksAccepted).toBe(1);
+    expect(ticked.events.some((e) => e.type === "HunkAccepted" && e.hunkId === "h-finishing")).toBe(
+      true,
+    );
+    expect(ticked.events.some((e) => e.type === "HunkStreamed")).toBe(true);
+    expect(ticked.state.editor.hunks.some((h) => h.status === "streaming")).toBe(true);
+    expect(ticked.state.agentAutoPromptCooldownSec).toBeCloseTo(
+      effectiveAutoPromptIntervalSec(yoloAgent),
+      5,
     );
   });
 });

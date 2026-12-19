@@ -78,7 +78,13 @@ function createContexts(shell: GameShell): {
   };
   const reduced = (): boolean => shell.getPreferences().reducedMotion || prefersReducedMotion();
   return {
-    renderCtx: { dispatch, prefs: () => ({ reducedMotion: reduced() }) },
+    renderCtx: {
+      dispatch,
+      prefs: () => ({
+        reducedMotion: reduced(),
+        uncensoredChat: shell.getPreferences().uncensoredChat,
+      }),
+    },
     uiCtx: {
       dispatch,
       prefs: () => ({

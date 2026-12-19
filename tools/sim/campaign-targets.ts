@@ -5,11 +5,11 @@ import type { TargetCheckItem } from "./types";
 export const V1_CAMPAIGN_TARGETS = {
   act1DurationMinSec: 1500,
   act1DurationMaxSec: 1860,
-  act2DurationMinSec: 2700,
-  act2DurationMaxSec: 3300,
+  act2DurationMinSec: 2100,
+  act2DurationMaxSec: 3100,
   act3DurationMinSec: 3600,
   act3DurationMaxSec: 4500,
-  totalCampaignMinSec: 9000,
+  totalCampaignMinSec: 7200,
   totalCampaignMaxSec: 10800,
   totalParityMaxDiffPct: 15.0,
   yoloToCarefulIncidentMinRatio: 2.0,
@@ -127,7 +127,7 @@ function checkPacingDurations(agg: CampaignPersonalityAggregate): readonly Targe
     ),
     durationItem(
       `v1_${p}_act2_duration`,
-      "Act 2 duration (45-55 min)",
+      "Act 2 duration (35-52 min)",
       p,
       agg.act2DurationSec.mean,
       t.act2DurationMinSec,
@@ -143,7 +143,7 @@ function checkPacingDurations(agg: CampaignPersonalityAggregate): readonly Targe
     ),
     durationItem(
       `v1_${p}_total_duration`,
-      "Total V1 campaign time (2.5-3.0 h)",
+      "Total V1 campaign time (2.0-3.0 h)",
       p,
       agg.totalCampaignSec.mean,
       t.totalCampaignMinSec,

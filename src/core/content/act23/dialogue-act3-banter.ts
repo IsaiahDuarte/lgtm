@@ -1,0 +1,228 @@
+import { derivedUncensored } from "../dialogue-banter-extra";
+import { squawkLine } from "./dialogue-act23-helpers";
+import type { SquawkLineOptions } from "./dialogue-act23-helpers";
+import type { Act23SquawkLineDef } from "./schemas-act23";
+
+const AMBIENT = { kind: "ambient_banter" } as const;
+
+/** Calm Act 3 ambient banter line; the uncensored twin derives from canonical grawlix. */
+function s3(
+  id: string,
+  channelId: Act23SquawkLineDef["channelId"],
+  sender: Act23SquawkLineDef["sender"],
+  maskedText: string,
+  trigger: typeof AMBIENT,
+  opts: SquawkLineOptions = {},
+): Act23SquawkLineDef {
+  return squawkLine(3, id, channelId, sender, maskedText, trigger, {
+    ...derivedUncensored(maskedText),
+    ...opts,
+  });
+}
+
+/** Act 3 ambient banter: Sprout startup chaos, Theo's vibe coding, and Swarm lane drama. */
+export const ACT3_BANTER_SQUAWK_LINES = [
+  s3(
+    "sq-act3-banter-stared-cursor",
+    "eng",
+    "theo",
+    "Quill went offline for a minute and I just stared at the cursor 😭",
+    AMBIENT,
+    { reactions: { "😭": 7 } },
+  ),
+  s3(
+    "sq-act3-banter-claudemd-pls",
+    "eng",
+    "priya",
+    "theo's CLAUDE.md is 900 lines and starts with 'pls'.",
+    AMBIENT,
+    { reactions: { "📜": 8 } },
+  ),
+  s3(
+    "sq-act3-banter-token-manager",
+    "random",
+    "theo",
+    "hit the 5-hour cap at 10:14. f***. guess I'm a 'manager' now 💀",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-quill-watered",
+    "dm:quill",
+    "quill",
+    "I've watered the plants! (I dropped the watering schedule table.) 😊",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-trust-me",
+    "eng",
+    "priya",
+    "theo pushed straight to main again. commit message: 'trust me bro'.",
+    AMBIENT,
+    { reactions: { "👍": 2, "💀": 7 } },
+  ),
+  s3(
+    "sq-act3-banter-for-loops",
+    "eng",
+    "theo",
+    "wait, are for-loops still a thing or did Quill replace those?",
+    AMBIENT,
+    { reactions: { "😳": 6 } },
+  ),
+  s3(
+    "sq-act3-banter-priya-leaving",
+    "dm:priya",
+    "priya",
+    "theo said 'Quill said it's fine' again. I'm f***ing leaving. again.",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-mcp-pizza",
+    "general",
+    "theo",
+    "9 MCP servers installed. Quill orders pizza now. tests still red.",
+    AMBIENT,
+    { reactions: { "📦": 9 } },
+  ),
+  s3(
+    "sq-act3-banter-lanes-arguing",
+    "eng",
+    "priya",
+    "Swarm lanes 2 and 3 are arguing in the diff. beautiful sh*t.",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-orchestrator",
+    "random",
+    "theo",
+    "told my mom I'm a Senior AI Orchestrator. I mostly hit Tab.",
+    AMBIENT,
+    { reactions: { "💻": 6 } },
+  ),
+  s3(
+    "sq-act3-banter-cactus-alerts",
+    "ai-adoption",
+    "quill",
+    "You're absolutely right! Cactus alerts disabled. (Re-enabled. Habit.) 😊",
+    AMBIENT,
+    { reactions: { "🌵": 8 } },
+  ),
+  s3(
+    "sq-act3-banter-goldfish",
+    "eng",
+    "priya",
+    "/compact turned Quill into a goldfish. it forgot we're a plant app.",
+    AMBIENT,
+    { reactions: { "🧠": 7 } },
+  ),
+  s3(
+    "sq-act3-banter-token-rank",
+    "eng",
+    "theo",
+    "I'm #2 on the token-burn leaderboard! (company is 3 people tho)",
+    AMBIENT,
+    { reactions: { "🏆": 5 } },
+  ),
+  s3(
+    "sq-act3-banter-reading-feature",
+    "random",
+    "priya",
+    "theo asked if 'reading code' is a new Quill feature. f*** me.",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-friday-oncall",
+    "deploys",
+    "deploy-bot",
+    "🚢 sprout-app shipped Friday 4:57 PM. On-call: you. Good luck.",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-rust",
+    "dm:theo",
+    "theo",
+    "quick 5-min tweak?? Quill says rewrite the backend in Rust 🙃",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-startup",
+    "eng",
+    "priya",
+    "three people, four Swarm lanes, zero tests. this sh*t is a startup.",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-deleted-pr",
+    "random",
+    "theo",
+    "Quill said 'You're absolutely right!' and deleted my whole PR. fair tbh",
+    AMBIENT,
+    { reactions: { "🙏": 6 } },
+  ),
+  s3(
+    "sq-act3-banter-cactus-warn",
+    "incidents",
+    "pagerbell",
+    "🟡 [WARN] sprout-api: 41 cactus reminders/minute. The cactus is fine.",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-one-good-idea",
+    "eng",
+    "priya",
+    "reviewed theo's PR. 1,200 lines of bullsh*t and one good idea.",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-methodology",
+    "eng",
+    "theo",
+    "is 'f*** it, ship it' an actual methodology or",
+    AMBIENT,
+    { reactions: { "🚢": 7 } },
+  ),
+  s3(
+    "sq-act3-banter-context",
+    "dm:quill",
+    "quill",
+    "Ran out of context mid-refactor! Confident the rest is fine 😊",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-toaster",
+    "eng",
+    "priya",
+    "phone buzzed and I instinctively rolled back my toaster. pagerbell did this.",
+    AMBIENT,
+    { reactions: { "😰": 8 } },
+  ),
+  s3(
+    "sq-act3-banter-immaculate",
+    "general",
+    "theo",
+    "the vibes are immaculate and the tests are nonexistent ✨",
+    AMBIENT,
+  ),
+  s3(
+    "sq-act3-banter-arr-goal",
+    "general",
+    "priya",
+    "Sprout ARR goal: cover the Parallax bill. stretch goal: salaries.",
+    AMBIENT,
+    { reactions: { "💀": 8 } },
+  ),
+  s3(
+    "sq-act3-banter-read-diff",
+    "eng",
+    "theo",
+    "holy sh*t I read a whole diff today. growth arc.",
+    AMBIENT,
+    { reactions: { "🌱": 9 } },
+  ),
+  s3(
+    "sq-act3-banter-kiss-my",
+    "eng",
+    "priya",
+    "Quill said 'You're absolutely right!' 40 times today. kiss my a**.",
+    AMBIENT,
+  ),
+] as const satisfies readonly Act23SquawkLineDef[];

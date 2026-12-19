@@ -22,8 +22,8 @@ import type { RenderContext, RenderView } from "./view";
 
 export { popSpecs, popText } from "./dock-pops";
 
-const HOLD_REPEAT_DELAY_MS = 380;
-const HOLD_REPEAT_INTERVAL_MS = 220;
+const HOLD_REPEAT_DELAY_MS = 260;
+const HOLD_REPEAT_INTERVAL_MS = 160;
 
 /** The dock view; `anchor` is the primary button (the fx canvas sparks from it). */
 export interface ClickerDockView extends RenderView {

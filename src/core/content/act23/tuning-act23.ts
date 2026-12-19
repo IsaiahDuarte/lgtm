@@ -9,7 +9,9 @@ export const ACT23_TUNING = {
     maxPlanRefillPctPerLevel: 0.1,
   },
   autoPrompt: {
-    intervalSec: seconds(1.2),
+    intervalSec: seconds(0.45),
+    minIntervalSec: seconds(0.22),
+    referenceStreamDurationSec: seconds(0.45),
   },
   yolo: {
     speedMultiplier: 1.5,
@@ -45,7 +47,7 @@ export const ACT23_TUNING = {
   skills: {
     maxChurnResistance: ratio(0.8),
     maxReviewBotCatchRate: ratio(0.95),
-    reviewBotDurationSec: seconds(4),
+    reviewBotDurationSec: seconds(2),
     noReviewDurationSec: seconds(0.5),
     autoRollbackDelaySec: seconds(3),
     maxSwarmLanesCap: 8,

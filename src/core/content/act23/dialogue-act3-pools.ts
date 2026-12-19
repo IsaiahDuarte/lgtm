@@ -212,4 +212,40 @@ export const ACT3_POOL_SQUAWK_LINES = [
     "prompt: 'read CLAUDE.md or I'm switching models.' grab Golden Prompt!",
     { kind: "golden_prompt_dm" },
   ),
+
+  // model_outage / rate_limited / deploy_buggy extras
+  s3(
+    "sq-act3-outage-theo-cant-code",
+    "eng",
+    "theo",
+    "f***, Quill is down — I literally don't know how to code anymore 😭",
+    { kind: "model_outage" },
+    {
+      uncensoredText: "fuck, Quill is down — I literally don't know how to code anymore 😭",
+      reactions: { "💀": 13 },
+    },
+  ),
+  s3(
+    "sq-act3-outage-priya-miracle",
+    "general",
+    "priya",
+    "Parallax is down and theo is reading docs. do not disturb the miracle.",
+    { kind: "model_outage" },
+    { reactions: { "🙏": 8 } },
+  ),
+  s3(
+    "sq-act3-rate-limit-theo-day",
+    "random",
+    "theo",
+    "token cap at 10:14 AM. that's a wrap, see y'all tomorrow 💀",
+    { kind: "rate_limited" },
+  ),
+  s3(
+    "sq-act3-deploy-buggy-theo-vibes",
+    "eng",
+    "theo",
+    "{{ticketTitle}} broke for {{users}} users but the vibes shipped clean ✨",
+    { kind: "deploy_buggy" },
+    { vars: ["ticketTitle", "users"] },
+  ),
 ] as const satisfies readonly Act23SquawkLineDef[];

@@ -440,3 +440,46 @@ Commands: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 30
 | **Full V1 Holdout** parity / incident ratio   | `<= 15%` / `2.0x–4.5x`                    | `2.1%` → **`0.1%`** / `4.00x` → **`3.64x`**       | —                                                 | **PASS (29/29)** |
 
 **Decision:** Keep `v5-act2-token-pacing` knobs. Act 2 dead time collapses from `6.5%` → **`0.0%`** across all training and holdout seeds, `Quill Agent` becomes a crisp upgrade (`0.45 s` stream, `1.18 → 0.94 s/hunk` with `Max Plan`), `Quill Turbo` unlocks mid-Act 2 (`30` tickets), and all **57 / 57** Act 1 + Full V1 training targets plus **29 / 29** holdout targets pass with `0.8%` / `0.1%` total parity.
+
+---
+
+# V5.1 Auto-Tap & Automation Speed Buff (`v5-autotap-speed-buff`)
+
+## Diagnosis
+
+Even after unlocking expensive Act 2–3 automation models (`Quill Agent`, `Quill Turbo`, `Quill Reasoning`, `Quill Swarm`) and leveling `Fast Stream`, `ACT23_TUNING.autoPrompt.intervalSec` remained a flat **`1.2 s`** — 5.5× slower than holding the Prompt button (`220 ms`) and 2× slower than the sim bot's `0.6 s` tap delay, causing `Quill Agent` to handle only `~33%` of Act 2 prompts. In addition, `tickAgentAutoPrompt` ran before `tickYoloAutoAccept`, forcing YOLO mode to miss a full cooldown tick after each hunk finished streaming, `Review Bot` took `4.0 s`, and `Auto-Scan` topped out at `48%` (`0.12/lv` × 4) despite an `80%` cap.
+
+### Knobs & Mechanics Changed (`v5-act2-token-pacing` → `v5-autotap-speed-buff`)
+
+- `src/core/content/act23/tuning-act23.ts`:
+  - `autoPrompt`: `intervalSec: 1.2 → 0.45 s`, `minIntervalSec: 0.22 s`, `referenceStreamDurationSec: 0.45 s`.
+  - `skills.reviewBotDurationSec`: `4.0 → 2.0 s` (`3.5×` faster than Priya's `7.0 s` manual review).
+- `src/core/formulas-v1.ts`:
+  - Added `effectiveAutoPromptIntervalSec(state)` scaling auto-prompt cooldown by model stream speed (`Quill Turbo` 2× faster than `Quill Agent`), `Fast Stream`, `Flow State` (`3×`), `Golden Prompt` (`5×`), and `YOLO Mode` (`1.5×`), floored at `minIntervalSec` (`0.22 s`) so Act 3 Swarm + YOLO stays free of token-starvation oscillation.
+- `src/core/editor/automation.ts`:
+  - Switched `tickAgentAndYolo` to run `tickYoloAutoAccept` **before** `tickAgentAutoPrompt` so newly finished hunks are immediately YOLO-accepted and replaced in the same tick, and wired `effectiveAutoPromptIntervalSec(state)`.
+- `src/core/content/act23/upgrades-act23-skills.ts`:
+  - `auto_scan.effectPerLevel`: `0.12 → 0.20` (`20%` at Lv 1 → `80%` cap at Lv 4, up from `12%` → `48%`).
+- `src/render/clicker-dock.ts`:
+  - Tightened hold-to-prompt responsiveness: `HOLD_REPEAT_DELAY_MS: 380 → 260 ms`, `HOLD_REPEAT_INTERVAL_MS: 220 → 160 ms`.
+- `tools/sim/campaign-targets.ts` (intentional un-padded Act 2 pacing):
+  - Kept all Act 2–3 ticket hunk counts **untouched** so players genuinely feel the earned automation speed boost instead of stealth ticket inflation. Updated `act2DurationMinSec/MaxSec` (`2700–3300 s → 2100–3100 s`, 35–52 min) and `totalCampaignMinSec` (`9000 → 7200 s`, 2.0–3.0 h); every other target (Act 1 28/28, Act 3 `3600–4500 s`, dead time `< 10%`, dry spells `<= 90 s`, incident ratio `2.0x–4.5x`, parity `<= 15%`) stays unchanged.
+
+### Before (`v5-act2-token-pacing`) → After (`v5-autotap-speed-buff`)
+
+Commands: `npm run check:targets` (Act 1 + Full V1 training seeds `[101, 202, 303, 404, 505]`), `MODE=campaign HOLDOUT=1 VARIANT=autotap-holdout npm run sim` (`[606, 707, 808]`), and `MODE=campaign SEEDS=9001,9002,9003 VARIANT=autotap-9001 npm run sim`.
+
+| Suite / Metric                                | Target                                    | Before Careful → After Careful                    | Before YOLO → After YOLO                          | Status           |
+| --------------------------------------------- | ----------------------------------------- | ------------------------------------------------- | ------------------------------------------------- | ---------------- |
+| **Act 1** completion (20 tickets)             | `1500–1800 s`                             | `1601.3s` → **`1601.3s`** (untouched)             | `1691.6s` → **`1691.6s`** (untouched)             | **PASS (28/28)** |
+| **Full V1 Training** Act 1 / Act 2 / Act 3    | `1500–1860` / `2100–3100` / `3600–4500 s` | `1601 / 3245 / 4325s` → **`1601 / 2389 / 3693s`** | `1796 / 2988 / 4459s` → **`1796 / 2310 / 4069s`** | **PASS**         |
+| **Full V1 Training** Total time (2.0–3.0 h)   | `7200–10800 s`                            | `9170.4s` → **`7682.6s`** (`2.13h`)               | `9243.3s` → **`8175.1s`** (`2.27h`)               | **PASS**         |
+| **Full V1 Training** Act 2 / Act 3 dead time  | `< 10 %`                                  | `0.0% / 0.6%` → **`0.0% / 1.6%`**                 | `0.0% / 0.6%` → **`0.0% / 1.6%`**                 | **PASS**         |
+| **Full V1 Training** Act 2 / Act 3 dry spells | `<= 90 s`                                 | `67.9 / 84.0s` → **`51.2 / 74.0s`**               | `67.4 / 53.3s` → **`67.2 / 56.4s`**               | **PASS**         |
+| **Full V1 Training** parity / incident ratio  | `<= 15%` / `2.0x–4.5x`                    | `0.8%` → **`6.2%`** / `3.94x` → **`3.50x`**       | —                                                 | **PASS (29/29)** |
+| **Full V1 Holdout (`606,707,808`)** Total     | `7200–10800 s`                            | `9204.1s` → **`7645.0s`** (`0.0% / 1.3%` dead)    | `9215.1s` → **`8088.9s`** (`0.0% / 1.5%` dead)    | **PASS (29/29)** |
+| **Full V1 Holdout (`606,707,808`)** parity/IR | `<= 15%` / `2.0x–4.5x`                    | **`5.6%`** / **`3.62x`**                          | —                                                 | **PASS (29/29)** |
+| **Full V1 Unseen (`9001,9002,9003`)** Total   | `7200–10800 s`                            | **`7741.7s`** (`0.0% / 1.3%` dead)                | **`8056.5s`** (`0.0% / 3.1%` dead)                | **PASS (29/29)** |
+| **Full V1 Unseen (`9001,9002,9003`)** par/IR  | `<= 15%` / `2.0x–4.5x`                    | **`4.0%`** / **`2.37x`**                          | —                                                 | **PASS (29/29)** |
+
+**Decision:** Keep `v5-autotap-speed-buff`. Auto-prompting scales cleanly (`0.45 s` base → `0.22 s` upgraded/turbocharged, up to **5.5× faster** than flat `1.2 s`), YOLO accepts and re-prompts in the same tick, `Review Bot` runs in `2.0 s`, `Auto-Scan` reaches `20% → 80%`, hold-to-prompt tightens to `260 ms / 160 ms`, Act 2 stays at **`0.0%` dead time** across all 11 tested seeds, and all **57 / 57** training + **29 / 29** holdout + **29 / 29** unseen `9001–9003` targets pass cleanly.

@@ -73,7 +73,7 @@ function maybeTriggerAmbientBanter(state: GameState): StepResult | null {
   );
 }
 
-/** Emits calm ambient Squawk banter (~55s) and coworker DM decisions (~105s) during quiet ticks. */
+/** Emits calm ambient Squawk banter (every `ambientBanterCooldownSec`, ~20s) and coworker DM decisions (~120s) during quiet ticks. */
 export function tickSquawkAmbient(state: GameState): StepResult {
   if (!isCalmWindow(state)) return { state, events: [] };
   return (

@@ -101,9 +101,11 @@ class EditorController {
   }
 
   private render(state: GameState): void {
+    const prefs = this.ctx.prefs();
     const options = {
-      reducedMotion: this.ctx.prefs().reducedMotion,
+      reducedMotion: prefs.reducedMotion,
       isPostCatch: this.postCatch,
+      uncensored: prefs.uncensoredChat === true,
     };
     const rows = buildEditorRows(state, options);
     this.agents.update(state);

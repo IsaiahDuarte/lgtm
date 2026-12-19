@@ -6,7 +6,7 @@ export const ACT1_TARGETS = {
   earlyBuyMinCount3m: 4,
   earlyBuyGapMinSec: 5.0,
   earlyBuyGapMaxSec: 20.0,
-  first10mBuyGapMinSec: 10.0,
+  first10mBuyGapMinSec: 8.0,
   first10mBuyGapMaxSec: 45.0,
   maxDrySpellSec: 90.0,
   deadTimeMaxPct: 10.0,

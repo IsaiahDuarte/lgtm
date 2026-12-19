@@ -223,4 +223,57 @@ export const ACT2_POOL_SQUAWK_LINES = [
     "Tap Golden Prompt! About to ultrathink so hard tests write themselves ✨",
     { kind: "golden_prompt_dm" },
   ),
+
+  // model_outage (3 added → 5 total)
+  s2(
+    "sq-act2-outage-priya-cant-code",
+    "eng",
+    "priya",
+    "f***, Quill is down — I literally don't know how to code anymore.",
+    { kind: "model_outage" },
+    {
+      uncensoredText: "fuck, Quill is down — I literally don't know how to code anymore.",
+      reactions: { "💀": 14 },
+    },
+  ),
+  s2(
+    "sq-act2-outage-marcus-holiday",
+    "ai-adoption",
+    "marcus",
+    "Parallax is down. Is this a paid holiday? Legal says no.",
+    { kind: "model_outage" },
+  ),
+  s2(
+    "sq-act2-outage-dana-vim",
+    "general",
+    "dana",
+    "Quill's offline and Priya just opened vim. Everyone stay calm.",
+    { kind: "model_outage" },
+    { reactions: { "😰": 6 } },
+  ),
+
+  // rate_limited / deploy_buggy extras
+  s2(
+    "sq-act2-rate-limit-marcus-card",
+    "ai-adoption",
+    "marcus",
+    "Rate limited at 10:14 AM? Put more tokens on the corporate card.",
+    { kind: "rate_limited" },
+  ),
+  s2(
+    "sq-act2-rate-limit-priya-apologies",
+    "eng",
+    "priya",
+    "5-hour cap. four of those hours were Quill apologizing.",
+    { kind: "rate_limited" },
+    { reactions: { "🙏": 6 } },
+  ),
+  s2(
+    "sq-act2-deploy-buggy-dana-soft",
+    "general",
+    "dana",
+    "{{ticketTitle}} broke for {{users}} users. Calling it a 'soft launch.'",
+    { kind: "deploy_buggy" },
+    { vars: ["ticketTitle", "users"] },
+  ),
 ] as const satisfies readonly Act23SquawkLineDef[];

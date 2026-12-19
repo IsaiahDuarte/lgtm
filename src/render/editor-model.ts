@@ -41,6 +41,7 @@ export type EditorRow =
 export interface EditorRowOptions {
   readonly reducedMotion?: boolean;
   readonly isPostCatch?: boolean;
+  readonly uncensored?: boolean;
 }
 
 /** Live `<li>` nodes a row costs (its own `<li>` plus one per rendered code line). */
@@ -55,6 +56,7 @@ function flavorForHunk(state: GameState, hunk: EditorHunk, options: EditorRowOpt
   const ctx = buildPromptFlavorContext(state, hunk.id, hunk.ticketId, path, {
     reducedMotion: options.reducedMotion === true,
     isPostCatch: options.isPostCatch === true,
+    uncensored: options.uncensored === true,
   });
   return resolveHunkFlavor(ctx);
 }

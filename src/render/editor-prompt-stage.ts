@@ -13,6 +13,7 @@ import { changeProgress, isTicketFullyPrompted } from "./objective-model";
 import { prNumberOf } from "./pipeline-model";
 import { canOpenPullRequest } from "./pipeline-status-model";
 import { buildPromptFlavorContext, modelDisplayName, resolveHunkFlavor } from "./prompt-flavor";
+import type { PromptFlavorOptions } from "./prompt-flavor";
 
 export type PromptStageTone = "ready" | "limited" | "commit" | "shipping" | "done";
 
@@ -29,16 +30,13 @@ export interface PromptStageModel {
 
 const LEADING_CARET = /^>\s*/;
 
-function upcomingPromptText(
-  state: GameState,
-  reducedMotion: boolean,
-  isPostCatch: boolean,
-): string {
+function upcomingPromptText(state: GameState, options: PromptFlavorOptions): string {
   const ticketId = state.sprint.activeTicketId ?? "";
   const upcomingId = `hunk-${String(state.nextEntitySeq)}`;
   const ctx = buildPromptFlavorContext(state, upcomingId, ticketId, "src/index.ts", {
-    reducedMotion,
-    isPostCatch,
+    reducedMotion: options.reducedMotion === true,
+    isPostCatch: options.isPostCatch === true,
+    uncensored: options.uncensored === true,
   });
   return resolveHunkFlavor(ctx).userPrompt.replace(LEADING_CARET, "");
 }
@@ -91,7 +89,7 @@ function settledStageModel(state: GameState, modelName: string): PromptStageMode
 /** Pure snapshot of the idle terminal prompt composer (DOM-free for Vitest). */
 export function buildPromptStageModel(
   state: GameState,
-  options: { readonly reducedMotion?: boolean; readonly isPostCatch?: boolean } = {},
+  options: PromptFlavorOptions = {},
 ): PromptStageModel {
   const modelName = modelDisplayName(state.model.activeModelId);
   const settled = settledStageModel(state, modelName);
@@ -99,11 +97,7 @@ export function buildPromptStageModel(
 
   const derived = getDerivedStats(state);
   const progress = changeProgress(state);
-  const promptText = upcomingPromptText(
-    state,
-    options.reducedMotion === true,
-    options.isPostCatch === true,
-  );
+  const promptText = upcomingPromptText(state, options);
   const counterText = `Prompt ${String(progress.nextWrite)}/${String(progress.required)}`;
   if (state.currencies.tokens < derived.promptTokenCost) {
     return {
@@ -132,7 +126,11 @@ export interface PromptStageView {
   update(
     state: GameState,
     visible: boolean,
-    options: { readonly reducedMotion: boolean; readonly isPostCatch: boolean },
+    options: {
+      readonly reducedMotion: boolean;
+      readonly isPostCatch: boolean;
+      readonly uncensored?: boolean;
+    },
   ): void;
 }
 

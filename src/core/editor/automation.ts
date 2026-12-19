@@ -1,7 +1,7 @@
 import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import { getModelCapabilities } from "../content/catalog";
 import type { DomainEvent } from "../events";
-import { effectiveSwarmLaneCount } from "../formulas-v1";
+import { effectiveAutoPromptIntervalSec, effectiveSwarmLaneCount } from "../formulas-v1";
 import { drawFrom } from "../rng";
 import { canPrompt } from "../selectors/selectors";
 import { triggerSquawk } from "../squawk/squawk";
@@ -38,7 +38,7 @@ function tickAgentAutoPrompt(state: GameState, dt: Seconds): StepResult {
 
   let current: GameState = {
     ...state,
-    agentAutoPromptCooldownSec: ACT23_TUNING.autoPrompt.intervalSec,
+    agentAutoPromptCooldownSec: effectiveAutoPromptIntervalSec(state),
   };
   const events: DomainEvent[] = [];
   const spawnedLanes: number[] = [];
@@ -148,7 +148,7 @@ export function tickAgentAndYolo(state: GameState, dt: Seconds): StepResult {
     afterConflict.swarmLaneCount === targetLanes
       ? afterConflict
       : { ...afterConflict, swarmLaneCount: targetLanes };
-  const agentRes = tickAgentAutoPrompt(synced, dt);
-  const yoloRes = mergeResult(agentRes.events, tickYoloAutoAccept(agentRes.state));
-  return { state: tickAmbientKeyboardCat(yoloRes.state, dt), events: yoloRes.events };
+  const yoloRes = tickYoloAutoAccept(synced);
+  const agentRes = mergeResult(yoloRes.events, tickAgentAutoPrompt(yoloRes.state, dt));
+  return { state: tickAmbientKeyboardCat(agentRes.state, dt), events: agentRes.events };
 }

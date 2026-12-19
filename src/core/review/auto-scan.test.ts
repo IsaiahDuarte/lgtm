@@ -49,12 +49,24 @@ describe("F3-A passive Auto-Scan upgrade", () => {
     expect(effectiveAutoScanChance(base)).toBe(0);
     expect(getDerivedStats(base).autoScanChance).toBe(0);
 
+    const lv1: GameState = {
+      ...base,
+      upgrades: { ...base.upgrades, skills: { skim_accuracy: 1, auto_scan: 1 } },
+    };
+    expect(effectiveAutoScanChance(lv1)).toBeCloseTo(0.2);
+
     const lv2: GameState = {
       ...base,
       upgrades: { ...base.upgrades, skills: { skim_accuracy: 1, auto_scan: 2 } },
     };
-    expect(effectiveAutoScanChance(lv2)).toBeCloseTo(0.24);
-    expect(getDerivedStats(lv2).autoScanChance).toBeCloseTo(0.24);
+    expect(effectiveAutoScanChance(lv2)).toBeCloseTo(0.4);
+    expect(getDerivedStats(lv2).autoScanChance).toBeCloseTo(0.4);
+
+    const lv4: GameState = {
+      ...base,
+      upgrades: { ...base.upgrades, skills: { skim_accuracy: 1, auto_scan: 4 } },
+    };
+    expect(effectiveAutoScanChance(lv4)).toBeCloseTo(CORE_TUNING.review.maxAutoScanChance);
 
     const capped: GameState = {
       ...base,

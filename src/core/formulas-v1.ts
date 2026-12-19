@@ -215,3 +215,22 @@ export function effectiveAutoScanChance(state: GameState): Ratio {
 export function effectiveCareerXp(state: GameState): Xp {
   return xp(Math.max(state.stats.lifetimeXp, state.currencies.xp));
 }
+
+/**
+ * Effective cooldown between Agent/Swarm auto-prompts, scaling with model stream speed,
+ * Fast Stream, Flow State, Golden Prompt, and YOLO Mode.
+ */
+export function effectiveAutoPromptIntervalSec(state: GameState): Seconds {
+  const tuning = ACT23_TUNING.autoPrompt;
+  const modelFactor = activeModelDef(state).streamDurationSec / tuning.referenceStreamDurationSec;
+  const speedMult = 1 + sumUpgradeEffect(state, "stream_speed_pct");
+  const flowMult = state.flow.activeRemainingSec > 0 ? EVENTS_TUNING.flow.speedMultiplier : 1;
+  const yoloMult = state.upgrades.toggles.yoloMode ? ACT23_TUNING.yolo.speedMultiplier : 1;
+  const goldenMult =
+    state.events.activeEvent?.kind === "golden_prompt" &&
+    state.events.activeEvent.phase === "active"
+      ? state.events.activeEvent.speedMultiplier
+      : 1;
+  const raw = (tuning.intervalSec * modelFactor) / (speedMult * flowMult * goldenMult * yoloMult);
+  return seconds(Math.max(tuning.minIntervalSec, raw));
+}

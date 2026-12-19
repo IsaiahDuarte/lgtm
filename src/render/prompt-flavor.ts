@@ -7,27 +7,30 @@ import type { ActNumber, ModelId } from "../core/domain-types";
 import { getDerivedStats } from "../core/selectors/selectors";
 import type { GameState } from "../core/state";
 import { findTicket, splitFilePath } from "./hunk-meta";
+import { ACT1_PROMPTS, ACT2_PROMPTS, ACT3_PROMPTS } from "./prompt-flavor-acts";
 import {
-  ACT1_PROMPTS,
-  ACT2_PROMPTS,
-  ACT3_PROMPTS,
   DEFAULT_MODEL_POOL,
   FIRST_TICKET_PROMPT,
-  FLOW_PROMPTS,
-  GOLDEN_PROMPTS,
   MODEL_DISPLAY_NAMES,
   MODEL_POOLS,
+  promptLineText,
+} from "./prompt-flavor-pools";
+import type { PromptLine } from "./prompt-flavor-pools";
+import {
+  FLOW_PROMPTS,
+  GOLDEN_PROMPTS,
   POST_CATCH_PROMPTS,
   POST_CATCH_REPLIES,
   POST_RECOVERY_PROMPTS,
   YOLO_PROMPTS,
-} from "./prompt-flavor-pools";
+} from "./prompt-flavor-situational";
 
 const FNV_OFFSET_BASIS = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 const POST_INCIDENT_WINDOW_SEC = 60;
 const BURST_STREAM_THRESHOLD_SEC = 0.4;
 const SWARM_BURST_LANES = 2;
+const FALLBACK_REPLY: PromptLine = "✦ You're absolutely right! Here's a clean, bug-free fix:";
 
 /** Pure context snapshot used to derive deterministic inline prompt & agent flavor. */
 export interface PromptFlavorContext {
@@ -45,6 +48,8 @@ export interface PromptFlavorContext {
   readonly reducedMotion: boolean;
   readonly isFlowState?: boolean;
   readonly isFirstTicketPrompt?: boolean;
+  /** Uncensored Chat pref: spicy prompt/reply lines swear for real instead of grawlix-masking. */
+  readonly uncensored?: boolean;
 }
 
 /** Deterministic 1-line flavor strings rendered inside the terminal composer and hunk cards. */
@@ -73,7 +78,12 @@ function fnvHash(seed: string): number {
   return hash;
 }
 
-function pick(items: readonly string[], hash: number, salt: number, fallback: string): string {
+function pick<T extends PromptLine>(
+  items: readonly T[],
+  hash: number,
+  salt: number,
+  fallback: T,
+): T {
   if (items.length === 0) return fallback;
   const index = Math.abs(hash + salt) % items.length;
   return items[index] ?? fallback;
@@ -90,7 +100,7 @@ function fillTemplate(template: string, fileName: string, shortTitle: string): s
   return template.replaceAll("{file}", fileName).replaceAll("{title}", shortTitle);
 }
 
-function selectPromptPool(ctx: PromptFlavorContext): readonly string[] {
+function selectPromptPool(ctx: PromptFlavorContext): readonly PromptLine[] {
   if (ctx.isGoldenPrompt) return GOLDEN_PROMPTS;
   if (ctx.isPostBounce || ctx.isPostIncident) return POST_RECOVERY_PROMPTS;
   if (ctx.isYoloMode) return YOLO_PROMPTS;
@@ -111,13 +121,20 @@ function isOpeningPrompt(state: GameState): boolean {
   );
 }
 
+/** Render-local (non-GameState) inputs: motion pref, recent catch, and Uncensored Chat pref. */
+export interface PromptFlavorOptions {
+  readonly reducedMotion?: boolean;
+  readonly isPostCatch?: boolean;
+  readonly uncensored?: boolean;
+}
+
 /** Builds a `PromptFlavorContext` from live `GameState` and render-local flags. */
 export function buildPromptFlavorContext(
   state: GameState,
   hunkId: string,
   ticketId: string,
   filePath: string,
-  options: { readonly reducedMotion?: boolean; readonly isPostCatch?: boolean } = {},
+  options: PromptFlavorOptions = {},
 ): PromptFlavorContext {
   const ticket = findTicket(ticketId);
   const stats = getDerivedStats(state);
@@ -147,6 +164,7 @@ export function buildPromptFlavorContext(
     reducedMotion: options.reducedMotion === true,
     isFlowState,
     isFirstTicketPrompt: isOpeningPrompt(state),
+    uncensored: options.uncensored === true,
   };
 }
 
@@ -157,8 +175,9 @@ export function resolveHunkFlavor(ctx: PromptFlavorContext): HunkFlavor {
   const shortTitle = shortenTitle(ctx.ticketTitle);
   const pool = MODEL_POOLS[ctx.modelId] ?? DEFAULT_MODEL_POOL;
 
+  const uncensored = ctx.uncensored === true;
   const userPrompt = fillTemplate(
-    pick(selectPromptPool(ctx), hash, 1, FIRST_TICKET_PROMPT),
+    promptLineText(pick(selectPromptPool(ctx), hash, 1, FIRST_TICKET_PROMPT), uncensored),
     fileName,
     shortTitle,
   );
@@ -168,11 +187,8 @@ export function resolveHunkFlavor(ctx: PromptFlavorContext): HunkFlavor {
       ? null
       : fillTemplate(pick(pool.toolBeats, hash, 7, "Read({file})"), fileName, shortTitle);
   const replyPool = ctx.isPostCatch ? POST_CATCH_REPLIES : pool.replies;
-  const aiReply = fillTemplate(
-    pick(replyPool, hash, 11, "✦ You're absolutely right! Here's a clean, bug-free fix:"),
-    fileName,
-    shortTitle,
-  );
+  const reply = pick(replyPool, hash, 11, FALLBACK_REPLY);
+  const aiReply = fillTemplate(promptLineText(reply, uncensored), fileName, shortTitle);
 
   return { userPrompt, streamVerb, streamToolBeat, aiReply };
 }

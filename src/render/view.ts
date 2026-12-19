@@ -8,6 +8,8 @@ export type Dispatch = (command: Command) => void;
 /** Presentation preferences the renderer reads (owned by the shell / platform storage). */
 export interface RenderPrefs {
   readonly reducedMotion: boolean;
+  /** Uncensored Chat: spicy prompt/reply flavor lines swear for real instead of grawlix. */
+  readonly uncensoredChat?: boolean;
 }
 
 /** Everything a renderer view needs from the composition root. */
