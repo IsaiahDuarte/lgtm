@@ -1,10 +1,10 @@
-/* ───────── PR Card (top of the editor): one slim ticket strip + thin 3px progress rail ───────── */
+/* ───────── PR Card (top of the editor): identity left · controls right · rail carries count ───────── */
 .pr-card {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  padding: var(--space-1-5) var(--page-gutter);
+  gap: var(--space-0-5);
+  padding: var(--space-1) var(--page-gutter);
   background: var(--bg-surface);
   border-bottom: var(--hairline) solid var(--border-subtle);
   font-size: var(--fs-sm);
@@ -15,32 +15,21 @@
 .pr-card-head {
   display: flex;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--space-2);
   min-width: 0;
+  min-height: 2rem;
 }
 .pr-card-badge {
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: var(--space-1);
-  padding: 0.0625rem var(--space-1-5);
-  border-radius: var(--radius-sm);
   font-family: var(--font-display);
   font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
-  color: var(--fg-strong);
-  background: var(--bg-raised);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-.pr-card-badge .icon {
-  color: var(--fg-subtle);
+  color: var(--fg-muted);
+  white-space: nowrap;
 }
 .pr-card[data-ready="true"] .pr-card-badge {
-  color: var(--ok);
-  background: var(--ok-bg);
-  box-shadow: inset 0 0 0 1px var(--ok-border);
-}
-.pr-card[data-ready="true"] .pr-card-badge .icon {
   color: var(--ok);
 }
 /* Single-line calm ticket title on the slim strip; full title stays in `title` and `aria-label`. */
@@ -58,10 +47,12 @@
   color: var(--fg-strong);
 }
 .pr-card-count {
+  grid-column: 2;
   flex: none;
   font-family: var(--font-display);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-2xs);
   font-weight: var(--fw-bold);
+  line-height: 1;
   font-variant-numeric: var(--font-num-variant);
   color: var(--fg-muted);
   white-space: nowrap;
@@ -74,26 +65,25 @@
   align-items: center;
   flex: none;
   gap: var(--space-1);
-  margin-block: calc(-1 * var(--space-1-5));
 }
 .pr-card-extras:empty,
 .pr-card-extras:not(:has(> :not([hidden]))) {
   display: none;
 }
-/* Hide noisy duplicate dashboard metadata on the playfield PR card (beats pr-credit & era-org). */
-.editor .pr-card :is(.pr-credit, .pr-card-payout, .model-chip) {
+.editor .pr-card .pr-credit {
   display: none;
 }
 
-/* Thin 3px progress rail beneath the single ticket row. */
+/* Thin 3px progress rail beneath the single ticket row, carrying its own count label. */
 .editor .pr-card .pr-card-body {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  gap: var(--space-2);
   min-width: 0;
 }
 .editor .pr-card .pr-tray {
   display: grid;
-  flex: 1 1 100%;
   width: 100%;
   min-width: 0;
   grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
@@ -144,27 +134,6 @@
 }
 .pr-block-ico {
   display: none;
-}
-
-/* Era 3 compact parity: keep the same single-row strip + full-width 3px rail (beats era-org.css). */
-.editor .pr-card[data-compact="true"] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  min-height: 0;
-  padding-block: var(--space-1-5);
-}
-.editor .pr-card[data-compact="true"] .pr-card-head {
-  flex: initial;
-  align-items: center;
-}
-.editor .pr-card[data-compact="true"] .pr-card-body {
-  flex: initial;
-  min-width: 0;
-}
-.editor .pr-card[data-compact="true"] .pr-tray {
-  flex: 1 1 100%;
-  min-width: 0;
 }
 
 /* Commit & Open PR: transient stamp centred over .editor (never covers PR card header or queue). */
@@ -222,10 +191,10 @@
   }
 }
 
-@container app (max-width: 26rem) {
+@container app (max-width: 37.5rem) {
   .pr-card-extras .flow-mug {
-    padding: 0 var(--space-1);
-    gap: var(--space-1);
+    padding: 0;
+    gap: 0;
   }
   .pr-card-extras .mug-text {
     display: none;

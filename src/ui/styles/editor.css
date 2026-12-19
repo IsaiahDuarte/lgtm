@@ -52,17 +52,6 @@
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
-.model-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex: none;
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-}
-.model-chip .icon {
-  color: var(--fg-subtle);
-}
 .flow-mug {
   position: relative;
   display: inline-flex;
@@ -103,6 +92,7 @@
 }
 .flow-mug.is-ready {
   color: var(--fg-strong);
+  background: var(--flow-bg);
 }
 .flow-mug.is-ready .ring {
   box-shadow: var(--flow-glow);
@@ -117,6 +107,19 @@
   width: 0.875rem;
   height: 0.875rem;
   color: var(--flow);
+}
+.flow-mug .ring-text {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+  color: var(--flow);
+  font-variant-numeric: var(--font-num-variant);
+}
+.flow-mug .ring-text:empty,
+.flow-mug.is-active .ring .icon {
+  display: none;
 }
 
 .hunks {

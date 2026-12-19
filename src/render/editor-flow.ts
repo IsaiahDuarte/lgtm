@@ -11,6 +11,8 @@ export interface FlowMugModel {
   readonly isReady: boolean;
   readonly isActive: boolean;
   readonly text: string;
+  /** Seconds left shown inside the draining ring while active (`""` otherwise). */
+  readonly ringText: string;
   readonly label: string;
 }
 
@@ -30,6 +32,7 @@ export function flowMugModel(flow: FlowState): FlowMugModel {
       isReady: false,
       isActive,
       text: `${String(seconds)}s`,
+      ringText: String(seconds),
       label: `Flow State active, ${String(seconds)} seconds left.`,
     };
   }
@@ -39,6 +42,7 @@ export function flowMugModel(flow: FlowState): FlowMugModel {
     isReady: flow.meter >= 1,
     isActive,
     text: `${String(percent)}%`,
+    ringText: "",
     label: `Flow meter ${String(percent)}%. Tap when full for Flow State.`,
   };
 }

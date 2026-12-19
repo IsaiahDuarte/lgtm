@@ -12,7 +12,6 @@
   .chip,
   .badge,
   .react,
-  .pr-card-badge,
   .pr-block,
   .pr-tray[data-bar="true"],
   .cv-stub,
@@ -99,6 +98,14 @@
   .msg-unread-dot {
     forced-color-adjust: none;
     background: Highlight;
+  }
+  .flow-mug .ring::before {
+    forced-color-adjust: none;
+    background: Canvas;
+  }
+  .flow-mug .ring-text {
+    forced-color-adjust: none;
+    color: CanvasText;
   }
   .ln.add .sg,
   .ln.del .sg,

@@ -1,28 +1,26 @@
-/* Review queue: compact pill in the ticket bar, shortened to `Queue N` at <= 26rem. */
+/* Review queue: flat icon + count at <= 26rem, full `Review queue N` label above. */
 .queue-pill {
   flex: none;
+  justify-content: center;
   gap: 0;
+  min-width: var(--touch-min);
+  padding: 0 var(--space-1-5);
   white-space: nowrap;
 }
 .queue-pill[hidden] {
   display: none;
 }
 .queue-pill > .icon {
-  margin-right: 0.3rem;
+  margin-right: var(--space-1);
 }
-.queue-paren {
+.queue-paren,
+.queue-lbl-short {
   display: none;
 }
 .queue-pill .num {
-  margin-left: var(--space-1-5);
-  padding: 0 var(--space-1-5);
-  border-radius: var(--radius-pill);
-  background: var(--bg-selected);
+  margin-left: var(--space-1);
   color: var(--fg-strong);
   font-weight: var(--fw-semibold);
-}
-.queue-lbl-short {
-  display: none;
 }
 .queue-pill.is-suggested {
   color: var(--accent);
@@ -31,14 +29,13 @@
 }
 .queue-pill.is-suggested .num {
   color: var(--accent);
-  background: var(--bg-surface);
 }
 @container app (max-width: 26rem) {
   .queue-lbl-full {
     display: none;
   }
-  .queue-lbl-short {
-    display: inline;
+  .queue-pill > .icon {
+    margin-right: 0;
   }
 }
 

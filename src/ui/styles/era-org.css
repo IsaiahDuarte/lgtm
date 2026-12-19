@@ -1,38 +1,10 @@
-/* ───────── Era 3 Swarm Org Map, ARR Sparkline, Risk Policy & Mini PR Bar (spec §3.3) ───────── */
+/* ───────── Era 3 Swarm Org Map, ARR Sparkline & Risk Policy (spec §3.3) ───────── */
 
-/* Era 3 compact PR card: one 44px bar; payout & credit live in aria-label on narrow screens. */
-:is(.pr-card[data-compact="true"], .risk-bar) {
+.risk-bar {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-}
-.pr-card[data-compact="true"] {
-  min-height: var(--touch-min);
-  padding-block: var(--space-1-5);
-}
-.pr-card[data-compact="true"] .pr-card-head {
-  flex: 1 1 0;
-  min-width: 0;
-  align-items: center;
-}
-.pr-card[data-compact="true"] .pr-card-title {
-  display: block;
-  font-size: var(--fs-sm);
-}
-.pr-card[data-compact="true"] .pr-card-body {
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
-  gap: var(--space-1-5);
-}
-.pr-card[data-compact="true"] .pr-tray {
-  flex: 0 0 4.5rem;
-  min-width: 3.25rem;
-}
-@container prcard (max-width: 33.999rem) {
-  .pr-card[data-compact="true"] :is(.pr-card-payout, .pr-credit) {
-    display: none;
-  }
 }
 :is(.app[data-era="org"] .agents .swarm-lanes, .risk-bar[hidden]) {
   display: none;
@@ -215,7 +187,7 @@
 .lane-dot {
   color: var(--lane-c);
 }
-:is(.pr-card[data-compact="true"] .pr-card-title, .lane-agent, .lane-status, .lane-file) {
+:is(.lane-agent, .lane-status, .lane-file) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

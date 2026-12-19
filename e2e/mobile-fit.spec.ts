@@ -13,7 +13,7 @@ import { ALL_UPGRADES } from "../src/core/content/catalog";
 import type { ActivePrBlock, IncidentState } from "../src/core/domain-types";
 import { spawnIncident } from "../src/core/events/incidents";
 import type { GameState } from "../src/core/state";
-import { dollars, hunkCount, lessons, xp } from "../src/core/units";
+import { dollars, hunkCount, lessons, ratio, seconds, xp } from "../src/core/units";
 import { createDevActState } from "../src/shell/dev-act";
 import { bootV2, withTipsDismissed } from "./v2-helpers";
 
@@ -156,7 +156,7 @@ test("Large PR (52/62) renders stacked progress bar on mobile instead of 1px lin
   if (box) {
     expect(box.height).toBeGreaterThanOrEqual(3);
     expect(box.height).toBeLessThanOrEqual(6);
-    expect(box.width).toBeGreaterThanOrEqual(340);
+    expect(box.width).toBeGreaterThanOrEqual(300);
   }
   await page.screenshot({
     path: resolve(SCREENSHOT_DIR, "mobile-large-pr-390.png"),
@@ -211,5 +211,48 @@ test("Model-drop upgrades (Teraflop Mainframe) stay locked in Quick-Buy until dr
   );
   await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
   await expect(page.locator(".pane-upgrades button.buy-all")).toBeDisabled();
+  expect(watch.errors).toEqual([]);
+});
+
+function buildEra3QueueFlowState(): GameState {
+  const base = withTipsDismissed(createDevActState(2026, 3));
+  const queue = Array.from({ length: 10 }, (_, i) => ({
+    id: `rq-${String(i)}`,
+    hunkId: `h-${String(i)}`,
+    commitHash: `abc00${String(i)}`,
+    prId: null,
+    ticketId: base.sprint.activeTicketId ?? "t3-01",
+    lines: [],
+    bug: null,
+    queuedAtSec: seconds(i),
+  }));
+  return {
+    ...base,
+    reviewQueue: queue,
+    flow: { ...base.flow, meter: ratio(1), activeRemainingSec: seconds(0) },
+  };
+}
+
+test("Row 2 PR bar gives title >= 180px with Queue 10 + Flow ring countdown (390x844)", async ({
+  page,
+}) => {
+  const watch = await bootV2(page, { state: buildEra3QueueFlowState(), width: 390, height: 844 });
+  const titleBox = await page.locator(".pr-card .pr-card-title").boundingBox();
+  const mug = page.locator(".pr-card button.flow-mug");
+  const mugBefore = await mug.boundingBox();
+  expect(titleBox?.width ?? 0).toBeGreaterThanOrEqual(180);
+  expect(mugBefore).not.toBeNull();
+  await expect(page.locator(".pr-card .queue-pill .num")).toHaveText("10");
+  await mug.click();
+  await expect(mug).toHaveClass(/\bis-active\b/);
+  await expect(mug.locator(".ring-text")).toHaveText(/^\d+$/);
+  const mugAfter = await mug.boundingBox();
+  if (mugBefore && mugAfter) {
+    expect(Math.abs(mugAfter.x - mugBefore.x)).toBeLessThanOrEqual(1);
+  }
+  await page.screenshot({
+    path: resolve(SCREENSHOT_DIR, "mobile-pr-row2-flow-390.png"),
+    fullPage: false,
+  });
   expect(watch.errors).toEqual([]);
 });
