@@ -190,18 +190,18 @@ for (const [width, height] of [
     if (width < 640) await expect(page.locator("button.sq-ticker")).toBeHidden();
     else await expect(page.locator("button.sq-ticker")).toBeVisible();
     await expect(page.locator("section.golden-pin")).toBeVisible();
-    const stanceSlot = page.locator(".dock-stance-slot");
-    await expect(stanceSlot).toBeVisible();
-    if (width < 960) await stanceSlot.locator("button.dock-stance").click();
-    else {
-      await stanceSlot.locator("button.dock-stance-card").first().click();
-      expect((await readBox(page, "button.dock-primary")).width).toBeGreaterThanOrEqual(220);
-    }
-    await expect(stanceSlot).not.toHaveAttribute("data-stance", "standard");
+    await expect(page.locator(".dock-stance-slot")).toHaveCount(0);
     await assertZeroOverflow(page, width, height);
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, `v6-era2-foreman-${String(width)}x${String(height)}.png`),
     });
+    if (width < 960)
+      await page.locator('nav.tabs.app-bar button.bar-btn[data-view="upgrades"]').click();
+    const stanceRadios = page.locator('.pane-upgrades .risk-stance button[role="radio"]');
+    await expect(stanceRadios).toHaveCount(4);
+    await stanceRadios.nth(1).click();
+    await expect(stanceRadios.nth(1)).toHaveAttribute("aria-checked", "true");
+    await assertZeroOverflow(page, width, height);
     expect(watch.errors).toEqual([]);
   });
 
@@ -214,10 +214,7 @@ for (const [width, height] of [
     await expect(orgMap).toBeVisible();
     await expect(orgMap.locator(".arr-spark .arr-spark-svg")).toBeVisible();
     await expect(orgMap.locator(".arr-spark .arr-spark-value")).toContainText("$420K");
-    const riskRadios = orgMap.locator('.risk-bar button.risk-seg[role="radio"]');
-    await expect(riskRadios).toHaveCount(3);
-    await riskRadios.nth(2).click();
-    await expect(riskRadios.nth(2)).toHaveAttribute("aria-checked", "true");
+    await expect(orgMap.locator(".risk-bar")).toHaveCount(0);
     const conflictTile = orgMap.locator('.lane-tile[data-tone="conflict"]').first();
     await expect(conflictTile).toBeVisible();
     const prCountBox = await readBox(page, '.pr-card[data-compact="true"] .pr-card-count');
@@ -226,6 +223,16 @@ for (const [width, height] of [
     await page.screenshot({
       path: resolve(SCREENSHOT_DIR, `v6-era3-org-${String(width)}x${String(height)}.png`),
     });
+    const upgBtn = page.locator('nav.tabs.app-bar button.bar-btn[data-view="upgrades"]');
+    if (width < 960) await upgBtn.click();
+    const yoloRadio = page.locator('.pane-upgrades .risk-stance button[data-stance="yolo"]');
+    await expect(yoloRadio).toBeVisible();
+    await yoloRadio.click();
+    await expect(yoloRadio).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator(".pane-upgrades .risk-stance-hint")).toContainText(
+      "Skip Swarm review",
+    );
+    if (width < 960) await upgBtn.click();
     await conflictTile.locator("button.lane-btn").click();
     await expect(page.locator('section.takeover[data-kind="conflict"]')).toBeVisible();
     await assertZeroOverflow(page, width, height);

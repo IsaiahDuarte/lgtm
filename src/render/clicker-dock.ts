@@ -17,7 +17,6 @@ import { buildDockModel, hasPrRoom } from "./dock-model";
 import { buildDockNodes, renderDockModel, renderDockOffer } from "./dock-nodes";
 import { DockPops } from "./dock-pops";
 import { REVIEW_KEY } from "./dock-review";
-import { DockStance } from "./dock-stance";
 import type { DockOfferOverride, DockTakeover } from "./dock-takeover";
 import type { DockModel } from "./dock-types";
 import { canOpenPullRequest } from "./pipeline-status-model";
@@ -43,7 +42,6 @@ class ClickerDockController {
   private readonly pops = new DockPops();
   readonly nodes = buildDockNodes(this.pops.element);
   private readonly combo: ComboMeter;
-  private readonly stance: DockStance;
   private state: GameState | null = null;
   private model: DockModel | null = null;
   private delayTimer: ReturnType<typeof setTimeout> | undefined;
@@ -61,9 +59,7 @@ class ClickerDockController {
       },
       reducedMotion: () => ctx.prefs().reducedMotion,
     });
-    this.stance = new DockStance(ctx.dispatch);
     this.nodes.root.prepend(this.combo.element);
-    this.nodes.row.append(this.stance.element);
     this.bindPrimary();
     this.nodes.secondary.addEventListener("click", () => {
       this.fireSecondary();
@@ -87,7 +83,6 @@ class ClickerDockController {
     this.stopHold();
     this.pops.destroy();
     this.combo.destroy();
-    this.stance.destroy();
     document.removeEventListener("keydown", this.onKeyDown);
     this.nodes.root.remove();
   }
@@ -100,8 +95,6 @@ class ClickerDockController {
     writeHidden(this.nodes.row, this.nodes.takeover.isActive);
     this.model = buildDockModel(this.state);
     renderDockModel(this.nodes, this.model);
-    const isFree = !this.nodes.takeover.isActive && this.model.secondary === null;
-    this.stance.update(this.state, isFree ? this.model.primary.focus : null);
     renderDockOffer(this.nodes, this.model.offer, this.options.offer?.() ?? null);
   }
 

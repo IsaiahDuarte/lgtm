@@ -1,155 +1,63 @@
-/* ───────── V6 Prompt Stance (spec §2.4): a cycling key in the dock's empty secondary slot ───────── */
-.dock-stance-slot {
-  display: flex;
-  flex: none;
-  min-width: 0;
-}
-.dock-stance-slot[hidden],
-.dock-stance-slot [hidden] {
-  display: none;
-}
-
-/* Phone: one neutral key (never approve or gold), same height as every dock key. */
-.dock-stance {
+/* Unified Agent Stance & Risk Policy control inside Upgrades → Tools (`.risk-stance`). */
+.risk-stance {
   display: grid;
-  align-content: center;
-  justify-items: start;
-  gap: 0.125rem;
-  width: clamp(6.75rem, 30cqi, 7.75rem);
-  height: var(--dock-key-h);
-  min-height: var(--dock-key-h);
-  padding: var(--space-1) var(--space-2);
-  text-align: left;
-}
-.dock-stance-row {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
-  min-width: 0;
-}
-.dock-stance-lbl {
-  overflow: hidden;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dock-stance-fx {
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-medium);
-  color: var(--fg-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dock-stance-dots {
-  display: inline-flex;
-  flex: none;
-  gap: 0.1875rem;
-}
-.dock-stance-dot {
-  width: 0.3125rem;
-  height: 0.3125rem;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-.dock-stance-dot[data-on="true"] {
-  background: var(--accent);
-  box-shadow: none;
-}
-/* Tokens full: a static approve-edge ring says "your prompt is loaded" (no pulse). */
-.dock-stance-slot[data-ready="true"] .dock-stance,
-.dock-stance-slot[data-ready="true"] .dock-stance-card[aria-pressed="true"] {
-  outline: 1px solid var(--approve-edge);
-  outline-offset: -4px;
-}
-.dock-stance-slot:not([data-stance="standard"]) .dock-stance .icon {
-  color: var(--accent);
-}
-
-/* Wide dock: three compact cards replace the single key; the pressed one is the indigo selection. */
-.dock-stance-group {
-  display: none;
-  flex: 1 1 auto;
-  min-width: 0;
   gap: var(--space-1-5);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-subtle);
 }
-.dock-stance-card {
-  display: grid;
-  flex: 1 1 0;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-content: center;
-  column-gap: var(--space-1);
+.risk-stance[hidden] {
+  display: none;
+}
+.risk-stance-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+.risk-stance-lbl {
+  font: var(--fw-semibold) var(--fs-sm) / var(--lh-tight) var(--font-sans);
+  color: var(--fg-strong);
+}
+.risk-stance-hint {
+  font: var(--fw-regular) var(--fs-xs) / var(--lh-snug) var(--font-sans);
+  color: var(--fg-muted);
+}
+.risk-stance-group {
+  display: flex;
+  gap: var(--space-1-5);
   min-width: 0;
-  min-height: var(--dock-key-h);
-  padding: var(--space-1) var(--space-2);
-  text-align: left;
 }
-.dock-stance-card .icon {
-  grid-row: span 2;
-}
-.dock-stance-card-lbl {
-  overflow: hidden;
-  font-size: var(--fs-sm);
-  text-overflow: ellipsis;
+.risk-stance-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--touch-min);
+  margin-bottom: 0;
+  padding: 0 var(--space-1-5);
+  font: var(--fw-semibold) var(--fs-xs) / 1 var(--font-display);
   white-space: nowrap;
 }
-.dock-stance-card-fx {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-medium);
-  line-height: var(--lh-tight);
-  color: var(--fg-muted);
-  white-space: normal;
-}
-.dock-stance-card[aria-pressed="true"] {
-  color: var(--fg-strong);
+.risk-stance-btn[aria-checked="true"] {
+  background: var(--accent-bg);
+  color: var(--accent);
   box-shadow:
-    inset 0 0 0 1px var(--accent-border),
-    inset 0 -2px 0 var(--accent),
-    0 var(--tactile-drop) 0 var(--tactile-edge);
+    inset 0 0 0 1.5px var(--accent-border),
+    0 var(--press-drop-sm) 0 var(--accent-border);
 }
-@container dock (min-width: 36rem) {
-  .dock-stance-slot {
-    flex: 0 1 58%;
-    max-width: 58%;
-  }
-  .dock-stance {
-    display: none;
-  }
-  .dock-stance-group {
-    display: flex;
-  }
+.risk-stance-btn[data-stance="yolo"][aria-checked="true"] {
+  background: var(--sense-bg);
+  color: var(--sense);
+  box-shadow:
+    inset 0 0 0 1.5px var(--sense-border),
+    0 var(--press-drop-sm) 0 var(--sense-border);
 }
-
-[data-reduced-motion="true"] .dock-stance-slot * {
-  transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .dock-stance-slot * {
-    transition: none;
-  }
-}
-
 @media (forced-colors: active) {
-  .dock-stance,
-  .dock-stance-card {
+  .risk-stance-btn {
     border: 1px solid ButtonText;
+    box-shadow: none;
   }
-  .dock-stance-card[aria-pressed="true"] {
-    outline: 2px solid Highlight;
-  }
-  .dock-stance-dot {
-    border: 1px solid CanvasText;
-  }
-  .dock-stance-dot[data-on="true"] {
-    background: Highlight;
+  .risk-stance-btn[aria-checked="true"] {
+    border: 2px solid Highlight;
+    color: Highlight;
   }
 }

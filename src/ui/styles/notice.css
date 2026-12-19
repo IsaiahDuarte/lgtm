@@ -45,11 +45,11 @@
 .notice[data-lane="alarm"] .notice-msg {
   font-weight: var(--fw-semibold);
 }
-/* Celebrations and peeks: a compact centred float, never a full-width card. */
+/* Celebrations and peeks: a compact centred terminal card, never a full-width bar or puffy oval. */
 .notice[data-lane="float"] {
   width: auto;
   max-width: 100%;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
 }
 .notice .tactile-btn {
   flex: none;

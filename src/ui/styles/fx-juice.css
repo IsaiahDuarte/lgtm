@@ -140,11 +140,13 @@
   justify-items: center;
   gap: var(--space-1);
   max-width: calc(100% - 2 * var(--page-gutter));
-  padding: var(--space-2) var(--space-4);
-  border: var(--edge-w) solid var(--edge);
-  border-radius: var(--radius-pill);
-  background: var(--bg-raised);
-  box-shadow: var(--elev-2);
+  padding: var(--space-2-5) var(--space-4);
+  border: var(--edge-w) solid var(--gold-edge);
+  border-radius: var(--radius-md);
+  background: linear-gradient(var(--gold-bg), var(--gold-bg)), var(--bg-raised);
+  box-shadow:
+    0 var(--press-drop-sm) 0 var(--gold-edge),
+    var(--elev-2);
   text-align: center;
   transform: translate(-50%, -50%);
   animation: fx-banner 1400ms var(--ease-stamp) both;

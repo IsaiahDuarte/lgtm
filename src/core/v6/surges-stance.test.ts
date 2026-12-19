@@ -137,15 +137,18 @@ describe("P1-3 Viral Surges & P1-4 Prompt Strategy Cards", () => {
     expect(
       careful.events.some((e) => e.type === "PromptStanceChanged" && e.stance === "careful"),
     ).toBe(true);
+    expect(careful.state.v6.riskPolicy).toBe("careful");
     expect(effectiveBugChance(careful.state)).toBeLessThan(stdBug);
     expect(effectiveStreamDurationSec(careful.state)).toBeGreaterThan(stdDur);
 
     const ultra = step(careful.state, { type: "SetPromptStance", stance: "ultra" });
+    expect(ultra.state.v6.riskPolicy).toBe("balanced");
     expect(effectivePromptTokenCost(ultra.state)).toBe(stdCost * 2);
     expect(effectiveHunkCredit(ultra.state)).toBe(stdCredit * 2);
     expect(effectiveV6CritChance(ultra.state, ratio(0.09))).toBeCloseTo(stdCrit + 0.08, 4);
 
     const yolo = step(ultra.state, { type: "SetPromptStance", stance: "yolo" });
+    expect(yolo.state.v6.riskPolicy).toBe("yolo");
     expect(effectiveStreamDurationSec(yolo.state)).toBeLessThan(stdDur);
     expect(effectiveBugChance(yolo.state)).toBeGreaterThan(stdBug);
     expect(hunkAcceptBountyDollars(yolo.state, true)).toBeGreaterThan(stdBounty);

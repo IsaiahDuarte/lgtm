@@ -11,7 +11,6 @@ import { button, el, icon, writeAttr, writeStyle, writeText } from "./dom";
 import { eraFor } from "./era-model";
 import { buildLaneTiles } from "./org-lane-model";
 import type { LaneTile, LaneTileKind } from "./org-lane-model";
-import { RiskPolicyBar } from "./risk-policy-bar";
 import type { RenderContext, RenderView } from "./view";
 
 /** Callbacks the composition root hands the org map (the conflict tile opens the takeover). */
@@ -73,7 +72,6 @@ function renderTile(node: TileNode, tile: LaneTile): void {
 export class OrgMap implements RenderView {
   readonly element = el("div", "org-map");
   private readonly spark = new ArrSparkline();
-  private readonly risk: RiskPolicyBar;
   private readonly list = el("ol", "org-tiles");
   private readonly tiles = new Map<string, TileNode>();
 
@@ -81,9 +79,8 @@ export class OrgMap implements RenderView {
     private readonly ctx: RenderContext,
     private readonly options: OrgMapOptions,
   ) {
-    this.risk = new RiskPolicyBar(ctx.dispatch);
     const head = el("div", "org-head");
-    head.append(this.spark.element, this.risk.element);
+    head.append(this.spark.element);
     this.list.setAttribute("aria-label", "Swarm lanes");
     this.element.setAttribute("aria-label", "Swarm org map");
     this.element.setAttribute("role", "region");
@@ -96,7 +93,6 @@ export class OrgMap implements RenderView {
       return;
     }
     this.spark.update(state);
-    this.risk.update(state);
     this.sync(buildLaneTiles(state));
   }
 
