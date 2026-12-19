@@ -227,8 +227,8 @@ for (const [width, height] of [
     await expect(yoloRadio).toBeVisible();
     await yoloRadio.click();
     await expect(yoloRadio).toHaveAttribute("aria-checked", "true");
-    await expect(page.locator(".pane-upgrades .risk-stance-hint")).toContainText(
-      "Skip Swarm review",
+    await expect(page.locator('.pane-upgrades .stance-readout dd[data-slot="cost"]')).toContainText(
+      "no Swarm review",
     );
     if (width < 960) await upgBtn.click();
     await conflictTile.locator("button.lane-btn").click();

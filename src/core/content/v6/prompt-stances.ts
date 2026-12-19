@@ -16,7 +16,7 @@ const STANDARD_STANCE: PromptStanceDef = {
   label: "Standard",
   shortLabel: "STD",
   effect: "Balanced",
-  costText: "1x tokens",
+  costText: "1× tokens",
   iconId: "prompt",
   echoLines: [
     "> implement the ticket cleanly",
@@ -32,8 +32,8 @@ export const PROMPT_STANCES: readonly PromptStanceDef[] = [
     stance: "careful",
     label: "Careful",
     shortLabel: "CAREFUL",
-    effect: "-35% bugs · slower",
-    costText: "Free",
+    effect: "−35% bugs · slower",
+    costText: "1× tokens",
     iconId: "stance-careful",
     echoLines: [
       "> make no mistakes. check every edge case twice.",
@@ -51,7 +51,7 @@ export const PROMPT_STANCES: readonly PromptStanceDef[] = [
     label: "ULTRATHINK",
     shortLabel: "ULTRA",
     effect: "+1 credit · +8% crit",
-    costText: "2x tokens",
+    costText: "2× tokens",
     iconId: "stance-ultra",
     echoLines: [
       "> ultrathink. take your time. (we're paying per token)",

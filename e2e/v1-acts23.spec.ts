@@ -67,7 +67,7 @@ test("Act 1 second 0 adds no Acts 2-3 noise", async ({ page }) => {
   await finish(page, watch, "v1-act1-second-zero-390x844.png");
 });
 
-test("Act 2 at Bluefin: header identity, zero first-run hints, and YOLO Mode switch", async ({
+test("Act 2 at Bluefin: header identity, zero first-run hints, and Auto-LGTM switch", async ({
   page,
 }) => {
   const tools = { ...act2.upgrades.tools, yolo_mode_unlock: 1 };
@@ -77,11 +77,11 @@ test("Act 2 at Bluefin: header identity, zero first-run hints, and YOLO Mode swi
   await expect(page.locator(".first-hint")).toBeHidden();
   await expect(page.locator(".desk-art")).toHaveCount(0);
   await page.locator('nav.tabs.app-bar button.tab.bar-btn[data-view="upgrades"]').click();
-  const yolo = page.getByRole("switch", { name: /YOLO/i });
-  await expect(yolo).toBeVisible();
+  const autoLgtm = page.getByRole("switch", { name: /Auto-LGTM/i });
+  await expect(autoLgtm).toBeVisible();
   await expect(page.getByRole("switch", { name: /Friday/i })).toBeHidden();
-  await yolo.click();
-  await expect(yolo).toHaveAttribute("aria-checked", "true");
+  await autoLgtm.click();
+  await expect(autoLgtm).toHaveAttribute("aria-checked", "true");
   await finish(page, watch, "v1-act2-tools-390x844.png");
 });
 

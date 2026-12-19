@@ -20,8 +20,8 @@ export const ACT23_UPGRADE_COPY = {
     flavorLine: "Finance asked what Teraflop Labs is. Marcus said 'synergy.'",
   },
   yolo_mode_unlock: {
-    name: "YOLO Mode",
-    effectText: "Auto-LGTM hunks, 2x speed, 2.5x bugs",
+    name: "Auto-LGTM",
+    effectText: "Auto-LGTM hunks, 2× speed, 2.5× bugs",
     flavorLine: "Eyes closed, thumb resting, prod praying.",
   },
   friday_deploys_unlock: {
