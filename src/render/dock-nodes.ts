@@ -100,16 +100,16 @@ function buildOffer(): Pick<DockNodes, "offer" | "offerLabel" | "offerQueue"> {
   return { offer, offerLabel, offerQueue };
 }
 
-/** Builds the dock tree; `pops` is the floating-reward layer that rides inside the key row. */
+/** Builds the dock tree; `pops` floats above the whole dock (including `.dock-offer`). */
 export function buildDockNodes(pops: HTMLElement): DockNodes {
   const root = el("div", "dock");
   const offer = buildOffer();
   const row = el("div", "dock-row");
   const main = buildPrimary();
   const side = buildSecondary();
-  row.append(main.primary, side.secondary, pops);
+  row.append(main.primary, side.secondary);
   const takeover = new DockTakeoverRow();
-  root.append(offer.offer, row, takeover.element);
+  root.append(offer.offer, row, takeover.element, pops);
   return { root, row, takeover, ...offer, ...main, ...side };
 }
 

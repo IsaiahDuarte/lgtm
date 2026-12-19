@@ -230,16 +230,16 @@
   line-height: 1.4;
 }
 
-/* "+$1" / "+12 XP" / "-2 ◆" pops: flex row ABOVE the dock (never cover labels or collide). */
+/* "+$1" / "+12 XP" / "-2 ◆" pops: flex row ABOVE the whole dock (clears Offer Queue & notices). */
 .dock-pops {
   position: absolute;
-  inset: auto 0 100% 0;
+  inset: auto var(--page-gutter) calc(100% + var(--space-1)) var(--page-gutter);
   z-index: var(--z-fx);
   display: flex;
   align-items: flex-end;
   justify-content: flex-start;
   gap: var(--space-1-5);
-  padding: 0 var(--space-1) var(--space-1-5);
+  padding: 0;
   pointer-events: none;
 }
 .dock-pop {

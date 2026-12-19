@@ -63,7 +63,7 @@ class ClickerDockController {
     });
     this.stance = new DockStance(ctx.dispatch);
     this.nodes.root.prepend(this.combo.element);
-    this.nodes.row.insertBefore(this.stance.element, this.pops.element);
+    this.nodes.row.append(this.stance.element);
     this.bindPrimary();
     this.nodes.secondary.addEventListener("click", () => {
       this.fireSecondary();

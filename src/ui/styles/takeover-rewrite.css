@@ -60,7 +60,8 @@
 }
 .rw-file {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: manual;
   line-height: 1.2;
   color: var(--tactile-fg);
 }

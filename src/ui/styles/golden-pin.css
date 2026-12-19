@@ -2,7 +2,7 @@
 .app > .golden-pin {
   grid-area: golden;
   position: relative;
-  z-index: var(--z-banner);
+  z-index: var(--z-header);
   padding: var(--space-1-5) var(--page-gutter);
   background: var(--bg-app);
   border-top: var(--hairline) solid var(--border-subtle);

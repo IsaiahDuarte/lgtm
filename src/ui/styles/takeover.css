@@ -1,9 +1,8 @@
 /* ───────── Editor-region event takeovers: band · timer bar · pane; the dock becomes the actions ───────── */
-.app[data-takeover] .editor > :not(.takeover) {
-  display: none;
-}
-/* One focal point: celebration floats wait while an event owns the editor. */
-.app[data-takeover] > .notice-slot > [data-lane="float"] {
+.app[data-takeover] .editor > :not(.takeover),
+.app[data-takeover] > .notice-slot > [data-lane="float"],
+.takeover[hidden],
+.takeover [hidden] {
   display: none;
 }
 .takeover {
@@ -14,10 +13,6 @@
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   background: var(--bg-editor);
-}
-.takeover[hidden],
-.takeover [hidden] {
-  display: none;
 }
 .takeover-band {
   gap: var(--space-2);
@@ -415,5 +410,9 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     line-height: var(--lh-snug);
+  }
+  .log-item:has(.log-kind[data-kind="error"]) .log-summary {
+    display: block;
+    -webkit-line-clamp: unset;
   }
 }

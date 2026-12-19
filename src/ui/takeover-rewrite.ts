@@ -40,10 +40,20 @@ interface BlockNodes {
   readonly pips: readonly HTMLElement[];
 }
 
+function appendBreakableFilename(target: HTMLElement, label: string): void {
+  const parts = label.split(/([_.])/);
+  for (const part of parts) {
+    if (part === "") continue;
+    target.append(document.createTextNode(part));
+    if (part === "_" || part === ".") target.append(document.createElement("wbr"));
+  }
+}
+
 function buildBlock(block: RewriteBlock, onSmash: (index: number) => void): BlockNodes {
   const node = button("tactile-btn tactile-sm rw-block");
   node.dataset["index"] = String(block.index);
-  const file = el("span", "rw-file mono", block.label);
+  const file = el("span", "rw-file mono");
+  appendBreakableFilename(file, block.label);
   const pipRow = el("span", "rw-pips");
   pipRow.setAttribute("aria-hidden", "true");
   const pips = Array.from({ length: REWRITE_MAX_HITS }, () => el("i", "rw-pip"));

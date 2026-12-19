@@ -56,7 +56,7 @@
    the dock is pinned to the bottom row, appearing/disappearing notices cause zero button jump. */
 .app > .notice-slot {
   grid-area: notice;
-  z-index: var(--z-banner);
+  z-index: var(--z-header);
   background: var(--bg-app);
   border-top: 1px solid var(--border-subtle);
 }
@@ -195,6 +195,9 @@
   }
   .model-chip {
     display: inline-flex;
+  }
+  .layout:has(.pane-squawk[data-open="true"]) .app > .notice-slot:has(.notice.is-dm) {
+    display: none;
   }
 }
 

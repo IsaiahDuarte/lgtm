@@ -226,6 +226,10 @@
 .pr-card-stamp[hidden] {
   display: none;
 }
+.app[data-era="org"] .pr-card-stamp {
+  top: auto;
+  bottom: 24%;
+}
 .pr-card-stamp.is-stamping {
   animation: pr-stamp var(--dur-stamp) var(--ease-stamp) 1;
 }

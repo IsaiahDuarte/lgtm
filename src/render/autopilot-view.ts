@@ -26,6 +26,8 @@ export class AutopilotView {
   private readonly pill = el("div", "ap-pill");
   private readonly clock = el("span", "ap-clock num");
   private readonly counters = el("span", "ap-counters num");
+  private readonly prs = el("span", "ap-prs");
+  private readonly earned = el("span", "ap-earned");
   private readonly tickets = new CountUp(COUNT_MS);
   private readonly dollars = new CountUp(COUNT_MS);
 
@@ -43,6 +45,7 @@ export class AutopilotView {
     head.append(icon("autopilot", "icon-xs"), el("span", "ap-word", "AUTOPILOT"), this.clock);
     const bar = el("span", "ap-bar");
     bar.setAttribute("aria-hidden", "true");
+    this.counters.append(this.prs, this.earned);
     this.pill.setAttribute("role", "status");
     this.pill.append(head, this.counters, bar);
     this.element.dataset["pri"] = "1";
@@ -74,7 +77,8 @@ export class AutopilotView {
     const tickets = Math.round(this.tickets.next(view.ticketsShipped, now, reduced));
     const dollars = this.dollars.next(view.dollarsEarned, now, reduced);
     writeText(this.clock, clockText(view.remainingSec));
-    writeText(this.counters, autopilotCounterText(tickets, dollars));
+    writeText(this.prs, `${String(tickets)} PR${tickets === 1 ? "" : "s"}`);
+    writeText(this.earned, ` · +${compactDollars(dollars)} earned`);
     writeStyle(this.pill, "--ap-ratio", view.ratio.toFixed(3));
     const label = `Autopilot running, ${clockText(view.remainingSec)} left, ${autopilotCounterText(view.ticketsShipped, view.dollarsEarned)}`;
     writeAttr(this.pill, "aria-label", label);

@@ -1,5 +1,7 @@
 /* ───────── Late-Act-2 "60s Autopilot" playfield mode (spec §3.2.4) ───────── */
 .ops-autopilot {
+  min-width: 0;
+  overflow: hidden;
   margin-left: auto;
   padding-right: 0;
 }
@@ -51,7 +53,8 @@
   transition: transform var(--dur-base) linear;
 }
 @container app (max-width: 25rem) {
-  .ap-word {
+  .ap-word,
+  .ap-earned {
     display: none;
   }
   .ap-pill {

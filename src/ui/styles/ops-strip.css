@@ -180,6 +180,9 @@
   .debt-lbl {
     display: none;
   }
+  .ops-status::before {
+    content: none;
+  }
 }
 @container app (max-width: 25rem) {
   .ops-cell {
