@@ -73,6 +73,7 @@ export const ACT1_SKILL_UPGRADES = [
     baseCost: 35,
     maxLevel: 4,
     costGrowth: 1.8,
+    changesPlay: true,
     effectKind: "skim_accuracy",
     effectPerLevel: 0.08,
   }),

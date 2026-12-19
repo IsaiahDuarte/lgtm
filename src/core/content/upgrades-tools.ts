@@ -9,6 +9,7 @@ interface ToolSpec<Id extends string> {
   readonly maxLevel?: number;
   readonly costGrowth?: number;
   readonly changesPlay?: boolean;
+  readonly unlockAfterTickets?: number;
   readonly prerequisiteId?: string;
   readonly unlocksModelId?: string;
   readonly effectKind: UpgradeEffectKind;
@@ -27,6 +28,9 @@ function tool<const Id extends string>(spec: ToolSpec<Id>): UpgradeDef & { reado
     costGrowth: spec.costGrowth ?? 1,
     changesPlay: spec.changesPlay ?? false,
     requiredCareerLevel: "junior",
+    ...(spec.unlockAfterTickets !== undefined
+      ? { unlockAfterTickets: spec.unlockAfterTickets }
+      : {}),
     ...(spec.prerequisiteId !== undefined ? { prerequisiteId: spec.prerequisiteId } : {}),
     ...(spec.unlocksModelId !== undefined ? { unlocksModelId: spec.unlocksModelId } : {}),
     effectKind: spec.effectKind,
@@ -79,11 +83,29 @@ export const ACT1_TOOL_UPGRADES = [
     effectPerLevel: 400,
   }),
   tool({
+    id: "prompt_latch",
+    branch: "prompting",
+    baseCost: 40,
+    changesPlay: true,
+    unlockAfterTickets: 4,
+    effectKind: "prompt_latch",
+  }),
+  tool({
     id: "auto_commit",
     branch: "pipeline",
-    baseCost: 100,
+    baseCost: 60,
     changesPlay: true,
     effectKind: "auto_commit",
+  }),
+  tool({
+    id: "pair_agent_lite",
+    branch: "reviewing",
+    baseCost: 75,
+    changesPlay: true,
+    prerequisiteId: "prompt_latch",
+    unlockAfterTickets: 6,
+    effectKind: "pair_agent_lite",
+    effectPerLevel: 0.18,
   }),
   tool({
     id: "pro_plan",

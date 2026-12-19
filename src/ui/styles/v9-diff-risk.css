@@ -1,0 +1,138 @@
+/* ───────── V9 §2 Risk-Tagged Diff, Folded Lines & §5 Lint Stamp ───────── */
+
+.hunk[data-risk] {
+  --hunk-risk-c: var(--risk-logic);
+}
+.hunk[data-risk="boilerplate"] {
+  --hunk-risk-c: var(--risk-boilerplate);
+}
+.hunk[data-risk="risky"] {
+  --hunk-risk-c: var(--risk-risky);
+}
+.hunk[data-risk]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  width: calc(var(--edge-w) * 3);
+  background: var(--hunk-risk-c);
+  pointer-events: none;
+}
+.hunk[data-risk="boilerplate"]::before {
+  background: repeating-linear-gradient(180deg, var(--hunk-risk-c) 0 4px, transparent 4px 8px);
+}
+
+.risk-tag {
+  flex: none;
+}
+
+/* Collapsed unchanged / boilerplate fold row aligned to the .ln grid. */
+.ln-fold-row {
+  list-style: none;
+}
+.ln-fold {
+  min-height: var(--touch-min);
+  width: 100%;
+  border: 0;
+  border-block: 1px dashed var(--border-subtle);
+  background: var(--bg-sunken);
+  color: var(--fg-muted);
+  font: var(--fw-semibold) var(--fs-xs) / 1 var(--font-mono);
+  white-space: nowrap;
+  cursor: pointer;
+  overflow-anchor: none;
+}
+.ln-fold .src {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ln-fold .no .icon {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.ln-fold[aria-expanded="true"] .no .icon {
+  transform: rotate(180deg);
+}
+.hunk.is-active .ln-fold {
+  white-space: nowrap;
+  padding-left: 0;
+  text-indent: 0;
+}
+.hunk.is-active .ln-fold .src {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 0;
+  text-indent: 0;
+}
+.ln-fold:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.ln-fold-body {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ln-fold-body[hidden] {
+  display: none;
+}
+
+/* §5 Teach-the-Bot lint auto-fix stamp in .hunk-head and .ln gutter. */
+.chip-lint {
+  flex: none;
+  background: var(--info-bg);
+  color: var(--info);
+}
+.chip-lint .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ln .lint-ico {
+  display: inline-flex;
+  color: var(--info);
+}
+.ln .lint-ico .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ln[data-lint="fixed"] {
+  background-image: linear-gradient(var(--info-bg), var(--info-bg));
+}
+.ln[data-lint="fixed"] .no {
+  color: var(--info);
+}
+
+@container app (max-width: 25rem) {
+  .risk-tag-lbl,
+  .chip-lint-lbl {
+    display: none;
+  }
+}
+
+[data-reduced-motion="true"] .ln-fold .no .icon {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ln-fold .no .icon {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .hunk[data-risk="boilerplate"]::before {
+    background: repeating-linear-gradient(180deg, GrayText 0 4px, transparent 4px 8px);
+  }
+  .hunk[data-risk="logic"]::before {
+    background: Highlight;
+  }
+  .hunk[data-risk="risky"]::before {
+    background: Mark;
+  }
+  .ln-fold {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .chip-lint,
+  .risk-tag {
+    border: 1px solid CanvasText;
+  }
+}

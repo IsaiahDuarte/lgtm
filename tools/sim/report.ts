@@ -35,8 +35,18 @@ function buildEventRows(suite: SimSuiteResult): readonly (readonly [string, stri
   const c = suite.careful;
   const y = suite.yolo;
   return [
+    [
+      "First hunk automation",
+      fmtRange(c.firstHunkAutomationSec, "s"),
+      fmtRange(y.firstHunkAutomationSec, "s"),
+    ],
     ["auto_commit", fmtRange(c.autoCommitSec, "s"), fmtRange(y.autoCommitSec, "s")],
-    ["quill-chat", fmtRange(c.quillChatSec, "s"), fmtRange(y.quillChatSec, "s")],
+    ["Toaster (quill-chat)", fmtRange(c.quillChatSec, "s"), fmtRange(y.quillChatSec, "s")],
+    [
+      "Review taps/min (>5m)",
+      fmtRange(c.reviewTapsPerMinAfter5m, "/m"),
+      fmtRange(y.reviewTapsPerMinAfter5m, "/m"),
+    ],
     ["First incident", fmtRange(c.firstIncidentSec, "s"), fmtRange(y.firstIncidentSec, "s")],
     [
       "Golden Prompt share",

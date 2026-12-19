@@ -555,6 +555,9 @@
   --lane-conflict: var(--band-conflict-fg);
   --lane-shipping: var(--ok);
   --lane-idle: var(--fg-subtle);
+  --risk-boilerplate: var(--fg-subtle);
+  --risk-logic: var(--info);
+  --risk-risky: var(--danger);
   --debt-calm: var(--fg-muted);
   --debt-warn: var(--sense);
   --debt-danger: var(--danger);

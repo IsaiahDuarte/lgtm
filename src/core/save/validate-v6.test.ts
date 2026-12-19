@@ -103,8 +103,8 @@ function buildPopulatedV6State(): GameState {
 }
 
 describe("V6 save validation, backward compatibility, and RNG isolation", () => {
-  it("keeps SAVE_VERSION at 3 and hydrates legacy v1/v2 fixtures with default v6 state", () => {
-    expect(SAVE_VERSION).toBe(3);
+  it("keeps SAVE_VERSION at 4 and hydrates legacy v1/v2 fixtures with default v6 state", () => {
+    expect(SAVE_VERSION).toBe(4);
     for (const file of ["v1-save.json", "v2-save.json"]) {
       const parsed = parseSave(loadFixtureJson(file));
       expect(parsed.ok).toBe(true);

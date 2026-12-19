@@ -17,6 +17,14 @@ import type { EditorRow } from "./editor-model";
 import { buildDiffStat, buildFileLabel } from "./editor-rows";
 import type { DiffStat } from "./hunk-meta";
 import { hunkDiffStat, plural, resolveHunkFilePath } from "./hunk-meta";
+import {
+  appendHunkRiskAndLintHead,
+  applyHunkRiskAttr,
+  buildFoldRow,
+  firstScanIndex,
+  lintFixedLineIndex,
+  partitionHunkCode,
+} from "./v9-diff-risk";
 
 type ActiveRow = Extract<EditorRow, { kind: "active" }>;
 
@@ -31,16 +39,21 @@ export function quillQuote(aiReply: string): string {
 }
 
 /** Review state of line `index`: checked above the cursor, the cursor itself, or not yet read. */
-export function lineReviewState(row: ActiveRow, index: number): ReviewLineState {
+export function lineReviewState(
+  row: ActiveRow,
+  index: number,
+  foldedIndices: ReadonlySet<number> = new Set(),
+): ReviewLineState {
   if (row.autoScanned) return "checked";
-  const { checked } = reviewProgress(row.hunk);
+  const { checked, total } = reviewProgress(row.hunk);
   if (index < checked) return "checked";
-  return row.hunk.status === "reviewing" && index === checked ? "scanning" : "unchecked";
+  const scanIndex = firstScanIndex(total, checked, foldedIndices);
+  return row.hunk.status === "reviewing" && index === scanIndex ? "scanning" : "unchecked";
 }
 
 function articleLabel(row: ActiveRow, path: string, stat: DiffStat): string {
   if (row.hunk.status === "reviewing") {
-    const { checked, total } = reviewProgress(row.hunk);
+    const { checked, total } = reviewProgress(row.hunk, row.collapsedBoilerplateReview);
     const progress = `${String(checked)} of ${plural(total, "line")} checked`;
     return `Reviewing ${path}: ${progress}. Press Review for the next line, or LGTM to ship.`;
   }
@@ -87,6 +100,7 @@ interface HeadParts {
 function buildHead(row: ActiveRow, path: string, stat: DiffStat): HeadParts {
   const head = el("div", "hunk-head");
   head.append(buildFileLabel(path), buildDiffStat(stat).element, el("span", "spacer"));
+  appendHunkRiskAndLintHead(head, row.hunk);
   if (row.hasBugSense && row.hunk.bug !== null) {
     const sense = chip("chip-sense", "flame", "Bug Sense");
     sense.append(el("span", "num", "1"));
@@ -106,16 +120,40 @@ function buildHead(row: ActiveRow, path: string, stat: DiffStat): HeadParts {
 interface CodeParts {
   readonly scroll: HTMLDivElement;
   readonly lines: readonly HTMLLIElement[];
+  readonly foldedIndices: ReadonlySet<number>;
 }
 
 function buildCode(row: ActiveRow): CodeParts {
   const scroll = el("div", "code-scroll");
   const code = el("ol", "code");
   const sensedIndex = row.hasBugSense ? (row.hunk.bug?.lineIndex ?? -1) : -1;
-  const lines = row.hunk.lines.map((line, index) => buildReviewLine(line, index === sensedIndex));
-  code.append(...lines);
+  const lintIndex = lintFixedLineIndex(row.hunk);
+  const { segments, foldedIndices } = partitionHunkCode(
+    row.hunk.id,
+    row.hunk.lines,
+    row.hunk.riskTag,
+    sensedIndex,
+    row.collapsedBoilerplateReview,
+  );
+  const lines: HTMLLIElement[] = new Array<HTMLLIElement>(row.hunk.lines.length);
+  for (const seg of segments) {
+    if (seg.kind === "line") {
+      const node = buildReviewLine(seg.line, seg.index === sensedIndex, seg.index === lintIndex);
+      lines[seg.index] = node;
+      code.append(node);
+    } else {
+      const foldNodes = seg.indices.map((idx, pos) => {
+        const line = seg.lines[pos];
+        if (line === undefined) return el("li", "ln");
+        const node = buildReviewLine(line, idx === sensedIndex, idx === lintIndex);
+        lines[idx] = node;
+        return node;
+      });
+      code.append(buildFoldRow(seg.id, foldNodes));
+    }
+  }
   scroll.append(code);
-  return { scroll, lines };
+  return { scroll, lines, foldedIndices };
 }
 
 /** Builds the active hunk row; `update` walks the review cursor with guarded writes. */
@@ -123,22 +161,23 @@ export function buildActiveHunkRow(row: ActiveRow): RowView {
   const { hunk }: { hunk: EditorHunk } = row;
   const item = el("li", "hunk is-active");
   item.dataset["state"] = hunk.status;
+  applyHunkRiskAttr(item, hunk);
   const path = resolveHunkFilePath(hunk);
   const stat = hunkDiffStat(hunk);
   const article = el("article");
   const transcript = buildPendingTranscript(row);
   const { head, reviewCount } = buildHead(row, path, stat);
-  const { scroll, lines } = buildCode(row);
+  const { scroll, lines, foldedIndices } = buildCode(row);
   if (transcript) article.append(transcript);
   article.append(head, scroll);
   item.append(article);
   const update = (next: EditorRow): void => {
     if (next.kind !== "active") return;
     writeAttr(article, "aria-label", articleLabel(next, path, stat));
-    const { checked, total } = reviewProgress(next.hunk);
+    const { checked, total } = reviewProgress(next.hunk, next.collapsedBoilerplateReview);
     if (reviewCount) writeText(reviewCount, `${String(checked)}/${String(total)}`);
     lines.forEach((node, index) => {
-      writeReviewLineState(node, lineReviewState(next, index));
+      writeReviewLineState(node, lineReviewState(next, index, foldedIndices));
     });
   };
   update(row);

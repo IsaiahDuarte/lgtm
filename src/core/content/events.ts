@@ -40,7 +40,7 @@ export const CORE_TUNING = {
     ciStageDurationSec: seconds(7),
     ciChecksCount: 4,
     priyaReviewDurationSec: seconds(7),
-    priyaCatchRate: ratio(0.42),
+    priyaCatchRate: ratio(0.34),
     mergeStageDurationSec: seconds(1.5),
     deployStageDurationSec: seconds(2),
     bouncedPrFixTokenCost: tokens(2),
@@ -127,7 +127,7 @@ export const EVENTS_TUNING = {
     warningMessage: "Incoming Golden Prompt!",
   },
   incident: {
-    hazardBasePerMin: 0.026,
+    hazardBasePerMin: 0.036,
     hazardUsersScale: users(3600),
     severityWeights: {
       minor: 1,
@@ -190,6 +190,8 @@ export const EVENTS_TUNING = {
   },
   scriptedFirstIncident: {
     triggerAtSec: seconds(720),
+    triggerAtTickets: 12,
+    triggerOnFirstEscapedBug: true,
     minTicketsShipped: 5,
     bugType: "stub",
     storyBeatId: "scripted_incident_start",

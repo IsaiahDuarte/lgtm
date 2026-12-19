@@ -132,7 +132,8 @@ export function writeNavBadges(
   const upgBadge: TabBadgeState =
     affordable > 0 ? { kind: "count", count: affordable } : { kind: "none", count: 0 };
 
-  const attention = attentionCount(state.squawk);
+  const teachOfferCount = state.v9.teach.pendingOffer !== null ? 1 : 0;
+  const attention = attentionCount(state.squawk) + teachOfferCount;
   const ambient = hasAmbientUnread(state.squawk);
   let sqBadge: TabBadgeState = { kind: "none", count: 0 };
   if (attention > 0) sqBadge = { kind: "accent", count: attention };

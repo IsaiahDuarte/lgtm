@@ -26,6 +26,8 @@ export const UPGRADE_EFFECT_ICONS: Readonly<Record<V1UpgradeEffectKind, SpriteIc
   ci_catches_stubs: "upg-tdd",
   server_capacity: "upg-servers",
   auto_commit: "upg-auto",
+  prompt_latch: "lock",
+  pair_agent_lite: "upg-scan",
   enable_ci: "upg-ci",
   auto_merge: "upg-merge",
   auto_deploy: "upg-deploy",
@@ -57,6 +59,9 @@ export const UPGRADE_EFFECT_ICONS: Readonly<Record<V1UpgradeEffectKind, SpriteIc
   practice_canary_deploys: "upg-canary",
   practice_oncall_bot: "upg-oncall",
   auto_scan_chance: "upg-scan",
+  extra_org_seat: "users",
+  fine_tune_reviewer_pct: "eye",
+  squad_unlock: "upg-team",
 };
 
 /** `unlock_toggle` upgrades are told apart by the toggle they unlock. */

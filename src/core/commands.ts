@@ -1,3 +1,4 @@
+import type { ModelTierRole } from "./content/schemas";
 import type {
   FinaleEndingChoice,
   IncidentResolution,
@@ -10,6 +11,7 @@ import type {
 } from "./domain-types";
 import type { SquawkChannelId } from "./squawk-types";
 import type { PromptStance, RiskPolicy, SurgeChoice } from "./state-v6";
+import type { AgentRoleId, EscalationDecision, PlaybookId, TicketRiskClass } from "./state-v9";
 import type { Seconds } from "./units";
 
 /** Type-safe patch for gameplay-affecting settings stored in GameState. */
@@ -97,4 +99,25 @@ export type Command =
   | { readonly type: "StartAutopilot" }
   | { readonly type: "CancelAutopilot" }
   | { readonly type: "SetRiskPolicy"; readonly policy: RiskPolicy }
-  | { readonly type: "YoloSweep" };
+  | { readonly type: "YoloSweep" }
+  | { readonly type: "TogglePromptLatch"; readonly enabled?: boolean }
+  | { readonly type: "BatchSkimBoilerplate" }
+  | { readonly type: "RespondTeachOffer"; readonly accept: boolean }
+  | {
+      readonly type: "AssignRoleSeat";
+      readonly seatId: string;
+      readonly tier: ModelTierRole | null;
+      readonly role?: AgentRoleId;
+    }
+  | {
+      readonly type: "SetPlaybookRouting";
+      readonly riskClass: TicketRiskClass;
+      readonly playbook: PlaybookId;
+    }
+  | {
+      readonly type: "ResolveEscalation";
+      readonly escalationId: string;
+      readonly decision: EscalationDecision;
+    }
+  | { readonly type: "PickPostmortemPerk"; readonly perkId: string }
+  | { readonly type: "SwitchSquad"; readonly squadIndex: number };

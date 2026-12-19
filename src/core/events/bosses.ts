@@ -2,6 +2,7 @@ import { ACT_BOSSES, getActBoss } from "../content/act23/bosses-endings";
 import type { BossEventDef } from "../content/act23/schemas-act23";
 import { ACT23_TUNING } from "../content/act23/tuning-act23";
 import type { ActiveBossState, FinaleEndingChoice } from "../domain-types";
+import { hasBlockingMinigame } from "../editor/merge-conflict";
 import type { DomainEvent } from "../events";
 import { effectiveDollarsPerSec } from "../formulas";
 import { computeBossTarget } from "../formulas-v1";
@@ -12,7 +13,15 @@ import type { StepResult } from "../step-result";
 import { addDollars, addLessons, addXp, dollars, lessons, seconds, xp } from "../units";
 import type { Seconds } from "../units";
 import { buildAuditSecretLines, evaluateAuditBossTapLine, scrubNextSecretLine } from "./boss-audit";
-import { THE_PR_BOSS_ID, isBossStartable, isBossTicketReached } from "./boss-availability";
+import {
+  ENDLESS_BOSS_SHIP_CADENCE,
+  isBossStartable,
+  isBossTicketReached,
+  nextDueEndlessBoss,
+  shouldAutoTriggerQ4Demo,
+  sprintWithQ4DemoBoost,
+  THE_PR_BOSS_ID,
+} from "./boss-availability";
 import { completeEnding, enterEndlessMode, resolveFinaleChoice } from "./boss-finale";
 
 export { computeBossTarget } from "../formulas-v1";
@@ -72,24 +81,18 @@ export function startBoss(state: GameState, boss: BossEventDef): StepResult {
   return mergeResult([event], triggerSquawk(next, { kind: "boss_start", bossId: boss.id }));
 }
 
-function hasBlockingMinigame(state: GameState): boolean {
-  return (
-    state.boss !== null ||
-    state.events.activeEvent !== null ||
-    state.events.pendingWarning !== null ||
-    state.mergeConflict !== null
-  );
-}
-
-function maybeAnnounceAct1Boss(state: GameState): StepResult {
+function maybeAnnounceOrTriggerAct1Boss(state: GameState): StepResult {
   const ready = ACT_BOSSES.find(
     (boss) =>
       boss.act === 1 &&
       !state.defeatedBossIds.includes(boss.id) &&
-      !state.story.firedBeatIds.includes(boss.storyBeatId) &&
       isBossTicketReached(state, boss),
   );
   if (ready === undefined) return { state, events: [] };
+  if (!hasBlockingMinigame(state) && shouldAutoTriggerQ4Demo(state, ready)) {
+    return startBoss(state, ready);
+  }
+  if (state.story.firedBeatIds.includes(ready.storyBeatId)) return { state, events: [] };
   const marked: GameState = {
     ...state,
     story: { ...state.story, firedBeatIds: [...state.story.firedBeatIds, ready.storyBeatId] },
@@ -97,22 +100,28 @@ function maybeAnnounceAct1Boss(state: GameState): StepResult {
   return triggerSquawk(marked, { kind: "boss_start", bossId: ready.id });
 }
 
-/**
- * Triggers any eligible undefeated Act 2-3 boss matching the active or shipped trigger ticket.
- * Act 1 bosses announce Marcus's @here Squawk warning and start on explicit StartBoss.
- */
+function startDueEndlessBoss(state: GameState): StepResult {
+  const endlessDue = nextDueEndlessBoss(state);
+  if (endlessDue === undefined) return { state, events: [] };
+  const endless = {
+    ...state.v9.endless,
+    endlessBossIndex: state.v9.endless.endlessBossIndex + 1,
+    nextEndlessBossAtShipCount: state.stats.ticketsShipped + ENDLESS_BOSS_SHIP_CADENCE,
+  };
+  return startBoss({ ...state, v9: { ...state.v9, endless } }, endlessDue);
+}
+
+/** Triggers eligible Act 2-3/Endless bosses, or announces/auto-triggers Act 1 Q4 Demo cleanly. */
 export function maybeStartActBoss(state: GameState): StepResult {
-  if (state.clock.act === 1) return maybeAnnounceAct1Boss(state);
-  if (hasBlockingMinigame(state) || state.bossRetryCooldownSec > 0) {
-    return { state, events: [] };
-  }
+  if (state.clock.act === 1) return maybeAnnounceOrTriggerAct1Boss(state);
+  if (hasBlockingMinigame(state) || state.bossRetryCooldownSec > 0) return { state, events: [] };
   const candidate = ACT_BOSSES.find(
     (boss) =>
       boss.act === state.clock.act &&
       !state.defeatedBossIds.includes(boss.id) &&
       isBossTicketReached(state, boss),
   );
-  return candidate === undefined ? { state, events: [] } : startBoss(state, candidate);
+  return candidate !== undefined ? startBoss(state, candidate) : startDueEndlessBoss(state);
 }
 
 /** Explicitly starts an eligible Act 1-3 boss respecting one-minigame-at-a-time. */
@@ -127,7 +136,8 @@ export function startBossById(state: GameState, bossId: string): StepResult {
 }
 
 function resolveBossRewards(state: GameState, bossDef: BossEventDef) {
-  const alreadyDefeated = state.defeatedBossIds.includes(bossDef.id);
+  const alreadyDefeated =
+    state.defeatedBossIds.includes(bossDef.id) && bossDef.endlessRepeatable !== true;
   if (alreadyDefeated) {
     return {
       alreadyDefeated: true,
@@ -156,16 +166,14 @@ function completeBossVictory(state: GameState, bossDef: BossEventDef): StepResul
     ...state,
     boss: null,
     defeatedBossIds,
+    sprint: sprintWithQ4DemoBoost(state, bossDef),
     currencies: {
       ...state.currencies,
       dollars: addDollars(state.currencies.dollars, rewards.rewardDollars),
       xp: addXp(state.currencies.xp, rewards.rewardXp),
       lessons: addLessons(state.currencies.lessons, rewards.rewardLessons),
     },
-    stats: {
-      ...state.stats,
-      lifetimeXp: addXp(state.stats.lifetimeXp, rewards.rewardXp),
-    },
+    stats: { ...state.stats, lifetimeXp: addXp(state.stats.lifetimeXp, rewards.rewardXp) },
   };
   const event: DomainEvent = {
     type: "BossCompleted",

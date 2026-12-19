@@ -112,9 +112,10 @@ test("PR Card blocks, model quote, V4.2 line-by-line Review, and 0-token fuel ga
   await expect(dock.locator(".dock-lbl")).toHaveText("LGTM");
   await expect(secondary.locator(".dock-lbl")).toHaveText(/^Review \d+\/\d+$/);
   await expect(page.locator(".dock-hint")).toHaveCount(0);
-  // Step one more line on the fixed right-side Review key so screenshot shows 2 checked ✓ lines
-  await secondary.click();
-  await expect(page.locator('.hunk.is-active .ln[data-checked="true"]')).toHaveCount(2);
+  // V9 collapsed boilerplate review completes PR #1 in 2 steps, so capture mid-review after step 1
+  expect(
+    await page.locator('.hunk.is-active .ln[data-checked="true"]').count(),
+  ).toBeGreaterThanOrEqual(1);
   await expect(page.locator('.hunk.is-active .ln[data-scanning-line="true"]')).toHaveCount(1);
   await assertZeroOverflow(page, 390, 844);
   await page.screenshot({ path: resolve(SCREENSHOT_DIR, "v4-review-hunt-390x844.png") });

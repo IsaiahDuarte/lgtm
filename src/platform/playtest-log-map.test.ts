@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DomainEvent } from "../core/events";
 import { createInitialState } from "../core/state";
-import { dollars, lessons, seconds, xp } from "../core/units";
+import { arr, dollars, lessons, seconds, users, xp } from "../core/units";
 import { createPlaytestLog } from "./playtest-log";
 
 describe("playtest log V6 P0 telemetry mapping", () => {
@@ -140,5 +140,135 @@ describe("playtest log V6 P0 telemetry mapping", () => {
     log.record("session_start", 150, 60_000, { slot: 1, act: 3 });
     expect(log.getEntries()).toHaveLength(2);
     expect(log.getEntries()[1]?.detail).toEqual({ slot: 1, act: 3 });
+  });
+
+  it("debounces <2s session_start bursts even when gameplay events land in between", () => {
+    const log = createPlaytestLog();
+    log.record("session_start", 3500, 100_000, { slot: 1, act: 3 });
+    log.record("ticket_shipped", 3500.6, 100_600, { ticketId: "t3-filler-1" });
+    log.record("session_start", 3501.1, 101_100, { slot: 1, act: 3 });
+    log.record("swipe_lgtm", 3501.4, 101_400, { hadBug: false });
+    log.record("session_start", 3501.8, 101_800, { slot: 1, act: 3 });
+
+    const starts = log.getEntries().filter((e) => e.kind === "session_start");
+    expect(starts).toHaveLength(1);
+    expect(starts[0]?.detail).toEqual({ slot: 1, act: 3, reloads: 3 });
+
+    // Once >=2s elapses after the debounced session_start with gameplay in between, allow a new entry.
+    log.record("session_start", 3505, 105_000, { slot: 1, act: 3 });
+    expect(log.getEntries().filter((e) => e.kind === "session_start")).toHaveLength(2);
+  });
+
+  it("logs review_steps as per-step deltas so summing steps never double-counts running totals", () => {
+    const log = createPlaytestLog();
+    const base = createInitialState(102);
+    const state = { ...base, clock: { ...base.clock, elapsedSec: seconds(30) } };
+
+    log.recordDomainEvents(
+      [
+        { type: "ReviewLineChecked", hunkId: "h-step", reviewedLines: 1, totalLines: 5 },
+        { type: "ReviewLineChecked", hunkId: "h-step", reviewedLines: 2, totalLines: 5 },
+        { type: "ReviewLineChecked", hunkId: "h-step", reviewedLines: 4, totalLines: 5 },
+        { type: "ReviewCompletedClean", hunkId: "h-step", xpEarned: xp(5) },
+      ],
+      state,
+      7000,
+    );
+
+    const steps = log.getEntries().filter((e) => e.kind === "review_steps");
+    expect(steps.map((e) => e.detail)).toEqual([
+      { hunkId: "h-step", stepDelta: 1, totalLines: 5 },
+      { hunkId: "h-step", stepDelta: 1, totalLines: 5 },
+      { hunkId: "h-step", stepDelta: 2, totalLines: 5 },
+    ]);
+    const summed = steps.reduce((acc, e) => {
+      const delta = e.detail?.["stepDelta"];
+      return acc + (typeof delta === "number" ? delta : 0);
+    }, 0);
+    expect(summed).toBe(4);
+  });
+
+  it("resets per-run summary counters and milestones on a new run while keeping lifetime totals", () => {
+    const log = createPlaytestLog();
+    const base = createInitialState(11);
+    const oldRunState = {
+      ...base,
+      clock: { ...base.clock, elapsedSec: seconds(350) },
+      stats: { ...base.stats, activeTimeSec: seconds(340), deadTimeSec: seconds(10) },
+    };
+
+    log.recordDomainEvents(
+      [
+        {
+          type: "HunkAccepted",
+          hunkId: "h-old",
+          viaLgtm: true,
+          hadBug: false,
+          bountyDollars: dollars(1),
+        },
+        { type: "ReviewCompletedClean", hunkId: "h-old-2", xpEarned: xp(5) },
+        { type: "UpgradePurchased", category: "tools", upgradeId: "context_boost", newLevel: 1 },
+        {
+          type: "TicketShipped",
+          ticketId: "t-01-blue-button",
+          prId: "pr-1",
+          usersGained: users(20),
+          arrGained: arr(400),
+          escapedBugCount: 0,
+        },
+      ],
+      oldRunState,
+      10_000,
+    );
+    expect(log.getSummary()).toMatchObject({
+      swipeCount: 1,
+      reviewCount: 1,
+      lifetimeSwipeCount: 1,
+      lifetimeReviewCount: 1,
+      firstBuySec: 350,
+      firstShipSec: 350,
+    });
+
+    log.record("session_start", 0, 20_000, { slot: 2, act: 1 });
+    expect(log.getSummary()).toEqual({
+      swipeCount: 0,
+      reviewCount: 0,
+      lifetimeSwipeCount: 1,
+      lifetimeReviewCount: 1,
+      deadTimeSec: 0,
+      activeTimeSec: 0,
+      firstBuySec: null,
+      firstShipSec: null,
+    });
+
+    const freshRunState = {
+      ...base,
+      clock: { ...base.clock, elapsedSec: seconds(4.2) },
+      stats: { ...base.stats, activeTimeSec: seconds(4.2), deadTimeSec: seconds(0) },
+    };
+    log.recordDomainEvents(
+      [
+        {
+          type: "HunkAccepted",
+          hunkId: "h-new",
+          viaLgtm: true,
+          hadBug: false,
+          bountyDollars: dollars(1),
+        },
+        { type: "UpgradePurchased", category: "tools", upgradeId: "context_boost", newLevel: 1 },
+      ],
+      freshRunState,
+      24_200,
+    );
+    expect(log.getSummary()).toEqual({
+      swipeCount: 1,
+      reviewCount: 0,
+      lifetimeSwipeCount: 2,
+      lifetimeReviewCount: 1,
+      deadTimeSec: 0,
+      activeTimeSec: 4.2,
+      firstBuySec: 4.2,
+      firstShipSec: null,
+    });
   });
 });

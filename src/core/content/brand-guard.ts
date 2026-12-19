@@ -1,5 +1,5 @@
 import { V1_ACHIEVEMENTS } from "./act23/achievements";
-import { ACT_BOSSES, GAME_ENDINGS, JOB_HOP_PERKS } from "./act23/bosses-endings";
+import { ACT_BOSSES, ENDLESS_BOSSES, GAME_ENDINGS, JOB_HOP_PERKS } from "./act23/bosses-endings";
 import { QUILL_REASONING_MONOLOGUES } from "./act23/copy-act23";
 import { AUDIT_CLEAN_LINES, AUDIT_SECRET_LINES } from "./audit-secrets";
 import { BRAND, TIER_NAMES } from "./brand";
@@ -28,6 +28,18 @@ import {
   WANDER_BROKE_FEATURES,
   WANDER_FEATURES,
 } from "./v6/v6-copy";
+import {
+  AGENT_ROLE_LIST,
+  ENDLESS_OKRS,
+  ORG_SEAT_BLUEPRINTS,
+  PLAYBOOK_LIST,
+  POSTMORTEM_DRAFT_PERKS,
+  PRIYA_CAUGHT_YOUR_BUG_COPY,
+  PRIYA_TRUST_MILESTONES,
+  TEACH_RULE_LIST,
+  TICKET_RISK_CLASS_LIST,
+  TIER_ROLE_PROFILE_LIST,
+} from "./v9";
 
 /** Legacy vendor/family names forbidden in player-facing copy after V7 brand sweep (V7 §4). */
 export const LEGACY_BRAND_PATTERN = /(quill|openquill|parallax)/gi;
@@ -135,7 +147,7 @@ function checkDialogueAndMeta(errors: string[]): void {
 }
 
 function checkBossesEndingsAchievements(errors: string[]): void {
-  for (const boss of ACT_BOSSES) {
+  for (const boss of [...ACT_BOSSES, ...ENDLESS_BOSSES]) {
     checkBrandText(`boss:${boss.id}.name`, boss.name, errors);
     checkBrandText(`boss:${boss.id}.subtitle`, boss.subtitle, errors);
   }
@@ -202,6 +214,47 @@ function checkV6SurgesAndCopy(errors: string[]): void {
   checkBrandText("offline.defaultAgentName", OFFLINE_AGENT_COPY.defaultAgentName, errors);
 }
 
+function checkV9RolesAndPlaybooks(errors: string[]): void {
+  for (const role of AGENT_ROLE_LIST) {
+    checkBrandText(`v9.role:${role.id}`, `${role.name} ${role.summary}`, errors);
+  }
+  for (const profile of TIER_ROLE_PROFILE_LIST) {
+    checkBrandText(`v9.tier:${profile.tier}.name`, profile.displayName, errors);
+    checkList(`v9.tier:${profile.tier}.syco`, profile.reviewerSycophantLines, errors);
+    checkList(`v9.tier:${profile.tier}.flag`, profile.reviewerFlagLines, errors);
+  }
+  for (const seat of ORG_SEAT_BLUEPRINTS) {
+    checkBrandText(`v9.seat:${String(seat.seatIndex)}`, seat.label, errors);
+  }
+  for (const pb of PLAYBOOK_LIST) {
+    checkBrandText(`v9.playbook:${pb.id}`, `${pb.name} ${pb.description}`, errors);
+  }
+  for (const rc of TICKET_RISK_CLASS_LIST) {
+    checkBrandText(`v9.risk:${rc.id}`, `${rc.label} ${rc.description}`, errors);
+  }
+}
+
+function checkV9TeachAndEndless(errors: string[]): void {
+  for (const rule of TEACH_RULE_LIST) {
+    checkBrandText(`v9.teach:${rule.id}.offer`, rule.priyaOfferText, errors);
+    checkBrandText(`v9.teach:${rule.id}.acc`, rule.priyaAcceptedText, errors);
+    checkBrandText(`v9.teach:${rule.id}.toast`, rule.autoFixToastText, errors);
+  }
+  checkBrandText("v9.priya.headline", PRIYA_CAUGHT_YOUR_BUG_COPY.headline, errors);
+  for (const [bt, line] of Object.entries(PRIYA_CAUGHT_YOUR_BUG_COPY.linesByBugType)) {
+    checkBrandText(`v9.priya.catch:${bt}`, line, errors);
+  }
+  for (const ms of PRIYA_TRUST_MILESTONES) {
+    checkBrandText(`v9.priya.ms:${ms.id}`, `${ms.title} ${ms.priyaMessage}`, errors);
+  }
+  for (const okr of ENDLESS_OKRS) {
+    checkBrandText(`v9.okr:${okr.id}`, `${okr.title} ${okr.danaPitch} ${okr.goalSummary}`, errors);
+  }
+  for (const perk of POSTMORTEM_DRAFT_PERKS) {
+    checkBrandText(`v9.pm:${perk.id}`, `${perk.title} ${perk.summary} ${perk.flavorLine}`, errors);
+  }
+}
+
 /**
  * Scans all player-facing strings across `src/core/content/**` for legacy Quill/Parallax names
  * and real AI vendor/model names (V7 §4). Storage IDs and icon IDs are intentionally excluded.
@@ -214,5 +267,7 @@ export function validateCoreBrandCopy(): readonly string[] {
   checkBossesEndingsAchievements(errors);
   checkV6BenchmarksAndStickers(errors);
   checkV6SurgesAndCopy(errors);
+  checkV9RolesAndPlaybooks(errors);
+  checkV9TeachAndEndless(errors);
   return errors;
 }

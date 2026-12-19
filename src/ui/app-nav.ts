@@ -163,7 +163,7 @@ class AppNavController implements AppNavView {
     }
     this.lastTakeover = nextTakeover;
     this.barLead.update(nextTakeover, claimableGolden(state));
-    const pending = pendingDecisionCount(state.squawk) > 0;
+    const pending = pendingDecisionCount(state.squawk) > 0 || state.v9.teach.pendingOffer !== null;
     if (pending !== this.hasPendingDecision) {
       this.hasPendingDecision = pending;
       this.syncRailFoot();

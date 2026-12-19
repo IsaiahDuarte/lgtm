@@ -1,0 +1,119 @@
+/* ───────── V9 Routing Playbooks Bottom Sheet (§9, `dialog.modal.is-sheet.pb-sheet`) ───────── */
+
+dialog.pb-sheet > .modal-body {
+  gap: var(--space-3);
+}
+
+.pb-grid {
+  display: grid;
+  grid-template-columns: 5.25rem repeat(4, minmax(0, 1fr));
+  gap: var(--space-1-5) var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+.pb-row {
+  display: contents;
+}
+
+.pb-col {
+  font: var(--fw-semibold) var(--fs-2xs) / 1 var(--font-display);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pb-row-lbl {
+  font: var(--fw-semibold) var(--fs-xs) / 1.2 var(--font-sans);
+  color: var(--fg-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pb-key {
+  --pb-ink: var(--approve-fg);
+  --tactile-drop: var(--press-drop-sm);
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--touch-min);
+  margin-bottom: var(--tactile-drop);
+  padding: 0;
+  font-size: var(--fs-2xs);
+}
+
+.pb-key[data-p="two"] {
+  --pb-ink: var(--accent);
+}
+
+.pb-key[data-p="fan"] {
+  --pb-ink: var(--info);
+}
+
+.pb-key[data-p="gate"] {
+  --pb-ink: var(--sense);
+}
+
+.pb-key[aria-checked="true"],
+.pb-key[aria-checked="true"]:is(:hover, :active) {
+  transform: translateY(var(--tactile-drop));
+  box-shadow: var(--press-shadow-pressed);
+  border-color: var(--pb-ink);
+  background: var(--tactile-face-pressed);
+  color: var(--pb-ink);
+}
+
+.pb-readout {
+  margin: 0;
+  min-height: calc(2 * var(--lh-tight) * 1em);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-tight);
+  color: var(--fg-muted);
+}
+
+@container app (max-width: 25rem) {
+  .pb-col {
+    display: none;
+  }
+}
+
+@media (max-width: 25rem) {
+  .pb-col {
+    display: none;
+  }
+}
+
+@media (min-width: 40rem) {
+  .pb-grid {
+    grid-template-columns: 7rem repeat(4, minmax(0, 1fr));
+  }
+}
+
+[data-reduced-motion="true"] .pb-key {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-key {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .pb-key {
+    border: 2px solid ButtonText;
+    box-shadow: none;
+  }
+  .pb-key[aria-checked="true"] {
+    border: 3px solid Highlight;
+    color: Highlight;
+  }
+}

@@ -36,6 +36,17 @@ import {
 } from "./bot-events";
 import type { BotMemory } from "./bot-events";
 import { pickBestUpgradeCommand } from "./bot-upgrades";
+import {
+  decideBatchSkimCommand,
+  decideEndlessOrgCommand,
+  decideEscalationCommand,
+  decideOrgSeatCommand,
+  decidePlaybookRoutingCommand,
+  decidePromptLatchCommand,
+  decideTeachOfferCommand,
+  shouldCarefulAlwaysReviewHunk,
+  shouldCarefulFastAcceptHunk,
+} from "./bot-v9";
 import type { CampaignPersonalityExtras } from "./campaign-types";
 import type { PersonalityConfig } from "./types";
 
@@ -65,6 +76,29 @@ function decideReviewingHunk(state: GameState, hunk: EditorHunk, bot: BotMemory)
   return { type: "ReviewStepLine", hunkId: hunk.id };
 }
 
+function choosePendingHunkAction(
+  state: GameState,
+  hunk: EditorHunk,
+  bot: BotMemory,
+  config: PersonalityConfig,
+): "review" | "lgtm" {
+  const existing = bot.hunkChoice[hunk.id];
+  if (existing !== undefined) return existing;
+  const ev = state.events.activeEvent;
+  const goldenActive = ev?.kind === "golden_prompt" && ev.phase === "active";
+  const mustReview = config.personality === "careful" && shouldCarefulAlwaysReviewHunk(state, hunk);
+  const baseProb =
+    state.flow.activeRemainingSec > 0 ? config.flowReviewChance : config.reviewChance;
+  const isForemanApproved =
+    config.personality === "careful" &&
+    state.clock.act === 2 &&
+    hunk.handoff?.handoffState === "approved";
+  const prob = isForemanApproved ? baseProb * 0.4 : baseProb;
+  const choice = !goldenActive && (mustReview || drawBotChance(bot, prob)) ? "review" : "lgtm";
+  bot.hunkChoice[hunk.id] = choice;
+  return choice;
+}
+
 function decidePendingHunk(
   state: GameState,
   hunk: EditorHunk,
@@ -72,17 +106,13 @@ function decidePendingHunk(
   config: PersonalityConfig,
 ): Command {
   const now = state.clock.elapsedSec;
-  let choice = bot.hunkChoice[hunk.id];
-  if (choice === undefined) {
-    const ev = state.events.activeEvent;
-    const goldenActive = ev?.kind === "golden_prompt" && ev.phase === "active";
-    const prob = state.flow.activeRemainingSec > 0 ? config.flowReviewChance : config.reviewChance;
-    choice = !goldenActive && drawBotChance(bot, prob) ? "review" : "lgtm";
-    bot.hunkChoice[hunk.id] = choice;
+  if (config.personality === "careful" && shouldCarefulFastAcceptHunk(state, hunk)) {
+    bot.busyUntilSec = now + config.humanCosts.tapDelaySec;
+    return { type: "AcceptHunk", hunkId: hunk.id };
   }
+  const choice = choosePendingHunkAction(state, hunk, bot, config);
   const derived = getDerivedStats(state);
-  const reviewCost = effectiveAiReviewTokenCost(state);
-  const minTokensForReview = reviewCost + derived.promptTokenCost;
+  const minTokensForReview = effectiveAiReviewTokenCost(state) + derived.promptTokenCost;
   if (
     choice === "review" &&
     !hunk.reviewedByPlayer &&
@@ -175,11 +205,23 @@ function decideEditorLoop(
     return { type: "TriggerFlowState" };
   }
   if (!state.upgrades.toggles.yoloMode) {
-    const pending = state.editor.hunks.find((hunk) => hunk.status === "pending");
-    if (pending !== undefined) return decidePendingHunk(state, pending, bot, config);
+    const batchSkimCmd = decideBatchSkimCommand(state, bot, config);
+    if (batchSkimCmd !== null) return batchSkimCmd;
+    const escalatedIds = new Set(
+      state.v9.org.escalations.map((item) => item.hunkId).filter((id): id is string => id !== null),
+    );
+    const pending = state.editor.hunks.find(
+      (hunk) => hunk.status === "pending" && !escalatedIds.has(hunk.id),
+    );
+    if (pending !== undefined && state.clock.act < 3) {
+      return decidePendingHunk(state, pending, bot, config);
+    }
   }
+  const latchCmd = decidePromptLatchCommand(state, bot, config);
+  if (latchCmd !== null) return latchCmd;
+
   const emptyLane = findEmptyLane(state);
-  if (emptyLane !== null && canPrompt(state)) {
+  if (emptyLane !== null && !state.v9.promptLatchActive && canPrompt(state)) {
     bot.busyUntilSec = state.clock.elapsedSec + config.humanCosts.tapDelaySec;
     return emptyLane === 0 ? { type: "Prompt" } : { type: "Prompt", laneIndex: emptyLane };
   }
@@ -212,7 +254,12 @@ export function decideCampaignCommand(
     decideActTransitionCommand(state, mem, config, extras) ??
     decideModelSwitchCommand(state, mem, config) ??
     decideToggleCommand(state, mem, config, extras) ??
-    decideGoldenPromptCommand(state, mem.base, config);
+    decideGoldenPromptCommand(state, mem.base, config) ??
+    decideTeachOfferCommand(state, mem.base, mem.base.v9, config) ??
+    decideOrgSeatCommand(state, mem.base, config) ??
+    decidePlaybookRoutingCommand(state, mem.base, config) ??
+    decideEscalationCommand(state, mem.base, mem.base.v9, config) ??
+    decideEndlessOrgCommand(state, mem.base, mem.base.v9, config);
   if (transition !== null) return transition;
 
   const reviewing = state.editor.hunks.find((hunk) => hunk.status === "reviewing");

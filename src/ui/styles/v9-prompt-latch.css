@@ -1,0 +1,113 @@
+/* ───────── V9 §1 Prompt Latch (prompt-stage head + dock primary mirror) ───────── */
+
+.prompt-latch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.prompt-latch[hidden] {
+  display: none;
+}
+.prompt-stage-head:has(.prompt-latch:not([hidden])) .prompt-stage-counter {
+  margin-left: 0;
+}
+.prompt-latch-face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 1.75rem;
+  margin-bottom: var(--press-drop-sm);
+  padding: 0 var(--space-2);
+  border: var(--edge-w) solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--tactile-face);
+  color: var(--fg-muted);
+  box-shadow: var(--press-shadow-sm);
+  font: var(--fw-bold) var(--fs-2xs) / 1 var(--font-display);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .prompt-latch:not([aria-pressed="true"]):hover .prompt-latch-face {
+    background: var(--tactile-face-hover);
+    color: var(--fg-strong);
+  }
+}
+.prompt-latch[aria-pressed="true"] .prompt-latch-face {
+  transform: translateY(var(--press-drop-sm));
+  box-shadow: var(--press-shadow-pressed);
+  background: var(--tactile-face-pressed);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.prompt-latch:focus-visible {
+  outline: none;
+}
+.prompt-latch:focus-visible .prompt-latch-face {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Dock primary mirror while Prompt Latch is active: stays down at the same --dock-key-h. */
+.dock-latch-ico {
+  flex: none;
+  align-self: center;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.dock-latch-ico[hidden] {
+  display: none;
+}
+.dock-primary[data-latched="true"],
+.dock-primary[data-latched="true"]:is(:hover, :active) {
+  transform: translateY(var(--press-drop));
+  box-shadow: var(--press-shadow-pressed);
+}
+
+@container app (max-width: 25rem) {
+  .prompt-latch-lbl {
+    display: none;
+  }
+}
+@media (max-width: 63.99rem) {
+  .prompt-stage-head:has(.tier-switcher[data-expanded="true"]) .prompt-latch {
+    display: none;
+  }
+}
+
+[data-reduced-motion="true"] :is(.prompt-latch-face, .dock-primary[data-latched="true"]) {
+  transition: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .prompt-latch-face,
+  .dock-primary[data-latched="true"] {
+    transition: none;
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .prompt-latch-face {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .prompt-latch[aria-pressed="true"] .prompt-latch-face {
+    border-color: Highlight;
+    color: Highlight;
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+  .dock-primary[data-latched="true"] {
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+}

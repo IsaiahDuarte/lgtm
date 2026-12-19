@@ -138,15 +138,21 @@ function tickPendingWarning(state: GameState, dt: Seconds): StepResult {
   return spawnGoldenPrompt(state);
 }
 
+function shouldFireScriptedIncident(state: GameState): boolean {
+  if (state.tutorial.firstIncidentScripted || state.stats.incidentsSurvived > 0) return false;
+  const s = EVENTS_TUNING.scriptedFirstIncident;
+  if (state.clock.elapsedSec >= s.triggerAtSec && state.stats.ticketsShipped >= s.minTicketsShipped)
+    return true;
+  if (state.clock.act !== 1) return false;
+  return (
+    state.stats.ticketsShipped >= s.triggerAtTickets ||
+    (state.stats.bugsShipped >= 3 && state.stats.ticketsShipped >= 4)
+  );
+}
+
 function maybeIssueScriptedIncident(state: GameState): StepResult | null {
+  if (!shouldFireScriptedIncident(state)) return null;
   const scripted = EVENTS_TUNING.scriptedFirstIncident;
-  if (
-    state.tutorial.firstIncidentScripted ||
-    state.clock.elapsedSec < scripted.triggerAtSec ||
-    state.stats.ticketsShipped < scripted.minTicketsShipped
-  ) {
-    return null;
-  }
   const message = BUG_TYPES[scripted.bugType].incidentSummary;
   const next: GameState = {
     ...state,

@@ -18,6 +18,10 @@ export interface StatusNote {
   readonly text: string;
   readonly tone: StatusTone;
   readonly durationMs: number;
+  /** Optional SVG sprite icon id overriding the default icon for `tone`. */
+  readonly iconId?: string;
+  /** Forces an `"info"` note (such as Priya catching a bug) to display in `.editor-float`. */
+  readonly forceFloat?: boolean;
 }
 
 /** How long a review outcome stays in the strip. */
@@ -77,8 +81,28 @@ function shippedNote(state: GameState, event: EventMap["TicketShipped"]): Status
   };
 }
 
+function batchSkimNote(event: EventMap["BatchSkimCompleted"]): StatusNote {
+  const count = `${String(event.skimmedCount)} boilerplate`;
+  const caught = event.bugsCaught > 0 ? ` · caught ${String(event.bugsCaught)}` : " · all clean";
+  return review(`Skimmed ${count}${caught} · ${xpText(event.xpEarned)}`, "ok");
+}
+
+function priyaCaughtNote(): StatusNote {
+  return {
+    text: "Priya caught a bug · trust +1",
+    tone: "info",
+    durationMs: REVIEW_NOTE_MS,
+    iconId: "bug",
+    forceFloat: true,
+  };
+}
+
 type RankTable = {
-  readonly [K in keyof EventMap]?: (event: EventMap[K], state: GameState) => Ranked | null;
+  readonly [K in keyof EventMap]?: (
+    event: EventMap[K],
+    state: GameState,
+    allEvents: readonly DomainEvent[],
+  ) => Ranked | null;
 };
 
 /** Feedback per event type; a higher rank wins within one frame (the player's own action first). */
@@ -91,6 +115,7 @@ const RANKS: RankTable = {
     rank: 6,
     note: review(`Code clean · ${xpText(event.xpEarned)}`, "ok"),
   }),
+  BatchSkimCompleted: (event) => ({ rank: 5, note: batchSkimNote(event) }),
   HunkAccepted: (event) =>
     event.viaLgtm || !event.hadBug
       ? null
@@ -104,6 +129,11 @@ const RANKS: RankTable = {
       "ok",
     ),
   }),
+  PriyaTrustChanged: (event, _state, allEvents) =>
+    event.priyaCaughtCount > 0 &&
+    allEvents.some((item) => item.type === "PrBounced" && !item.isFlaky)
+      ? { rank: 4, note: priyaCaughtNote() }
+      : null,
   ReviewLineChecked: (event) => ({ rank: 1, note: stepNote(event) }),
   PrBounced: (event, state) => ({ rank: 3, note: bouncedNote(state, event) }),
   TicketShipped: (event, state) => ({ rank: 2, note: shippedNote(state, event) }),
@@ -113,9 +143,10 @@ function rankTyped<K extends keyof EventMap>(
   type: K,
   event: EventMap[K],
   state: GameState,
+  allEvents: readonly DomainEvent[],
 ): Ranked | null {
   const toRanked = RANKS[type];
-  return toRanked ? toRanked(event, state) : null;
+  return toRanked ? toRanked(event, state, allEvents) : null;
 }
 
 /** The single most relevant status note for a frame's events (null when nothing is worth saying). */
@@ -125,7 +156,7 @@ export function statusNoteForEvents(
 ): StatusNote | null {
   let best: Ranked | null = null;
   for (const event of events) {
-    const ranked = rankTyped(event.type, event, state);
+    const ranked = rankTyped(event.type, event, state, events);
     if (ranked && (best === null || ranked.rank > best.rank)) best = ranked;
   }
   return best?.note ?? null;
@@ -133,6 +164,7 @@ export function statusNoteForEvents(
 
 /** Suppresses redundant floating notes already carried by `.hunk-head` (step count) or Jackpot. */
 export function shouldFloatStatusNote(note: StatusNote, events: readonly DomainEvent[]): boolean {
+  if (note.forceFloat === true) return true;
   if (note.tone === "info") return false;
   if (note.tone === "shipped" && events.some((event) => event.type === "ShipJackpot")) return false;
   return true;

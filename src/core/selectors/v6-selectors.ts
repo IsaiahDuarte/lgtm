@@ -272,7 +272,9 @@ export function selectQuirkCuesView(state: GameState): QuirkCuesView {
 
 /** Read-only Three-Era Morph state (`junior` / `foreman` / `org` / `finale`). */
 export function selectEraState(state: GameState): EraStateView {
-  const isFinale = state.boss?.minigameKind === "the_pr_finale" || state.ending !== null;
+  const isFinale =
+    state.boss?.minigameKind === "the_pr_finale" ||
+    (state.ending !== null && !state.ending.endlessActive);
   return {
     era: eraKindFor(state, isFinale),
     act: state.clock.act,

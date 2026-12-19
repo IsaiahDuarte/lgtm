@@ -1,14 +1,11 @@
 import { V6_TUNING } from "../content/v6/tuning-v6";
 import { acceptHunk } from "../editor/prompt";
 import type { DomainEvent } from "../events";
-import { effectiveReviewXp } from "../formulas";
-import { autoScanCleanBountyDollars } from "../formulas-v1";
-import { finalizeReviewedHunk, fixHunkLine } from "../review/review-finalize";
-import { drawFrom } from "../rng";
 import type { GameState } from "../state";
 import type { RiskPolicy } from "../state-v6";
 import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
+import { tickEra3OrgReview } from "../v9/org-review";
 import { applyTechDebtDelta } from "./tech-debt";
 
 /** Returns true when Act 3 Swarm Risk Policy controls are unlocked. */
@@ -71,63 +68,12 @@ export function yoloSweep(state: GameState): StepResult {
   };
 }
 
-function autoReviewPendingHunk(state: GameState, hunkId: string): StepResult {
-  const hunk = state.editor.hunks.find((h) => h.id === hunkId && h.status === "pending");
-  if (hunk === undefined) return { state, events: [] };
-  if (hunk.bug !== null) {
-    const xpGained = effectiveReviewXp(state, "skim");
-    const fixed = {
-      ...hunk,
-      lines: fixHunkLine(hunk.lines, hunk.bug.lineIndex),
-      bug: null,
-      status: "fixed" as const,
-      reviewedByPlayer: true,
-      autoScannedBugFixed: true,
-    };
-    return finalizeReviewedHunk(state, fixed, {
-      xpEarned: xpGained,
-      caughtBugType: hunk.bug.bugType,
-      events: [
-        {
-          type: "BugCaught",
-          hunkId: hunk.id,
-          bugType: hunk.bug.bugType,
-          source: "skim",
-          xpEarned: xpGained,
-        },
-      ],
-      preserveLgtmStreak: true,
-    });
-  }
-  const xpGained = effectiveReviewXp(state, "clean");
-  const clean = { ...hunk, status: "accepted" as const, reviewedByPlayer: true };
-  return finalizeReviewedHunk(state, clean, {
-    xpEarned: xpGained,
-    caughtBugType: null,
-    events: [{ type: "ReviewCompletedClean", hunkId: hunk.id, xpEarned: xpGained }],
-    preserveLgtmStreak: true,
-    overrideBountyDollars: autoScanCleanBountyDollars(state),
-  });
-}
-
-function judgeHunkByRiskPolicy(state: GameState, policy: RiskPolicy, hunkId: string): StepResult {
-  if (!state.editor.hunks.some((h) => h.id === hunkId && h.status === "pending")) {
-    return { state, events: [] };
-  }
-  const share = V6_TUNING.riskPolicy[policy].autoReviewShare;
-  if (share >= 1) return autoReviewPendingHunk(state, hunkId);
-  if (share <= 0) return acceptHunk(state, hunkId);
-  const roll = drawFrom(state.rng, "v6", (r) => r.nextChance(share));
-  const withRng: GameState = { ...state, rng: roll.rngState };
-  return roll.value ? autoReviewPendingHunk(withRng, hunkId) : acceptHunk(withRng, hunkId);
-}
-
 /**
- * Applies Act 3 Risk Policy (`careful` / `balanced` / `yolo`) to Swarm lanes' pending hunks
- * according to `V6_TUNING.riskPolicy[policy].autoReviewShare`, paused during takeovers/YOLO/Autopilot.
+ * Applies Act 3 Org fallible Reviewer seats, Routing Playbooks, and Risk Policy (`careful` / `balanced` / `yolo`)
+ * to pending hunks, replacing the legacy 100%-oracle auto-review while tracking policy tech debt.
  */
 export function tickRiskPolicySwarm(state: GameState): StepResult {
-  if (!isRiskPolicyUnlocked(state) || state.swarmLaneCount < 2) return { state, events: [] };
+  if (!isRiskPolicyUnlocked(state)) return { state, events: [] };
   if (
     hasTakeoverBlockingSwarm(state) ||
     state.v6.autopilot.phase === "running" ||
@@ -136,18 +82,27 @@ export function tickRiskPolicySwarm(state: GameState): StepResult {
     return { state, events: [] };
   }
   const policy = state.v6.riskPolicy;
-  const pendingIds = state.editor.hunks.filter((h) => h.status === "pending").map((h) => h.id);
-  if (pendingIds.length === 0) return { state, events: [] };
-
-  let current = state;
-  const events: DomainEvent[] = [];
-  let judged = 0;
-  for (const hunkId of pendingIds) {
-    const res = judgeHunkByRiskPolicy(current, policy, hunkId);
-    if (res.events.some((ev) => ev.type === "HunkAccepted")) judged += 1;
-    current = res.state;
-    events.push(...res.events);
+  if (policy === "yolo" && state.swarmLaneCount >= 2) {
+    const pendingIds = state.editor.hunks.filter((h) => h.status === "pending").map((h) => h.id);
+    if (pendingIds.length === 0) return { state, events: [] };
+    let current = state;
+    const events: DomainEvent[] = [];
+    let judged = 0;
+    for (const hunkId of pendingIds) {
+      if (!current.editor.hunks.some((h) => h.id === hunkId && h.status === "pending")) continue;
+      const accepted = acceptHunk(current, hunkId);
+      if (accepted.events.some((ev) => ev.type === "HunkAccepted")) judged += 1;
+      current = accepted.state;
+      events.push(...accepted.events);
+    }
+    return mergeResult(
+      events,
+      applyTechDebtDelta(current, judged * V6_TUNING.riskPolicy.yolo.debtPerAccept),
+    );
   }
-  const debtDelta = judged * V6_TUNING.riskPolicy[policy].debtPerAccept;
-  return mergeResult(events, applyTechDebtDelta(current, debtDelta));
+
+  const orgRes = tickEra3OrgReview(state);
+  const acceptedCount = orgRes.events.filter((ev) => ev.type === "HunkAccepted").length;
+  const debtDelta = acceptedCount * V6_TUNING.riskPolicy[policy].debtPerAccept;
+  return mergeResult(orgRes.events, applyTechDebtDelta(orgRes.state, debtDelta));
 }

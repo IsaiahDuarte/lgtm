@@ -8,10 +8,12 @@ import type { Command } from "../core/commands";
 import type { EditorHunk } from "../core/domain-types";
 import type { DerivedStatsSnapshot } from "../core/selectors/selectors";
 import { getDerivedStats } from "../core/selectors/selectors";
+import { selectAct1AutomationView } from "../core/selectors/v9-selectors";
 import type { GameState } from "../core/state";
 import type { DockPrimary, DockSecondary } from "./dock-types";
 import { dockPrimary, runCommands, tokenCostText } from "./dock-types";
 import { compactDollars } from "./objective-model";
+import { computeCollapsedReviewProgress } from "./v9-diff-risk";
 
 /** Keyboard key for Review (and, while reviewing, a second key that steps the next line). */
 export const REVIEW_KEY = "R";
@@ -31,11 +33,15 @@ export function streakChip(derived: DerivedStatsSnapshot): string | null {
   return `×${derived.lgtmStreakMultiplier.toFixed(1)}`;
 }
 
-/** Lines checked so far and the line count, clamped to the hunk. */
-export function reviewProgress(hunk: EditorHunk): {
+/** Lines checked so far and the line count, using collapsed reviewable totals when active. */
+export function reviewProgress(
+  hunk: EditorHunk,
+  collapsed = false,
+): {
   readonly checked: number;
   readonly total: number;
 } {
+  if (collapsed && hunk.riskTag !== undefined) return computeCollapsedReviewProgress(hunk);
   const total = hunk.lines.length;
   return { checked: Math.max(0, Math.min(total, hunk.reviewedLines ?? 0)), total };
 }
@@ -92,8 +98,12 @@ function stepSub(linesPerTap: number): string {
   return linesPerTap > 1 ? `Next ${String(linesPerTap)} lines` : "Next line";
 }
 
-function reviewingSecondary(hunk: EditorHunk, derived: DerivedStatsSnapshot): DockSecondary {
-  const { checked, total } = reviewProgress(hunk);
+function reviewingSecondary(
+  hunk: EditorHunk,
+  derived: DerivedStatsSnapshot,
+  collapsed: boolean,
+): DockSecondary {
+  const { checked, total } = reviewProgress(hunk, collapsed);
   const label = `Review ${String(checked)}/${String(total)}`;
   const sub = stepSub(derived.linesPerReviewTap);
   const progress = total > 0 ? checked / total : 0;
@@ -114,9 +124,10 @@ function reviewingSecondary(hunk: EditorHunk, derived: DerivedStatsSnapshot): Do
 export function buildHunkVerbs(state: GameState, hunk: EditorHunk): HunkVerbs {
   const derived = getDerivedStats(state);
   if (hunk.status === "reviewing") {
+    const collapsed = selectAct1AutomationView(state).collapsedBoilerplateReview;
     return {
       primary: lgtmPrimary(hunk, derived, true),
-      secondary: reviewingSecondary(hunk, derived),
+      secondary: reviewingSecondary(hunk, derived, collapsed),
     };
   }
   const secondary = hunk.reviewedByPlayer ? null : reviewSecondary(hunk, state, derived);

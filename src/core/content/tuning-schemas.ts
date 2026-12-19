@@ -149,6 +149,8 @@ export interface EventsTuningDef {
   };
   readonly scriptedFirstIncident: {
     readonly triggerAtSec: Seconds;
+    readonly triggerAtTickets: number;
+    readonly triggerOnFirstEscapedBug: boolean;
     readonly minTicketsShipped: number;
     readonly bugType: BugType;
     readonly storyBeatId: string;

@@ -15,6 +15,14 @@ import {
 } from "./bot-events";
 import type { BotMemory } from "./bot-events";
 import { pickBestUpgradeCommand } from "./bot-upgrades";
+import {
+  createV9BotMemory,
+  decideBatchSkimCommand,
+  decidePromptLatchCommand,
+  decideTeachOfferCommand,
+  shouldCarefulAlwaysReviewHunk,
+  shouldCarefulFastAcceptHunk,
+} from "./bot-v9";
 import type { PersonalityConfig } from "./types";
 
 export type { BotMemory } from "./bot-events";
@@ -40,6 +48,9 @@ export function createBotMemory(seed: number): BotMemory {
     seenPrActionAtSec: {},
     hunkChoice: {},
     reviewReadyAtSec: {},
+    seenAct1BossKey: null,
+    act1BossNextActionAtSec: 0,
+    v9: createV9BotMemory(),
   };
 }
 
@@ -75,12 +86,18 @@ function decidePendingHunkCommand(
   config: PersonalityConfig,
 ): Command {
   const now = state.clock.elapsedSec;
+  if (config.personality === "careful" && shouldCarefulFastAcceptHunk(state, hunk)) {
+    bot.busyUntilSec = now + config.humanCosts.tapDelaySec;
+    return { type: "AcceptHunk", hunkId: hunk.id };
+  }
   let choice = bot.hunkChoice[hunk.id];
   if (choice === undefined) {
     const ev = state.events.activeEvent;
     const goldenActive = ev?.kind === "golden_prompt" && ev.phase === "active";
+    const mustReview =
+      config.personality === "careful" && shouldCarefulAlwaysReviewHunk(state, hunk);
     const prob = state.flow.activeRemainingSec > 0 ? config.flowReviewChance : config.reviewChance;
-    choice = !goldenActive && drawBotChance(bot, prob) ? "review" : "lgtm";
+    choice = !goldenActive && (mustReview || drawBotChance(bot, prob)) ? "review" : "lgtm";
     bot.hunkChoice[hunk.id] = choice;
   }
   const derived = getDerivedStats(state);
@@ -155,15 +172,45 @@ function decideEditorOrPromptCommand(
     bot.busyUntilSec = state.clock.elapsedSec + config.humanCosts.tapDelaySec;
     return { type: "TriggerFlowState" };
   }
+  const batchSkimCmd = decideBatchSkimCommand(state, bot, config);
+  if (batchSkimCmd !== null) return batchSkimCmd;
+
   const pending = state.editor.hunks.find((hunk) => hunk.status === "pending");
   if (pending !== undefined) return decidePendingHunkCommand(state, pending, bot, config);
 
+  const latchCmd = decidePromptLatchCommand(state, bot, config);
+  if (latchCmd !== null) return latchCmd;
+
   const hasStreaming = state.editor.hunks.some((hunk) => hunk.status === "streaming");
-  if (!hasStreaming && canPrompt(state)) {
+  if (!hasStreaming && !state.v9.promptLatchActive && canPrompt(state)) {
     bot.busyUntilSec = state.clock.elapsedSec + config.humanCosts.tapDelaySec;
     return { type: "Prompt" };
   }
-  return decideDmCommand(state, bot, config) ?? decideQueueReviewCommand(state, bot, config);
+  return (
+    decideTeachOfferCommand(state, bot, bot.v9, config) ??
+    decideDmCommand(state, bot, config) ??
+    decideQueueReviewCommand(state, bot, config)
+  );
+}
+
+function decideAct1BossCommand(
+  state: GameState,
+  bot: BotMemory,
+  config: PersonalityConfig,
+): Command | null {
+  const boss = state.boss;
+  if (boss === null) return null;
+  const now = state.clock.elapsedSec;
+  const key = `${boss.bossId}:${String(boss.startedAtSec)}`;
+  if (bot.seenAct1BossKey !== key) {
+    bot.seenAct1BossKey = key;
+    bot.act1BossNextActionAtSec = now + config.humanCosts.bannerReactionSec;
+    return null;
+  }
+  if (now < bot.act1BossNextActionAtSec) return null;
+  bot.act1BossNextActionAtSec = now + config.humanCosts.tapDelaySec * 1.5;
+  bot.busyUntilSec = now + config.humanCosts.tapDelaySec;
+  return { type: "TriggerBossAction" };
 }
 
 /** Chooses the next human-paced Command for the current tick, or null while busy/waiting. */
@@ -174,10 +221,14 @@ export function decideNextCommand(
 ): Command | null {
   const active = state.events.activeEvent;
   if (active?.kind === "incident") return decideIncidentCommand(state, active, bot, config);
+  if (state.boss !== null) return decideAct1BossCommand(state, bot, config);
   if (state.clock.elapsedSec < bot.busyUntilSec) return null;
 
   const gpCmd = decideGoldenPromptCommand(state, bot, config);
   if (gpCmd !== null) return gpCmd;
+
+  const teachCmd = decideTeachOfferCommand(state, bot, bot.v9, config);
+  if (teachCmd !== null) return teachCmd;
 
   const reviewing = state.editor.hunks.find((hunk) => hunk.status === "reviewing");
   if (reviewing !== undefined) return decideReviewingHunkCommand(state, reviewing, bot);

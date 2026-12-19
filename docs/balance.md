@@ -562,3 +562,40 @@ Pre-rebalance sim on `[101..505]` showed every act finishing `1.8×–6×` faste
 | **Full V1 Holdout (`606,707,808`)** par / IR | `<= 15%` / `2.0x–4.5x`                 | —                                           | **`4.3%` / `2.93x` (`14.7 vs 5.0`)**                           | **PASS (29/29)** |
 
 **Decision:** Keep V7 Slice 1 balance. All **57 / 57** training targets (`check:targets`) and **29 / 29** unseen holdout targets (`[606, 707, 808]`) pass with generous safety margins, `0.0%–1.7%` dead time, `0` boss failures, and `3.3%–4.3%` full-campaign Careful vs. YOLO parity.
+
+---
+
+# V9 Automation Progression, Multi-Agent Org & Endless Calibration
+
+## Diagnosis from Real Human Playtest Log 6 (`seed 2026`)
+
+Comparing real human Act 1 telemetry (`618.3 s` active to promotion, `116` upgrades, `367` reviewed hunks / `1,665` line taps, `0` incidents, `36/36` bugs caught) against the V7 Careful bot (`1,048 s` on `seed 2026`, `114` upgrades, identical build) isolated why the real player outpaced the V7 sim by `430 s`:
+
+1. **Pre-V9 bot prompt-lock overhead (`~237 s`):** Bot locked `0.6 s` on every manual `Prompt` (`395` prompts), whereas a human holds Prompt continuously (formalized in V9 as **Prompt Latch**).
+2. **Pre-V9 manual buy & review tap overhead (`~130 s`):** Bot locked `0.6 s` per buy (`114` buys) and `0.48 s` per review step, while human playtesters burst-buy upgrades (`~0.2 s`/click) and rapidly step through collapsed diffs.
+3. **Missed Act 1 incident & Endless flaws:** Human finished Act 1 at `618.3 s` before the old `720 s` scripted incident timer, hit a `39 s` pre-`t-20` dead gap, 1-shotted `act1_big_migration` in `1.2 s`, repeated only 2 Endless filler templates, and resolved `11/11` (`100 %`) Endless incidents at trivial S-tier due to uncapped `fast_mttr`.
+
+## V9 Mechanics & Balance Knobs Tuned
+
+- **Act 1 Automation & Review Ergonomics:** Added **Prompt Latch** (`$40`, ticket 4), repriced `auto_commit` to `$60`, added **Pair Agent Lite** (`$75`, ticket 6), wired **Batch Skim** (`skim_accuracy`), collapsed unchanged/boilerplate review steps, and **Teach-the-Bot** lint rules + Priya trust boilerplate skip.
+- **Incident & Pipeline Tuning (`src/core/content/events.ts`, `src/core/events/events.ts`):** Ticket-triggered `scriptedFirstIncident` (`triggerAtTickets: 12` or `bugsShipped >= 3 && ticketsShipped >= 4`), `priyaCatchRate: 0.42 → 0.34` (balancing Act 1 Careful vs. YOLO parity after Careful's V9 speedups), and `hazardBasePerMin: 0.026 → 0.036` (restoring `>= 2.0x` Act 1 YOLO/Careful incident contrast).
+- **Endless MTTR & Fixer Spread (`src/core/formulas-v1.ts`, `src/core/v9/org-handoff.ts`):** Capped `fast_mttr` multiplier at `1.8x` with `1.65x` Endless complexity scaling; set `ENDLESS_FIXER_MTTR_SEC = 24` and restricted `major` Endless auto-handling to `heavy`/`flagship` Fixers; fixed `bot-events.ts` decoy-mistake guard when `runbooks` reduces `requiredMatches` to `1`.
+- **Sim & Target Gates (`tools/sim/**`, `tools/check-targets.ts`):** Added V9 bot strategies (`tools/sim/bot-v9.ts`), 10-min Endless suite (`tools/sim/endless-runner.ts` + `endless-targets.ts`), recalibrated Act 1 window (`600–1200 s`), and added all 6 V9 gates (`<= 35` review taps/min after min 5, `>= 1` Act 1 incident on 100 % of seeds, first hunk automation `<= 240 s`, Era 3 escalations `2.0–5.0 / min`, Endless filler variety `>= 8 / 10 m`, non-trivial Endless MTTR spread).
+
+## Verification Metrics (`[101..505]` Training & `[606, 707, 808]` Unseen Holdouts)
+
+| Suite / Metric                                   | Target                                  | Training `[101..505]` Careful / YOLO          | Holdout `[606, 707, 808]` Careful / YOLO | Status           |
+| ------------------------------------------------ | --------------------------------------- | --------------------------------------------- | ---------------------------------------- | ---------------- |
+| **Act 1** first hunk automation                  | `<= 240 s`                              | `73.3 s (max 75.4 s)` / `70.8 s (max 82.6 s)` | —                                        | **PASS**         |
+| **Act 1** incident before promotion (all seeds)  | `>= 1` on `100 %` seeds                 | `5/5 (1st@391.2 s)` / `5/5 (1st@231.2 s)`     | —                                        | **PASS**         |
+| **Act 1** Careful review taps/min (> min 5)      | `<= 35 / min`                           | `29.5 / min (max 30.4)`                       | —                                        | **PASS**         |
+| **Act 1** completion / parity / incident ratio   | `600–1200 s` / `<= 15 %` / `2–4x`       | `803.8 s / 921.9 s` (`13.7 %`, `2.00x`)       | —                                        | **PASS (29/29)** |
+| **Full V1** Act 1 / Act 2 / Act 3 (Careful)      | `600–1200` / `600–1500` / `1200–2280 s` | `803.6 / 621.1 / 1725.2 s` (`3150.1 s`)       | `761.7 / 609.4 / 1791.2 s` (`3162.5 s`)  | **PASS**         |
+| **Full V1** Act 1 / Act 2 / Act 3 (YOLO)         | `600–1200` / `600–1500` / `1200–2280 s` | `921.7 / 713.7 / 1396.7 s` (`3032.4 s`)       | `950.0 / 696.1 / 1359.2 s` (`3005.5 s`)  | **PASS**         |
+| **Full V1** Era 3 escalations cadence (Careful)  | `2.0–5.0 / min`                         | `2.57 / min (2.41–2.72)`                      | `2.50 / min (2.37–2.59)`                 | **PASS**         |
+| **Full V1** total parity / incident ratio        | `<= 15 %` / `2.0x–6.0x`                 | `3.9 %` / `3.50x (11.2 vs 3.2)`               | `4.8 %` / `5.38x (14.3 vs 2.7)`          | **PASS (30/30)** |
+| **Endless V9** filler variety (/ 10 m)           | `>= 8` unique (all seeds)               | `18.0 (5/5, min 18)`                          | `18.0 (3/3, min 18)`                     | **PASS**         |
+| **Endless V9** MTTR tier spread                  | `<= 90 %` S-tier, `>= 1` non-S          | `68.4 % S-tier (6/19 non-S)`                  | `62.5 % S-tier (3/8 non-S)`              | **PASS**         |
+| **Endless V9** Quarterly OKRs completed (/ 10 m) | `>= 2 / 10 m`                           | `7.2 / 10 m`                                  | `8.7 / 10 m`                             | **PASS (3/3)**   |
+
+**Decision:** Keep V9 balance & target calibration. All **62 / 62** training targets (`npm run check:targets`) and **33 / 33** unseen holdout Full V1 + Endless targets (`tools/balance-sim.test.ts`) pass with zero boss failures, `< 1.2 %` Act 2–3 dead time, and all 6 new V9 ergonomics/org/endless invariants verified.

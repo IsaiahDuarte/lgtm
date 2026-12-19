@@ -5,11 +5,16 @@ import { activeModelDef, sumUpgradeEffect } from "../../src/core/formulas";
 import { getTicketDef } from "../../src/core/progression/tickets";
 import type { GameState } from "../../src/core/state";
 import { hasAnyAffordableUpgrade } from "./bot-upgrades";
-import type { BotPersonality, MetricStats, PersonalityAggregate, SimRunMetrics } from "./types";
+import { aggregatePersonalityRuns, median } from "./stats-math";
+import type { BotPersonality, SimRunMetrics } from "./types";
+
+export { aggregatePersonalityRuns };
 
 const EARLY_WINDOW_SEC = 180;
 const FIRST_10M_WINDOW_SEC = 600;
 const INCIDENT_WINDOW_SEC = 120;
+const REVIEW_TAP_RATE_START_SEC = 300;
+const HUNK_AUTOMATION_UPGRADES = new Set(["prompt_latch", "auto_commit", "pair_agent_lite"]);
 
 /** Mutable per-run telemetry accumulator updated on every core.step() transition. */
 export interface MetricsTracker {
@@ -18,8 +23,12 @@ export interface MetricsTracker {
   firstPurchaseSec: number | null;
   firstShipSec: number | null;
   autoCommitSec: number | null;
+  firstHunkAutomationSec: number | null;
   quillChatSec: number | null;
   firstIncidentSec: number | null;
+  reviewTapsAfter5m: number;
+  batchSkimCount: number;
+  teachRulesUnlocked: number;
   readonly buyTimesSec: number[];
   readonly ticketShipTimesSec: number[];
   readonly incidentMttrSamplesSec: number[];
@@ -42,8 +51,12 @@ export function createMetricsTracker(seed: number, personality: BotPersonality):
     firstPurchaseSec: null,
     firstShipSec: null,
     autoCommitSec: null,
+    firstHunkAutomationSec: null,
     quillChatSec: null,
     firstIncidentSec: null,
+    reviewTapsAfter5m: 0,
+    batchSkimCount: 0,
+    teachRulesUnlocked: 0,
     buyTimesSec: [],
     ticketShipTimesSec: [],
     incidentMttrSamplesSec: [],
@@ -75,7 +88,12 @@ function recordEvents(
       tracker.firstPurchaseSec ??= now;
       tracker.buyTimesSec.push(now);
       if (event.upgradeId === "auto_commit") tracker.autoCommitSec ??= now;
+      if (HUNK_AUTOMATION_UPGRADES.has(event.upgradeId)) tracker.firstHunkAutomationSec ??= now;
       if (event.upgradeId === "quill_chat") tracker.quillChatSec ??= now;
+    } else if (event.type === "BatchSkimCompleted") {
+      tracker.batchSkimCount += 1;
+    } else if (event.type === "TeachRuleUnlocked") {
+      tracker.teachRulesUnlocked += 1;
     } else if (event.type === "TicketShipped") {
       tracker.firstShipSec ??= now;
       if (!getTicketDef(event.ticketId).isFiller) {
@@ -131,18 +149,13 @@ export function recordStepMetrics(
     tracker.goldenPromptDirectDollars += dollarDelta - stepMilestoneDollars;
   } else if (command.type === "Prompt" && events.some((ev) => ev.type === "HunkStreamed")) {
     recordGoldenStreamBoost(tracker, before);
+  } else if (
+    command.type === "ReviewStepLine" &&
+    before.clock.elapsedSec >= REVIEW_TAP_RATE_START_SEC &&
+    !events.some((ev) => ev.type === "CommandRejected")
+  ) {
+    tracker.reviewTapsAfter5m += 1;
   }
-}
-
-function median(values: readonly number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const hi = sorted[mid];
-  if (hi === undefined) return null;
-  if (sorted.length % 2 === 1) return hi;
-  const lo = sorted[mid - 1] ?? hi;
-  return (lo + hi) / 2;
 }
 
 function buyMedianGapInWindow(buyTimes: readonly number[], windowEndSec: number): number | null {
@@ -217,6 +230,27 @@ function extractFinalStateStats(
   };
 }
 
+function extractTrackerTimestamps(tracker: MetricsTracker, state: GameState) {
+  const post5mMinutes = Math.max(1 / 60, (state.clock.elapsedSec - REVIEW_TAP_RATE_START_SEC) / 60);
+  return {
+    firstPurchaseSec: tracker.firstPurchaseSec,
+    firstShipSec: tracker.firstShipSec,
+    autoCommitSec: tracker.autoCommitSec,
+    firstHunkAutomationSec: tracker.firstHunkAutomationSec,
+    quillChatSec: tracker.quillChatSec,
+    firstIncidentSec: tracker.firstIncidentSec,
+    reviewTapsPerMinAfter5m:
+      state.clock.elapsedSec > REVIEW_TAP_RATE_START_SEC
+        ? tracker.reviewTapsAfter5m / post5mMinutes
+        : 0,
+    batchSkimCount: tracker.batchSkimCount,
+    teachRulesUnlocked: tracker.teachRulesUnlocked,
+    earlyBuyCount3m: tracker.buyTimesSec.filter((t) => t <= EARLY_WINDOW_SEC).length,
+    earlyBuyMedianGapSec: buyMedianGapInWindow(tracker.buyTimesSec, EARLY_WINDOW_SEC),
+    first10mBuyMedianGapSec: buyMedianGapInWindow(tracker.buyTimesSec, FIRST_10M_WINDOW_SEC),
+  };
+}
+
 /** Converts a completed run's tracker + final GameState into immutable SimRunMetrics. */
 export function finalizeRunMetrics(
   tracker: MetricsTracker,
@@ -226,18 +260,11 @@ export function finalizeRunMetrics(
   const rates = computeDerivedRates(tracker, state);
   return {
     ...extractFinalStateStats(state),
+    ...extractTrackerTimestamps(tracker, state),
     seed: tracker.seed,
     personality: tracker.personality,
     completedAct1: tracker.storyTicketsShipped >= targetStoryTickets,
     completionTimeSec: state.clock.elapsedSec,
-    firstPurchaseSec: tracker.firstPurchaseSec,
-    firstShipSec: tracker.firstShipSec,
-    autoCommitSec: tracker.autoCommitSec,
-    quillChatSec: tracker.quillChatSec,
-    firstIncidentSec: tracker.firstIncidentSec,
-    earlyBuyCount3m: tracker.buyTimesSec.filter((t) => t <= EARLY_WINDOW_SEC).length,
-    earlyBuyMedianGapSec: buyMedianGapInWindow(tracker.buyTimesSec, EARLY_WINDOW_SEC),
-    first10mBuyMedianGapSec: buyMedianGapInWindow(tracker.buyTimesSec, FIRST_10M_WINDOW_SEC),
     maxDrySpellSec: tracker.maxDrySpellSec,
     deadTimePct: rates.deadTimePct,
     totalDollarsEarned: rates.totalDollarsEarned,
@@ -254,42 +281,5 @@ export function finalizeRunMetrics(
     reviewRatio: rates.reviewRatio,
     storyTicketsShipped: tracker.storyTicketsShipped,
     ticketShipTimesSec: tracker.ticketShipTimesSec,
-  };
-}
-
-function summarize(values: readonly (number | null)[]): MetricStats {
-  const valid = values.filter((v): v is number => v !== null && Number.isFinite(v));
-  if (valid.length === 0) return { mean: Number.NaN, min: Number.NaN, max: Number.NaN };
-  const sum = valid.reduce((acc, v) => acc + v, 0);
-  return { mean: sum / valid.length, min: Math.min(...valid), max: Math.max(...valid) };
-}
-
-/** Aggregates per-seed runs into mean/min/max stats for one personality. */
-export function aggregatePersonalityRuns(
-  personality: BotPersonality,
-  runs: readonly SimRunMetrics[],
-): PersonalityAggregate {
-  return {
-    personality,
-    runs,
-    allCompleted: runs.every((r) => r.completedAct1),
-    completionTimeSec: summarize(runs.map((r) => r.completionTimeSec)),
-    firstPurchaseSec: summarize(runs.map((r) => r.firstPurchaseSec)),
-    firstShipSec: summarize(runs.map((r) => r.firstShipSec)),
-    autoCommitSec: summarize(runs.map((r) => r.autoCommitSec)),
-    quillChatSec: summarize(runs.map((r) => r.quillChatSec)),
-    firstIncidentSec: summarize(runs.map((r) => r.firstIncidentSec)),
-    earlyBuyCount3m: summarize(runs.map((r) => r.earlyBuyCount3m)),
-    earlyBuyMedianGapSec: summarize(runs.map((r) => r.earlyBuyMedianGapSec)),
-    first10mBuyMedianGapSec: summarize(runs.map((r) => r.first10mBuyMedianGapSec)),
-    maxDrySpellSec: summarize(runs.map((r) => r.maxDrySpellSec)),
-    deadTimePct: summarize(runs.map((r) => r.deadTimePct)),
-    goldenPromptIncomeSharePct: summarize(runs.map((r) => r.goldenPromptIncomeSharePct)),
-    incidentCount: summarize(runs.map((r) => r.incidentCount)),
-    incidentsPer120Sec: summarize(runs.map((r) => r.incidentsPer120Sec)),
-    avgIncidentMttrSec: summarize(runs.map((r) => r.avgIncidentMttrSec)),
-    swipeRatio: summarize(runs.map((r) => r.swipeRatio)),
-    reviewRatio: summarize(runs.map((r) => r.reviewRatio)),
-    totalBuys: summarize(runs.map((r) => r.totalBuys)),
   };
 }

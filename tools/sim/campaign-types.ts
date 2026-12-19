@@ -53,6 +53,9 @@ export const CAREFUL_CAMPAIGN_EXTRAS: CampaignPersonalityExtras = {
     quill_agent: 130,
     quill_3_reasoning: 132,
     quill_swarm: 138,
+    extra_org_seat: 128,
+    fine_tune_reviewer: 126,
+    squad_unlock: 122,
     merge_queue: 112,
     cloud_autoscale: 105,
     max_plan: 92,
@@ -100,6 +103,9 @@ export const YOLO_CAMPAIGN_EXTRAS: CampaignPersonalityExtras = {
     enterprise_plan: 112,
     quill_3_reasoning: 135,
     quill_swarm: 142,
+    extra_org_seat: 124,
+    fine_tune_reviewer: 95,
+    squad_unlock: 120,
     auto_flow: 115,
     swarm_lanes: 125,
     viral_loop: 110,
@@ -191,6 +197,9 @@ export interface CampaignRunMetrics {
   readonly modelUnlockTimesSec: Readonly<Record<string, number>>;
   readonly yoloHunksAccepted: number;
   readonly yoloUnlockAct2Sec: number | null;
+  readonly act3EscalationsQueued: number;
+  readonly act3EscalationsResolved: number;
+  readonly act3EscalationsPerMin: number;
 }
 
 /** Multi-seed aggregate summary for one personality across a Full V1 3-act campaign. */
@@ -218,6 +227,7 @@ export interface CampaignPersonalityAggregate {
   readonly finalLifetimeArr: MetricStats;
   readonly yoloHunksAccepted: MetricStats;
   readonly yoloUnlockAct2Sec: MetricStats;
+  readonly act3EscalationsPerMin: MetricStats;
 }
 
 /** Full multi-seed 3-act campaign simulation result for both Careful and YOLO bots. */

@@ -19,6 +19,7 @@ export const RNG_STREAM_NAMES = [
   "tickets",
   "dopamine",
   "v6",
+  "v9",
 ] as const;
 
 /** Typed union of valid RNG sub-stream names (prevents arbitrary or prototype-polluting keys). */

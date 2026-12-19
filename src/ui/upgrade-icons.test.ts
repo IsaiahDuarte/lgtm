@@ -9,14 +9,23 @@ import {
 } from "./upgrade-icons";
 
 /** Effect kinds that intentionally share a glyph because they mean the same thing to the player. */
-const SHARED_MEANINGS: ReadonlySet<string> = new Set(["upg-context", "upg-dnd", "upg-yolo"]);
+const SHARED_MEANINGS: ReadonlySet<string> = new Set([
+  "upg-context",
+  "upg-dnd",
+  "upg-yolo",
+  "upg-scan",
+  "upg-team",
+]);
+
+/** V9 upgrades whose spec-assigned glyphs live in core sprite icons rather than `upg-*`. */
+const V9_CORE_GLYPHS: ReadonlySet<string> = new Set(["lock", "eye", "users"]);
 
 describe("upgradeIconId", () => {
-  it("maps every V1 upgrade to an existing upg-* sprite glyph", () => {
+  it("maps every V1 upgrade to an existing upg-* or V9 spec sprite glyph", () => {
     for (const upgrade of ALL_UPGRADES) {
       const iconId = upgradeIconId(upgrade);
       expect(isSpriteIconId(iconId), upgrade.id).toBe(true);
-      expect(iconId.startsWith("upg-"), upgrade.id).toBe(true);
+      expect(iconId.startsWith("upg-") || V9_CORE_GLYPHS.has(iconId), upgrade.id).toBe(true);
     }
   });
 

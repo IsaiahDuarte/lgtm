@@ -46,6 +46,8 @@ export interface DockPrimary {
   readonly progress: number | null;
   /** Token gauge for prompt-ish states; null elsewhere. */
   readonly fuel: DockFuel | null;
+  /** True while V9 Prompt Latch is engaged on the prompt key. */
+  readonly latched?: boolean;
 }
 
 /** The Review verb beside LGTM: stays on the right from pending through line-by-line review (R). */
@@ -94,6 +96,7 @@ export interface PrimaryExtras {
   readonly reward?: string | null;
   readonly streak?: string | null;
   readonly fuel?: DockFuel | null;
+  readonly latched?: boolean;
 }
 
 /** Builds a primary key and its spoken label (`label reward streak. sub. fuel`). */
@@ -113,7 +116,18 @@ export function dockPrimary(
   const parts = [head, sub, fuel ? fuelSpoken(fuel) : ""];
   const ariaLabel = parts.filter((part) => part !== "").join(". ");
   const progress = extras.progress ?? null;
-  return { focus, label, reward, streak, sub, ariaLabel, intent, progress, fuel };
+  return {
+    focus,
+    label,
+    reward,
+    streak,
+    sub,
+    ariaLabel,
+    intent,
+    progress,
+    fuel,
+    ...(extras.latched === true ? { latched: true } : {}),
+  };
 }
 
 /** `-2 ◆` for a token spend, `Free` when the cost is waived. */

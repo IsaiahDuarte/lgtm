@@ -67,10 +67,18 @@ export function effectiveIncidentWarningSec(state: GameState): Seconds {
   return seconds(EVENTS_TUNING.warningDurationSec + sumUpgradeEffect(state, "page_warning_sec"));
 }
 
+const MAX_INCIDENT_MTTR_SPEED_MULT = 1.8;
+const ENDLESS_INCIDENT_MTTR_COMPLEXITY_MULT = 1.65;
+
 /** Effective MTTR seconds evaluated against tier thresholds after Fast MTTR skill. */
 export function effectiveIncidentMttrSec(state: GameState, rawElapsedSec: Seconds): Seconds {
-  const speedMult = 1 + sumUpgradeEffect(state, "incident_mttr_pct");
-  return seconds(rawElapsedSec / speedMult);
+  const speedMult = Math.min(
+    MAX_INCIDENT_MTTR_SPEED_MULT,
+    1 + sumUpgradeEffect(state, "incident_mttr_pct"),
+  );
+  const endlessComplexity =
+    state.ending?.endlessActive === true ? ENDLESS_INCIDENT_MTTR_COMPLEXITY_MULT : 1;
+  return seconds((rawElapsedSec * endlessComplexity) / speedMult);
 }
 
 /** Effective root-cause log lines required during incident triage after Runbooks skill. */
@@ -182,7 +190,12 @@ function measureSustainedBasis(state: GameState, boss: BossEventDef): number {
         state.stats.activeTimeSec > 0 && state.stats.hunksReviewed > 0
           ? state.stats.hunksReviewed / state.stats.activeTimeSec
           : tuning.defaultSustainedReviewRate;
-      return reviewPerSec * boss.durationSec * tuning.reviewPowerWindowFactor;
+      const reviewBasis = reviewPerSec * boss.durationSec * tuning.reviewPowerWindowFactor;
+      if (boss.id !== "act1_big_migration") return reviewBasis;
+      const sustainedWeight =
+        activeModelDef(state).weight * (1 + sumUpgradeEffect(state, "stream_speed_pct"));
+      const weightPower = sustainedWeight * Math.max(1, computeSustainedHunksPerSec(state)) * 4;
+      return Math.max(reviewBasis, weightPower);
     }
     case "measured_mttr_sec": {
       const effectiveMttr = effectiveIncidentMttrSec(state, tuning.defaultSustainedMttrSec);

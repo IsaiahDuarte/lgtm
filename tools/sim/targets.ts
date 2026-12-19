@@ -1,6 +1,6 @@
 import type { PersonalityAggregate, SimSuiteResult, TargetCheckItem } from "./types";
 
-/** Authoritative V6 P0 Act 1 pacing target thresholds mirrored in docs/targets.md and docs/balance.md. */
+/** Authoritative V9 Act 1 pacing & automation targets mirrored in docs/targets.md and docs/balance.md. */
 export const ACT1_TARGETS = {
   firstPurchaseMaxSec: 5.0,
   earlyBuyMinCount3m: 4,
@@ -10,19 +10,17 @@ export const ACT1_TARGETS = {
   first10mBuyGapMaxSec: 45.0,
   maxDrySpellSec: 90.0,
   deadTimeMaxPct: 10.0,
-  autoCommitMinSec: 75,
-  autoCommitMaxSec: 300,
+  firstHunkAutomationMaxSec: 240,
   quillChatMinSec: 90,
   quillChatMaxSec: 330,
-  firstIncidentMinSec: 700,
-  firstIncidentMaxSec: 760,
+  carefulReviewTapsPerMinAfter5mMax: 35.0,
   goldenPromptShareMinPct: 10.0,
   goldenPromptShareMaxPct: 20.0,
   incidentRateMaxPer120Sec: 1.0,
   yoloToCarefulIncidentMinRatio: 2.0,
   yoloToCarefulIncidentMaxRatio: 4.0,
-  completionTimeMinSec: 900,
-  completionTimeMaxSec: 1440,
+  completionTimeMinSec: 600,
+  completionTimeMaxSec: 1200,
   parityMaxDiffPct: 15.0,
 } as const;
 
@@ -140,37 +138,55 @@ function checkDeadTimeAndDrySpell(agg: PersonalityAggregate): readonly TargetChe
   ];
 }
 
+function checkCarefulReviewTaps(agg: PersonalityAggregate): readonly TargetCheckItem[] {
+  if (agg.personality !== "careful") return [];
+  const t = ACT1_TARGETS;
+  const taps = agg.reviewTapsPerMinAfter5m.mean;
+  return [
+    {
+      id: "careful_review_taps_after_5m",
+      label: "Careful review taps/min after min 5",
+      scope: "careful",
+      expected: `<= ${String(t.carefulReviewTapsPerMinAfter5mMax)}/min`,
+      actual: `${taps.toFixed(1)}/min (max ${agg.reviewTapsPerMinAfter5m.max.toFixed(1)})`,
+      passed: Number.isFinite(taps) && taps <= t.carefulReviewTapsPerMinAfter5mMax,
+    },
+  ];
+}
+
 function checkUnlockBeats(agg: PersonalityAggregate): readonly TargetCheckItem[] {
   const p = agg.personality;
   const t = ACT1_TARGETS;
+  const maxAuto = agg.firstHunkAutomationSec.max;
+  const n = String(agg.runs.length);
+  const incSeeds = agg.runs.filter((r) => r.incidentCount >= 1).length;
   return [
-    rangeCheck(
-      p,
-      "auto_commit",
-      "First automation (auto_commit)",
-      agg.autoCommitSec.mean,
-      t.autoCommitMinSec,
-      t.autoCommitMaxSec,
-      "s",
-    ),
+    {
+      id: `${p}_first_hunk_auto`,
+      label: "First hunk-loop automation",
+      scope: p,
+      expected: `<= ${String(t.firstHunkAutomationMaxSec)}s`,
+      actual: `${fmtSec(agg.firstHunkAutomationSec.mean)} (max ${fmtSec(maxAuto)})`,
+      passed: Number.isFinite(maxAuto) && maxAuto <= t.firstHunkAutomationMaxSec,
+    },
     rangeCheck(
       p,
       "quill_chat",
-      "First model jump (quill-chat)",
+      "First model jump (Toaster)",
       agg.quillChatSec.mean,
       t.quillChatMinSec,
       t.quillChatMaxSec,
       "s",
     ),
-    rangeCheck(
-      p,
-      "first_incident",
-      "First incident (scripted)",
-      agg.firstIncidentSec.mean,
-      t.firstIncidentMinSec,
-      t.firstIncidentMaxSec,
-      "s",
-    ),
+    {
+      id: `${p}_act1_incident_all_seeds`,
+      label: "Act 1 incident before promotion (all seeds)",
+      scope: p,
+      expected: `>= 1 on ${n}/${n} seeds`,
+      actual: `${String(incSeeds)}/${n} seeds (1st@${fmtSec(agg.firstIncidentSec.mean)})`,
+      passed: agg.allHadAct1Incident && agg.runs.length > 0,
+    },
+    ...checkCarefulReviewTaps(agg),
   ];
 }
 

@@ -11,6 +11,7 @@ interface Act23ToolSpec<Id extends string> {
   readonly maxLevel?: number;
   readonly costGrowth?: number;
   readonly changesPlay?: boolean;
+  readonly unlockAfterTickets?: number;
   readonly prerequisiteId?: string;
   readonly unlocksModelId?: string;
   readonly unlocksToggleKey?: ToggleFeatureKey;
@@ -32,6 +33,9 @@ function act23Tool<const Id extends string>(
     costGrowth: spec.costGrowth ?? 1,
     changesPlay: spec.changesPlay ?? false,
     requiredCareerLevel: spec.act === 2 ? "mid" : "senior",
+    ...(spec.unlockAfterTickets !== undefined
+      ? { unlockAfterTickets: spec.unlockAfterTickets }
+      : {}),
     ...(spec.prerequisiteId !== undefined ? { prerequisiteId: spec.prerequisiteId } : {}),
     ...(spec.unlocksModelId !== undefined ? { unlocksModelId: spec.unlocksModelId } : {}),
     ...(spec.unlocksToggleKey !== undefined ? { unlocksToggleKey: spec.unlocksToggleKey } : {}),
@@ -155,6 +159,42 @@ export const ACT23_TOOL_UPGRADES = [
     prerequisiteId: "quill_3_reasoning",
     unlocksModelId: "quill-swarm",
     effectKind: "unlock_model",
+  }),
+  act23Tool({
+    id: "extra_org_seat",
+    act: 3,
+    branch: "delegation",
+    baseCost: 85000,
+    maxLevel: 4,
+    costGrowth: 2.2,
+    changesPlay: true,
+    prerequisiteId: "enterprise_plan",
+    effectKind: "extra_org_seat",
+    effectPerLevel: 1,
+  }),
+  act23Tool({
+    id: "fine_tune_reviewer",
+    act: 3,
+    branch: "delegation",
+    baseCost: 140000,
+    maxLevel: 8,
+    costGrowth: 1.85,
+    changesPlay: true,
+    prerequisiteId: "enterprise_plan",
+    effectKind: "fine_tune_reviewer_pct",
+    effectPerLevel: 0.04,
+  }),
+  act23Tool({
+    id: "squad_unlock",
+    act: 3,
+    branch: "delegation",
+    baseCost: 500000,
+    maxLevel: 3,
+    costGrowth: 3.5,
+    changesPlay: true,
+    prerequisiteId: "extra_org_seat",
+    effectKind: "squad_unlock",
+    effectPerLevel: 1,
   }),
 ] as const satisfies readonly Act23UpgradeDef[];
 

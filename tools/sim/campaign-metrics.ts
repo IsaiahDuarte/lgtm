@@ -8,11 +8,13 @@ import { hasAnyAffordableUpgrade } from "./bot-upgrades";
 import { REQUIRED_CAMPAIGN_BOSS_IDS } from "./campaign-types";
 import type {
   ActSliceMetrics,
-  CampaignPersonalityAggregate,
   CampaignPersonalityExtras,
   CampaignRunMetrics,
 } from "./campaign-types";
-import type { BotPersonality, MetricStats } from "./types";
+import { aggregateCampaignRuns } from "./stats-math";
+import type { BotPersonality } from "./types";
+
+export { aggregateCampaignRuns };
 
 interface MutableActSlice {
   activeTimeSec: number;
@@ -41,6 +43,8 @@ export interface CampaignMetricsTracker {
   totalBuys: number;
   totalIncidents: number;
   yoloUnlockAct2Sec: number | null;
+  act3EscalationsQueued: number;
+  act3EscalationsResolved: number;
   readonly modelUnlockTimesSec: Record<string, number>;
 }
 
@@ -77,6 +81,8 @@ export function createCampaignMetricsTracker(
     totalBuys: 0,
     totalIncidents: 0,
     yoloUnlockAct2Sec: null,
+    act3EscalationsQueued: 0,
+    act3EscalationsResolved: 0,
     modelUnlockTimesSec: {},
   };
 }
@@ -128,6 +134,10 @@ function recordCampaignEvent(
     tracker.bossFailures += 1;
   } else if (event.type === "ModelUnlocked") {
     tracker.modelUnlockTimesSec[event.modelId] ??= now;
+  } else if (event.type === "EscalationQueued" && act === 3) {
+    tracker.act3EscalationsQueued += 1;
+  } else if (event.type === "EscalationResolved" && act === 3) {
+    tracker.act3EscalationsResolved += 1;
   }
 }
 
@@ -220,6 +230,29 @@ function extractCampaignTimings(
   };
 }
 
+function extractCampaignOrgStats(
+  tracker: CampaignMetricsTracker,
+  state: GameState,
+  act3DurationSec: number | null,
+) {
+  const act3Minutes = Math.max(1 / 60, (act3DurationSec ?? 0) / 60);
+  const act3EscalationsPerMin =
+    act3DurationSec !== null && act3DurationSec > 0
+      ? tracker.act3EscalationsQueued / act3Minutes
+      : 0;
+  return {
+    finalLifetimeArr: state.prestige.lifetimeArr,
+    finalAchievementsCount: state.achievements.length,
+    finalModelId: state.model.activeModelId,
+    modelUnlockTimesSec: tracker.modelUnlockTimesSec,
+    yoloHunksAccepted: state.stats.yoloHunksAccepted,
+    yoloUnlockAct2Sec: tracker.yoloUnlockAct2Sec,
+    act3EscalationsQueued: tracker.act3EscalationsQueued,
+    act3EscalationsResolved: tracker.act3EscalationsResolved,
+    act3EscalationsPerMin,
+  };
+}
+
 /** Converts a completed campaign tracker + final GameState into immutable CampaignRunMetrics. */
 export function finalizeCampaignRunMetrics(
   tracker: CampaignMetricsTracker,
@@ -231,8 +264,10 @@ export function finalizeCampaignRunMetrics(
   const allRequiredBossesDefeated = REQUIRED_CAMPAIGN_BOSS_IDS.every((id) =>
     state.defeatedBossIds.includes(id),
   );
+  const timings = extractCampaignTimings(tracker, state);
   return {
-    ...extractCampaignTimings(tracker, state),
+    ...timings,
+    ...extractCampaignOrgStats(tracker, state, timings.act3DurationSec),
     seed: tracker.seed,
     personality: tracker.personality,
     completedCampaign: endingId !== null,
@@ -249,50 +284,5 @@ export function finalizeCampaignRunMetrics(
     overallMaxDrySpellSec: tracker.overallMaxDrySpellSec,
     totalBuys: tracker.totalBuys,
     totalIncidents: tracker.totalIncidents,
-    finalLifetimeArr: state.prestige.lifetimeArr,
-    finalAchievementsCount: state.achievements.length,
-    finalModelId: state.model.activeModelId,
-    modelUnlockTimesSec: tracker.modelUnlockTimesSec,
-    yoloHunksAccepted: state.stats.yoloHunksAccepted,
-    yoloUnlockAct2Sec: tracker.yoloUnlockAct2Sec,
-  };
-}
-
-function summarize(values: readonly (number | null)[]): MetricStats {
-  const valid = values.filter((v): v is number => v !== null && Number.isFinite(v));
-  if (valid.length === 0) return { mean: Number.NaN, min: Number.NaN, max: Number.NaN };
-  const sum = valid.reduce((acc, v) => acc + v, 0);
-  return { mean: sum / valid.length, min: Math.min(...valid), max: Math.max(...valid) };
-}
-
-/** Aggregates multi-seed Full V1 campaign runs for one personality. */
-export function aggregateCampaignRuns(
-  personality: BotPersonality,
-  runs: readonly CampaignRunMetrics[],
-): CampaignPersonalityAggregate {
-  return {
-    personality,
-    runs,
-    allCompleted: runs.every((r) => r.completedCampaign),
-    allReachedAct2: runs.every((r) => r.reachedAct2),
-    allLayoffsTriggered: runs.every((r) => r.layoffsTriggered),
-    allJobHopped: runs.every((r) => r.jobHopped),
-    allBossesDefeated: runs.every((r) => r.allRequiredBossesDefeated),
-    allExpectedEndingsMatched: runs.every((r) => r.expectedEndingMatched),
-    totalBossFailures: runs.reduce((acc, r) => acc + r.bossFailures, 0),
-    act1DurationSec: summarize(runs.map((r) => r.act1.durationSec)),
-    act2DurationSec: summarize(runs.map((r) => r.act2DurationSec)),
-    act3DurationSec: summarize(runs.map((r) => r.act3DurationSec)),
-    totalCampaignSec: summarize(runs.map((r) => (r.completedCampaign ? r.totalCampaignSec : null))),
-    act2DeadTimePct: summarize(runs.map((r) => r.act2.deadTimePct)),
-    act3DeadTimePct: summarize(runs.map((r) => r.act3.deadTimePct)),
-    act2MaxDrySpellSec: summarize(runs.map((r) => r.act2.maxDrySpellSec)),
-    act3MaxDrySpellSec: summarize(runs.map((r) => r.act3.maxDrySpellSec)),
-    act2Buys: summarize(runs.map((r) => r.act2.buysCount)),
-    act3Buys: summarize(runs.map((r) => r.act3.buysCount)),
-    totalIncidents: summarize(runs.map((r) => r.totalIncidents)),
-    finalLifetimeArr: summarize(runs.map((r) => r.finalLifetimeArr)),
-    yoloHunksAccepted: summarize(runs.map((r) => r.yoloHunksAccepted)),
-    yoloUnlockAct2Sec: summarize(runs.map((r) => r.yoloUnlockAct2Sec)),
   };
 }

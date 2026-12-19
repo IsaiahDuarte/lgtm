@@ -4,6 +4,7 @@
  * shows only while a PR is in flight or briefly after it ships; Act 1 second 0 shows nothing.
  */
 import type { DomainEvent } from "../core/events";
+import { selectAct1AutomationView } from "../core/selectors/v9-selectors";
 import type { GameState } from "../core/state";
 import { button, el, icon, writeAttr, writeClass, writeHidden, writeText } from "./dom";
 import { createConveyor } from "./conveyor-view";
@@ -12,6 +13,8 @@ import { isRateLimited } from "./pipeline-status-model";
 import type { ShippedPr } from "./pr-strip-model";
 import { createReviewQueueSheet } from "./review-queue-sheet";
 import type { ReviewQueueSheet } from "./review-queue-sheet";
+import { attachBatchSkimHold } from "./v9-batch-skim";
+import type { BatchSkimHoldController } from "./v9-batch-skim";
 import type { RenderContext, RenderView } from "./view";
 
 /** How long a shipped PR stays parked at Prod. */
@@ -45,6 +48,8 @@ class PipelineController {
   readonly queue = buildQueuePill();
   readonly sheet: ReviewQueueSheet;
   readonly conveyor: ConveyorView;
+  private readonly skimHold: BatchSkimHoldController;
+  private skimUnlocked = false;
   private lastState: GameState | null = null;
   private shipped: ShippedPr | null = null;
   private shippedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -56,8 +61,14 @@ class PipelineController {
       () => ctx.prefs().reducedMotion,
     );
     this.sheet = createReviewQueueSheet(ctx);
-    this.queue.pill.addEventListener("click", () => {
-      this.sheet.open(this.queue.pill);
+    this.skimHold = attachBatchSkimHold(this.queue.pill, {
+      onTap: () => {
+        this.sheet.open(this.queue.pill);
+      },
+      onSkim: () => {
+        ctx.dispatch({ type: "BatchSkimBoilerplate" });
+      },
+      isUnlocked: () => this.skimUnlocked,
     });
   }
 
@@ -70,6 +81,7 @@ class PipelineController {
 
   destroy(): void {
     clearTimeout(this.shippedTimer);
+    this.skimHold.destroy();
     this.sheet.destroy();
     this.conveyor.destroy();
     this.queue.pill.remove();
@@ -98,6 +110,9 @@ class PipelineController {
     const count = state.reviewQueue.length;
     const noun = count === 1 ? "commit" : "commits";
     const free = count > 0 && isRateLimited(state) ? " Reviewing costs no tokens." : "";
+    const auto = selectAct1AutomationView(state);
+    this.skimUnlocked = auto.batchSkimUnlocked;
+    this.skimHold.sync(auto.batchSkimUnlocked);
     writeHidden(this.queue.pill, count === 0);
     writeText(this.queue.count, String(count));
     writeClass(this.queue.pill, "is-suggested", free !== "");

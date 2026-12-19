@@ -59,6 +59,21 @@ export const ACT23_UPGRADE_COPY = {
     effectText: "Parallel agent lanes in one editor",
     flavorLine: "Eight agents, one repo, zero communication.",
   },
+  extra_org_seat: {
+    name: "Extra Seat",
+    effectText: "+{{effect}} org agent seat",
+    flavorLine: "Another desk in the agent org chart. Finance stopped asking who sits there.",
+  },
+  fine_tune_reviewer: {
+    name: "Fine-Tune Reviewer",
+    effectText: "+{{effect}}% reviewer catch from history",
+    flavorLine: "Trained directly on every bug you caught in Act 1.",
+  },
+  squad_unlock: {
+    name: "Second Squad",
+    effectText: "+{{effect}} parallel Endless squad",
+    flavorLine: "Spin up another full agent org. Twice the shipping, twice the escalations.",
+  },
   auto_scan: {
     name: "Pair Agent",
     effectText: "Auto-scans & approves {{effect}}% of hunks",

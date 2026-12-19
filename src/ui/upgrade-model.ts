@@ -108,6 +108,13 @@ function lockReasonWith(state: GameState, def: UpgradeDef, levelOf: LevelOf): st
   if (CAREER_RANK[state.clock.careerLevel] < CAREER_RANK[def.requiredCareerLevel]) {
     return CAREER_LABEL[def.requiredCareerLevel];
   }
+  const ticketGate: { readonly unlockAfterTickets?: number } = def;
+  if (
+    ticketGate.unlockAfterTickets !== undefined &&
+    state.stats.ticketsShipped < ticketGate.unlockAfterTickets
+  ) {
+    return `Ship ${String(ticketGate.unlockAfterTickets)} PRs`;
+  }
   if (!prerequisiteOwned(def, levelOf)) {
     const prerequisiteId = def.prerequisiteId ?? "";
     return `Needs ${getUpgradeCopy(prerequisiteId)?.name ?? prerequisiteId}`;

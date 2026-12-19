@@ -1,0 +1,143 @@
+/* ───────── V9 Batch Skim (.queue-pill / .skim-all), Priya Trust (.pr-card-trust) & Lint DM ───────── */
+
+/* §3 Hold-to-skim pill fill (rAF-driven --skim-p, no CSS transform transition). */
+.queue-pill[data-skim] {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.queue-pill[data-skim]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--accent-bg);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  transform: scaleX(var(--skim-p, 0));
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.queue-pill[data-skim="holding"] {
+  color: var(--accent);
+}
+
+.queue-pill[data-skim="done"] {
+  color: var(--ok);
+}
+
+/* §3 Keyboard & click fallback inside dialog.review-queue .drawer-head + accuracy in .drawer-foot. */
+.skim-all {
+  flex: none;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.skim-all[hidden],
+.drawer-foot .skim-acc[hidden] {
+  display: none;
+}
+
+.skim-all .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+
+.drawer-foot .skim-acc {
+  color: var(--fg);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+
+/* §4 Priya caught-bug trust chip inside .pr-card-body (never .pr-card-head). */
+.editor .pr-card .pr-card-body:has(.pr-card-trust:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.editor .pr-card .pr-card-body:has(.pr-card-trust:not([hidden])) .pr-card-count {
+  grid-column: 3;
+}
+
+.pr-card-trust {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  font: var(--fw-bold) var(--fs-2xs) / 1 var(--font-display);
+  font-variant-numeric: var(--font-num-variant);
+  color: var(--info);
+  white-space: nowrap;
+}
+
+.pr-card-trust::before {
+  content: "";
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: var(--radius-xs);
+  background: var(--avatar-priya);
+}
+
+/* §5 Teach-the-Bot Priya lint offer card inside .sq-decision-slot (info tint; gold stays 1-gold). */
+.sq-decision-slot {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.sq-decision[data-kind="lint"] {
+  background: linear-gradient(var(--info-bg), var(--info-bg)), var(--bg-raised);
+}
+
+.sq-decision[data-kind="lint"] .sq-decision-head .chip {
+  color: var(--info);
+  background: var(--info-bg);
+}
+
+.sq-decision-acts .tactile-btn {
+  min-height: var(--touch-min);
+  align-self: stretch;
+  margin-bottom: calc(var(--press-drop-sm) + var(--edge-w));
+}
+
+[data-reduced-motion="true"] :is(.queue-pill[data-skim], .skim-all, .pr-card-trust) {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .queue-pill[data-skim],
+  .skim-all,
+  .pr-card-trust {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .queue-pill[data-skim]::before {
+    forced-color-adjust: none;
+    background: Highlight;
+    box-shadow: none;
+  }
+  .queue-pill[data-skim="holding"] {
+    color: HighlightText;
+  }
+  .skim-all {
+    border: 1px solid ButtonText;
+  }
+  .pr-card-trust::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .sq-decision[data-kind="lint"] {
+    border: 2px solid Highlight;
+    background: Canvas;
+  }
+}

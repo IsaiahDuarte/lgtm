@@ -1,0 +1,294 @@
+/* ───────── V9 Era 2 Seats Row (§6), Org Map Role Seat Tiles & Seat Sheet (§8) ───────── */
+
+/* §6 Compact Era 2 Seats row in Upgrades → Tools (above .risk-stance, zero geometry shift). */
+.seats {
+  display: grid;
+  gap: var(--space-1-5);
+  padding: var(--space-2) 0 var(--space-2-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.seats[hidden] {
+  display: none;
+}
+
+.seats-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.seat-btn {
+  --tactile-drop: var(--press-drop-sm);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 3.25rem;
+  margin-bottom: var(--tactile-drop);
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+}
+
+.seat-role {
+  font: var(--fw-semibold) var(--fs-2xs) / 1 var(--font-display);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.seat-tier {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font: var(--fw-bold) var(--fs-xs) / 1 var(--font-display);
+  color: var(--fg-strong);
+}
+
+.seat-tier > .icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.seat-tier > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* §8 Org Map tile meta row: tier emblem + role badge + file name inside existing row 2. */
+.org-map .lane-head {
+  gap: var(--space-2);
+}
+
+.org-map .lane-agent {
+  flex: none;
+}
+
+.org-map .lane-status {
+  flex: 0 1 auto;
+}
+
+.lane-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lane-tier {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--fg-muted);
+}
+
+.lane-role {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  font: var(--fw-bold) var(--fs-2xs) / 1.4 var(--font-display);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.lane-role > .icon {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  flex: none;
+}
+
+.lane-role-short {
+  display: none;
+}
+
+.lane-meta .lane-file {
+  flex: 1 1 auto;
+}
+
+@container app (max-width: 25rem) {
+  .lane-role-full {
+    display: none;
+  }
+  .lane-role-short {
+    display: inline;
+  }
+}
+
+/* §8 Seat Assignment bottom sheet / centered modal (`dialog.modal.is-sheet.seat-sheet`). */
+dialog.seat-sheet > .modal-body {
+  gap: var(--space-3);
+}
+
+.seat-section {
+  display: grid;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.seat-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.seat-section-lbl {
+  margin: 0;
+  font: var(--fw-semibold) var(--fs-2xs) / var(--lh-tight) var(--font-display);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.seat-roles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.seat-roles[data-era="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.seat-role-btn {
+  --tactile-drop: var(--press-drop-sm);
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 3.25rem;
+  margin-bottom: var(--tactile-drop);
+  padding: var(--space-1) 0;
+  font-size: var(--fs-2xs);
+}
+
+.seat-role-btn[aria-checked="true"],
+.seat-role-btn[aria-checked="true"]:hover,
+.seat-role-btn[aria-checked="true"]:active {
+  transform: translateY(var(--tactile-drop));
+  box-shadow: var(--press-shadow-pressed);
+  border-color: var(--accent);
+  background: var(--tactile-face-pressed);
+  color: var(--accent);
+}
+
+.seat-tiers {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.seat-tier-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.seat-tier-row > .icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.seat-tier-info {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.seat-tier-name {
+  font: var(--fw-semibold) var(--fs-sm) / var(--lh-tight) var(--font-sans);
+  color: var(--fg-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seat-tier-quirk {
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seat-tier-share {
+  font: var(--fw-bold) var(--fs-xs) / 1 var(--font-mono);
+  font-variant-numeric: var(--font-num-variant);
+  color: var(--cur-tokens);
+  white-space: nowrap;
+}
+
+.seat-tier-row[aria-checked="true"] {
+  background: var(--accent-bg);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.seat-tier-row[aria-checked="true"] > .icon {
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .seat-tier-row:not([aria-checked="true"]):hover {
+    background: var(--bg-hover);
+  }
+}
+
+[data-reduced-motion="true"] :is(.seat-btn, .seat-role-btn, .seat-tier-row) {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat-btn,
+  .seat-role-btn,
+  .seat-tier-row {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .seat-btn,
+  .seat-role-btn {
+    border: 2px solid ButtonText;
+    box-shadow: none;
+  }
+  .seat-role-btn[aria-checked="true"] {
+    border: 3px solid Highlight;
+    color: Highlight;
+  }
+  .seat-tier-row[aria-checked="true"] {
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+  .lane-role {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}

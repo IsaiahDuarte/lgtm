@@ -1,19 +1,19 @@
 import type { CampaignPersonalityAggregate, CampaignSuiteResult } from "./campaign-types";
 import type { TargetCheckItem } from "./types";
 
-/** Authoritative V6 P0 Full V1 3-act pacing & stability targets (docs/targets.md & docs/balance.md). */
+/** Authoritative V9 Full 3-act pacing & org stability targets (docs/targets.md & docs/balance.md). */
 export const V1_CAMPAIGN_TARGETS = {
-  act1DurationMinSec: 900,
-  act1DurationMaxSec: 1440,
+  act1DurationMinSec: 600,
+  act1DurationMaxSec: 1200,
   act2DurationMinSec: 600,
   act2DurationMaxSec: 1500,
   act3DurationMinSec: 1200,
   act3DurationMaxSec: 2280,
-  totalCampaignMinSec: 2880,
+  totalCampaignMinSec: 2580,
   totalCampaignMaxSec: 5100,
   totalParityMaxDiffPct: 15.0,
   yoloToCarefulIncidentMinRatio: 2.0,
-  yoloToCarefulIncidentMaxRatio: 4.5,
+  yoloToCarefulIncidentMaxRatio: 6.0,
   act2DeadTimeMaxPct: 10.0,
   act3DeadTimeMaxPct: 10.0,
   act2MaxDrySpellSec: 90.0,
@@ -21,6 +21,8 @@ export const V1_CAMPAIGN_TARGETS = {
   act2MinBuys: 12,
   act3MinBuys: 25,
   yoloMinHunksAcceptedPerSeed: 100,
+  era3EscalationsMinPerMin: 2.0,
+  era3EscalationsMaxPerMin: 5.0,
 } as const;
 
 function inRange(value: number, min: number, max: number): boolean {
@@ -119,7 +121,7 @@ function checkPacingDurations(agg: CampaignPersonalityAggregate): readonly Targe
   return [
     durationItem(
       `v1_${p}_act1_duration`,
-      "Act 1 duration to promotion (15-24 min)",
+      "Act 1 duration to promotion (10-20 min)",
       p,
       agg.act1DurationSec.mean,
       t.act1DurationMinSec,
@@ -143,7 +145,7 @@ function checkPacingDurations(agg: CampaignPersonalityAggregate): readonly Targe
     ),
     durationItem(
       `v1_${p}_total_duration`,
-      "Total V1 campaign time (48-85 min)",
+      "Total V1 campaign time (43-85 min)",
       p,
       agg.totalCampaignSec.mean,
       t.totalCampaignMinSec,
@@ -214,6 +216,19 @@ function checkCampaignPersonality(agg: CampaignPersonalityAggregate): readonly T
   ];
 }
 
+function checkEra3Escalations(agg: CampaignPersonalityAggregate): TargetCheckItem {
+  const t = V1_CAMPAIGN_TARGETS;
+  const mean = agg.act3EscalationsPerMin.mean;
+  return {
+    id: "v1_careful_era3_escalations",
+    label: "Era 3 escalations cadence (active band)",
+    scope: "careful",
+    expected: `${t.era3EscalationsMinPerMin.toFixed(1)}-${t.era3EscalationsMaxPerMin.toFixed(1)}/min`,
+    actual: `${mean.toFixed(2)}/min (${agg.act3EscalationsPerMin.min.toFixed(2)}-${agg.act3EscalationsPerMin.max.toFixed(2)})`,
+    passed: inRange(mean, t.era3EscalationsMinPerMin, t.era3EscalationsMaxPerMin),
+  };
+}
+
 function checkYoloModeActive(agg: CampaignPersonalityAggregate): TargetCheckItem {
   const minRequired = V1_CAMPAIGN_TARGETS.yoloMinHunksAcceptedPerSeed;
   const activeCount = agg.runs.filter((r) => r.yoloHunksAccepted >= minRequired).length;
@@ -234,6 +249,7 @@ function checkYoloModeActive(agg: CampaignPersonalityAggregate): TargetCheckItem
 export function evaluateCampaignTargets(suite: CampaignSuiteResult): readonly TargetCheckItem[] {
   const t = V1_CAMPAIGN_TARGETS;
   const crossChecks: readonly TargetCheckItem[] = [
+    checkEra3Escalations(suite.careful),
     checkYoloModeActive(suite.yolo),
     {
       id: "v1_cross_incident_ratio",

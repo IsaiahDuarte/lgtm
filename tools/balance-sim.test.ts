@@ -6,9 +6,11 @@ import type { GameState } from "../src/core/state";
 import { arr, dollars, seconds, users, xp } from "../src/core/units";
 import { createPlaytestLog } from "../src/platform/playtest-log";
 import { comparePlaytestToSuite, parsePlaytestLog } from "./compare-playtest";
-import { runCampaignSuite, runSingleCampaignSimulation } from "./sim/campaign-runner";
+import { runCampaignSuiteWithFinals, runSingleCampaignSimulation } from "./sim/campaign-runner";
 import { evaluateCampaignTargets } from "./sim/campaign-targets";
 import { CAMPAIGN_PROFILES, HOLDOUT_SIM_SEEDS } from "./sim/campaign-types";
+import { runEndlessSuiteFromFinals } from "./sim/endless-runner";
+import { evaluateEndlessTargets } from "./sim/endless-targets";
 import { runMultiSeedSuite, runSingleSimulation } from "./sim/runner";
 import { evaluateSuiteTargets } from "./sim/targets";
 import { CAREFUL_BOT_CONFIG, DEFAULT_SIM_SEEDS, YOLO_BOT_CONFIG } from "./sim/types";
@@ -27,49 +29,47 @@ function stateAtTime(base: GameState, elapsedSec: number, deadTimeSec = 0): Game
   };
 }
 
+function makeShipEvent(ticketId: string, prId: string, u: number, a: number): DomainEvent {
+  return {
+    type: "TicketShipped",
+    ticketId,
+    prId,
+    usersGained: users(u),
+    arrGained: arr(a),
+    escapedBugCount: 0,
+  };
+}
+
 function buildRealPlaytestExportJson(yoloTicketTimes: readonly number[]): string {
   const base = createInitialState(101);
   const recorder = createPlaytestLog();
   const storyTickets = getAct1StoryTickets().slice(0, 8);
   const scaledTimes = yoloTicketTimes.slice(0, 8).map((t) => Number((t * 1.25).toFixed(2)));
+  const timed: { readonly t: number; readonly ev: DomainEvent }[] = [];
 
-  const buyTimes = [4.5, 19.5, 36.0, 58.0, 88.0, 130.0, 195.0, 260.0];
-  for (let i = 0; i < buyTimes.length; i += 1) {
-    const t = buyTimes[i] ?? 0;
-    const ev: DomainEvent = {
-      type: "UpgradePurchased",
-      category: "tools",
-      upgradeId: "context_boost",
-      newLevel: i + 1,
-    };
-    recorder.recordDomainEvents([ev], stateAtTime(base, t), Math.round(t * 1000));
+  for (const [i, t] of [4.5, 19.5, 36.0, 58.0, 88.0, 130.0, 195.0, 260.0].entries()) {
+    timed.push({
+      t,
+      ev: {
+        type: "UpgradePurchased",
+        category: "tools",
+        upgradeId: "context_boost",
+        newLevel: i + 1,
+      },
+    });
   }
-
   for (let i = 0; i < storyTickets.length; i += 1) {
     const ticket = storyTickets[i];
     const t = scaledTimes[i];
-    if (ticket === undefined || t === undefined) continue;
-    const ev: DomainEvent = {
-      type: "TicketShipped",
-      ticketId: ticket.id,
-      prId: `pr-${String(i + 1)}`,
-      usersGained: users(10),
-      arrGained: arr(1000),
-      escapedBugCount: 0,
-    };
-    recorder.recordDomainEvents([ev], stateAtTime(base, t), Math.round(t * 1000));
+    if (ticket !== undefined && t !== undefined) {
+      timed.push({ t, ev: makeShipEvent(ticket.id, `pr-${String(i + 1)}`, 10, 1000) });
+    }
   }
-
-  // Record a runtime bug ticket to verify parser excludes filler/bug tickets from story ticket times.
-  const bugShipEv: DomainEvent = {
-    type: "TicketShipped",
-    ticketId: "t-bug-submit-does-nothing#42",
-    prId: "pr-bug-42",
-    usersGained: users(8),
-    arrGained: arr(1200),
-    escapedBugCount: 0,
-  };
-  recorder.recordDomainEvents([bugShipEv], stateAtTime(base, 310), 310_000);
+  timed.push({ t: 310, ev: makeShipEvent("t-bug-submit-does-nothing#42", "pr-bug-42", 8, 1200) });
+  timed.sort((a, b) => a.t - b.t);
+  for (const item of timed) {
+    recorder.recordDomainEvents([item.ev], stateAtTime(base, item.t), Math.round(item.t * 1000));
+  }
 
   // Record 94 LGTM swipes + 6 reviews (3 Eagle Eye catches + 3 clean reviews) -> 0.94 swipe ratio.
   const interactionEvents: DomainEvent[] = [];
@@ -83,18 +83,12 @@ function buildRealPlaytestExportJson(yoloTicketTimes: readonly number[]): string
     });
   }
   for (let i = 0; i < 3; i += 1) {
-    interactionEvents.push({
-      type: "BugCaught",
-      hunkId: `h-catch-${String(i)}`,
-      bugType: "off_by_one",
-      source: "review",
-      xpEarned: xp(15),
-    });
-    interactionEvents.push({
-      type: "ReviewCompletedClean",
-      hunkId: `h-clean-${String(i)}`,
-      xpEarned: xp(4),
-    });
+    const hunkId = `h-catch-${String(i)}`;
+    const cleanId = `h-clean-${String(i)}`;
+    interactionEvents.push(
+      { type: "BugCaught", hunkId, bugType: "off_by_one", source: "review", xpEarned: xp(15) },
+      { type: "ReviewCompletedClean", hunkId: cleanId, xpEarned: xp(4) },
+    );
   }
   interactionEvents.push({
     type: "IncidentTriggered",
@@ -132,8 +126,10 @@ describe("Act 1 human-speed balance simulator", () => {
       const yoloB = runSingleSimulation(101, YOLO_BOT_CONFIG);
       expect(yoloA).toEqual(yoloB);
       expect(yoloA.swipeRatio).toBeGreaterThan(0.9);
-      expect(carefulA.reviewRatio).toBeGreaterThan(0.6);
-      expect(carefulA.reviewRatio).toBeLessThan(0.76);
+      expect(carefulA.reviewRatio).toBeGreaterThan(0.7);
+      expect(carefulA.reviewTapsPerMinAfter5m).toBeLessThanOrEqual(35);
+      expect(carefulA.firstHunkAutomationSec).not.toBeNull();
+      expect(carefulA.firstHunkAutomationSec ?? 999).toBeLessThanOrEqual(240);
     },
     SIM_TEST_TIMEOUT_MS,
   );
@@ -146,21 +142,24 @@ describe("Act 1 human-speed balance simulator", () => {
       const failed = checks.filter((item) => !item.passed);
 
       expect(failed).toEqual([]);
-      expect(checks.length).toBe(28);
+      expect(checks.length).toBe(29);
       expect(suite.careful.allCompleted).toBe(true);
       expect(suite.yolo.allCompleted).toBe(true);
+      expect(suite.careful.allHadAct1Incident).toBe(true);
+      expect(suite.yolo.allHadAct1Incident).toBe(true);
 
       // Golden snapshot check for seed 101 so unintended balance drift surfaces immediately in diff.
       const careful101 = suite.careful.runs[0];
       const yolo101 = suite.yolo.runs[0];
       expect(careful101).toBeDefined();
       expect(yolo101).toBeDefined();
-      expect(Math.round(careful101?.completionTimeSec ?? 0)).toBe(926);
-      expect(Math.round(yolo101?.completionTimeSec ?? 0)).toBe(1086);
+      expect(Math.round(careful101?.completionTimeSec ?? 0)).toBe(801);
+      expect(Math.round(yolo101?.completionTimeSec ?? 0)).toBe(868);
       expect(careful101?.incidentCount).toBe(1);
       expect(yolo101?.incidentCount).toBe(1);
-      expect(careful101?.firstIncidentSec).toBeCloseTo(723.0, 1);
-      expect(yolo101?.firstIncidentSec).toBeCloseTo(723.0, 1);
+      expect(careful101?.firstIncidentSec).toBeCloseTo(352.2, 1);
+      expect(yolo101?.firstIncidentSec).toBeCloseTo(212.6, 1);
+      expect(suite.careful.reviewTapsPerMinAfter5m.mean).toBeLessThanOrEqual(35);
       expect(suite.yoloToCarefulIncidentRatio).toBeGreaterThanOrEqual(2.0);
       expect(suite.yoloToCarefulIncidentRatio).toBeLessThanOrEqual(4.0);
       expect(suite.parityDiffPct).toBeLessThanOrEqual(15.0);
@@ -201,38 +200,37 @@ describe("Act 1 human-speed balance simulator", () => {
   );
 
   it("rejects malformed PlaytestLogExport payloads cleanly without throwing", () => {
+    const meta = { appVersion: "0.1.0", seed: 101, act: 1, exportedAtMs: 0 };
+    const badActive = {
+      version: 1,
+      meta,
+      summary: {
+        activeTimeSec: -5,
+        deadTimeSec: 0,
+        swipeCount: 10,
+        reviewCount: 2,
+        firstBuySec: 4,
+        firstShipSec: 20,
+      },
+      entries: [],
+    };
+    const badEntries = {
+      version: 1,
+      meta,
+      summary: {
+        activeTimeSec: 10,
+        deadTimeSec: 0,
+        swipeCount: 1,
+        reviewCount: 0,
+        firstBuySec: null,
+        firstShipSec: null,
+      },
+      entries: "not-an-array",
+    };
     expect(parsePlaytestLog(null).ok).toBe(false);
     expect(parsePlaytestLog({ version: 1 }).ok).toBe(false);
-    expect(
-      parsePlaytestLog({
-        version: 1,
-        meta: { appVersion: "0.1.0", seed: 101, act: 1, exportedAtMs: 0 },
-        summary: {
-          activeTimeSec: -5,
-          deadTimeSec: 0,
-          swipeCount: 10,
-          reviewCount: 2,
-          firstBuySec: 4,
-          firstShipSec: 20,
-        },
-        entries: [],
-      }).ok,
-    ).toBe(false);
-    expect(
-      parsePlaytestLog({
-        version: 1,
-        meta: { appVersion: "0.1.0", seed: 101, act: 1, exportedAtMs: 0 },
-        summary: {
-          activeTimeSec: 10,
-          deadTimeSec: 0,
-          swipeCount: 1,
-          reviewCount: 0,
-          firstBuySec: null,
-          firstShipSec: null,
-        },
-        entries: "not-an-array",
-      }).ok,
-    ).toBe(false);
+    expect(parsePlaytestLog(badActive).ok).toBe(false);
+    expect(parsePlaytestLog(badEntries).ok).toBe(false);
   });
 });
 
@@ -274,13 +272,22 @@ describe("Full V1 3-act human-speed campaign simulator", () => {
   );
 
   it(
-    "passes all 29 Full V1 3-act targets on the 3 unseen holdout seeds [606, 707, 808]",
+    "passes all 30 Full V1 3-act + 3 Endless V9 targets on unseen holdout seeds [606, 707, 808]",
     () => {
-      const holdout = runCampaignSuite(HOLDOUT_SIM_SEEDS, "test-holdout");
-      const checks = evaluateCampaignTargets(holdout);
-      expect(checks).toHaveLength(29);
+      const holdoutRun = runCampaignSuiteWithFinals(HOLDOUT_SIM_SEEDS, "test-holdout");
+      const checks = evaluateCampaignTargets(holdoutRun.suite);
+      expect(checks).toHaveLength(30);
       expect(checks.filter((item) => !item.passed)).toEqual([]);
-      expect(holdout.totalParityDiffPct).toBeLessThanOrEqual(15.0);
+      expect(holdoutRun.suite.totalParityDiffPct).toBeLessThanOrEqual(15.0);
+      expect(holdoutRun.suite.careful.act3EscalationsPerMin.mean).toBeGreaterThanOrEqual(2.0);
+      expect(holdoutRun.suite.careful.act3EscalationsPerMin.mean).toBeLessThanOrEqual(5.0);
+
+      const endless = runEndlessSuiteFromFinals(holdoutRun.yoloFinals, "test-holdout-endless");
+      const endlessChecks = evaluateEndlessTargets(endless);
+      expect(endlessChecks).toHaveLength(3);
+      expect(endlessChecks.filter((item) => !item.passed)).toEqual([]);
+      expect(endless.allSeedsMetVariety).toBe(true);
+      expect(endless.totalNonSTierResolutions).toBeGreaterThanOrEqual(1);
     },
     SIM_TEST_TIMEOUT_MS,
   );

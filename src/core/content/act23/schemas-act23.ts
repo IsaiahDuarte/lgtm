@@ -47,7 +47,10 @@ export type Act23UpgradeEffectKind =
   | "practice_staging_env"
   | "practice_feature_flags"
   | "practice_canary_deploys"
-  | "practice_oncall_bot";
+  | "practice_oncall_bot"
+  | "extra_org_seat"
+  | "fine_tune_reviewer_pct"
+  | "squad_unlock";
 
 /** Numeric and structural definition for an Act 2 or Act 3 Tool, Skill, or Practice upgrade. */
 export interface Act23UpgradeDef {
@@ -61,6 +64,7 @@ export interface Act23UpgradeDef {
   readonly costGrowth: number;
   readonly changesPlay: boolean;
   readonly requiredCareerLevel: Exclude<CareerLevel, "junior">;
+  readonly unlockAfterTickets?: number;
   readonly prerequisiteId?: string;
   readonly unlocksModelId?: string;
   readonly unlocksToggleKey?: ToggleFeatureKey;
@@ -173,6 +177,7 @@ export interface BossEventDef {
   readonly rewardLessons: Lessons;
   readonly guaranteedCollectibleId: string;
   readonly warningLineId: string;
+  readonly endlessRepeatable?: boolean;
 }
 
 /** Discriminated mechanical effect granted by a pick-1-of-3 Act 2 -> 3 job-hop perk. */

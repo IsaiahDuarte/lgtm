@@ -1,0 +1,65 @@
+/* ───────── V9 §6 Foreman Feed Handoff Badges ───────── */
+
+.feed-handoff {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.1875rem;
+  max-width: 6.5rem;
+  overflow: hidden;
+  color: var(--fg-subtle);
+  font: var(--fw-semibold) var(--fs-2xs) / 1 var(--font-mono);
+  white-space: nowrap;
+}
+.feed-handoff[hidden] {
+  display: none;
+}
+.feed-handoff .icon {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.feed-handoff > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.feed-handoff[data-h="ok"] {
+  color: var(--ok);
+}
+.feed-handoff[data-h="flag"] {
+  color: var(--danger);
+}
+.feed-card:has(.feed-handoff[data-h="flag"]) {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+
+@container app (max-width: 25rem) {
+  .feed-card:has(.feed-handoff:not([hidden])) .feed-diff {
+    display: none;
+  }
+  .feed-handoff[data-h="ok"] > span {
+    display: none;
+  }
+}
+
+[data-reduced-motion="true"] .feed-handoff {
+  transition: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .feed-handoff {
+    transition: none;
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .feed-card:has(.feed-handoff[data-h="flag"]) {
+    box-shadow: inset 3px 0 0 Mark;
+  }
+  .feed-handoff {
+    color: CanvasText;
+  }
+  .feed-handoff[data-h="flag"] {
+    color: Mark;
+  }
+}

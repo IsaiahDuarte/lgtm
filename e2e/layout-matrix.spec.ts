@@ -119,16 +119,22 @@ async function assertZeroHorizontalOverflow(page: Page): Promise<void> {
   expect(metrics.sideScroll).toBeLessThanOrEqual(metrics.sideClient);
 }
 
-/** The primary is ≥ 56px tall and Review sits beside it, both inside the bottom of the viewport. */
-async function assertDockInThumbZone(page: Page, viewportHeight: number): Promise<void> {
+/** The primary is ≥ 56px tall and (when reviewing) Review sits beside it in the thumb zone. */
+async function assertDockInThumbZone(
+  page: Page,
+  viewportHeight: number,
+  requireReview = true,
+): Promise<void> {
   const primary = await page.locator("button.dock-primary").boundingBox();
-  const review = await page.getByRole("button", { name: /^Review \+XP/ }).boundingBox();
   expect(primary).not.toBeNull();
-  expect(review).not.toBeNull();
-  if (!primary || !review) return;
+  if (!primary) return;
   expect(primary.height).toBeGreaterThanOrEqual(56);
   expect(primary.y + primary.height).toBeLessThanOrEqual(viewportHeight);
   expect(primary.y).toBeGreaterThan(viewportHeight / 2);
+  if (!requireReview) return;
+  const review = await page.getByRole("button", { name: /^Review \+XP/ }).boundingBox();
+  expect(review).not.toBeNull();
+  if (!review) return;
   expect(Math.abs(review.y - primary.y)).toBeLessThanOrEqual(2);
 }
 
@@ -201,11 +207,18 @@ for (const entry of MATRIX_CASES) {
     await expect(page.locator(".layout")).toBeVisible();
     await expect(page.locator(".ops-rail")).toHaveCount(0);
 
-    // Prompt once so the editor shows a real multi-line highlighted diff with LGTM + Review
+    // Prompt once so the editor shows a real multi-line highlighted diff (or Act 3 ship_it commit)
     const dock = page.locator("button.dock-primary");
     await dock.click();
-    await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
-    await assertDockInThumbZone(page, entry.height);
+    if (entry.stress1e21) {
+      await expect(page.getByRole("button", { name: /^(LGTM|Commit & Open PR)/ })).toBeVisible({
+        timeout: 10_000,
+      });
+      await assertDockInThumbZone(page, entry.height, false);
+    } else {
+      await expect(page.getByRole("button", { name: /^LGTM/ })).toBeVisible({ timeout: 10_000 });
+      await assertDockInThumbZone(page, entry.height, true);
+    }
 
     if (entry.largeText) {
       await expect(page.locator("html")).toHaveAttribute("data-text-scale", "large");

@@ -81,9 +81,23 @@ function buildPill(row: UpgradeRow): HTMLSpanElement {
   return pill;
 }
 
+const UPGRADE_ERA_TAGS: Readonly<Record<string, string>> = {
+  extra_org_seat: "Era 3",
+  fine_tune_reviewer: "Era 3",
+  squad_unlock: "Endless",
+};
+
+/** Returns the V9 Era 3 / Endless tag label for a Swarm upgrade row, if applicable. */
+export function upgradeEraTag(upgradeId: string): string | undefined {
+  return UPGRADE_ERA_TAGS[upgradeId];
+}
+
 function buildMeta(row: UpgradeRow, eta: HTMLElement): HTMLSpanElement {
   const meta = el("span", "upg-meta num");
-  if (row.def.changesPlay && !row.maxed) {
+  const eraTag = UPGRADE_ERA_TAGS[row.def.id];
+  if (eraTag !== undefined && !row.maxed) {
+    meta.append(el("span", "upg-tag", eraTag));
+  } else if (row.def.changesPlay && !row.maxed) {
     const tag = el("span", "upg-tag");
     tag.append(icon("new-mechanic"), "New");
     meta.append(tag);

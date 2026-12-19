@@ -77,10 +77,25 @@ function buildCheckMark(): HTMLSpanElement {
   return mark;
 }
 
+function buildLintMark(): HTMLSpanElement {
+  const mark = el("span", "lint-ico");
+  mark.append(icon("wrench"), srOnly("Auto-fixed by lint. "));
+  return mark;
+}
+
 /** An active-hunk line: `li.ln` with a gutter ✓ that shows once `data-checked="true"`. */
-export function buildReviewLine(line: CodeLine, isSensed: boolean): HTMLLIElement {
+export function buildReviewLine(
+  line: CodeLine,
+  isSensed: boolean,
+  isLintFixed = false,
+): HTMLLIElement {
   const item = buildCodeLine(line, { isSensed, isTyping: false });
-  item.querySelector(".no")?.prepend(buildCheckMark());
+  const gutter = item.querySelector(".no");
+  if (isLintFixed) {
+    item.dataset["lint"] = "fixed";
+    gutter?.prepend(buildLintMark());
+  }
+  gutter?.prepend(buildCheckMark());
   return item;
 }
 

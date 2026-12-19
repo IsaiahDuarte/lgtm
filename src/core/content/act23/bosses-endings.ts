@@ -1,5 +1,10 @@
 import { dollars, lessons, seconds, xp } from "../../units";
+import { ENDLESS_BOSSES, getEndlessBoss } from "./bosses-endless";
+import type { EndlessBossId } from "./bosses-endless";
 import type { BossEventDef, EndingDef, JobHopPerkDef } from "./schemas-act23";
+
+export { ENDLESS_BOSSES, getEndlessBoss };
+export type { EndlessBossId };
 
 /**
  * All 6 Act boss climax events across Acts 1-3 (spec-v1.md §5).
@@ -158,6 +163,7 @@ export const ACT_BOSSES = [
     rewardLessons: lessons(12),
     guaranteedCollectibleId: "sticker_ten_thousand_files",
     warningLineId: "sq-boss-act3-the-pr-warn",
+    endlessRepeatable: false,
   },
 ] as const satisfies readonly BossEventDef[];
 
@@ -239,7 +245,7 @@ export const GAME_ENDINGS = [
 ] as const satisfies readonly EndingDef[];
 
 const BOSS_MAP: ReadonlyMap<string, BossEventDef> = new Map(
-  ACT_BOSSES.map((boss) => [boss.id, boss]),
+  [...ACT_BOSSES, ...ENDLESS_BOSSES].map((boss) => [boss.id, boss]),
 );
 const PERK_MAP: ReadonlyMap<string, JobHopPerkDef> = new Map(
   JOB_HOP_PERKS.map((perk) => [perk.id, perk]),

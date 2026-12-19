@@ -76,6 +76,8 @@ export function buildAct1QueuedOfferState(): GameState {
         "perf_review_act1_triggered",
       ],
     },
+    tutorial: { ...base.tutorial, firstIncidentScripted: true },
+    v9: { ...base.v9, collapsedBoilerplateReview: false },
     stats: {
       ...base.stats,
       ticketsShipped: act1StoryIds.length,
@@ -117,7 +119,11 @@ export function buildPendingHunkWithTokens(tokenAmount: number): GameState {
   for (let i = 0; i < 60 && state.editor.hunks.every((h) => h.status !== "pending"); i += 1) {
     state = step(state, { type: "Tick", dt: seconds(0.2) }).state;
   }
-  const cleanHunks = state.editor.hunks.map((h) => ({ ...h, bug: null }));
+  const cleanHunks = state.editor.hunks.map((h) => ({
+    ...h,
+    bug: null,
+    riskTag: "risky" as const,
+  }));
   return {
     ...state,
     currencies: { ...state.currencies, tokens: tokens(tokenAmount), xp: xp(0) },

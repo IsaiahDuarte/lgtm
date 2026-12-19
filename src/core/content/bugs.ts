@@ -9,6 +9,9 @@ import type { BugTypeDef } from "./schemas";
 export const BUG_TYPES = {
   hallucinated_import: {
     bugType: "hallucinated_import",
+    category: "mechanical",
+    teachThreshold: 3,
+    teachRuleId: "rule_no_phantom_imports",
     severity: "minor",
     ciCatch: { mode: "always" },
     requiresSeniorReview: false,
@@ -25,6 +28,9 @@ export const BUG_TYPES = {
   },
   off_by_one: {
     bugType: "off_by_one",
+    category: "semantic",
+    teachThreshold: 5,
+    teachRuleId: "rule_loop_bounds_check",
     severity: "minor",
     ciCatch: { mode: "coverage" },
     requiresSeniorReview: false,
@@ -41,6 +47,9 @@ export const BUG_TYPES = {
   },
   null_check: {
     bugType: "null_check",
+    category: "mechanical",
+    teachThreshold: 3,
+    teachRuleId: "rule_strict_null_guard",
     severity: "minor",
     ciCatch: { mode: "coverage" },
     requiresSeniorReview: false,
@@ -57,6 +66,9 @@ export const BUG_TYPES = {
   },
   missing_await: {
     bugType: "missing_await",
+    category: "mechanical",
+    teachThreshold: 3,
+    teachRuleId: "rule_no_floating_promises",
     severity: "minor",
     ciCatch: { mode: "sometimes", chance: ratio(0.35) },
     requiresSeniorReview: false,
@@ -73,6 +85,9 @@ export const BUG_TYPES = {
   },
   type_escape: {
     bugType: "type_escape",
+    category: "mechanical",
+    teachThreshold: 3,
+    teachRuleId: "rule_no_unsafe_casts",
     severity: "minor",
     ciCatch: { mode: "never" },
     requiresSeniorReview: false,
@@ -89,6 +104,9 @@ export const BUG_TYPES = {
   },
   deleted_tests: {
     bugType: "deleted_tests",
+    category: "mechanical",
+    teachThreshold: 3,
+    teachRuleId: "rule_preserve_assertions",
     severity: "major",
     ciCatch: { mode: "never" },
     requiresSeniorReview: false,
@@ -105,6 +123,9 @@ export const BUG_TYPES = {
   },
   hardcoded_secret: {
     bugType: "hardcoded_secret",
+    category: "mechanical",
+    teachThreshold: 3,
+    teachRuleId: "rule_no_hardcoded_secrets",
     severity: "critical",
     ciCatch: { mode: "never" },
     requiresSeniorReview: false,
@@ -121,6 +142,9 @@ export const BUG_TYPES = {
   },
   stub: {
     bugType: "stub",
+    category: "semantic",
+    teachThreshold: 5,
+    teachRuleId: "rule_no_stub_handlers",
     severity: "major",
     ciCatch: { mode: "sometimes", chance: ratio(0.4) },
     ciSkillCatchEffect: "ci_catches_stubs",
@@ -138,6 +162,9 @@ export const BUG_TYPES = {
   },
   n_plus_one: {
     bugType: "n_plus_one",
+    category: "semantic",
+    teachThreshold: 5,
+    teachRuleId: "rule_no_query_in_loop",
     severity: "major",
     ciCatch: { mode: "never" },
     requiresSeniorReview: true,
@@ -154,6 +181,9 @@ export const BUG_TYPES = {
   },
   agent_wandered: {
     bugType: "agent_wandered",
+    category: "semantic",
+    teachThreshold: 5,
+    teachRuleId: "rule_scope_guard",
     severity: "major",
     ciCatch: { mode: "sometimes", chance: ratio(0.3) },
     requiresSeniorReview: false,

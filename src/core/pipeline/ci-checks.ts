@@ -11,11 +11,19 @@ import {
   sumUpgradeEffect,
 } from "../formulas";
 import { effectiveReviewBotCatchRate, hasSeniorPerfReview } from "../formulas-v1";
+import { getTicketDef } from "../progression/tickets";
 import { drawFrom } from "../rng";
 import type { RngState } from "../rng";
 import type { GameState } from "../state";
 import { ratio } from "../units";
 import type { Seconds } from "../units";
+import { classifyTicketRisk } from "../v9/risk-tags";
+
+/** Returns true when Priya trusts the player enough to skip review on a boilerplate PR. */
+export function doesPriyaSkipBoilerplatePr(state: GameState, ticketId: string): boolean {
+  if (!state.v9.teach.priyaSkipsBoilerplate) return false;
+  return classifyTicketRisk(getTicketDef(ticketId)) === "boilerplate";
+}
 
 /** Selects the reviewer assigned to a new PR (Priya in Act 1-2, Review Bot or none after she leaves). */
 export function selectPrReviewer(state: GameState): PrReviewer {
@@ -165,7 +173,10 @@ export function evaluateCiStage(state: GameState, pr: PullRequest): StageCheckRe
 
 /** Evaluates Priya's (or Review Bot's) PR review against remaining bugs using the review RNG stream. */
 export function evaluateReviewStage(state: GameState, pr: PullRequest): StageCheckResult {
-  if (pr.reviewer === "none") {
+  if (
+    pr.reviewer === "none" ||
+    (pr.reviewer === "priya" && doesPriyaSkipBoilerplatePr(state, pr.ticketId))
+  ) {
     return {
       rngState: state.rng,
       caughtBug: null,

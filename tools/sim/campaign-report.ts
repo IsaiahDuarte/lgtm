@@ -36,6 +36,35 @@ function buildTimingRows(
   ];
 }
 
+function buildOrgAndEndingRows(
+  suite: CampaignSuiteResult,
+): readonly (readonly [string, string, string])[] {
+  const c = suite.careful;
+  const y = suite.yolo;
+  return [
+    [
+      "Era 3 escalations / min",
+      fmtRange(c.act3EscalationsPerMin, "/m", 2),
+      fmtRange(y.act3EscalationsPerMin, "/m", 2),
+    ],
+    [
+      "YOLO hunks accepted",
+      fmtRange(c.yoloHunksAccepted, "", 0),
+      `${fmtRange(y.yoloHunksAccepted, "", 0)} (Act2@${fmtRange(y.yoloUnlockAct2Sec, "s", 0)})`,
+    ],
+    [
+      "Bosses defeated / fails",
+      `${c.allBossesDefeated ? "ALL" : "MISS"} (fails=${String(c.totalBossFailures)})`,
+      `${y.allBossesDefeated ? "ALL" : "MISS"} (fails=${String(y.totalBossFailures)})`,
+    ],
+    [
+      "Ending matched",
+      c.allExpectedEndingsMatched ? "ending_review_true" : "MISMATCH",
+      y.allExpectedEndingsMatched ? "ending_lgtm_chaos" : "MISMATCH",
+    ],
+  ];
+}
+
 function buildHealthRows(
   suite: CampaignSuiteResult,
 ): readonly (readonly [string, string, string])[] {
@@ -55,21 +84,7 @@ function buildHealthRows(
     ["Act 2 buys", fmtRange(c.act2Buys, ""), fmtRange(y.act2Buys, "")],
     ["Act 3 buys", fmtRange(c.act3Buys, ""), fmtRange(y.act3Buys, "")],
     ["Total incidents", fmtRange(c.totalIncidents, ""), fmtRange(y.totalIncidents, "")],
-    [
-      "YOLO hunks accepted",
-      fmtRange(c.yoloHunksAccepted, "", 0),
-      `${fmtRange(y.yoloHunksAccepted, "", 0)} (Act2@${fmtRange(y.yoloUnlockAct2Sec, "s", 0)})`,
-    ],
-    [
-      "Bosses defeated / fails",
-      `${c.allBossesDefeated ? "ALL" : "MISS"} (fails=${String(c.totalBossFailures)})`,
-      `${y.allBossesDefeated ? "ALL" : "MISS"} (fails=${String(y.totalBossFailures)})`,
-    ],
-    [
-      "Ending matched",
-      c.allExpectedEndingsMatched ? "ending_review_true" : "MISMATCH",
-      y.allExpectedEndingsMatched ? "ending_lgtm_chaos" : "MISMATCH",
-    ],
+    ...buildOrgAndEndingRows(suite),
   ];
 }
 

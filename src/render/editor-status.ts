@@ -29,7 +29,7 @@ export function createFeedbackFloat(): FeedbackFloatView {
   iconSlot.setAttribute("aria-hidden", "true");
   const text = el("span");
   element.append(iconSlot, text);
-  let lastTone: StatusTone | null = null;
+  let lastIconId: string | null = null;
   return {
     element,
     update(note) {
@@ -37,9 +37,10 @@ export function createFeedbackFloat(): FeedbackFloatView {
       if (note === null) return;
       writeText(text, note.text);
       writeAttr(element, "data-tone", note.tone);
-      if (note.tone !== lastTone) {
-        lastTone = note.tone;
-        iconSlot.replaceChildren(icon(TONE_ICONS[note.tone], "icon-sm"));
+      const nextIconId = note.iconId ?? TONE_ICONS[note.tone];
+      if (nextIconId !== lastIconId) {
+        lastIconId = nextIconId;
+        iconSlot.replaceChildren(icon(nextIconId, "icon-sm"));
       }
     },
   };

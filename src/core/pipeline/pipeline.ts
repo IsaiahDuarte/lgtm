@@ -13,6 +13,7 @@ import { seconds } from "../units";
 import type { Seconds } from "../units";
 import { bouncePr, replacePr } from "./bounce";
 import {
+  doesPriyaSkipBoilerplatePr,
   evaluateCiStage,
   evaluateReviewStage,
   initialPrStageFor,
@@ -38,7 +39,9 @@ function completeCiStage(state: GameState, pr: PullRequest): StepResult {
   if (check.caughtBy !== null && (check.bounceBugType !== null || check.isFlaky)) {
     return bouncePr(withRng, pr, check.bounceBugType, check.caughtBy, check.isFlaky);
   }
-  const duration = reviewDurationFor(pr.reviewer);
+  const skipBoilerplate =
+    pr.reviewer === "priya" && doesPriyaSkipBoilerplatePr(withRng, pr.ticketId);
+  const duration = reviewDurationFor(skipBoilerplate ? "none" : pr.reviewer);
   const nextPr: PullRequest = {
     ...pr,
     stage: "review",

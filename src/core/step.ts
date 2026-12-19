@@ -21,6 +21,8 @@ import { addSeconds, seconds } from "./units";
 import type { Seconds } from "./units";
 import { reactV6 } from "./v6/react-v6";
 import { tickV6 } from "./v6/tick-v6";
+import { reactV9 } from "./v9/react-v9";
+import { tickV9 } from "./v9/tick-v9";
 
 export type { StepResult } from "./step-result";
 
@@ -89,7 +91,9 @@ function applyTick(state: GameState, dt: Seconds): StepResult {
   events.push(...squawkRes.events);
   const v6Res = tickV6(squawkRes.state, dt);
   events.push(...v6Res.events);
-  return { state: v6Res.state, events };
+  const v9Res = tickV9(v6Res.state, dt);
+  events.push(...v9Res.events);
+  return { state: v9Res.state, events };
 }
 
 /**
@@ -102,7 +106,7 @@ export function step(state: GameState, command: Command): StepResult {
   if (result.events.length === 1 && result.events[0]?.type === "CommandRejected") {
     return result;
   }
-  const reacted = reactV6(state, result);
+  const reacted = reactV9(reactV6(state, result));
   const afterPromo =
     reacted.state.clock.act === 1 && effectiveCareerXp(reacted.state) > effectiveCareerXp(state)
       ? mergeResult(reacted.events, maybePromoteAct1ToAct2(reacted.state))

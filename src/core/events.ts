@@ -20,10 +20,12 @@ import type {
   UpgradeId,
 } from "./domain-types";
 import type { V6DomainEvent } from "./events-v6";
+import type { V9DomainEvent } from "./events-v9";
 import type { SquawkChannelId } from "./squawk-types";
 import type { Arr, Dollars, Lessons, Seconds, Tokens, Users, Xp } from "./units";
 
 export type { V6DomainEvent } from "./events-v6";
+export type { V9DomainEvent } from "./events-v9";
 
 /** Typed rejection reasons emitted when a command cannot apply to the current state. */
 export type { CommandRejectionReason };
@@ -290,4 +292,4 @@ export type CoreDomainEvent =
     };
 
 /** Discriminated union of all domain events emitted by core.step(). */
-export type DomainEvent = CoreDomainEvent | V6DomainEvent;
+export type DomainEvent = CoreDomainEvent | V6DomainEvent | V9DomainEvent;

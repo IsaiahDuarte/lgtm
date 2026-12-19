@@ -1,7 +1,9 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runCampaignSuite } from "./sim/campaign-runner";
+import { runCampaignSuiteWithFinals } from "./sim/campaign-runner";
 import { evaluateCampaignTargets } from "./sim/campaign-targets";
+import { runEndlessSuiteFromFinals } from "./sim/endless-runner";
+import { evaluateEndlessTargets } from "./sim/endless-targets";
 import { formatTargetCheckMarkdown } from "./sim/report";
 import { runMultiSeedSuite } from "./sim/runner";
 import { evaluateSuiteTargets } from "./sim/targets";
@@ -32,7 +34,7 @@ function reportGateSection(
   return false;
 }
 
-/** Runs both the Act 1 (28 checks) and Full V1 3-Act (28 checks) balance gates against docs/targets.md. */
+/** Runs Act 1 (29), Full V1 3-Act (30), and Endless V9 (3) balance gates against docs/targets.md. */
 export function runTargetCheck(): boolean {
   const startedMs = Date.now();
   const act1Suite = runMultiSeedSuite(DEFAULT_SIM_SEEDS, "targets-gate-act1");
@@ -40,18 +42,21 @@ export function runTargetCheck(): boolean {
   const act1Ok = reportGateSection("act1", act1Checks, act1Suite.runtimeMs);
 
   console.log("");
-  const campaignSuite = runCampaignSuite(DEFAULT_SIM_SEEDS, "targets-gate-v1");
-  const campaignChecks = evaluateCampaignTargets(campaignSuite);
-  const campaignOk = reportGateSection("v1", campaignChecks, campaignSuite.runtimeMs);
+  const campaignRun = runCampaignSuiteWithFinals(DEFAULT_SIM_SEEDS, "targets-gate-v1");
+  const campaignChecks = evaluateCampaignTargets(campaignRun.suite);
+  const campaignOk = reportGateSection("v1", campaignChecks, campaignRun.suite.runtimeMs);
 
-  const totalChecks = act1Checks.length + campaignChecks.length;
-  const totalPass =
-    act1Checks.filter((item) => item.passed).length +
-    campaignChecks.filter((item) => item.passed).length;
+  console.log("");
+  const endlessSuite = runEndlessSuiteFromFinals(campaignRun.yoloFinals, "targets-gate-endless");
+  const endlessChecks = evaluateEndlessTargets(endlessSuite);
+  const endlessOk = reportGateSection("endless", endlessChecks, endlessSuite.runtimeMs);
+
+  const allChecks = [...act1Checks, ...campaignChecks, ...endlessChecks];
+  const totalPass = allChecks.filter((item) => item.passed).length;
   const totalMs = Date.now() - startedMs;
-  const ok = act1Ok && campaignOk;
+  const ok = act1Ok && campaignOk && endlessOk;
   console.log(
-    `[check:targets] ${ok ? "PASS" : "FAIL"} (${String(totalPass)}/${String(totalChecks)} total Act 1 + Full V1 targets, runtime=${String(totalMs)}ms)`,
+    `[check:targets] ${ok ? "PASS" : "FAIL"} (${String(totalPass)}/${String(allChecks.length)} total Act 1 + Full V1 + Endless targets, runtime=${String(totalMs)}ms)`,
   );
   return ok;
 }

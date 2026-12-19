@@ -1,10 +1,26 @@
 import { ok } from "../assert";
 import type { Result } from "../assert";
-import type { HunkDiffStat } from "../domain-types";
-import { seconds } from "../units";
+import type {
+  HunkDiffStat,
+  HunkHandoffMeta,
+  HunkHandoffState,
+  HunkReviewerTier,
+  HunkRiskTag,
+} from "../domain-types";
+import { ratio, seconds } from "../units";
 import type { Seconds } from "../units";
 import { corrupt, isFiniteNumber, isPlainObject, readBool, readClampedInt } from "./guard-utils";
 import type { SaveParseError } from "./guard-utils";
+
+const RISK_TAGS: readonly HunkRiskTag[] = ["boilerplate", "logic", "risky"];
+const HANDOFF_STATES: readonly HunkHandoffState[] = ["unreviewed", "approved", "flagged"];
+const REVIEWER_TIERS: readonly HunkReviewerTier[] = [
+  "starter",
+  "fast",
+  "workhorse",
+  "heavy",
+  "flagship",
+];
 
 /** Optional extra fields persisted on an EditorHunk across versions. */
 export interface HunkOptionalExtras {
@@ -14,6 +30,9 @@ export interface HunkOptionalExtras {
   readonly autoScannedBugFixed?: boolean;
   readonly reviewedLines?: number;
   readonly reviewPaid?: boolean;
+  readonly riskTag?: HunkRiskTag;
+  readonly autoFixedByRule?: string;
+  readonly handoff?: HunkHandoffMeta;
 }
 
 function validateDiffStat(raw: unknown, path: string): Result<HunkDiffStat, SaveParseError> {
@@ -60,6 +79,49 @@ function readOptionalBool(
   return ok(value);
 }
 
+function readOptionalRiskTag(raw: Record<string, unknown>): HunkRiskTag | undefined {
+  const value = raw["riskTag"];
+  for (const tag of RISK_TAGS) {
+    if (value === tag) return tag;
+  }
+  return undefined;
+}
+
+function readOptionalHandoff(raw: Record<string, unknown>): HunkHandoffMeta | undefined {
+  const value = raw["handoff"];
+  if (!isPlainObject(value)) return undefined;
+  const tier = REVIEWER_TIERS.find((candidate) => candidate === value["reviewedByTier"]);
+  const handoffState = HANDOFF_STATES.find((candidate) => candidate === value["handoffState"]);
+  if (tier === undefined || handoffState === undefined) return undefined;
+  const confRaw = value["confidence"];
+  const confidence = isFiniteNumber(confRaw)
+    ? ratio(Math.max(0, Math.min(1, confRaw)))
+    : ratio(0.5);
+  const note = typeof value["reviewerNote"] === "string" ? value["reviewerNote"] : undefined;
+  return {
+    reviewedByTier: tier,
+    handoffState,
+    confidence,
+    ...(note !== undefined ? { reviewerNote: note } : {}),
+  };
+}
+
+function readV9HunkFields(
+  raw: Record<string, unknown>,
+): Pick<HunkOptionalExtras, "riskTag" | "autoFixedByRule" | "handoff"> {
+  const riskTag = readOptionalRiskTag(raw);
+  const autoFixedByRule =
+    typeof raw["autoFixedByRule"] === "string" && raw["autoFixedByRule"].length > 0
+      ? raw["autoFixedByRule"]
+      : undefined;
+  const handoff = readOptionalHandoff(raw);
+  return {
+    ...(riskTag !== undefined ? { riskTag } : {}),
+    ...(autoFixedByRule !== undefined ? { autoFixedByRule } : {}),
+    ...(handoff !== undefined ? { handoff } : {}),
+  };
+}
+
 /** Validates optional persisted fields on an EditorHunk (old saves without them hydrate safely). */
 export function validateHunkExtras(
   raw: Record<string, unknown>,
@@ -94,5 +156,6 @@ export function validateHunkExtras(
     ...(autoScannedBugFixed.value ? { autoScannedBugFixed: true } : {}),
     ...(reviewedLines.value !== undefined ? { reviewedLines: reviewedLines.value } : {}),
     ...(reviewPaid.value !== undefined ? { reviewPaid: reviewPaid.value } : {}),
+    ...readV9HunkFields(raw),
   });
 }

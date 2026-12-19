@@ -114,6 +114,23 @@ export interface HunkDiffStat {
   readonly removed: number;
 }
 
+/** Deterministic risk classification for a single rendered EditorHunk. */
+export type HunkRiskTag = "boilerplate" | "logic" | "risky";
+
+/** Era 2 Foreman / Era 3 Org handoff status stamped on a hunk by a Reviewer seat. */
+export type HunkHandoffState = "unreviewed" | "approved" | "flagged";
+
+/** Teraflop model tier role identifier used on hunk handoff metadata without cyclic imports. */
+export type HunkReviewerTier = "starter" | "fast" | "workhorse" | "heavy" | "flagship";
+
+/** Reviewer handoff metadata persisted optionally on an EditorHunk. */
+export interface HunkHandoffMeta {
+  readonly reviewedByTier: HunkReviewerTier;
+  readonly handoffState: HunkHandoffState;
+  readonly confidence: Ratio;
+  readonly reviewerNote?: string;
+}
+
 /** Diff block streamed into the editor by the active AI model. */
 export interface EditorHunk {
   readonly id: string;
@@ -133,6 +150,9 @@ export interface EditorHunk {
   readonly autoScannedBugFixed?: boolean;
   readonly reviewedLines?: number;
   readonly reviewPaid?: boolean;
+  readonly riskTag?: HunkRiskTag;
+  readonly autoFixedByRule?: string;
+  readonly handoff?: HunkHandoffMeta;
 }
 
 /** Previously LGTM'd hunk queued for optional review during rate-limit downtime. */

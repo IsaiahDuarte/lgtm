@@ -11,11 +11,10 @@ import type { IncidentTier } from "../events";
 import type { CharacterId, SquawkChannelId, SquawkDmDecisionKind } from "../squawk-types";
 import type { Arr, Dollars, HunkCount, Ratio, Seconds, Tokens, Users } from "../units";
 
-/** Conventional-commit prefix attached to a ticket's generated commits. */
 export type TicketCommitPrefix = "feat" | "fix" | "chore" | "refactor";
-
-/** Affinity tag pairing tickets with matching realistic TypeScript hunk templates. */
 export type HunkTag = "ui" | "api" | "test" | "schema" | "config";
+export type TicketRiskClass = "boilerplate" | "feature" | "risky" | "migration";
+export type BugCategory = "mechanical" | "semantic";
 
 /** Domain vocabulary slots interpolated into `{{slot}}` placeholders in hunk templates. */
 export interface TicketDomainSlots {
@@ -45,6 +44,7 @@ export interface TicketDef {
   readonly isFiller: boolean;
   readonly isBugTicket?: boolean;
   readonly storyBeatId?: string;
+  readonly riskClass?: TicketRiskClass;
 }
 
 /** Single line inside a hunk template; `text` may contain `{{slot}}` placeholders. */
@@ -59,10 +59,7 @@ export interface HunkDiffStatOverride {
   readonly removed: number;
 }
 
-/**
- * Optional bug injection replacing `cleanLines[lineIndex]` with its buggy twin and Eagle Eye tell.
- * Restoring the bug always reverts to `cleanLines[lineIndex].text` and `cleanLines[lineIndex].kind`.
- */
+/** Bug injection replacing `cleanLines[lineIndex]` with a buggy twin and Eagle Eye tell. */
 export interface HunkBugVariant {
   readonly bugType: BugType;
   readonly lineIndex: number;
@@ -92,8 +89,7 @@ export type BugCiCatch =
   | { readonly mode: "coverage" }
   | { readonly mode: "sometimes"; readonly chance: Ratio }
   | { readonly mode: "never" };
-
-/** Discriminated "If it ships" outcome when a bug escapes CI, review, and practices (spec-v1.md §2). */
+/** Discriminated outcome when a bug escapes CI, review, and practices. */
 export type BugEscapeOutcome =
   | { readonly kind: "latent_incident" }
   | { readonly kind: "coverage_debt" }
@@ -104,6 +100,9 @@ export type BugEscapeOutcome =
 /** Canonical defense matrix and incident telemetry for a bug category (spec-v1.md §2). */
 export interface BugTypeDef {
   readonly bugType: BugType;
+  readonly category: BugCategory;
+  readonly teachThreshold: 3 | 5;
+  readonly teachRuleId: string;
   readonly severity: BugSeverity;
   readonly ciCatch: BugCiCatch;
   readonly ciSkillCatchEffect?: UpgradeEffectKind;
@@ -116,10 +115,8 @@ export interface BugTypeDef {
   readonly incidentLogLines: readonly string[];
 }
 
-/** Architectural tier role of an AI coding model (V7 §1.1). */
+/** Architectural tier role and signature quirk of an AI coding model (V7 §1.1). */
 export type ModelTierRole = "starter" | "fast" | "workhorse" | "heavy" | "flagship";
-
-/** Signature behavioral quirk of an AI model tier. */
 export type ModelQuirk = "none" | "sycophant" | "wanders" | "overthinks" | "conflicts";
 
 /** Static definition for a selectable AI coding model tier. */
@@ -160,6 +157,8 @@ export type UpgradeEffectKind =
   | "ci_catches_stubs"
   | "server_capacity"
   | "auto_commit"
+  | "prompt_latch"
+  | "pair_agent_lite"
   | "enable_ci"
   | "auto_merge"
   | "auto_deploy"
@@ -191,6 +190,7 @@ export interface UpgradeDef {
   readonly costGrowth: number;
   readonly changesPlay: boolean;
   readonly requiredCareerLevel: CareerLevel;
+  readonly unlockAfterTickets?: number;
   readonly prerequisiteId?: string;
   readonly unlocksModelId?: string;
   readonly effectKind: UpgradeEffectKind;

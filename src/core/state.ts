@@ -28,6 +28,7 @@ import type { RngState } from "./rng";
 import { createInitialSquawkState } from "./squawk-types";
 import type { SquawkState } from "./squawk-types";
 import {
+  createInitialEditorState,
   createInitialStats,
   createInitialTutorialState,
   createInitialUpgradesState,
@@ -35,16 +36,20 @@ import {
 } from "./state-stats";
 import type { StatsState } from "./state-stats";
 import { createInitialV6State } from "./state-v6";
+import { createInitialV9State } from "./state-v9";
 import type { V6State } from "./state-v6";
+import type { V9State } from "./state-v9";
 import { arr, dollars, hunkCount, lessons, ratio, seconds, users, xp } from "./units";
 import type { Arr, Dollars, HunkCount, Lessons, Ratio, Seconds, Tokens, Users, Xp } from "./units";
 
 export type { StatsState } from "./state-stats";
 export { createInitialV6State } from "./state-v6";
+export { createInitialV9State } from "./state-v9";
 export type * from "./state-v6";
+export type * from "./state-v9";
 
 /** Monotonic schema version incremented on every breaking GameState change. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** In-game day length in seconds (~6 minutes per spec-v1.md §6a). */
 export const DAY_DURATION_SEC = seconds(360);
@@ -198,6 +203,7 @@ export interface GameState {
   readonly swarmLaneCount: number;
   readonly thinkingBubbleText: string | null;
   readonly v6: V6State;
+  readonly v9: V9State;
 }
 
 function createInitialClock(): ClockState {
@@ -265,15 +271,7 @@ export function createInitialState(seed: number): GameState {
       dryCueShown: false,
     },
     sprint: createInitialSprint(),
-    editor: {
-      hunks: [],
-      hunksAcceptedSinceLastCommit: hunkCount(0),
-      commitsSinceLastPr: 0,
-      pendingPrBugs: [],
-      pendingPrCommitHashes: [],
-      pendingPrBlocks: [],
-      comboCount: 0,
-    },
+    editor: createInitialEditorState(),
     reviewQueue: [],
     pipeline: { pullRequests: [], gitHistory: [] },
     prod: { latentBugs: [], rolledBack: [], coverageDebt: ratio(0) },
@@ -288,5 +286,6 @@ export function createInitialState(seed: number): GameState {
     stats: createInitialStats(),
     ...createInitialV1Extras(),
     v6: createInitialV6State(),
+    v9: createInitialV9State(),
   };
 }

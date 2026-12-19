@@ -6,7 +6,7 @@ import type {
   MergeConflictState,
   MilestoneId,
 } from "./domain-types";
-import { dollars, seconds, xp } from "./units";
+import { dollars, hunkCount, seconds, xp } from "./units";
 import type { Dollars, Seconds, Xp } from "./units";
 
 const INITIAL_SWARM_LANES = 1;
@@ -145,6 +145,19 @@ function createInitialCareerStats(): Pick<
     debugUsed: false,
     lifetimeXp: xp(0),
     bestCombo: 0,
+  };
+}
+
+/** Creates an empty initial EditorState for a new run. */
+export function createInitialEditorState() {
+  return {
+    hunks: [],
+    hunksAcceptedSinceLastCommit: hunkCount(0),
+    commitsSinceLastPr: 0,
+    pendingPrBugs: [],
+    pendingPrCommitHashes: [],
+    pendingPrBlocks: [],
+    comboCount: 0,
   };
 }
 

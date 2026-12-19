@@ -3,7 +3,7 @@
  * paint a `DockModel` onto it. Every key keeps one fixed height; only text, attributes and the
  * progress custom property change, so cycling Prompt → LGTM → Review N/M never moves the layout.
  */
-import { button, el, writeAttr, writeHidden, writeStyle, writeText } from "./dom";
+import { button, el, icon, writeAttr, writeHidden, writeStyle, writeText } from "./dom";
 import { createFuelGauge } from "./dock-fuel-view";
 import type { FuelGaugeView } from "./dock-fuel-view";
 import { queuedBadgeText } from "./dock-offer";
@@ -20,6 +20,7 @@ export interface DockNodes {
   readonly offerLabel: HTMLSpanElement;
   readonly offerQueue: HTMLSpanElement;
   readonly primary: HTMLButtonElement;
+  readonly latchIcon: HTMLSpanElement;
   readonly label: HTMLSpanElement;
   readonly reward: HTMLSpanElement;
   readonly streak: HTMLSpanElement;
@@ -42,7 +43,7 @@ function hiddenKbd(text: string): HTMLElement {
 
 type PrimaryNodes = Pick<
   DockNodes,
-  "primary" | "label" | "reward" | "streak" | "primed" | "sub" | "fuel"
+  "primary" | "latchIcon" | "label" | "reward" | "streak" | "primed" | "sub" | "fuel"
 >;
 
 function buildPrimary(): PrimaryNodes {
@@ -52,6 +53,10 @@ function buildPrimary(): PrimaryNodes {
   fill.setAttribute("aria-hidden", "true");
   const text = el("span", "dock-text");
   const labelRow = el("span", "dock-lbl-row");
+  const latchIcon = el("span", "dock-latch-ico");
+  latchIcon.setAttribute("aria-hidden", "true");
+  latchIcon.append(icon("lock", "icon-xs"));
+  latchIcon.hidden = true;
   const label = el("span", "dock-lbl");
   const reward = el("span", "dock-reward num");
   reward.hidden = true;
@@ -59,12 +64,12 @@ function buildPrimary(): PrimaryNodes {
   streak.hidden = true;
   const primed = el("span", "dock-primed", "CRIT PRIMED");
   primed.hidden = true;
-  labelRow.append(label, reward, streak, primed);
+  labelRow.append(latchIcon, label, reward, streak, primed);
   const sub = el("span", "dock-sub");
   const fuel = createFuelGauge();
   text.append(labelRow, sub, fuel.element);
   primary.append(fill, text, hiddenKbd("Space"));
-  return { primary, label, reward, streak, primed, sub, fuel };
+  return { primary, latchIcon, label, reward, streak, primed, sub, fuel };
 }
 
 type SecondaryNodes = Pick<
@@ -149,7 +154,10 @@ export function renderDockOffer(
 }
 
 function renderPrimary(nodes: DockNodes, primary: DockPrimary): void {
+  const isLatched = primary.latched === true;
   writeAttr(nodes.primary, "data-focus", primary.focus);
+  writeAttr(nodes.primary, "data-latched", isLatched ? "true" : null);
+  writeHidden(nodes.latchIcon, !isLatched);
   writeText(nodes.label, primary.label);
   writeHidden(nodes.reward, primary.reward === null);
   writeText(nodes.reward, primary.reward ?? "");

@@ -77,9 +77,20 @@ function deductCurrency(state: GameState, currency: UpgradeCurrency, amount: num
   }
 }
 
-/** Checks whether an upgrade's career level, prerequisite, and model drop requirements are met. */
+interface UpgradeWithTicketGate {
+  readonly unlockAfterTickets?: number;
+}
+
+/** Checks whether an upgrade's career level, ticket gate, prerequisite, and model drop requirements are met. */
 export function isUpgradeUnlocked(state: GameState, def: V1UpgradeDef): boolean {
   if (CAREER_RANK[state.clock.careerLevel] < CAREER_RANK[def.requiredCareerLevel]) {
+    return false;
+  }
+  const ticketGate: UpgradeWithTicketGate = def;
+  if (
+    ticketGate.unlockAfterTickets !== undefined &&
+    state.stats.ticketsShipped < ticketGate.unlockAfterTickets
+  ) {
     return false;
   }
   if (def.prerequisiteId !== undefined) {

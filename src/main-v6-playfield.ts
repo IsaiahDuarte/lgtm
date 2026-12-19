@@ -126,7 +126,18 @@ function buildPlayfieldViews(
     () => renderCtx.prefs().reducedMotion,
   );
   const feed = new ForemanFeed(renderCtx);
-  const orgMap = new OrgMap(renderCtx, { onOpenConflict: overlays.openConflict });
+  const orgMap = new OrgMap(renderCtx, {
+    onOpenConflict: overlays.openConflict,
+    onOpenSeat: (seatId, opener) => {
+      overlays.openSeatSheet(seatId, opener);
+    },
+    onOpenPlaybooks: (opener) => {
+      overlays.openPlaybooksSheet(opener);
+    },
+    onOpenOkr: (opener) => {
+      overlays.openOkrModal(opener);
+    },
+  });
   const editor = (): HTMLElement | null => getNodes()?.editor.element ?? null;
   const era = buildEraController(renderCtx, roots.appEl, editor, playV6Action);
   const celebrate = createFxCelebrate(renderCtx, {

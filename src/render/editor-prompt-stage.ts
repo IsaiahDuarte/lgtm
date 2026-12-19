@@ -5,8 +5,9 @@
  * Guarded writes only — zero idle DOM churn.
  */
 import { getDerivedStats } from "../core/selectors/selectors";
+import { selectAct1AutomationView } from "../core/selectors/v9-selectors";
 import type { GameState } from "../core/state";
-import { el, icon, writeAttr, writeHidden, writeText } from "./dom";
+import { button, el, icon, writeAttr, writeHidden, writeText } from "./dom";
 import { tokenCostText } from "./dock-types";
 import { findTicket, shouldOfferCommit } from "./hunk-meta";
 import { changeProgress, isTicketFullyPrompted } from "./objective-model";
@@ -144,6 +145,7 @@ interface PromptStageDom {
   readonly modelName: HTMLSpanElement;
   readonly cost: HTMLSpanElement;
   readonly counter: HTMLSpanElement;
+  readonly latch: HTMLButtonElement;
   readonly caret: HTMLSpanElement;
   readonly text: HTMLSpanElement;
   readonly copy: HTMLSpanElement;
@@ -169,7 +171,24 @@ function writeMetaWithKeycaps(meta: HTMLParagraphElement, text: string): void {
   meta.replaceChildren(...parts);
 }
 
-function buildPromptStageDom(tierPill: TierPillView | null): PromptStageDom {
+function buildPromptLatch(dispatch?: Dispatch): HTMLButtonElement {
+  const latch = button("prompt-latch");
+  latch.hidden = true;
+  latch.setAttribute("aria-pressed", "false");
+  latch.setAttribute("aria-label", "Latch prompting");
+  latch.setAttribute("aria-keyshortcuts", "L");
+  const face = el("span", "prompt-latch-face");
+  face.append(icon("lock", "icon-sm"), el("span", "prompt-latch-lbl", "Latch"));
+  latch.append(face);
+  if (dispatch) {
+    latch.addEventListener("click", () => {
+      dispatch({ type: "TogglePromptLatch" });
+    });
+  }
+  return latch;
+}
+
+function buildPromptStageDom(tierPill: TierPillView | null, dispatch?: Dispatch): PromptStageDom {
   const root = el("div", "prompt-stage");
   root.hidden = true;
   const card = el("div", "prompt-stage-card");
@@ -179,8 +198,9 @@ function buildPromptStageDom(tierPill: TierPillView | null): PromptStageDom {
   modelPill.append(icon("quill", "icon-sm"), modelName);
   const cost = el("span", "prompt-stage-cost num");
   const counter = el("span", "prompt-stage-counter num");
-  if (tierPill) head.append(modelPill, tierPill.element, cost, counter);
-  else head.append(modelPill, cost, counter);
+  const latch = buildPromptLatch(dispatch);
+  if (tierPill) head.append(modelPill, tierPill.element, cost, counter, latch);
+  else head.append(modelPill, cost, counter, latch);
 
   const line = el("p", "prompt-stage-line");
   const caret = el("span", "prompt-caret", ">");
@@ -195,13 +215,13 @@ function buildPromptStageDom(tierPill: TierPillView | null): PromptStageDom {
   const meta = el("p", "prompt-stage-meta");
   card.append(head, line, meta);
   root.append(card);
-  return { root, modelPill, modelName, cost, counter, caret, text, copy, cursor, meta };
+  return { root, modelPill, modelName, cost, counter, latch, caret, text, copy, cursor, meta };
 }
 
 /** Creates the guarded-write terminal prompt composer shown when the editor has no live hunks. */
 export function createPromptStage(dispatch?: Dispatch, onJumpToShop?: () => void): PromptStageView {
   const tierPill = dispatch ? createTierPill(dispatch, onJumpToShop ? { onJumpToShop } : {}) : null;
-  const dom = buildPromptStageDom(tierPill);
+  const dom = buildPromptStageDom(tierPill, dispatch);
   return {
     element: dom.root,
     update(state, visible, options) {
@@ -211,6 +231,7 @@ export function createPromptStage(dispatch?: Dispatch, onJumpToShop?: () => void
         return;
       }
       const model = buildPromptStageModel(state, options);
+      const auto = selectAct1AutomationView(state);
       writeAttr(dom.root, "data-tone", model.tone);
       if (tierPill) {
         tierPill.update(state, options.reducedMotion);
@@ -220,6 +241,13 @@ export function createPromptStage(dispatch?: Dispatch, onJumpToShop?: () => void
       writeText(dom.cost, model.costText);
       writeText(dom.counter, model.counterText);
       writeHidden(dom.counter, model.counterText === "");
+      writeHidden(dom.latch, !auto.promptLatchUnlocked);
+      writeAttr(dom.latch, "aria-pressed", auto.promptLatchActive ? "true" : "false");
+      writeAttr(
+        dom.latch,
+        "aria-label",
+        auto.promptLatchActive ? "Release prompt latch" : "Latch prompting",
+      );
       writeText(dom.caret, model.tone === "commit" ? "✓" : ">");
       writeText(dom.copy, model.promptText);
       writeHidden(dom.cursor, !model.showCaret);

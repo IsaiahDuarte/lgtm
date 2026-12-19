@@ -28,10 +28,20 @@ export const ACT1_UPGRADE_COPY = {
     effectText: "Holds +{{effect}} more users safely",
     flavorLine: "Vertical scaling solves everything until Tuesday.",
   },
+  prompt_latch: {
+    name: "Prompt Latch",
+    effectText: "Tap to hold Prompt hands-free",
+    flavorLine: "A sticky latch for your thumb. Unlatches cleanly when tokens run dry.",
+  },
   auto_commit: {
     name: "Auto-commit",
     effectText: "Commits land automatically",
     flavorLine: "A git hook that stamps faster than your thumb.",
+  },
+  pair_agent_lite: {
+    name: "Rubber Duck",
+    effectText: "Auto-approves 18% boilerplate; misses escape",
+    flavorLine: "Nods thoughtfully at boilerplate diffs. Never notices the bug.",
   },
   pro_plan: {
     name: "Pro Plan",
@@ -85,8 +95,8 @@ export const ACT1_UPGRADE_COPY = {
   },
   skim_accuracy: {
     name: "Sharp Skim",
-    effectText: "+1 clean XP, +{{effect}}% Auto-Scan",
-    flavorLine: "Glancing at diffs, but professionally.",
+    effectText: "Batch Skim +{{effect}}% accuracy",
+    flavorLine: "Hold Review Queue 1.2s to clear boilerplate hunks in one sweep.",
   },
   coffee_pot: {
     name: "Coffee Pot",

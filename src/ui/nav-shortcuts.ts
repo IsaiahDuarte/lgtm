@@ -7,6 +7,7 @@
  */
 import type { AppView, SideTab } from "./nav-model";
 import { navShortcut } from "./nav-model";
+import { triggerBatchSkimViaBus, triggerPromptLatchViaBus } from "./v9-sheet-bus";
 
 export interface NavShortcutsDeps {
   readonly currentView: () => AppView;
@@ -20,6 +21,8 @@ export interface NavShortcutsDeps {
   readonly openSettings: () => void;
   readonly careerBack: () => boolean;
   readonly cycleModel?: () => boolean;
+  readonly togglePromptLatch?: () => boolean;
+  readonly batchSkim?: () => boolean;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -49,13 +52,30 @@ function handleEscapeCapture(event: KeyboardEvent, deps: NavShortcutsDeps): void
   }
 }
 
+function handleGameplayKey(event: KeyboardEvent, deps: NavShortcutsDeps): boolean {
+  const lower = event.key.toLowerCase();
+  if (lower !== "m" && lower !== "l" && lower !== "q") return false;
+  if (document.querySelector("dialog[open]") !== null || deps.isTakeover()) return true;
+  if (lower === "m" && !event.shiftKey) {
+    if (deps.cycleModel?.() === true) event.preventDefault();
+    return true;
+  }
+  if (lower === "l" && !event.shiftKey) {
+    const run = deps.togglePromptLatch ?? triggerPromptLatchViaBus;
+    if (run()) event.preventDefault();
+    return true;
+  }
+  if (lower === "q" && event.shiftKey) {
+    const run = deps.batchSkim ?? triggerBatchSkimViaBus;
+    if (run()) event.preventDefault();
+    return true;
+  }
+  return false;
+}
+
 function handleNavKey(event: KeyboardEvent, deps: NavShortcutsDeps): void {
   if (event.defaultPrevented || shouldSkipNavKey(event)) return;
-  if (event.key.toLowerCase() === "m") {
-    if (document.querySelector("dialog[open]") !== null || deps.isTakeover()) return;
-    if (deps.cycleModel?.() === true) event.preventDefault();
-    return;
-  }
+  if (handleGameplayKey(event, deps)) return;
   const target = navShortcut(event.key);
   if (target === null) return;
   if (target === "help") {

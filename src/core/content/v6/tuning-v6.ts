@@ -158,4 +158,20 @@ export const V6_TUNING = {
     balanced: { autoReviewShare: ratio(0.5), speedMult: 1.0, debtPerAccept: ratio(0) },
     yolo: { autoReviewShare: ratio(0), speedMult: 1.35, debtPerAccept: ratio(0.002) },
   },
+  batchSkim: {
+    holdDurationSec: seconds(1.2),
+    baseAccuracy: ratio(0.6),
+    maxAccuracy: ratio(0.9),
+    accuracyPerLevel: 0.08,
+    boilerplateOnly: true,
+  },
+  promptLatch: {
+    unlockAfterTickets: 4,
+    autoUnlatchOnEmptyTokens: true,
+  },
+  pairAgentLite: {
+    unlockAfterTickets: 6,
+    boilerplateAutoApproveChance: ratio(0.18),
+    missesEscape: true,
+  },
 } as const;

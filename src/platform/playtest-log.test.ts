@@ -108,6 +108,8 @@ describe("local playtest telemetry log", () => {
     expect(log.getSummary()).toEqual({
       swipeCount: 1,
       reviewCount: 2,
+      lifetimeSwipeCount: 1,
+      lifetimeReviewCount: 2,
       deadTimeSec: 1.24,
       activeTimeSec: 11.1,
       firstBuySec: 12.35,
@@ -169,6 +171,8 @@ describe("local playtest telemetry log", () => {
     expect(log.getSummary()).toEqual({
       swipeCount: 0,
       reviewCount: 0,
+      lifetimeSwipeCount: 0,
+      lifetimeReviewCount: 0,
       deadTimeSec: 0,
       activeTimeSec: 0,
       firstBuySec: null,
@@ -213,6 +217,8 @@ describe("local playtest telemetry log", () => {
     expect(reloaded.getSummary()).toEqual({
       swipeCount: 1,
       reviewCount: 0,
+      lifetimeSwipeCount: 1,
+      lifetimeReviewCount: 0,
       deadTimeSec: 0.5,
       activeTimeSec: 4.5,
       firstBuySec: 4.5,

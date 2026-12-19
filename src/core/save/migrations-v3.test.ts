@@ -14,7 +14,7 @@ describe("V7 silent v2 -> v3 save migration", () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     const { state } = parsed.value;
-    expect(parsed.value.version).toBe(3);
+    expect(parsed.value.version).toBe(4);
     expect(state.model.activeModelId).toBe("quill-3-reasoning");
     expect(state.model.unlockedModelIds).toContain("quill-3-reasoning");
     expect(state.model.unlockedModelIds).not.toContain("quill-2-turbo");
@@ -42,7 +42,7 @@ describe("V7 silent v2 -> v3 save migration", () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     const { state } = parsed.value;
-    expect(parsed.value.version).toBe(3);
+    expect(parsed.value.version).toBe(4);
     expect(state.model.activeModelId).toBe("quill-3-reasoning");
     expect(state.model.unlockedModelIds.filter((id) => id === "quill-3-reasoning")).toHaveLength(1);
     expect(state.model.availableModelIds.filter((id) => id === "quill-3-reasoning")).toHaveLength(

@@ -11,6 +11,7 @@ import type { EditorRow } from "./editor-model";
 import { buildDiffStat, buildFileLabel } from "./editor-rows";
 import { countDiffStat, formatDiffStat, resolveHunkFilePath, visibleLineCount } from "./hunk-meta";
 import type { HunkFlavor } from "./prompt-flavor";
+import { appendHunkRiskAndLintHead, applyHunkRiskAttr } from "./v9-diff-risk";
 
 type StreamingRow = Extract<EditorRow, { kind: "streaming" }>;
 
@@ -81,12 +82,14 @@ export function buildStreamingRow(row: StreamingRow): RowView {
   const path = resolveHunkFilePath(row.hunk);
   const item = el("li", "hunk");
   item.dataset["state"] = "streaming";
+  applyHunkRiskAttr(item, row.hunk);
   const article = el("article");
   article.setAttribute("aria-label", `Hunk streaming: ${path}`);
   const transcript = buildTranscript(row.flavor);
   const head = el("div", "hunk-head");
   const stat = buildDiffStat({ added: 0, removed: 0 });
-  head.append(buildFileLabel(path), stat.element);
+  head.append(buildFileLabel(path), stat.element, el("span", "spacer"));
+  appendHunkRiskAndLintHead(head, row.hunk);
   const scroll = el("div", "code-scroll");
   const code = el("ol", "code");
   scroll.append(code);

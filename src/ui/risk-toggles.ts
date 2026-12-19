@@ -14,6 +14,7 @@ import { button, el, writeAttr, writeHidden, writeText } from "./dom";
 import { buildSwitch } from "./settings-controls";
 import { stanceReadout } from "./stance-readout";
 import { nextTabIndex } from "./tablist";
+import { createSeatsRow } from "./v9-seats-row";
 import type { Dispatch } from "./view";
 
 export { stanceReadout } from "./stance-readout";
@@ -214,15 +215,16 @@ function buildStanceBank(dispatch: Dispatch): StanceBank {
   };
 }
 
-/** Creates the unified Agent Stance radio bank + Risky Modes section at the top of Tools. */
+/** Creates the unified Seats + Agent Stance radio bank + Risky Modes section at the top of Tools. */
 export function createRiskToggles(dispatch: Dispatch): RiskTogglesView {
   const element = el("div", "risk");
   element.setAttribute("role", "group");
-  element.setAttribute("aria-label", "Agent stance and risky modes");
+  element.setAttribute("aria-label", "Agent seats, stance, and risky modes");
+  const seats = createSeatsRow();
   const bank = buildStanceBank(dispatch);
   const modesLabel = el("span", "risk-modes-lbl", "Risky modes");
   modesLabel.hidden = true;
-  element.append(bank.row, modesLabel);
+  element.append(seats.element, bank.row, modesLabel);
   const features: readonly ToggleFeatureKey[] = ["yoloMode", "fridayDeploys"];
   const switches = features.map((feature) => {
     const copy = getUpgradeCopy(RISK_UNLOCKS[feature]);
@@ -235,6 +237,7 @@ export function createRiskToggles(dispatch: Dispatch): RiskTogglesView {
   return {
     element,
     update(state, visible) {
+      const hasSeats = seats.sync(state);
       const hasStance = bank.sync(state);
       let hasSwitch = false;
       for (const { feature, control } of switches) {
@@ -244,7 +247,7 @@ export function createRiskToggles(dispatch: Dispatch): RiskTogglesView {
         control.setChecked(state.upgrades.toggles[feature]);
       }
       writeHidden(modesLabel, !hasSwitch);
-      writeHidden(element, !visible || (!hasStance && !hasSwitch));
+      writeHidden(element, !visible || (!hasSeats && !hasStance && !hasSwitch));
     },
   };
 }

@@ -197,8 +197,12 @@ describe("v7 tier role emblems (spec §3)", () => {
     "src/ui/upgrades-row.ts",
     "src/ui/benchmark-modal.ts",
     "src/ui/benchmark-modal-view.ts",
+    "src/ui/v9-seats-row.ts",
+    "src/ui/v9-seats-sheet.ts",
     "src/render/tier-pill-model.ts",
     "src/render/tier-pill.ts",
+    "src/render/org-map.ts",
+    "src/render/org-lane-model.ts",
   ]);
 
   it("declares all 5 role emblems in icons.svg and maps every ModelTierRole", () => {

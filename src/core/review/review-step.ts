@@ -7,6 +7,7 @@ import { reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { tokens, xp } from "../units";
 import type { Tokens } from "../units";
+import { advanceCollapsedReviewCursor } from "../v9/risk-tags";
 import {
   canPlayerSpotBug,
   finalizeReviewedHunk,
@@ -99,6 +100,31 @@ function resolveCompletedStep(
   });
 }
 
+function buildSteppedLineResult(
+  state: GameState,
+  hunk: EditorHunk,
+  nextLines: number,
+  reportedReviewed: number,
+  reportedTotal: number,
+  prefixEvents: readonly DomainEvent[],
+  tokensSpent?: Tokens,
+): StepResult {
+  const steppedHunk: EditorHunk = {
+    ...hunk,
+    status: "reviewing",
+    reviewedLines: nextLines,
+    reviewPaid: true,
+  };
+  const checkedEvent: DomainEvent = {
+    type: "ReviewLineChecked",
+    hunkId: hunk.id,
+    reviewedLines: reportedReviewed,
+    totalLines: reportedTotal,
+    ...(tokensSpent !== undefined ? { tokensSpent } : {}),
+  };
+  return { state: replaceHunk(state, steppedHunk), events: [...prefixEvents, checkedEvent] };
+}
+
 /**
  * Inspects the next slice of lines in a pending/reviewing hunk (`1 ◆` paid once on first step).
  * Auto-catches any spottable bug crossed by the slice, or completes the hunk on the final line.
@@ -114,7 +140,10 @@ export function reviewStepLine(state: GameState, hunkId: string): StepResult {
 
   const prevLines = Math.max(0, Math.min(hunk.lines.length, hunk.reviewedLines ?? 0));
   const stepSize = effectiveLinesPerReviewTap(paid.state);
-  const nextLines = Math.min(hunk.lines.length, prevLines + stepSize);
+  const useCollapsed = hunk.riskTag !== undefined && paid.state.v9.collapsedBoilerplateReview;
+  const collapsed = useCollapsed ? advanceCollapsedReviewCursor(hunk, prevLines, stepSize) : null;
+  const nextLines =
+    collapsed !== null ? collapsed.nextLines : Math.min(hunk.lines.length, prevLines + stepSize);
   const prefixEvents: DomainEvent[] =
     hunk.status === "pending" ? [{ type: "ReviewStarted", hunkId }] : [];
 
@@ -127,21 +156,16 @@ export function reviewStepLine(state: GameState, hunkId: string): StepResult {
   ) {
     return resolveCaughtBugStep(paid.state, hunk, bug, nextLines, prefixEvents, paid.tokensSpent);
   }
-  if (nextLines >= hunk.lines.length) {
+  if (nextLines >= hunk.lines.length || collapsed?.isComplete === true) {
     return resolveCompletedStep(paid.state, hunk, prefixEvents, paid.tokensSpent);
   }
-  const steppedHunk: EditorHunk = {
-    ...hunk,
-    status: "reviewing",
-    reviewedLines: nextLines,
-    reviewPaid: true,
-  };
-  const checkedEvent: DomainEvent = {
-    type: "ReviewLineChecked",
-    hunkId,
-    reviewedLines: nextLines,
-    totalLines: hunk.lines.length,
-    ...(paid.tokensSpent !== undefined ? { tokensSpent: paid.tokensSpent } : {}),
-  };
-  return { state: replaceHunk(paid.state, steppedHunk), events: [...prefixEvents, checkedEvent] };
+  return buildSteppedLineResult(
+    paid.state,
+    hunk,
+    nextLines,
+    collapsed !== null ? collapsed.reviewedCount : nextLines,
+    collapsed !== null ? collapsed.totalReviewable : hunk.lines.length,
+    prefixEvents,
+    paid.tokensSpent,
+  );
 }

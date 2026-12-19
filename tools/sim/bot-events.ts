@@ -5,6 +5,7 @@ import { createRng } from "../../src/core/rng";
 import type { RngState } from "../../src/core/rng";
 import type { GameState } from "../../src/core/state";
 import { ratio } from "../../src/core/units";
+import type { V9BotMemory } from "./bot-v9";
 import type { PersonalityConfig } from "./types";
 
 /** Mutable bot-local memory kept strictly separate from pure GameState and state.rng. */
@@ -21,6 +22,9 @@ export interface BotMemory {
   seenPrActionAtSec: Record<string, number>;
   hunkChoice: Record<string, "review" | "lgtm">;
   reviewReadyAtSec: Record<string, number>;
+  seenAct1BossKey: string | null;
+  act1BossNextActionAtSec: number;
+  readonly v9: V9BotMemory;
 }
 
 /** Draws a deterministic boolean from bot-local RNG without touching core state.rng. */
@@ -51,7 +55,8 @@ export function decideIncidentCommand(
     bot.busyUntilSec = now + costs.tapDelaySec;
     return { type: "IncidentChooseResolution", resolution: config.incidentResolution };
   }
-  if (bot.incidentDecoyPending && incident.matchedCount >= 1) {
+  const canMistakeNow = incident.requiredMatches <= 1 || incident.matchedCount >= 1;
+  if (bot.incidentDecoyPending && canMistakeNow) {
     const decoy = incident.logLines.find((line) => !line.isRootCause && !line.tapped);
     if (decoy !== undefined) {
       bot.incidentDecoyPending = false;

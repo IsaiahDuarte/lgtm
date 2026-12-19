@@ -56,8 +56,8 @@ export const DEFAULT_HUMAN_COSTS: HumanCostConfig = {
 /** Careful player: reviews ~70% of hunks, prioritizes reviewing/testing/practices, rolls back. */
 export const CAREFUL_BOT_CONFIG: PersonalityConfig = {
   personality: "careful",
-  reviewChance: 0.74,
-  flowReviewChance: 0.55,
+  reviewChance: 0.82,
+  flowReviewChance: 0.66,
   reviewBugAccuracy: 0.92,
   bugSenseAccuracy: 0.97,
   queueMode: "rate_limit",
@@ -65,8 +65,10 @@ export const CAREFUL_BOT_CONFIG: PersonalityConfig = {
   acceptSkipTestsDm: false,
   acceptReviewRequestDm: true,
   upgradeWeights: {
+    prompt_latch: 128,
+    auto_commit: 124,
+    pair_agent_lite: 35,
     quill_chat: 120,
-    auto_commit: 105,
     ci_pipeline: 95,
     auto_merge: 85,
     auto_deploy: 80,
@@ -76,6 +78,7 @@ export const CAREFUL_BOT_CONFIG: PersonalityConfig = {
     more_servers: 70,
     context_boost: 55,
     dnd_mode: 35,
+    skim_accuracy: 112,
     review_speed: 100,
     clear_spec: 98,
     bug_sense: 95,
@@ -86,7 +89,6 @@ export const CAREFUL_BOT_CONFIG: PersonalityConfig = {
     prompt_efficiency: 70,
     coffee_pot: 62,
     deep_focus: 58,
-    skim_accuracy: 45,
     bigger_hunks: 40,
     type_check: 95,
     linter: 90,
@@ -109,8 +111,10 @@ export const YOLO_BOT_CONFIG: PersonalityConfig = {
   acceptSkipTestsDm: true,
   acceptReviewRequestDm: false,
   upgradeWeights: {
+    prompt_latch: 132,
+    auto_commit: 126,
+    pair_agent_lite: 128,
     quill_chat: 125,
-    auto_commit: 110,
     fast_stream: 95,
     pro_plan: 92,
     plus_plan: 88,
@@ -150,8 +154,12 @@ export interface SimRunMetrics {
   readonly firstPurchaseSec: number | null;
   readonly firstShipSec: number | null;
   readonly autoCommitSec: number | null;
+  readonly firstHunkAutomationSec: number | null;
   readonly quillChatSec: number | null;
   readonly firstIncidentSec: number | null;
+  readonly reviewTapsPerMinAfter5m: number;
+  readonly batchSkimCount: number;
+  readonly teachRulesUnlocked: number;
   readonly earlyBuyCount3m: number;
   readonly earlyBuyMedianGapSec: number | null;
   readonly first10mBuyMedianGapSec: number | null;
@@ -198,8 +206,11 @@ export interface PersonalityAggregate {
   readonly firstPurchaseSec: MetricStats;
   readonly firstShipSec: MetricStats;
   readonly autoCommitSec: MetricStats;
+  readonly firstHunkAutomationSec: MetricStats;
   readonly quillChatSec: MetricStats;
   readonly firstIncidentSec: MetricStats;
+  readonly reviewTapsPerMinAfter5m: MetricStats;
+  readonly allHadAct1Incident: boolean;
   readonly earlyBuyCount3m: MetricStats;
   readonly earlyBuyMedianGapSec: MetricStats;
   readonly first10mBuyMedianGapSec: MetricStats;

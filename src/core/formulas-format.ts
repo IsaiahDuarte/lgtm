@@ -23,6 +23,8 @@ const PERCENT_EFFECT_KINDS: ReadonlySet<V1UpgradeEffectKind> = new Set<V1Upgrade
   "practice_staging_env",
   "practice_feature_flags",
   "practice_canary_deploys",
+  "pair_agent_lite",
+  "fine_tune_reviewer_pct",
 ]);
 
 /** Formats an upgrade's numeric `effectPerLevel` for `{{effect}}` copy placeholders. */

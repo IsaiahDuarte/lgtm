@@ -5,8 +5,9 @@
  * everything read in core, so the panel keeps this session's "New" snapshot (see squawk-session)
  * until Squawk closes (app-nav writes `data-shown` on this element) or the player marks all read.
  */
+import { selectTeachTheBotView } from "../core/selectors/v9-selectors";
 import type { SquawkChannelId, SquawkDmDecision } from "../core/squawk-types";
-import type { GameState } from "../core/state";
+import type { GameState, TeachOfferState } from "../core/state";
 import { button, el, writeAttr, writeClass, writeHidden, writeText } from "./dom";
 import { appendEmojiText } from "./reaction-icons";
 import { createAvatar, createSquawkFeed } from "./squawk-feed";
@@ -21,6 +22,7 @@ import {
 } from "./squawk-model";
 import type { UnifiedSquawkMessage } from "./squawk-model";
 import { newCountLabel, newMessageCount, nextKeptUnread } from "./squawk-session";
+import { buildTeachOfferCard } from "./v9-teach-card";
 import type { UiContext, UiView } from "./view";
 
 /** Squawk panel contract: mount `element` in the Squawk pane or desktop left rail. */
@@ -172,26 +174,47 @@ class SquawkPanelController {
     this.element.remove();
   }
 
-  private updateDecisionSlot(decision: SquawkDmDecision | null, uncensored: boolean): void {
-    const key = decision ? `${decision.id}:${uncensored ? "u" : "m"}` : "";
-    writeHidden(this.decisionSlot, decision === null);
+  private updateDecisionSlot(
+    decision: SquawkDmDecision | null,
+    teachOffer: TeachOfferState | null,
+    uncensored: boolean,
+  ): void {
+    const decisionKey = decision ? `${decision.id}:${uncensored ? "u" : "m"}` : "";
+    const teachKey = teachOffer ? `${teachOffer.ruleId}:${teachOffer.bugType}` : "";
+    const key = `${decisionKey}|${teachKey}`;
+    const hasAny = decision !== null || teachOffer !== null;
+    writeHidden(this.decisionSlot, !hasAny);
     if (key === this.lastDecisionKey) return;
     this.lastDecisionKey = key;
-    if (decision === null) {
+    if (!hasAny) {
       this.decisionSlot.replaceChildren();
       return;
     }
-    const card = buildDecisionCard(decision, uncensored, (accept) => {
-      if (this.decisionSlot.contains(document.activeElement)) this.feed.element.focus();
-      this.ctx.dispatch({ type: "SquawkAnswerDm", decisionId: decision.id, accept });
-    });
-    this.decisionSlot.replaceChildren(card);
+    const cards: HTMLElement[] = [];
+    if (decision !== null) {
+      cards.push(
+        buildDecisionCard(decision, uncensored, (accept) => {
+          if (this.decisionSlot.contains(document.activeElement)) this.feed.element.focus();
+          this.ctx.dispatch({ type: "SquawkAnswerDm", decisionId: decision.id, accept });
+        }),
+      );
+    }
+    if (teachOffer !== null) {
+      cards.push(
+        buildTeachOfferCard(teachOffer, (accept) => {
+          if (this.decisionSlot.contains(document.activeElement)) this.feed.element.focus();
+          this.ctx.dispatch({ type: "RespondTeachOffer", accept });
+        }),
+      );
+    }
+    this.decisionSlot.replaceChildren(...cards);
   }
 
   private render(state: GameState): void {
     this.activeChannel = clampActiveChannel(state.squawk, this.activeChannel);
     const uncensored = this.ctx.prefs().uncensoredChat;
-    this.updateDecisionSlot(state.squawk.pendingDmDecision, uncensored);
+    const teachOffer = selectTeachTheBotView(state).pendingOffer;
+    this.updateDecisionSlot(state.squawk.pendingDmDecision, teachOffer, uncensored);
     const items = buildUnifiedMessages(state.squawk, this.keptUnread).map(normalizeOriginPill);
     this.feed.update(items, STREAM_KEY, uncensored);
     const unreadCount = newMessageCount(items);
@@ -200,7 +223,8 @@ class SquawkPanelController {
     writeHidden(this.feedHead.head, label === "");
     writeText(this.feedHead.count, label);
     writeAttr(this.element, "data-new", label === "" ? null : "true");
-    writeHidden(this.empty, items.length > 0 || state.squawk.pendingDmDecision !== null);
+    const hasPinned = state.squawk.pendingDmDecision !== null || teachOffer !== null;
+    writeHidden(this.empty, items.length > 0 || hasPinned);
     const typing = typingText(state.squawk.roster);
     writeText(this.typing.label, typing);
     writeClass(this.typing.bar, "is-empty", typing === "");

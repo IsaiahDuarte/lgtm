@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createInitialState, SAVE_VERSION } from "./state";
 
 describe("GameState initialization", () => {
-  it("exports SAVE_VERSION 3 and creates a deterministic Act 1 junior state", () => {
-    expect(SAVE_VERSION).toBe(3);
+  it("exports SAVE_VERSION 4 and creates a deterministic Act 1 junior state", () => {
+    expect(SAVE_VERSION).toBe(4);
 
     const a = createInitialState(12345);
     const b = createInitialState(12345);

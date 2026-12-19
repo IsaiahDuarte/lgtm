@@ -1,0 +1,101 @@
+{
+  "version": 3,
+  "savedAt": 1765930000000,
+  "state": {
+    "rng": {
+      "seed": 9001,
+      "counter": 18,
+      "streams": {
+        "editor": 14,
+        "bugs": 8,
+        "review": 6
+      }
+    },
+    "nextEntitySeq": 88,
+    "clock": {
+      "elapsedSec": 910,
+      "dayTimeSec": 190,
+      "act": 2,
+      "careerLevel": "mid",
+      "tickCount": 9100
+    },
+    "currencies": {
+      "dollars": 42500.5,
+      "tokens": 38,
+      "tokenCap": 60,
+      "tokenRefillPerSec": 4.5,
+      "xp": 1420,
+      "lessons": 19
+    },
+    "product": {
+      "users": 3200,
+      "arr": 145000,
+      "dollarsPerSec": 40.25
+    },
+    "prestige": {
+      "lifetimeArr": 145000,
+      "hops": 0,
+      "perks": []
+    },
+    "model": {
+      "activeModelId": "quill-agent",
+      "availableModelIds": ["tab-complete", "quill-chat", "quill-agent"],
+      "unlockedModelIds": ["tab-complete", "quill-chat", "quill-agent"],
+      "dryCueShown": true
+    },
+    "upgrades": {
+      "tools": {
+        "auto_commit": 1,
+        "quill_chat": 1,
+        "quill_agent": 1,
+        "ci_pipeline": 1
+      },
+      "skills": {
+        "skim_accuracy": 2,
+        "review_speed": 3
+      },
+      "practices": {
+        "linter": 1
+      },
+      "toggles": {
+        "yoloMode": false,
+        "fridayDeploys": false
+      }
+    },
+    "story": {
+      "firedBeatIds": ["game_start_emitted", "act2_ai_first", "perf_review_act1_triggered"],
+      "layoffsOccurred": false,
+      "layoffBlitzTicketsShipped": 0
+    },
+    "tutorial": {
+      "dismissedTips": [],
+      "ghostSwipeShown": true,
+      "firstIncidentScripted": true,
+      "introCompleted": true,
+      "dismissedStepIds": []
+    },
+    "stats": {
+      "ticketsShipped": 24,
+      "careerTicketsShipped": 24,
+      "lifetimeXp": 1420,
+      "achievedMilestones": [
+        "m_first_commit",
+        "m_first_ship",
+        "m_first_upgrade",
+        "m_first_eagle_eye",
+        "m_ten_commits",
+        "m_first_ci_catch",
+        "m_quill_chat_unlocked",
+        "m_five_tickets",
+        "m_first_flow",
+        "m_first_golden_prompt",
+        "m_hundred_users",
+        "m_first_incident",
+        "m_ten_tickets",
+        "m_five_hundred_users",
+        "m_fifteen_tickets",
+        "m_twenty_tickets"
+      ]
+    }
+  }
+}

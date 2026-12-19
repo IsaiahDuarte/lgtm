@@ -21,6 +21,7 @@ import type { RngState } from "../rng";
 import type { GameState } from "../state";
 import { allocateEntityId } from "../step-result";
 import { ratio, seconds } from "../units";
+import { classifyHunkRisk } from "../v9/risk-tags";
 
 const MIN_READABLE_DIFF_LINES = 4;
 const SLOT_PATTERN = /\{\{(entity|entityType|entityPlural|field|route|component|fnName)\}\}/g;
@@ -216,20 +217,23 @@ export function renderEditorHunk(
   const afterWindow: GameState = { ...withRng, rng: window.rngState };
   const bugAlloc = allocateHunkBug(afterWindow, rolled.variant, window.adjustedBugIndex);
   const fileTpl = rolled.variant?.filePathOverride ?? picked.template.filePathTemplate;
+  const filePath = interpolateSlots(fileTpl, ticket.domainSlots);
   const staggerSec = computeLaneStaggerSec(bugAlloc.state, laneIndex);
   const diffStat = rolled.variant?.diffStatOverride;
+  const riskTag = classifyHunkRisk(ticket, filePath, picked.template.tags, window.lines);
   const hunk: EditorHunk = {
     id: hunkAlloc.id,
     laneIndex,
     ticketId: ticket.id,
     templateId: picked.template.id,
-    filePath: interpolateSlots(fileTpl, ticket.domainSlots),
+    filePath,
     lines: window.lines,
     status: "streaming",
     streamProgress: ratio(0),
     bug: bugAlloc.bug,
     reviewedByPlayer: false,
     createdAtSec: bugAlloc.state.clock.elapsedSec,
+    riskTag,
     ...(staggerSec !== undefined ? { stallRemainingSec: staggerSec } : {}),
     ...(diffStat !== undefined ? { diffStatOverride: diffStat } : {}),
   };

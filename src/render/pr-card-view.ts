@@ -6,6 +6,7 @@
 import type { DomainEvent } from "../core/events";
 import { getActivePrStageSnapshot } from "../core/selectors/stage-selectors";
 import { selectEraState } from "../core/selectors/v6-selectors";
+import { selectTeachTheBotView } from "../core/selectors/v9-selectors";
 import type { GameState } from "../core/state";
 import { button, el, icon, writeAttr, writeClass, writeHidden, writeStyle, writeText } from "./dom";
 import { flowMugModel } from "./editor-flow";
@@ -32,6 +33,7 @@ interface CardParts {
   readonly title: HTMLSpanElement;
   readonly body: HTMLDivElement;
   readonly tray: HTMLSpanElement;
+  readonly trust: HTMLSpanElement;
   readonly count: HTMLSpanElement;
   readonly stamp: HTMLSpanElement;
   readonly mug: HTMLButtonElement;
@@ -72,14 +74,18 @@ function buildParts(trailing: HTMLElement | null): CardParts {
   stamp.hidden = true;
   const count = el("span", "pr-card-count num");
   count.setAttribute("aria-hidden", "true");
+  const trust = el("span", "pr-card-trust num");
+  trust.setAttribute("aria-hidden", "true");
+  trust.hidden = true;
   const body = el("div", "pr-card-body");
-  body.append(tray, count);
+  body.append(tray, trust, count);
   const rest = {
     badge,
     badgePrefix,
     badgeText,
     title: el("span", "pr-card-title"),
     tray,
+    trust,
     count,
     stamp,
     ...buildMug(),
@@ -175,14 +181,30 @@ function openedTicketNumber(events: readonly DomainEvent[]): number | null {
   return opened;
 }
 
+function renderPriyaTrust(parts: CardParts, state: GameState): string {
+  const teach = selectTeachTheBotView(state);
+  const visible = teach.priyaCaughtCount > 0 || teach.priyaSkipsBoilerplate;
+  writeHidden(parts.trust, !visible);
+  if (!visible) return "";
+  const chipText = teach.priyaCaughtCount > 0 ? `P×${String(teach.priyaCaughtCount)}` : "P·skip";
+  writeText(parts.trust, chipText);
+  const partsSpoken: string[] = [];
+  if (teach.priyaCaughtCount > 0)
+    partsSpoken.push(`Priya caught ${String(teach.priyaCaughtCount)}`);
+  if (teach.priyaSkipsBoilerplate) partsSpoken.push("Priya skips boilerplate");
+  return ` ${partsSpoken.join(". ")}.`;
+}
+
 /** Updates the slim ticket strip + hidden credit model (keeps aria-label & count bump). */
 function renderCardWithCredit(parts: CardParts, credit: PrCreditChip, state: GameState): void {
   const snapshot = getActivePrStageSnapshot(state);
   const model = buildPrCard(snapshot);
   renderCard(parts, model);
+  const spokenTrust = model.hasTicket ? renderPriyaTrust(parts, state) : "";
+  if (!model.hasTicket) writeHidden(parts.trust, true);
   const spokenCredit = credit.update(snapshot, parts.count);
   writeHidden(credit.element, true);
-  writeAttr(parts.root, "aria-label", `${model.ariaLabel}${spokenCredit}`);
+  writeAttr(parts.root, "aria-label", `${model.ariaLabel}${spokenCredit}${spokenTrust}`);
   writeAttr(parts.root, "data-compact", selectEraState(state).era === "org" ? "true" : null);
 }
 

@@ -5,6 +5,7 @@
  * DOM-free so it runs in Vitest (node).
  */
 import type { EditorHunk } from "../core/domain-types";
+import { selectAct1AutomationView } from "../core/selectors/v9-selectors";
 import type { GameState } from "../core/state";
 import { findActiveHunk, isUpgradeOwned, resolveHunkFilePath, visibleLineCount } from "./hunk-meta";
 import type { HunkFlavor } from "./prompt-flavor";
@@ -29,6 +30,8 @@ export type EditorRow =
       readonly showFlavor: boolean;
       /** Auto-Scan already reviewed this hunk: chip on the card, only LGTM in the dock. */
       readonly autoScanned: boolean;
+      /** V9 §2: collapse runs of unchanged / boilerplate lines into a `.ln-fold` row. */
+      readonly collapsedBoilerplateReview: boolean;
     })
   | (RowBase & {
       readonly kind: "streaming";
@@ -73,7 +76,17 @@ function activeRow(state: GameState, hunk: EditorHunk, options: EditorRowOptions
   const key = `a:${hunk.id}`;
   const autoScanned = hunk.status === "pending" && hunk.reviewedByPlayer;
   const showFlavor = isFirstChangeOfPr(state);
-  const flags = [hunk.status, hasBugSense, hunk.lines.length, autoScanned, showFlavor].join("|");
+  const collapsedBoilerplateReview = selectAct1AutomationView(state).collapsedBoilerplateReview;
+  const flags = [
+    hunk.status,
+    hasBugSense,
+    hunk.lines.length,
+    autoScanned,
+    showFlavor,
+    hunk.riskTag ?? "",
+    hunk.autoFixedByRule ?? "",
+    collapsedBoilerplateReview,
+  ].join("|");
   return {
     kind: "active",
     key,
@@ -83,6 +96,7 @@ function activeRow(state: GameState, hunk: EditorHunk, options: EditorRowOptions
     flavor: flavorForHunk(state, hunk, options),
     showFlavor,
     autoScanned,
+    collapsedBoilerplateReview,
   };
 }
 

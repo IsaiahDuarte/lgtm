@@ -228,5 +228,24 @@ describe("P2 Era Core Controls, Org Conflict Lanes, Benchmarks, and Unified Sele
     expect(getModelBenchmark("quill-chat")?.bars.some((b) => b.breaksOut)).toBe(true);
     expect(getModelBenchmark("quill-3-reasoning")?.bars.some((b) => b.breaksOut)).toBe(true);
     expect(getModelBenchmark("tab-complete")).toBeNull();
+
+    // Ending screen shows "finale", but once Endless Mode is active, era returns to "org".
+    const baseEnding = {
+      chosenEndingId: "ending_review_true",
+      unlockedEndingIds: ["ending_review_true"],
+      endlessUnlocked: true,
+      endlessActive: false,
+      reachedAtSec: seconds(2500),
+    } as const;
+    const endingScreen: GameState = { ...act3, ending: baseEnding };
+    expect(selectEraState(endingScreen).era).toBe("finale");
+    expect(selectEraState(endingScreen).isFinale).toBe(true);
+
+    const endlessActive: GameState = {
+      ...act3,
+      ending: { ...baseEnding, endlessActive: true },
+    };
+    expect(selectEraState(endlessActive).era).toBe("org");
+    expect(selectEraState(endlessActive).isFinale).toBe(false);
   });
 });

@@ -22,6 +22,18 @@ interface CardNode {
   signature: string;
 }
 
+function buildHandoffNode(handoff: FeedCard["handoff"]): HTMLSpanElement {
+  const node = el("span", "feed-handoff");
+  if (handoff === null) {
+    node.hidden = true;
+    return node;
+  }
+  node.dataset["h"] = handoff.kind;
+  if (handoff.iconId !== null) node.append(icon(handoff.iconId, "icon-xs"));
+  node.append(el("span", "", handoff.text));
+  return node;
+}
+
 function buildCard(card: FeedCard, onTap: (hunkId: string) => void): CardNode {
   const item = el("li", "feed-row");
   const face = button("feed-card");
@@ -36,6 +48,7 @@ function buildCard(card: FeedCard, onTap: (hunkId: string) => void): CardNode {
     el("span", "feed-file", card.file),
     diff,
     badge,
+    buildHandoffNode(card.handoff),
     el("span", "feed-agent", card.agent),
   );
   face.setAttribute("aria-label", card.ariaLabel);

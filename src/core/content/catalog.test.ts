@@ -26,10 +26,10 @@ import {
 import { validateContentCatalog, validateV1Content } from "./validate";
 
 describe("unified V1 content catalog", () => {
-  it("exposes all 5 models, 54 upgrades, 72 tickets, 152 templates, and 380 Squawk lines", () => {
+  it("exposes all 5 models, 59 upgrades, 88 tickets, 152 templates, and 380 Squawk lines", () => {
     expect(ALL_MODELS).toHaveLength(5);
-    expect(ALL_UPGRADES).toHaveLength(54);
-    expect(ALL_TICKETS).toHaveLength(72);
+    expect(ALL_UPGRADES).toHaveLength(59);
+    expect(ALL_TICKETS).toHaveLength(88);
     expect(ALL_HUNK_TEMPLATES).toHaveLength(152);
     expect(ALL_SQUAWK_LINES).toHaveLength(380);
     expect(validateV1Content()).toEqual([]);
@@ -52,7 +52,7 @@ describe("unified V1 content catalog", () => {
 
     expect(getTicketsForAct(1)).toHaveLength(24);
     expect(getTicketsForAct(2)).toHaveLength(24);
-    expect(getTicketsForAct(3)).toHaveLength(24);
+    expect(getTicketsForAct(3)).toHaveLength(40);
     expect(getStoryTicketsForAct(1)).toHaveLength(20);
     expect(getStoryTicketsForAct(2)).toHaveLength(20);
     expect(getStoryTicketsForAct(3)).toHaveLength(20);

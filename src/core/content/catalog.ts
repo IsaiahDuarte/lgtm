@@ -57,16 +57,16 @@ const DEFAULT_MODEL_CAPABILITIES: Act23ModelCapabilityDef = {
 /** All 5 V7 Teraflop model tiers from Tab-complete through Megacluster. */
 export const ALL_MODELS: readonly ModelDef[] = [...ACT1_MODELS, ...ACT23_MODELS];
 
-/** All 54 V1 upgrades (29 Act 1 + 25 Acts 2-3). */
+/** All 59 V1+V9 upgrades (30 Act 1 + 29 Acts 2-3). */
 export const ALL_UPGRADES: readonly V1UpgradeDef[] = [...ACT1_UPGRADES, ...ACT23_UPGRADES];
 
-/** Unified V1 upgrade copy lookup covering all 54 upgrades. */
+/** Unified upgrade copy lookup covering all 59 upgrades. */
 export const ALL_UPGRADE_COPY: Readonly<Record<string, UpgradeCopyDef | undefined>> = {
   ...ACT1_UPGRADE_COPY,
   ...ACT23_UPGRADE_COPY,
 };
 
-/** All 72 V1 tickets (24 per act across Acts 1, 2, and 3). */
+/** All 88 tickets (24 Act 1 + 24 Act 2 + 40 Act 3/Endless). */
 export const ALL_TICKETS: readonly TicketDef[] = [
   ...ACT1_TICKETS,
   ...ACT2_TICKETS,

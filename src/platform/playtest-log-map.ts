@@ -1,7 +1,6 @@
 import type { DomainEvent } from "../core/events";
-import type { PlaytestEntryDetail, PlaytestEventKind, PlaytestLogEntry } from "./playtest-log";
-
-const SESSION_START_COALESCE_MS = 30_000;
+import type { PlaytestEntryDetail, PlaytestEventKind } from "./playtest-log-data";
+export { findRecentSessionStartBurstIndex, mergeRapidSessionStart } from "./playtest-log-data";
 
 interface CoalescedUpgrade {
   readonly category: string;
@@ -13,11 +12,14 @@ interface CoalescedUpgrade {
 /** Callback used by playtest event mappers to append one telemetry row. */
 export type PlaytestEntryPusher = (kind: PlaytestEventKind, detail?: PlaytestEntryDetail) => void;
 
-/** Minimal first-milestone timestamps and combo peak tracker read during DomainEvent mapping. */
+/** Minimal first-milestone timestamps, combo peak, and per-hunk review progress tracker. */
 export interface PlaytestMilestoneFlags {
   readonly firstBuySec: number | null;
   readonly firstShipSec: number | null;
   peakCombo: number;
+  getHunkReviewedLines?: (hunkId: string) => number;
+  setHunkReviewedLines?: (hunkId: string, reviewedLines: number) => void;
+  clearHunkReviewedLines?: (hunkId: string) => void;
 }
 
 function mapProgressionEvent(
@@ -145,23 +147,35 @@ function mapDopamineEvent(
   return false;
 }
 
-function mapReviewAndSwipeEvent(ev: DomainEvent, push: PlaytestEntryPusher): boolean {
-  if (ev.type === "HunkAccepted" && ev.viaLgtm) {
+function mapReviewAndSwipeEvent(
+  ev: DomainEvent,
+  push: PlaytestEntryPusher,
+  flags: PlaytestMilestoneFlags,
+): boolean {
+  if (ev.type === "HunkAccepted") {
+    flags.clearHunkReviewedLines?.(ev.hunkId);
+    if (!ev.viaLgtm) return false;
     push("swipe_lgtm", { hadBug: ev.hadBug });
     return true;
   }
   if (ev.type === "BugCaught") {
+    flags.clearHunkReviewedLines?.(ev.hunkId);
     push("review_catch", { bugType: ev.bugType, source: ev.source });
     return true;
   }
   if (ev.type === "ReviewCompletedClean") {
+    flags.clearHunkReviewedLines?.(ev.hunkId);
     push("review_clean");
     return true;
   }
   if (ev.type === "ReviewLineChecked") {
+    const prevLines = flags.getHunkReviewedLines?.(ev.hunkId) ?? 0;
+    const stepDelta =
+      ev.reviewedLines > prevLines ? ev.reviewedLines - prevLines : Math.max(1, ev.reviewedLines);
+    flags.setHunkReviewedLines?.(ev.hunkId, ev.reviewedLines);
     push("review_steps", {
       hunkId: ev.hunkId,
-      reviewedLines: ev.reviewedLines,
+      stepDelta,
       totalLines: ev.totalLines,
     });
     return true;
@@ -204,7 +218,7 @@ export function mapDomainEventToPlaytest(
     mapBossAndStoryEvent(ev, push) ||
     mapBurstEvent(ev, push) ||
     mapDopamineEvent(ev, flags, push) ||
-    mapReviewAndSwipeEvent(ev, push) ||
+    mapReviewAndSwipeEvent(ev, push, flags) ||
     mapV6Event(ev, push)
   );
 }
@@ -262,20 +276,4 @@ export function mapDomainEventBatchToPlaytest(
     if (mapDomainEventToPlaytest(ev, push, flags)) didAppend = true;
   }
   return didAppend;
-}
-
-/** Merges consecutive rapid session_start bursts (e.g. HMR or quick refreshes) into one entry. */
-export function mergeRapidSessionStart(
-  prev: PlaytestLogEntry | undefined,
-  next: PlaytestLogEntry,
-): PlaytestLogEntry | null {
-  if (prev?.kind !== "session_start" || next.kind !== "session_start") return null;
-  if (Math.abs(next.wallMs - prev.wallMs) > SESSION_START_COALESCE_MS) return null;
-  if (prev.detail?.["slot"] !== next.detail?.["slot"]) return null;
-  if (prev.detail?.["act"] !== next.detail?.["act"]) return null;
-  const prevCount = typeof prev.detail?.["reloads"] === "number" ? prev.detail["reloads"] : 1;
-  return {
-    ...next,
-    detail: { ...prev.detail, ...next.detail, reloads: prevCount + 1 },
-  };
 }

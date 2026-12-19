@@ -26,6 +26,9 @@ import { resolveAcceptDopamine } from "./dopamine";
 import { renderEditorHunk } from "./hunk-render";
 import { tryAutoScanCompletedHunks } from "../review/auto-scan";
 import { primeCritFromThinkingBubble } from "../v6/quirks";
+import { stampForemanHandoffOnHunks } from "../v9/org-handoff";
+import { tryPairAgentLiteOnCompletedHunks } from "../v9/pair-agent-lite";
+import { tryLintAutoFixHunk } from "../v9/teach-the-bot";
 
 function canEmitRateLimitChatter(state: GameState): boolean {
   if (state.currencies.tokens >= effectivePromptTokenCost(state)) return false;
@@ -36,9 +39,7 @@ function canEmitRateLimitChatter(state: GameState): boolean {
 }
 
 function maybeEmitRateLimitChatter(state: GameState, events: readonly DomainEvent[]): StepResult {
-  if (!canEmitRateLimitChatter(state)) {
-    return { state, events };
-  }
+  if (!canEmitRateLimitChatter(state)) return { state, events };
   const stamped: GameState = {
     ...state,
     squawk: { ...state.squawk, lastRateLimitChatterAtSec: state.clock.elapsedSec },
@@ -46,25 +47,14 @@ function maybeEmitRateLimitChatter(state: GameState, events: readonly DomainEven
   return mergeResult(events, triggerSquawk(stamped, { kind: "rate_limited" }));
 }
 
-function maybeApplyOverthinkStall(
-  state: GameState,
-  hunk: EditorHunk,
-): {
-  readonly state: GameState;
-  readonly hunk: EditorHunk;
-  readonly thinkingBubbleText: string | null;
-} {
+function maybeApplyOverthinkStall(state: GameState, hunk: EditorHunk) {
   const caps = getModelCapabilities(state.model.activeModelId);
-  if (caps.overthinkStallSec <= 0) {
-    return { state, hunk, thinkingBubbleText: null };
-  }
+  if (caps.overthinkStallSec <= 0) return { state, hunk, thinkingBubbleText: null };
   const roll = drawFrom(state.rng, "editor", (rng) =>
     rng.nextChance(ACT23_TUNING.quirks.quill3StallChance),
   );
   const withRng: GameState = { ...state, rng: roll.rngState };
-  if (!roll.value) {
-    return { state: withRng, hunk, thinkingBubbleText: null };
-  }
+  if (!roll.value) return { state: withRng, hunk, thinkingBubbleText: null };
   const idx = withRng.nextEntitySeq % QUILL_REASONING_MONOLOGUES.length;
   const bubble = caps.showsThinkingBubble ? (QUILL_REASONING_MONOLOGUES[idx]?.text ?? null) : null;
   const resetState: GameState =
@@ -115,13 +105,15 @@ export function promptCode(state: GameState, laneIndex = 0): StepResult {
   };
   const ticket = getTicketDef(state.sprint.activeTicketId);
   const rendered = renderEditorHunk(spent, ticket, laneIndex);
-  const stalled = maybeApplyOverthinkStall(rendered.state, rendered.hunk);
+  const linted = tryLintAutoFixHunk(rendered.state, rendered.hunk);
+  const stalled = maybeApplyOverthinkStall(linted.state, linted.hunk);
   const next: GameState = {
     ...stalled.state,
     editor: { ...stalled.state.editor, hunks: [...stalled.state.editor.hunks, stalled.hunk] },
     thinkingBubbleText: stalled.thinkingBubbleText,
   };
   return maybeEmitRateLimitChatter(next, [
+    ...linted.events,
     {
       type: "HunkStreamed",
       hunkId: stalled.hunk.id,
@@ -186,7 +178,7 @@ export function tickEditorStreaming(state: GameState, dt: Seconds): GameState {
   };
 }
 
-/** Advances streaming hunks and triggers passive F3-A Auto-Scan on newly completed hunks. */
+/** Advances streaming hunks and triggers Auto-Scan, Pair Agent Lite, and Era 2 Foreman handoff. */
 export function tickEditorStreamingWithAutoScan(state: GameState, dt: Seconds): StepResult {
   const streamingIds = state.editor.hunks
     .filter((hunk) => hunk.status === "streaming")
@@ -197,7 +189,12 @@ export function tickEditorStreamingWithAutoScan(state: GameState, dt: Seconds): 
   const completedIds = streamingIds.filter((id) =>
     streamed.editor.hunks.some((hunk) => hunk.id === id && hunk.status === "pending"),
   );
-  return tryAutoScanCompletedHunks(streamed, completedIds);
+  const scanned = tryAutoScanCompletedHunks(streamed, completedIds);
+  const lite = mergeResult(
+    scanned.events,
+    tryPairAgentLiteOnCompletedHunks(scanned.state, completedIds),
+  );
+  return mergeResult(lite.events, stampForemanHandoffOnHunks(lite.state, completedIds));
 }
 
 function enqueueUnreviewedHunk(

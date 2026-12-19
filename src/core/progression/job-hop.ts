@@ -11,6 +11,7 @@ import type { DomainEvent } from "../events";
 import { triggerSquawk } from "../squawk/squawk";
 import type { GameState, SettingsState } from "../state";
 import { resetV6ForJobHop } from "../state-v6";
+import { resetV9ForJobHop } from "../state-v9";
 import { mergeResult, reject } from "../step-result";
 import type { StepResult } from "../step-result";
 import { arr, dollars, hunkCount, ratio, seconds, users } from "../units";
@@ -249,6 +250,7 @@ function buildJobHopReset(
       act2ClearSec,
     },
     v6: resetV6ForJobHop(state.v6),
+    v9: resetV9ForJobHop(state.v9, targetAct),
   };
 }
 

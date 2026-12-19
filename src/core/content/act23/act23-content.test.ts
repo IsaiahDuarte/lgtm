@@ -34,7 +34,9 @@ const ACTS: readonly ActContent[] = [
     tickets: ACT3_TICKETS,
     templates: ACT3_HUNK_TEMPLATES,
     storyNumbers: [41, 60],
-    fillerNumbers: [921, 922],
+    fillerNumbers: [
+      921, 922, 923, 924, 925, 926, 927, 928, 929, 930, 931, 932, 933, 934, 935, 936, 937, 938,
+    ],
     bugNumbers: [971, 972],
     bossBeats: { act3_boss_launch_day: [50, 54], act3_finale_the_pr: [60, 60] },
   },

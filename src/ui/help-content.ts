@@ -148,6 +148,8 @@ export const GUIDE_TABS: readonly { readonly id: GuideTabId; readonly label: str
 export const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
   { key: "Space", label: "Prompt / primary" },
   { key: "R", label: "Review" },
+  { key: "L", label: "Toggle Prompt Latch" },
+  { key: "Shift+Q", label: "Batch Skim boilerplate" },
   { key: "1–4", label: "Code · Upgrades · Squawk · Career" },
   { key: "?", label: "How to play" },
   { key: ",", label: "Settings" },

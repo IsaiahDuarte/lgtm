@@ -37,6 +37,8 @@ import { mergeResult } from "./step-result";
 import type { StepResult } from "./step-result";
 import { dispatchV6, isV6Command } from "./v6/dispatch-v6";
 import type { V6Command } from "./v6/dispatch-v6";
+import { dispatchV9, isV9Command } from "./v9/dispatch-v9";
+import type { V9Command } from "./v9/dispatch-v9";
 
 export type NonTickCommand = Exclude<Command, { readonly type: "Tick" }>;
 
@@ -81,7 +83,7 @@ type TutorialSettingsCommand = Extract<
 
 type MetaCommand = Exclude<
   NonTickCommand,
-  CoreLoopAction | V1ProgressionCommand | TutorialSettingsCommand | V6Command
+  CoreLoopAction | V1ProgressionCommand | TutorialSettingsCommand | V6Command | V9Command
 >;
 
 function dispatchManualPrompt(state: GameState, laneIndex: number | undefined): StepResult {
@@ -238,7 +240,7 @@ function isV1ProgressionCommand(
 }
 
 function isTutorialSettingsCommand(
-  command: Exclude<NonTickCommand, CoreLoopAction | V1ProgressionCommand | V6Command>,
+  command: Exclude<NonTickCommand, CoreLoopAction | V1ProgressionCommand | V6Command | V9Command>,
 ): command is TutorialSettingsCommand {
   return (
     command.type === "DismissTip" ||
@@ -252,6 +254,7 @@ function isTutorialSettingsCommand(
 
 /** Dispatches every non-Tick player command cleanly into its owning core subsystem. */
 export function dispatchCommand(state: GameState, command: NonTickCommand): StepResult {
+  if (isV9Command(command)) return dispatchV9(state, command);
   if (isV6Command(command)) return dispatchV6(state, command);
   if (isCoreLoopAction(command)) return dispatchCoreLoopAction(state, command);
   if (isV1ProgressionCommand(command)) return dispatchV1ProgressionCommand(state, command);

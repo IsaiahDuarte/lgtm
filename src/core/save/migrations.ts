@@ -1,7 +1,15 @@
 import { err, ok } from "../assert";
 import type { Result } from "../assert";
-import { resolveModelId } from "../content/model-tiers";
+import { resolveModelId, tierOf, TIER_RANK } from "../content/model-tiers";
+import type { ModelTierRole } from "../content/schemas";
 import { SAVE_VERSION } from "../state";
+import {
+  createDefaultEra2Seats,
+  createDefaultEra3Seats,
+  createInitialSquads,
+  createInitialV9State,
+  DEFAULT_PLAYBOOK_ROUTING,
+} from "../state-v9";
 import { isFiniteNumber, isPlainObject } from "./guard-utils";
 import type { SaveEnvelope, SaveParseError } from "./guard-utils";
 import { validateGameState } from "./validate-state";
@@ -132,6 +140,53 @@ function migrateV2ToV3(
   });
 }
 
+function extractUnlockedTiers(state: Record<string, unknown>): readonly ModelTierRole[] {
+  const rawModel = state["model"];
+  if (!isPlainObject(rawModel) || !Array.isArray(rawModel["unlockedModelIds"])) {
+    return ["starter"];
+  }
+  const seen = new Set<ModelTierRole>();
+  for (const id of rawModel["unlockedModelIds"]) {
+    if (typeof id === "string") seen.add(tierOf(id));
+  }
+  if (seen.size === 0) seen.add("starter");
+  return [...seen].sort((a, b) => TIER_RANK[b] - TIER_RANK[a]);
+}
+
+function buildV4MigratedV9(state: Record<string, unknown>): Record<string, unknown> {
+  const base = createInitialV9State();
+  const rawClock = isPlainObject(state["clock"]) ? state["clock"] : undefined;
+  const act = rawClock !== undefined && isFiniteNumber(rawClock["act"]) ? rawClock["act"] : 1;
+  if (act <= 1) return { ...base };
+  const ownedDesc = extractUnlockedTiers(state);
+  const coderTier = ownedDesc[0] ?? "starter";
+  const reviewerTier = ownedDesc[1] ?? coderTier;
+  const seats =
+    act >= 3
+      ? createDefaultEra3Seats(coderTier, reviewerTier)
+      : createDefaultEra2Seats(coderTier, reviewerTier);
+  return {
+    ...base,
+    org: { ...base.org, seats },
+    endless: {
+      ...base.endless,
+      squads: createInitialSquads(seats, DEFAULT_PLAYBOOK_ROUTING),
+    },
+  };
+}
+
+/**
+ * Pure, 100% silent v3 -> v4 migration (V9):
+ * hydrates `v9` with sensible act-aware defaults (Era 2 Foreman / Era 3 Org Map seats filled from
+ * already-owned Teraflop tiers) with zero currency, upgrade, or progress loss.
+ */
+function migrateV3ToV4(
+  state: Record<string, unknown>,
+): Result<Record<string, unknown>, SaveParseError> {
+  if (isPlainObject(state["v9"])) return ok(state);
+  return ok({ ...state, v9: buildV4MigratedV9(state) });
+}
+
 /** Ordered registry of shipped vN -> vN+1 migrations. Append new steps when SAVE_VERSION bumps. */
 export const SAVE_MIGRATIONS: readonly SaveMigrationStep[] = [
   {
@@ -143,6 +198,11 @@ export const SAVE_MIGRATIONS: readonly SaveMigrationStep[] = [
     fromVersion: 2,
     toVersion: 3,
     migrate: migrateV2ToV3,
+  },
+  {
+    fromVersion: 3,
+    toVersion: 4,
+    migrate: migrateV3ToV4,
   },
 ];
 

@@ -10,6 +10,7 @@ import { CORE_TUNING } from "../core/content/events";
 import type { PullRequest } from "../core/domain-types";
 import { getDerivedStats } from "../core/selectors/selectors";
 import { selectAutopilotView, selectComboView } from "../core/selectors/v6-selectors";
+import { selectAct1AutomationView } from "../core/selectors/v9-selectors";
 import type { GameState } from "../core/state";
 import { withComboChip } from "./combo-model";
 import { clockText } from "./count-up";
@@ -93,20 +94,26 @@ function promptSub(state: GameState): string {
   return remainingPrompts === 1 ? "1 change left" : `${String(remainingPrompts)} changes left`;
 }
 
-function streamingPrimary(state: GameState, canPrompt: boolean): DockPrimary {
+function streamingPrimary(state: GameState, canPrompt: boolean, isLatched: boolean): DockPrimary {
   const streaming = state.editor.hunks.find((hunk) => hunk.status === "streaming");
   const progress = streaming ? Math.min(1, Math.max(0, streaming.streamProgress)) : 0;
   const fuel = buildFuel(state);
+  if (isLatched) {
+    return primary(
+      "streaming",
+      "Writing code…",
+      "Auto-prompting · tap to release",
+      run([{ type: "TogglePromptLatch", enabled: false }]),
+      { progress, fuel, latched: true },
+    );
+  }
   if (canPrompt) {
     return primary(
       "streaming",
       "Writing code…",
       "Tap to queue the next",
       { kind: "prompt" },
-      {
-        progress,
-        fuel,
-      },
+      { progress, fuel },
     );
   }
   return primary("streaming", "Writing code…", "", WAIT, { progress, fuel });
@@ -141,12 +148,22 @@ function writePrimary(state: GameState): DockPrimary {
   const cost = getDerivedStats(state).promptTokenCost;
   const isFull = isTicketFullyPrompted(state);
   const canAfford = state.currencies.tokens >= cost;
+  const isLatched = selectAct1AutomationView(state).promptLatchActive;
   if (state.editor.hunks.some((hunk) => hunk.status === "streaming")) {
-    return streamingPrimary(state, canAfford && !isFull);
+    return streamingPrimary(state, canAfford && !isFull, isLatched);
   }
   if (isFull) return idlePrimary(state);
   if (!canAfford) return limitedPrimary(state, cost);
   const fuel = buildFuel(state);
+  if (isLatched) {
+    return primary(
+      "prompt",
+      "Prompt",
+      "Auto-prompting · tap to release",
+      run([{ type: "TogglePromptLatch", enabled: false }]),
+      { fuel, latched: true },
+    );
+  }
   return primary("prompt", "Prompt", promptSub(state), { kind: "prompt" }, { fuel });
 }
 
